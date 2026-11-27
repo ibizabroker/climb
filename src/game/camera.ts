@@ -1,5 +1,6 @@
-import { STEP_SECONDS } from '../sim/types';
-import type { Player } from '../sim/types';
+import { skyAboveTop } from '../sim/feel';
+import type { Tuning } from '../sim/tuning';
+import { STEP_SECONDS, type Player } from '../sim/types';
 
 export interface CameraState {
   /** Height in tiles of the view's centre. */
@@ -35,12 +36,10 @@ export function followCamera(prev: CameraState, player: Player, view: CameraView
   return { y: Math.min(view.maxY, Math.max(view.minY, keepInView)) };
 }
 
-export const SKY_ABOVE_TOP_ROW_TILES = 3;
-
-export function cameraView(visibleHeight: number, levelHeight: number): CameraView {
+export function cameraView(visibleHeight: number, levelHeight: number, tuning: Tuning): CameraView {
   return {
     visibleHeight,
     minY: visibleHeight / 2,
-    maxY: Math.max(visibleHeight / 2, levelHeight + SKY_ABOVE_TOP_ROW_TILES - visibleHeight / 2),
+    maxY: Math.max(visibleHeight / 2, levelHeight + skyAboveTop(tuning) - visibleHeight / 2),
   };
 }

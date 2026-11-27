@@ -10,7 +10,8 @@ import { cameraView, followCamera, type CameraState } from './camera';
 const load = (name: string) => parseReplay(readFileSync(`scripts/replays/${name}.json`, 'utf8'), TOWER);
 
 describe('the committed tower replays', () => {
-  const clear = playReplay(load('test-tower-clear'), TOWER);
+  const clearReplay = load('test-tower-clear');
+  const clear = playReplay(clearReplay, TOWER);
 
   it('climb from spawn to the top row without dying', () => {
     expect(clear.some((p) => p.mode.kind === 'dead')).toBe(false);
@@ -40,7 +41,7 @@ describe('the committed tower replays', () => {
 
   for (const visibleHeight of [32, 42]) {
     it(`keep the player inside a ${visibleHeight} tile view the whole way`, () => {
-      const view = cameraView(visibleHeight, TOWER.height);
+      const view = cameraView(visibleHeight, TOWER.height, clearReplay.tuning);
       let camera: CameraState = { y: view.minY };
       let worst = Infinity;
       for (const player of clear) {

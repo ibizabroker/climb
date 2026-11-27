@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { deriveFeel, skyAboveTop } from '../sim/feel';
+import { PLAYER_BODY, spawnPlayer } from '../sim/player';
+import { script, simulate, TOWER } from '../sim/testkit';
 import { DEFAULT_TUNING } from '../sim/tuning';
-import { STEP_SECONDS } from '../sim/types';
+import { STEP_HZ, STEP_SECONDS } from '../sim/types';
 import type { Player } from '../sim/types';
-import { cameraView, followCamera, SKY_ABOVE_TOP_ROW_TILES } from './camera';
+import type { World } from '../sim/world';
+import { cameraView, followCamera } from './camera';
 import type { CameraState } from './camera';
 
 const BODY_HEIGHT = 1;
@@ -18,7 +22,7 @@ function run(
   visibleHeight: number,
   levelHeight: number,
 ) {
-  const view = cameraView(visibleHeight, levelHeight);
+  const view = cameraView(visibleHeight, levelHeight, DEFAULT_TUNING);
   let camera: CameraState = { y: view.minY };
   let worst = Infinity;
   for (const y of heights) {
@@ -50,14 +54,14 @@ describe('followCamera', () => {
   }
 
   it('holds still while the player stays inside the dead zone', () => {
-    const view = cameraView(32, 250);
+    const view = cameraView(32, 250, DEFAULT_TUNING);
     const start: CameraState = { y: 100 };
     const next = followCamera(start, player(102, 0), view);
     expect(next.y).toBe(100);
   });
 
   it('looks ahead further while rising than while standing at the same height', () => {
-    const view = cameraView(32, 250);
+    const view = cameraView(32, 250, DEFAULT_TUNING);
     const start: CameraState = { y: 100 };
     const rising = followCamera(start, player(106, 12), view);
     const still = followCamera(start, player(106, 0), view);
@@ -65,16 +69,49 @@ describe('followCamera', () => {
   });
 
   it('follows downward', () => {
-    const view = cameraView(32, 250);
+    const view = cameraView(32, 250, DEFAULT_TUNING);
     const next = followCamera({ y: 100 }, player(90, -10), view);
     expect(next.y).toBeLessThan(100);
   });
 
   it('never shows below the floor or more than the margin above the top of the tower', () => {
-    const view = cameraView(32, 250);
+    const view = cameraView(32, 250, DEFAULT_TUNING);
     expect(followCamera({ y: 16 }, player(0, 0), view).y).toBeGreaterThanOrEqual(16);
     expect(followCamera({ y: 237 }, player(249, 0), view).y).toBeLessThanOrEqual(
-      250 + SKY_ABOVE_TOP_ROW_TILES - 16,
+      250 + skyAboveTop(DEFAULT_TUNING) - 16,
     );
   });
+});
+
+describe('the view at the top of the tower', () => {
+  const onTopLedge: World = { ...TOWER, spawn: { x: 17 - PLAYER_BODY.halfWidth, y: TOWER.height } };
+  for (const tuning of [DEFAULT_TUNING, { ...DEFAULT_TUNING, jumpVelocity: 26 }]) {
+    const apexStep = Math.round(deriveFeel(tuning).timeToApexSeconds / STEP_SECONDS);
+    const moves = {
+      'a full jump': script({ steps: 2 * STEP_HZ, move: 1, jump: true }),
+      'a full jump and a wall jump at its apex': script(
+        { steps: apexStep, move: 1, jump: true },
+        { steps: 1, move: 1 },
+        { steps: 2 * STEP_HZ, move: 1, jump: true },
+      ),
+    };
+    for (const [move, frames] of Object.entries(moves)) {
+      for (const visibleHeight of [32, 42]) {
+        it(`keeps the whole body in a ${visibleHeight} tile view for ${move} at jump velocity ${tuning.jumpVelocity}`, () => {
+          const trace = simulate(spawnPlayer(onTopLedge), frames, onTopLedge, tuning);
+          const view = cameraView(visibleHeight, TOWER.height, tuning);
+          let camera: CameraState = { y: view.maxY };
+          let headroom = Infinity;
+          for (const player of trace) {
+            camera = followCamera(camera, player, view);
+            headroom = Math.min(headroom, camera.y + visibleHeight / 2 - (player.pos.y + PLAYER_BODY.height));
+          }
+          const wallJumped = trace.some((p) => p.mode.kind === 'airborne' && p.mode.origin.via === 'wallJump');
+          expect(wallJumped).toBe(move.includes('wall jump'));
+          expect(Math.max(...trace.map((p) => p.pos.y))).toBeGreaterThan(TOWER.height + deriveFeel(tuning).apexTiles - 0.1);
+          expect(headroom).toBeGreaterThan(0);
+        });
+      }
+    }
+  }
 });
