@@ -27,3 +27,4 @@ This directory is the maintained source for verifying the user-facing behavior o
 
 - [portrait-column](portrait-column.md)
 - [fixed-step-loop](fixed-step-loop.md)
+- [movement](movement.md)

@@ -67,11 +67,13 @@ Scenarios:
 - `tick-rate` reads `getState().tick` across 5 seconds measured inside the page. It passes within 2 percent of 120 steps per second. On a loaded host it can read low, because the 8-step catch-up cap drops time by design.
 - `hide-resume` emulates a hidden tab from the harness (default `--mode hidden`): an init script makes `document.visibilityState` and `hidden` report hidden, fires `visibilitychange`, holds `requestAnimationFrame` callbacks, and shows the page after 10 seconds. It passes when zero ticks advance while hidden, the resume frame ran at most 8 steps, and about 60 ticks advance in the next 500 ms. `--mode stall` stalls the main thread for 10 seconds instead.
 
+- `player-spawn`, `run`, `full-jump`, `short-jump`, `coyote`, `buffer`, `wall-slide`, `wall-climb`, `fuzz`, and `tour` drive the player with the keyboard. See `features/movement.md`.
+
 To add a scenario, add a function to the `scenarios` object in `scripts/drive.mjs`. It receives the session (`page`, `cdp` on Chromium, `consoleErrors`, `consoleLog`) and returns an object with `pass` and a `screenshot` path.
 
 ### State
 
-Read state with `await page.evaluate(() => window.__climb.getState())`, which returns `{ tick, viewport: { visibleWidth, visibleHeight, letterbox } }`. Read timing with `window.__climb.perf()`, which returns `frameMs`, `workMs`, `stepMs`, and `stepsPerFrame` sample arrays, one entry per frame. Do not set state through the page. Later PRs add player state to `getState()`.
+Read state with `await page.evaluate(() => window.__climb.getState())`, which returns `{ tick, viewport, player: { pos, vel, mode }, body, world: { solids, spawn }, tuning }`. `player.mode.kind` is `grounded`, `airborne`, `wallSlide`, or `dead`. Read timing with `window.__climb.perf()`, which returns `frameMs`, `workMs`, `stepMs`, and `stepsPerFrame` sample arrays, one entry per frame. Do not set state through the page.
 
 ### Frame time
 

@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { DEVICE_NAMES, HIDDEN_TAB_EMULATION, openPage, parseArgs } from './lib/browser.mjs';
+import { movementScenarios } from './lib/movement.mjs';
 
 const HIDDEN_MS = 10_000;
 const STEP_HZ = 120;
@@ -226,6 +227,44 @@ const scenarios = {
     };
   },
 };
+
+scenarios['player-spawn'] = async (session, { outDir, device }) => {
+  await session.page.waitForTimeout(300);
+  const m = await measureColumn(session, outDir, 'player-spawn');
+  const { player, world } = await session.page.evaluate(() => window.__climb.getState());
+  const whitePixels = await session.page.evaluate(async (b64) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${b64}`;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(image, 0, 0);
+    const { data } = ctx.getImageData(0, 0, image.width, image.height);
+    let count = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i] > 240 && data[i + 1] > 240 && data[i + 2] > 240) count++;
+    }
+    return count;
+  }, (await session.page.screenshot({ scale: 'css' })).toString('base64'));
+  const atSpawn = player.pos.x === world.spawn.x && player.pos.y === world.spawn.y;
+  const aspectOk = Math.abs(m.widthOverHeight / (9 / 16) - 1) <= 0.01;
+  const columnOk =
+    device === 'desktop'
+      ? Math.abs(m.centeredOffset) <= 2 && aspectOk
+      : m.widthOverScreen >= 0.99;
+  return {
+    screenshot: m.path,
+    player,
+    whitePixels,
+    measured: m,
+    atSpawn,
+    columnOk,
+    pass: atSpawn && player.mode.kind === 'grounded' && whitePixels > 0 && columnOk,
+  };
+};
+Object.assign(scenarios, movementScenarios);
 
 const { positional, flags } = parseArgs(process.argv.slice(2), {
   valueFlags: ['port', 'device', 'out', 'mode'],
