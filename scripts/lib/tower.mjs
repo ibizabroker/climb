@@ -139,18 +139,14 @@ function sampleUntilFadeClears(page) {
   );
 }
 
-/**
- * Reads the fade from game state, not screen pixels: each sample's phase and
- * step count say which step its phase began on, so the step that went fully
- * black is known even when no frame was drawn on it. stepFade enters 'in' only
- * from a finished 'out', on the step the player moves to spawn.
- */
 function fadeSteps(samples) {
   const out = samples.find((s) => s.fade.phase === 'out');
   const firstIn = samples.find((s) => s.fade.phase === 'in');
   if (!out || !firstIn) return null;
-  const deathStep = out.tick - out.fade.steps;
-  const blackStep = firstIn.tick - firstIn.fade.steps - 1;
+  const stepOf = (sample) => sample.tick - 1;
+  const outCountsFrom = 1;
+  const deathStep = stepOf(out) - (out.fade.steps - outCountsFrom);
+  const blackStep = stepOf(firstIn) - firstIn.fade.steps;
   return { deathStep, blackStep, outSteps: blackStep - deathStep, respawnedAt: firstIn.pos };
 }
 
@@ -320,7 +316,6 @@ async function frameRows(page) {
   );
 }
 
-/** On a letterboxed 360x900 screen the view is 42 tiles, taller than the 32-tile test room plus its sky. */
 async function columnFrame({ page }, { outDir }) {
   await page.setViewportSize({ width: 360, height: 900 });
   const url = new URL(page.url());

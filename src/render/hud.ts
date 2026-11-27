@@ -1,4 +1,4 @@
-import { meterBox, type ColumnViewport } from './layout';
+import { meterBox, type ColumnViewport, type MeterBox } from './layout';
 
 export interface HudFrame {
   readonly height: number;
@@ -31,7 +31,7 @@ export function createHud(container: HTMLElement): Hud {
   container.append(meter, curtain);
 
   let text = '';
-  let compact = false;
+  let placement: MeterBox['placement'] = 'gutter';
   let placedFor: ColumnViewport | null = null;
   let opacity = 0;
 
@@ -40,14 +40,14 @@ export function createHud(container: HTMLElement): Hud {
       if (viewport !== placedFor) {
         placedFor = viewport;
         const box = meterBox({ width: container.clientWidth, height: container.clientHeight }, viewport);
-        compact = box.compact;
+        placement = box.placement;
         meter.style.left = `${box.left}px`;
         meter.style.top = `${box.top}px`;
         meter.style.width = `${box.width}px`;
         meter.style.fontSize = `${box.fontPx}px`;
-        meter.style.textAlign = box.compact ? 'center' : 'left';
+        meter.style.textAlign = box.placement === 'wall' ? 'center' : 'left';
       }
-      const next = compact ? `${height}\n${best}` : `${height} m\nbest ${best}`;
+      const next = placement === 'wall' ? `${height}\n${best}` : `${height} m\nbest ${best}`;
       if (next !== text) {
         text = next;
         meter.textContent = next;

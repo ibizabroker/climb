@@ -13,20 +13,18 @@ export interface World {
   readonly height: number;
 }
 
-/**
- * Closes the column above the chunk's top row: its side walls carry on through
- * the sky under a ceiling, so no jump or chain of wall jumps leaves the column.
- */
+function closeColumnAbove(height: number, width: number): Rect[] {
+  const sky = { bottom: height, top: height + TALLEST_SKY_TILES };
+  const leftSkyWall = { left: 0, right: 1, ...sky };
+  const rightSkyWall = { left: width - 1, right: width, ...sky };
+  const skyCeiling = { left: 0, right: width, bottom: sky.top, top: sky.top + 1 };
+  return [leftSkyWall, rightSkyWall, skyCeiling];
+}
+
 export function worldOf(chunk: Chunk): World {
   const level = parseChunk(chunk);
-  const sky = { bottom: level.height, top: level.height + TALLEST_SKY_TILES };
   return {
-    solids: [
-      ...level.solids,
-      { left: 0, right: 1, ...sky },
-      { left: chunk.width - 1, right: chunk.width, ...sky },
-      { left: 0, right: chunk.width, bottom: sky.top, top: sky.top + 1 },
-    ],
+    solids: [...level.solids, ...closeColumnAbove(level.height, chunk.width)],
     spawn: level.spawn,
     fallLimit: FALL_LIMIT_TILES,
     height: level.height,

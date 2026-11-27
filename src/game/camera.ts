@@ -45,7 +45,6 @@ export function cameraView(visibleHeight: number, levelHeight: number, tuning: T
   };
 }
 
-/** How tall to draw the column so no view, at any screen height or in-range tuning, reaches its top. */
 export function columnDrawHeight(levelHeight: number): number {
   return Math.max(COLUMN_MAX_HEIGHT, levelHeight + TALLEST_SKY_TILES);
 }

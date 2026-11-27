@@ -52,7 +52,6 @@ export type PlayerMode =
       readonly steps: number;
       /** Whole steps since a jump press found nothing to jump from, or null. */
       readonly bufferedJump: number | null;
-      /** Highest feet height since the player last stood on something or slid on a wall. */
       readonly fallFrom: number;
     }
   | { readonly kind: 'wallSlide'; readonly side: Side }
