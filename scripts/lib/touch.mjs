@@ -51,6 +51,7 @@ function createRig(cdp) {
 }
 
 const SHAFT_START = { x: 8.5, y: 126 };
+const TOP_PLATFORM_X = 14;
 const SHAFT_TOP = 169;
 
 /** Puts the player live at `spawn` with a zero-frame replay. */
@@ -74,13 +75,15 @@ function requireChromium(session) {
   if (!session.cdp) throw new Error('touch scenarios that send CDP touches need a Chromium device, use --device pixel-7');
 }
 
-/** Holds Right and presses Jump for `holdMs` from the shaft base, by touch or by keyboard. */
-async function jumpFromShaftBase(session, outDir, name, holdMs, input) {
+const topPlatformSpawn = async (page) => ({ x: TOP_PLATFORM_X, y: (await getState(page)).world.height });
+
+/** Holds Right and presses Jump for `holdMs` from the top platform, which has open sky above it, by touch or by keyboard. */
+async function jumpFromTopPlatform(session, outDir, name, holdMs, input) {
   const { page } = session;
   const rig = input === 'touch' ? createRig(session.cdp) : null;
   const right = input === 'touch' ? await centreOf(page, 'right') : null;
   const jump = input === 'touch' ? await centreOf(page, 'jump') : null;
-  await placeAt(page, SHAFT_START);
+  await placeAt(page, await topPlatformSpawn(page));
   const start = await getState(page);
   const tracking = track(page, holdMs + 1500);
   if (rig) {
@@ -145,7 +148,8 @@ async function shortJump(session, { outDir }) {
   const rig = createRig(session.cdp);
   const right = await centreOf(page, 'right');
   const jump = await centreOf(page, 'jump');
-  await placeAt(page, SHAFT_START);
+  const spawn = await topPlatformSpawn(page);
+  await placeAt(page, spawn);
   const start = await getState(page);
   const tracking = track(page, 1500);
   await page.evaluate(() => {
@@ -162,7 +166,7 @@ async function shortJump(session, { outDir }) {
   await rig.up(THUMB_MOVE);
   const apex = apexOf(await tracking, start.player.pos.y);
 
-  await placeAt(page, SHAFT_START);
+  await placeAt(page, spawn);
   const keyboardTracking = track(page, 1500);
   await page.keyboard.down('ArrowRight');
   await page.keyboard.down('Space');
@@ -184,8 +188,8 @@ async function shortJump(session, { outDir }) {
 }
 
 async function fullJump(session, { outDir }) {
-  const touch = await jumpFromShaftBase(session, outDir, 'touch-full-jump', 600, 'touch');
-  const keyboard = await jumpFromShaftBase(session, outDir, 'unused', 600, 'keyboard');
+  const touch = await jumpFromTopPlatform(session, outDir, 'touch-full-jump', 600, 'touch');
+  const keyboard = await jumpFromTopPlatform(session, outDir, 'unused', 600, 'keyboard');
   const expectedApex = rise(touch.start.tuning.jumpVelocity, touch.start.tuning);
   return {
     screenshot: touch.screenshot,
