@@ -25,6 +25,9 @@ export function bindKeyboard(target: Window, intents: Intents): void {
     if (button) intents.release(button, event.code, event.timeStamp);
   });
 
-  // A key released while the window is unfocused never sends keyup.
+  // A key released while the window is unfocused or the tab is hidden never sends keyup.
   target.addEventListener('blur', (event) => intents.releaseAll(event.timeStamp));
+  target.document.addEventListener('visibilitychange', (event) => {
+    if (target.document.visibilityState === 'hidden') intents.releaseAll(event.timeStamp);
+  });
 }

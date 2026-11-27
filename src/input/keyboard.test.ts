@@ -58,4 +58,17 @@ describe('bindKeyboard', () => {
     h.window.dispatchEvent(new Event('blur'));
     expect(h.intents.sampleFrame(LATER).move).toBe(0);
   });
+
+  it('releases every key when the tab becomes hidden, and not when it is shown again', () => {
+    const h = harness();
+    h.key('keydown', 'KeyD');
+    h.document.visibilityState = 'hidden';
+    h.document.dispatchEvent(new Event('visibilitychange'));
+    expect(h.intents.sampleFrame(LATER).move).toBe(0);
+
+    h.key('keydown', 'KeyA');
+    h.document.visibilityState = 'visible';
+    h.document.dispatchEvent(new Event('visibilitychange'));
+    expect(h.intents.sampleFrame(LATER).move).toBe(-1);
+  });
 });
