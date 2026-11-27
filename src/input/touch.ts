@@ -1,5 +1,6 @@
 import './touch.css';
 import type { Button, Intents } from './intents';
+import { layoutTouchButtons, type SafeInsets } from './touch-layout';
 
 export interface TouchSettings {
   scale: number;
@@ -25,7 +26,7 @@ export function createTouchControls(
   root: HTMLElement,
   intents: Intents,
   settings: TouchSettings = DEFAULT_TOUCH_SETTINGS,
-  onPress?: () => void,
+  onPress?: (at: number) => void,
 ): TouchControls {
   const coarse = window.matchMedia('(pointer: coarse)');
   const container = document.createElement('div');
@@ -39,7 +40,11 @@ export function createTouchControls(
     elements.set(button, el);
     container.append(el);
   }
+  const insetProbe = document.createElement('div');
+  insetProbe.className = 'touch-inset-probe';
+  container.append(insetProbe);
   root.append(container);
+  let currentScale = settings.scale;
 
   const buttonUnderPointer = new Map<number, Button | null>();
   const writerId = (pointerId: number) => `touch:${pointerId}`;
@@ -50,6 +55,33 @@ export function createTouchControls(
       if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return button;
     }
     return null;
+  }
+
+  function safeInsets(): SafeInsets {
+    const style = getComputedStyle(insetProbe);
+    const px = (value: string) => Number.parseFloat(value) || 0;
+    return { left: px(style.paddingLeft), right: px(style.paddingRight), bottom: px(style.paddingBottom) };
+  }
+
+  function applyLayout(): void {
+    const layout = layoutTouchButtons({
+      width: window.innerWidth,
+      height: window.innerHeight,
+      insets: safeInsets(),
+      scale: currentScale,
+    });
+    const place = (button: Button, x: number, size: number) => {
+      const style = elements.get(button)?.style;
+      if (!style) return;
+      style.left = `${x}px`;
+      style.bottom = `${layout.bottom}px`;
+      style.width = style.height = `${size}px`;
+    };
+    place('left', layout.leftX, layout.unit);
+    place('right', layout.rightX, layout.unit);
+    place('jump', layout.jumpX, layout.jumpSize);
+    container.style.height = `${layout.zoneHeight}px`;
+    document.documentElement.style.setProperty('--touch-zone-height', container.hidden ? '0px' : `${layout.zoneHeight}px`);
   }
 
   function moveTo(pointerId: number, next: Button | null, at: number): void {
@@ -63,16 +95,19 @@ export function createTouchControls(
     if (next) {
       intents.hold(next, writerId(pointerId), at);
       elements.get(next)?.classList.add('active');
+      onPress?.(at);
     }
   }
 
   function onDown(event: PointerEvent): void {
-    const target = buttonAt(event.clientX, event.clientY);
-    if (!target) return;
     event.preventDefault();
     container.setPointerCapture(event.pointerId);
-    moveTo(event.pointerId, target, event.timeStamp);
-    onPress?.();
+    buttonUnderPointer.set(event.pointerId, null);
+    moveTo(event.pointerId, buttonAt(event.clientX, event.clientY), event.timeStamp);
+  }
+
+  function onLostCapture(event: PointerEvent): void {
+    if (event.target === container) onEnd(event);
   }
 
   function onMove(event: PointerEvent): void {
@@ -102,19 +137,23 @@ export function createTouchControls(
   function applyVisibility(): void {
     container.hidden = !coarse.matches;
     if (container.hidden) releaseEverything(performance.now());
+    applyLayout();
   }
 
   function setSettings(next: TouchSettings): void {
-    container.style.setProperty('--touch-scale', String(next.scale));
+    currentScale = next.scale;
     container.style.setProperty('--touch-opacity', String(next.opacity));
+    applyLayout();
   }
 
   container.addEventListener('pointerdown', onDown);
   container.addEventListener('pointermove', onMove);
   container.addEventListener('pointerup', onEnd);
   container.addEventListener('pointercancel', onEnd);
+  container.addEventListener('lostpointercapture', onLostCapture);
   container.addEventListener('contextmenu', (event) => event.preventDefault());
   window.addEventListener('blur', onBlur);
+  window.addEventListener('resize', applyLayout);
   document.addEventListener('visibilitychange', onVisibility);
   coarse.addEventListener('change', applyVisibility);
 
@@ -126,6 +165,8 @@ export function createTouchControls(
     destroy() {
       releaseEverything(performance.now());
       window.removeEventListener('blur', onBlur);
+      window.removeEventListener('resize', applyLayout);
+      document.documentElement.style.removeProperty('--touch-zone-height');
       document.removeEventListener('visibilitychange', onVisibility);
       coarse.removeEventListener('change', applyVisibility);
       container.remove();

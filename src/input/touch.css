@@ -1,11 +1,10 @@
 .touch-controls {
-  --touch-scale: 1;
   --touch-opacity: 0.6;
-  --touch-unit: calc(min(17vw, 12vh) * var(--touch-scale));
   position: fixed;
-  inset: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
   z-index: 10;
-  pointer-events: none;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
@@ -16,34 +15,23 @@
   display: none;
 }
 
+.touch-inset-probe {
+  position: absolute;
+  visibility: hidden;
+  pointer-events: none;
+  padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+}
+
 .touch-button {
   position: absolute;
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 16px);
-  width: var(--touch-unit);
-  height: var(--touch-unit);
   box-sizing: border-box;
   border-radius: 50%;
   border: 2px solid #fff;
   background: rgb(255 255 255 / 0.25);
   opacity: var(--touch-opacity);
-  pointer-events: auto;
   touch-action: none;
 }
 
 .touch-button.active {
   background: rgb(255 255 255 / 0.6);
-}
-
-.touch-left {
-  left: calc(env(safe-area-inset-left, 0px) + 16px);
-}
-
-.touch-right {
-  left: calc(env(safe-area-inset-left, 0px) + 16px + var(--touch-unit) + 12px);
-}
-
-.touch-jump {
-  right: calc(env(safe-area-inset-right, 0px) + 16px);
-  width: calc(var(--touch-unit) * 1.3);
-  height: calc(var(--touch-unit) * 1.3);
 }

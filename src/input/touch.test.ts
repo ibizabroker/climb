@@ -30,7 +30,7 @@ describe('createTouchControls', () => {
   const sample = () => intents.sampleFrame(performance.now() + 1000);
 
   function send(
-    type: 'pointerdown' | 'pointermove' | 'pointerup' | 'pointercancel',
+    type: 'pointerdown' | 'pointermove' | 'pointerup' | 'pointercancel' | 'lostpointercapture',
     pointerId: number,
     at = { clientX: 0, clientY: 0 },
   ): void {
@@ -104,6 +104,59 @@ describe('createTouchControls', () => {
     expect(sample()).toMatchObject({ move: 0, jumpHeld: false });
   });
 
+  it('presses a button when a thumb that landed beside it slides onto it', () => {
+    send('pointerdown', 1, { clientX: 105, clientY: 750 });
+    expect(sample().move).toBe(0);
+    send('pointermove', 1, centre('right'));
+    expect(sample().move).toBe(1);
+  });
+
+  it('presses Jump when a thumb lands above the buttons and slides down onto it', () => {
+    send('pointerdown', 1, { clientX: 340, clientY: 660 });
+    send('pointermove', 1, centre('jump'));
+    expect(sample().jumpHeld).toBe(true);
+  });
+
+  it('releases a button when its pointer capture is lost and the lift lands elsewhere', () => {
+    send('pointerdown', 1, centre('right'));
+    expect(sample().move).toBe(1);
+    send('lostpointercapture', 1);
+    document.body.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1, bubbles: true }));
+    expect(sample().move).toBe(0);
+  });
+
+  it('keeps a button held when capture moves from the button to the zone', () => {
+    const button = root.querySelector('[data-button="right"]') as HTMLElement;
+    send('pointerdown', 1, centre('right'));
+    button.dispatchEvent(new PointerEvent('lostpointercapture', { pointerId: 1, bubbles: true }));
+    expect(sample().move).toBe(1);
+  });
+
+  it('tells the press callback the event stamp of every new press', () => {
+    const stamps: number[] = [];
+    const other = document.createElement('div');
+    document.body.append(other);
+    const own = createTouchControls(other, intents, undefined, (at) => stamps.push(at));
+    const zone = other.querySelector('.touch-controls') as HTMLElement;
+    zone.setPointerCapture = () => {};
+    for (const [button, rect] of Object.entries(RECTS)) {
+      (other.querySelector(`[data-button="${button}"]`) as HTMLElement).getBoundingClientRect = () =>
+        ({ ...rect, width: 0, height: 0, x: 0, y: 0 }) as DOMRect;
+    }
+    const fire = (type: string, at: { clientX: number; clientY: number }, timeStamp: number) => {
+      const event = new PointerEvent(type, { ...at, pointerId: 5, bubbles: true, cancelable: true });
+      Object.defineProperty(event, 'timeStamp', { value: timeStamp });
+      zone.dispatchEvent(event);
+    };
+    fire('pointerdown', { clientX: 105, clientY: 750 }, 10);
+    fire('pointermove', centre('right'), 20);
+    fire('pointermove', centre('right'), 30);
+    fire('pointermove', centre('jump'), 40);
+    expect(stamps).toEqual([20, 40]);
+    own.destroy();
+    other.remove();
+  });
+
   it('releases everything on window blur', () => {
     send('pointerdown', 1, centre('left'));
     send('pointerdown', 2, centre('jump'));
@@ -120,9 +173,11 @@ describe('createTouchControls', () => {
     expect(sample().move).toBe(0);
   });
 
-  it('applies size and opacity settings as CSS variables', () => {
+  it('applies size settings to the button geometry and opacity as a CSS variable', () => {
+    const jump = root.querySelector('[data-button="jump"]') as HTMLElement;
+    const small = Number.parseFloat(jump.style.width);
     controls.setSettings({ scale: 1.5, opacity: 0.2 });
-    expect(surface.style.getPropertyValue('--touch-scale')).toBe('1.5');
+    expect(Number.parseFloat(jump.style.width)).toBeGreaterThan(small);
     expect(surface.style.getPropertyValue('--touch-opacity')).toBe('0.2');
   });
 
