@@ -13,7 +13,11 @@ export interface Intents {
   hold: (button: Button, id: string, at: number) => void;
   release: (button: Button, id: string, at: number) => void;
   releaseAll: (at: number) => void;
-  /** Applies, in order of arrival, the events at or before `stepTime`, then reads the frame. Call exactly once per simulation step. */
+  /**
+   * Applies the events at or before `stepTime`, then reads the frame. One writer's
+   * events apply in order of arrival, so an event waits behind an earlier one from
+   * its own writer and never behind another writer's. Call exactly once per simulation step.
+   */
   sampleFrame: (stepTime: number) => InputFrame;
 }
 
@@ -35,7 +39,7 @@ function newestDirection(oldestFirst: readonly Hold[]): InputFrame['move'] {
 }
 
 export function createIntents(): Intents {
-  const inArrivalOrder: InputEvent[] = [];
+  let inArrivalOrder: InputEvent[] = [];
   let oldestFirst: readonly Hold[] = [];
   let jumpLatched = false;
 
@@ -54,14 +58,31 @@ export function createIntents(): Intents {
     }
   }
 
+  function applyDue(stepTime: number): void {
+    const waiting: InputEvent[] = [];
+    const waitingWriters = new Set<string>();
+    let releaseAllWaits = false;
+    for (const event of inArrivalOrder) {
+      const behindEarlier =
+        releaseAllWaits ||
+        (event.kind === 'releaseAll' ? waiting.length > 0 : waitingWriters.has(event.id));
+      if (!behindEarlier && event.at <= stepTime) {
+        apply(event);
+        continue;
+      }
+      waiting.push(event);
+      if (event.kind === 'releaseAll') releaseAllWaits = true;
+      else waitingWriters.add(event.id);
+    }
+    inArrivalOrder = waiting;
+  }
+
   return {
     hold: (button, id, at) => void inArrivalOrder.push({ kind: 'hold', at, button, id }),
     release: (button, id, at) => void inArrivalOrder.push({ kind: 'release', at, button, id }),
     releaseAll: (at) => void inArrivalOrder.push({ kind: 'releaseAll', at }),
     sampleFrame(stepTime) {
-      let due = 0;
-      while (due < inArrivalOrder.length && inArrivalOrder[due]!.at <= stepTime) due++;
-      inArrivalOrder.splice(0, due).forEach(apply);
+      applyDue(stepTime);
 
       const jumpPressed = jumpLatched;
       jumpLatched = false;

@@ -80,6 +80,17 @@ describe('createInputScript', () => {
     expect(frames).toEqual(script({ steps: 3 }, { steps: 1, jump: true }, { steps: 2 }));
   });
 
+  it('lands on its step while a key event with a later time waits', () => {
+    const intents = createIntents();
+    const inputScript = createInputScript(intents);
+    intents.hold('right', 'ArrowRight', STEP_MS * 1.5);
+    inputScript.schedule([{ step: 0, button: 'jump', down: true }], 0);
+
+    inputScript.feed(0, STEP_MS);
+    expect(intents.sampleFrame(STEP_MS)).toEqual({ move: 0, jumpHeld: true, jumpPressed: true });
+    expect(intents.sampleFrame(STEP_MS * 2).move).toBe(1);
+  });
+
   it.each([
     { step: -1, button: 'jump', down: true },
     { step: 1.5, button: 'jump', down: true },

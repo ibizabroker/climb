@@ -158,4 +158,31 @@ describe('createIntents', () => {
     intents.hold('left', 'ArrowLeft', 3);
     expect(intents.sampleFrame(10).move).toBe(-1);
   });
+
+  it('applies a due event from one writer while another writer waits on a later time', () => {
+    const intents = createIntents();
+    intents.hold('right', 'ArrowRight', 15);
+    intents.hold('jump', 'script', 10);
+
+    expect(intents.sampleFrame(10)).toEqual({ move: 0, jumpHeld: true, jumpPressed: true });
+    expect(intents.sampleFrame(20).move).toBe(1);
+  });
+
+  it('holds a releaseAll back behind an earlier event that is not due', () => {
+    const intents = createIntents();
+    intents.hold('right', 'KeyD', 30);
+    intents.releaseAll(5);
+
+    expect(intents.sampleFrame(10).move).toBe(0);
+    expect(intents.sampleFrame(30).move).toBe(0);
+  });
+
+  it('holds every writer back behind a releaseAll that is not due', () => {
+    const intents = createIntents();
+    intents.releaseAll(30);
+    intents.hold('left', 'KeyA', 5);
+
+    expect(intents.sampleFrame(10).move).toBe(0);
+    expect(intents.sampleFrame(30).move).toBe(-1);
+  });
 });
