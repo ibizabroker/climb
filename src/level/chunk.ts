@@ -52,7 +52,6 @@ export function parseChunk(chunk: Chunk): Level {
       }
     }
 
-    // Rows go top to bottom, so a run below grows the open run above it downward.
     const next: Run[] = [];
     for (const run of runs) {
       const above = open.find((o) => o.left === run.left && o.right === run.right);

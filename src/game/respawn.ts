@@ -3,13 +3,8 @@ import { msToSteps } from '../sim/tuning';
 export const FADE_OUT_STEPS = msToSteps(400);
 export const FADE_IN_STEPS = msToSteps(200);
 
-/**
- * Where the screen fade stands. After a death the screen fades to black over
- * `FADE_OUT_STEPS`, the player respawns, and the screen fades back in.
- */
 export interface Fade {
   readonly phase: 'clear' | 'out' | 'in';
-  /** Steps spent in the current phase. */
   readonly steps: number;
 }
 
@@ -37,7 +32,6 @@ export function stepFade(fade: Fade, dead: boolean): FadeStep {
   }
 }
 
-/** Black overlay opacity from 0 to 1. */
 export function fadeOpacity(fade: Fade): number {
   switch (fade.phase) {
     case 'clear':

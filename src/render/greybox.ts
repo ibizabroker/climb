@@ -11,7 +11,6 @@ export interface Greybox {
   draw: (previous: Player, current: Player, alpha: number) => void;
 }
 
-/** Every solid in one geometry, so the whole level is one draw call. */
 function mergedSolids(solids: readonly Rect[]): BufferGeometry {
   const positions: number[] = [];
   for (const { left, bottom, right, top } of solids) {

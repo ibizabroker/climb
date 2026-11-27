@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_TUNING } from '../sim/tuning';
 import { STEP_SECONDS } from '../sim/types';
 import type { Player } from '../sim/types';
-import { cameraView, followCamera, TOP_MARGIN } from './camera';
+import { cameraView, followCamera, SKY_ABOVE_TOP_ROW_TILES } from './camera';
 import type { CameraState } from './camera';
 
 const BODY_HEIGHT = 1;
@@ -74,7 +74,7 @@ describe('followCamera', () => {
     const view = cameraView(32, 250);
     expect(followCamera({ y: 16 }, player(0, 0), view).y).toBeGreaterThanOrEqual(16);
     expect(followCamera({ y: 237 }, player(249, 0), view).y).toBeLessThanOrEqual(
-      250 + TOP_MARGIN - 16,
+      250 + SKY_ABOVE_TOP_ROW_TILES - 16,
     );
   });
 });

@@ -13,7 +13,6 @@ const apex = (v: number) => (v * v) / (2 * T.gravity);
 const fullApex = apex(T.jumpVelocity);
 const cutApex = apex(T.jumpVelocity * T.jumpCutMultiplier);
 
-/** Horizontal tiles covered at run speed while the jump lasts, landing `rise` above takeoff. */
 function reach(v: number, rise: number): number {
   const up = v / T.gravity;
   const down = Math.sqrt((2 * (apex(v) - rise)) / (T.gravity * T.fallGravityMultiplier));

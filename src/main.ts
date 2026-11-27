@@ -3,7 +3,7 @@ import { installDebugHook } from './debug/hook';
 import { createPanel } from './debug/panel';
 import { parseReplay } from './debug/replay-json';
 import { loadTuning, saveTuning } from './debug/storage';
-import { cameraView, followCamera, TOP_MARGIN, type CameraState } from './game/camera';
+import { cameraView, followCamera, SKY_ABOVE_TOP_ROW_TILES, type CameraState } from './game/camera';
 import { createLoop, STEP_HZ } from './game/loop';
 import { CLEAR, fadeOpacity, stepFade } from './game/respawn';
 import { createIntents } from './input/intents';
@@ -27,7 +27,7 @@ const world = worldOf(TEST_TOWER);
 const parseMs = performance.now() - parseStarted;
 const tuning: { -readonly [K in keyof Tuning]: Tuning[K] } = { ...loadTuning() };
 
-const stage = createStage(container, world.height + TOP_MARGIN);
+const stage = createStage(container, world.height + SKY_ABOVE_TOP_ROW_TILES);
 const hud = createHud(container);
 const greybox = createGreybox(stage.scene, world, PLAYER_BODY);
 const intents = createIntents();

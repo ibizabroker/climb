@@ -17,11 +17,6 @@ export const LOOK_AHEAD_FRACTION = 0.12;
 export const LOOK_AHEAD_SECONDS = 0.15;
 export const EASE_RATE = 8;
 
-/**
- * One step of the follow camera. The dead zone is a band around the view centre
- * where the player moves freely. Past it the target trails the player, rising
- * ahead of a climb, and the camera eases toward the target.
- */
 export function followCamera(prev: CameraState, player: Player, view: CameraView): CameraState {
   const half = view.visibleHeight / 2;
   const deadZone = view.visibleHeight * DEAD_ZONE_FRACTION;
@@ -40,13 +35,12 @@ export function followCamera(prev: CameraState, player: Player, view: CameraView
   return { y: Math.min(view.maxY, Math.max(view.minY, keepInView)) };
 }
 
-/** Sky shown above the top row, so a player standing there is not cut off. */
-export const TOP_MARGIN = 3;
+export const SKY_ABOVE_TOP_ROW_TILES = 3;
 
 export function cameraView(visibleHeight: number, levelHeight: number): CameraView {
   return {
     visibleHeight,
     minY: visibleHeight / 2,
-    maxY: Math.max(visibleHeight / 2, levelHeight + TOP_MARGIN - visibleHeight / 2),
+    maxY: Math.max(visibleHeight / 2, levelHeight + SKY_ABOVE_TOP_ROW_TILES - visibleHeight / 2),
   };
 }

@@ -3,13 +3,13 @@ import { PLAYER_BODY, spawnPlayer, stepPlayer } from './player';
 import { script, simulate, TOWER } from './testkit';
 import { DEFAULT_TUNING as T } from './tuning';
 import { STEP_HZ, STEP_SECONDS as DT, type InputFrame, type Player, type Rect } from './types';
-import { SCREEN_HEIGHT_TILES, type World } from './world';
+import { FALL_LIMIT_TILES, type World } from './world';
 
 const FLOOR: Rect = { left: 0, bottom: 0, right: 40, top: 1 };
 const FLAT: World = {
   solids: [FLOOR],
   spawn: { x: 20, y: 1 },
-  fallLimit: SCREEN_HEIGHT_TILES,
+  fallLimit: FALL_LIMIT_TILES,
   height: 100,
 };
 
@@ -415,19 +415,19 @@ describe('fall death', () => {
   };
 
   it('kills a fall of one screen height plus one tile before it lands', () => {
-    const trace = dropOf(SCREEN_HEIGHT_TILES + 1);
+    const trace = dropOf(FALL_LIMIT_TILES + 1);
     expect(trace.at(-1)?.mode.kind).toBe('dead');
-    expect(Math.max(...trace.map((p) => p.pos.y))).toBeGreaterThan(SCREEN_HEIGHT_TILES);
+    expect(Math.max(...trace.map((p) => p.pos.y))).toBeGreaterThan(FALL_LIMIT_TILES);
   });
 
   it('spares a fall of one screen height minus one tile', () => {
-    const trace = dropOf(SCREEN_HEIGHT_TILES - 1);
+    const trace = dropOf(FALL_LIMIT_TILES - 1);
     expect(trace.some((p) => p.mode.kind === 'dead')).toBe(false);
     expect(trace.at(-1)?.mode.kind).toBe('grounded');
   });
 
   it('counts the fall from the apex of a jump', () => {
-    const ledge: Rect = { left: 0, bottom: 1, right: 10, top: 1 + SCREEN_HEIGHT_TILES - 1 };
+    const ledge: Rect = { left: 0, bottom: 1, right: 10, top: 1 + FALL_LIMIT_TILES - 1 };
     const world: World = { ...FLAT, solids: [FLOOR, ledge], spawn: { x: 9.5, y: ledge.top } };
     const frames = script({ steps: 1, move: 1, jump: true }, { steps: 6 * STEP_HZ, move: 1 });
     const trace = simulate(spawnPlayer(world), frames, world);
@@ -435,8 +435,8 @@ describe('fall death', () => {
   });
 
   it('forgets the fall on landing', () => {
-    const ledge: Rect = { left: 0, bottom: 1, right: 10, top: 1 + SCREEN_HEIGHT_TILES - 1 };
-    const mid: Rect = { left: 10, bottom: 1, right: 20, top: 1 + SCREEN_HEIGHT_TILES / 2 };
+    const ledge: Rect = { left: 0, bottom: 1, right: 10, top: 1 + FALL_LIMIT_TILES - 1 };
+    const mid: Rect = { left: 10, bottom: 1, right: 20, top: 1 + FALL_LIMIT_TILES / 2 };
     const world: World = { ...FLAT, solids: [FLOOR, ledge, mid], spawn: { x: 9.5, y: ledge.top } };
     const trace = simulate(spawnPlayer(world), script({ steps: 3 * STEP_HZ, move: 1 }), world);
     expect(trace.some((p) => p.mode.kind === 'dead')).toBe(false);

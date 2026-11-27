@@ -1,8 +1,7 @@
 import { parseChunk, type Chunk } from '../level/chunk';
 import type { Rect, Vec2 } from './types';
 
-/** Tiles of the shortest visible screen. A fall of more than this without landing kills. */
-export const SCREEN_HEIGHT_TILES = 32;
+export const FALL_LIMIT_TILES = 32;
 
 export interface World {
   readonly solids: readonly Rect[];
@@ -18,7 +17,7 @@ export function worldOf(chunk: Chunk): World {
   return {
     solids: level.solids,
     spawn: level.spawn,
-    fallLimit: SCREEN_HEIGHT_TILES,
+    fallLimit: FALL_LIMIT_TILES,
     height: level.height,
   };
 }

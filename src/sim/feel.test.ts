@@ -4,12 +4,12 @@ import { stepPlayer, spawnPlayer } from './player';
 import { script } from './testkit';
 import { DEFAULT_TUNING, type Tuning } from './tuning';
 import { STEP_SECONDS, type Player } from './types';
-import { SCREEN_HEIGHT_TILES, type World } from './world';
+import { FALL_LIMIT_TILES, type World } from './world';
 
 const FLAT: World = {
   solids: [{ left: 0, bottom: 0, right: 400, top: 1 }],
   spawn: { x: 2, y: 1 },
-  fallLimit: SCREEN_HEIGHT_TILES,
+  fallLimit: FALL_LIMIT_TILES,
   height: 100,
 };
 
