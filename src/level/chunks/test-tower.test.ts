@@ -72,18 +72,27 @@ const towardOf = (from: Ledge, to: Ledge): -1 | 1 => (to.left + to.right < from.
 
 const RUNNING_JUMP_CEILING_DROP = 0.5;
 const PRESS_EARLY_BY = [0, 0.25, 0.5];
+const RUNNING_JUMP_CLEARANCE = 0.5;
 
-function runningJumpLandings(from: Ledge, to: Ledge, hold: 'full' | 'hop'): number {
+/** Counts the presses that land, and the lowest the feet are above the target as the body first reaches over it. */
+function runningJumpLandings(from: Ledge, to: Ledge, hold: 'full' | 'hop') {
   const toward = towardOf(from, to);
   const start = toward === 1 ? from.left + HALF : from.right - HALF;
   const edge = toward === 1 ? from.right : from.left;
   const nearSide = toward === 1 ? to.left + HALF : to.right - HALF;
-  return PRESS_EARLY_BY.filter((early) => {
+  const reachesOver = (x: number) => (toward === 1 ? x + HALF > to.left : x - HALF < to.right);
+  let clearance = Infinity;
+  const landed = PRESS_EARLY_BY.filter((early) => {
     let pressedAt = -1;
+    let measured = false;
     return landsWithoutWallJump(from, to, start, (step, player) => {
       const atEdge = toward * (player.pos.x - (edge - toward * early)) >= 0;
       if (pressedAt < 0 && atEdge && player.mode.kind === 'grounded') pressedAt = step;
       const jumping = pressedAt >= 0;
+      if (jumping && !measured && reachesOver(player.pos.x)) {
+        measured = true;
+        clearance = Math.min(clearance, player.pos.y - to.top);
+      }
       const overTarget = toward * (player.pos.x - nearSide) >= 0;
       return {
         move: jumping && overTarget ? steerOnto(to, player) : toward,
@@ -92,6 +101,7 @@ function runningJumpLandings(from: Ledge, to: Ledge, hold: 'full' | 'hop'): numb
       };
     }, RUNNING_JUMP_CEILING_DROP);
   }).length;
+  return { landed, clearance };
 }
 
 function anyJumpLands(from: Ledge, to: Ledge): boolean {
@@ -169,12 +179,15 @@ describe('test tower', () => {
     });
   }
 
-  it('clears every gap step with a full running jump, pressed up to half a tile early, and not with a hop', () => {
+  it('clears every gap step with a full running jump, pressed up to half a tile early, by half a tile, and not with a hop', () => {
     const gaps = TEST_TOWER_BANDS.find((b) => b.name === 'gaps')!;
     const misses = stepsOf(gaps).flatMap(({ from, to, label }) => {
       const full = runningJumpLandings(from, to, 'full');
-      const hop = runningJumpLandings(from, to, 'hop');
-      return full === PRESS_EARLY_BY.length && hop === 0 ? [] : [`${label} ${JSON.stringify([from, to])}: full ${full}, hop ${hop}`];
+      const hop = runningJumpLandings(from, to, 'hop').landed;
+      const fair = full.landed === PRESS_EARLY_BY.length && full.clearance >= RUNNING_JUMP_CLEARANCE;
+      return fair && hop === 0
+        ? []
+        : [`${label} ${JSON.stringify([from, to])}: full ${full.landed} clearing by ${full.clearance.toFixed(3)}, hop ${hop}`];
     });
     expect(misses).toEqual([]);
   });
