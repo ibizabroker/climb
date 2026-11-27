@@ -174,6 +174,7 @@ describe('createIntents', () => {
     intents.releaseAll(5);
 
     expect(intents.sampleFrame(10).move).toBe(0);
+    expect(intents.sampleFrame(20).move).toBe(0);
     expect(intents.sampleFrame(30).move).toBe(0);
   });
 
@@ -183,6 +184,7 @@ describe('createIntents', () => {
     intents.hold('left', 'KeyA', 5);
 
     expect(intents.sampleFrame(10).move).toBe(0);
+    expect(intents.sampleFrame(20).move).toBe(0);
     expect(intents.sampleFrame(30).move).toBe(-1);
   });
 });

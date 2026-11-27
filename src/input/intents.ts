@@ -1,7 +1,12 @@
-import type { InputFrame } from '../sim/types';
+import { STEP_SECONDS, type InputFrame } from '../sim/types';
+
+const STEP_MS = STEP_SECONDS * 1000;
 
 export const BUTTONS = ['left', 'right', 'jump'] as const;
 export type Button = (typeof BUTTONS)[number];
+
+/** An event time for input that is keyed to a step and not to the clock. It is due on the next sample. */
+export const ON_NEXT_SAMPLE = Number.NEGATIVE_INFINITY;
 
 /**
  * Writers queue timed events and the simulation reads one frame per step.
@@ -17,6 +22,11 @@ export interface Intents {
    * Applies the events at or before `stepTime`, then reads the frame. One writer's
    * events apply in order of arrival, so an event waits behind an earlier one from
    * its own writer and never behind another writer's. Call exactly once per simulation step.
+   *
+   * Step times more than one step apart mean the loop dropped the time between.
+   * Input that was held or waiting in that time is not dropped with it: every
+   * waiting and later event moves back by the dropped time, until no button is
+   * held and no event waits.
    */
   sampleFrame: (stepTime: number) => InputFrame;
 }
@@ -42,6 +52,8 @@ export function createIntents(): Intents {
   let inArrivalOrder: InputEvent[] = [];
   let oldestFirst: readonly Hold[] = [];
   let jumpLatched = false;
+  let previousStepTime: number | null = null;
+  let delay = 0;
 
   function apply(event: InputEvent): void {
     if (event.kind === 'releaseAll') {
@@ -77,12 +89,36 @@ export function createIntents(): Intents {
     inArrivalOrder = waiting;
   }
 
+  function replayInputFromDroppedTime(from: number, until: number): void {
+    const dropped = until - from;
+    const missed = inArrivalOrder
+      .map((event) => event.at)
+      .filter((at) => at !== ON_NEXT_SAMPLE && at <= until);
+    const loopDroppedTime = dropped > STEP_MS / 2;
+    if (!loopDroppedTime || (oldestFirst.length === 0 && missed.length === 0)) return;
+
+    const idleSteps =
+      oldestFirst.length === 0
+        ? Math.max(0, Math.ceil((Math.min(...missed) - from) / STEP_MS) - 1)
+        : 0;
+    const replayed = dropped - idleSteps * STEP_MS;
+    inArrivalOrder = inArrivalOrder.map((event) => ({ ...event, at: event.at + replayed }));
+    delay += replayed;
+  }
+
   return {
-    hold: (button, id, at) => void inArrivalOrder.push({ kind: 'hold', at, button, id }),
-    release: (button, id, at) => void inArrivalOrder.push({ kind: 'release', at, button, id }),
-    releaseAll: (at) => void inArrivalOrder.push({ kind: 'releaseAll', at }),
+    hold: (button, id, at) =>
+      void inArrivalOrder.push({ kind: 'hold', at: at + delay, button, id }),
+    release: (button, id, at) =>
+      void inArrivalOrder.push({ kind: 'release', at: at + delay, button, id }),
+    releaseAll: (at) => void inArrivalOrder.push({ kind: 'releaseAll', at: at + delay }),
     sampleFrame(stepTime) {
+      if (previousStepTime !== null) {
+        replayInputFromDroppedTime(previousStepTime, stepTime - STEP_MS);
+      }
+      previousStepTime = stepTime;
       applyDue(stepTime);
+      if (inArrivalOrder.length === 0 && oldestFirst.length === 0) delay = 0;
 
       const jumpPressed = jumpLatched;
       jumpLatched = false;

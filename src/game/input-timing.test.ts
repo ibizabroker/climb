@@ -122,4 +122,75 @@ describe('key events through createLoop and createIntents', () => {
       script({ steps: idleSteps }, { steps: 1, jump: true }, { steps: STEPS - idleSteps - 1 }),
     );
   });
+
+  describe('when the loop drops time', () => {
+    const COMPARED_STEPS = 64;
+    const sixtyFps = Array.from({ length: 120 }, (_, i) => (i + 1) * 2 * STEP_MS);
+    const tenFps = Array.from({ length: 20 }, (_, i) => (i + 1) * 100);
+    const hitchAfter = (lastFrame: number, ms: number) => [
+      ...sixtyFps.filter((t) => t <= lastFrame),
+      ...sixtyFps.map((t) => lastFrame + ms + t - sixtyFps[0]!),
+    ];
+    const tapAt = (down: number, ms: number): KeyEvent[] => [
+      { at: down, button: 'jump', down: true },
+      { at: down + ms, button: 'jump', down: false },
+    ];
+    const isIdle = (frame: InputFrame) => frame.move === 0 && !frame.jumpHeld;
+    const sinceFirstInput = (frames: readonly InputFrame[]) => {
+      const first = frames.findIndex((frame) => !isIdle(frame));
+      return frames.slice(first, first + COMPARED_STEPS);
+    };
+
+    it('keeps a tap that falls in the time dropped by one 120 ms frame', () => {
+      const lastFrameBeforeHitch = 4 * STEP_MS;
+      const tap = tapAt(100.3, 30);
+      expect(play(tap, hitchAfter(lastFrameBeforeHitch, 120))).toEqual(play(tap, sixtyFps));
+    });
+
+    it('stops delaying input once the replayed tap is released', () => {
+      const lastFrameBeforeHitch = 4 * STEP_MS;
+      const hitchEnd = lastFrameBeforeHitch + 120;
+      const stepsRunByHitchEnd = 4 + 8;
+      const secondPress = 500.3;
+      const frames = play(
+        [...tapAt(100.3, 30), { at: secondPress, button: 'jump', down: true }],
+        hitchAfter(lastFrameBeforeHitch, 120),
+      );
+      const stepOfSecondPress = stepsRunByHitchEnd + Math.ceil((secondPress - hitchEnd) / STEP_MS);
+      const pressed = frames.map((frame) => frame.jumpPressed);
+      expect(pressed.lastIndexOf(true)).toBe(stepOfSecondPress - 1);
+    });
+
+    const tapStarts = Array.from({ length: 24 }, (_, i) => 140.3 + i * 5);
+    it.each(tapStarts)('holds a 30 ms tap from %f ms for the same steps at 10 fps', (down) => {
+      const tap = tapAt(down, 30);
+      expect(sinceFirstInput(play(tap, tenFps))).toEqual(sinceFirstInput(play(tap, sixtyFps)));
+    });
+
+    it('holds a 45 ms tap that spans all of the dropped time for the same steps at 10 fps', () => {
+      const tap = tapAt(160.3, 45);
+      expect(sinceFirstInput(play(tap, tenFps))).toEqual(sinceFirstInput(play(tap, sixtyFps)));
+    });
+
+    it('runs for the same steps at 10 fps', () => {
+      const runKeys: KeyEvent[] = [
+        { at: 50.1, button: 'right', down: true },
+        { at: 400.7, button: 'right', down: false },
+      ];
+      expect(play(runKeys, tenFps)).toEqual(play(runKeys, sixtyFps));
+    });
+
+    it.each([
+      ['after', 1100.3],
+      ['near the end of', 1098.3],
+    ])('lands a press %s an idle second of dropped time on the next step', (_, down) => {
+      const lastFrameBeforeHitch = 12 * STEP_MS;
+      const stepsBeforePress = 12 + 8;
+      const frames = play(
+        [{ at: down, button: 'jump', down: true }],
+        hitchAfter(lastFrameBeforeHitch, 1000),
+      );
+      expect(frames.findIndex((frame) => frame.jumpPressed)).toBe(stepsBeforePress);
+    });
+  });
 });
