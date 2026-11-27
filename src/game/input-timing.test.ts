@@ -29,7 +29,6 @@ function unevenFrames(seed: number): number[] {
   return times;
 }
 
-/** Runs the loop at `frameTimes`. Each key event reaches intents before the first frame after it, as in a browser. */
 function play(timeline: readonly KeyEvent[], frameTimes: readonly number[]): InputFrame[] {
   let clock = 0;
   const intents = createIntents();

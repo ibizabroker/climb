@@ -7,7 +7,6 @@ import { createInputScript, type ScriptedInput } from './script';
 
 const STEP_MS = STEP_SECONDS * 1000;
 
-/** Runs `steps` simulation steps the way the game does, with frames `frameMs` apart. */
 function run(steps: number, frameMs: number, schedule: (tick: number) => ScriptedInput[] | null) {
   let clock = 0;
   let tick = 0;

@@ -14,8 +14,7 @@ import type { World } from './world';
 
 export const PLAYER_BODY: Body = { halfWidth: 0.375, height: 0.875 };
 
-/** Tiles between the body and a wall it left, beyond which the wall grace ends. */
-const WALL_GRACE_REACH = 0.5;
+const WALL_GRACE_REACH_TILES = 0.5;
 
 export function spawnPlayer(world: World): Player {
   const standing = contactsAt(world.spawn, PLAYER_BODY, world.solids).below;
@@ -125,7 +124,7 @@ function wallLeftInGrace(
   if (mode.kind !== 'airborne' || mode.origin.via !== 'wall') return null;
   if (mode.steps > coyoteSteps) return null;
   const { from } = mode.origin;
-  return isBesideWall(pos, PLAYER_BODY, world.solids, from, WALL_GRACE_REACH) ? from : null;
+  return isBesideWall(pos, PLAYER_BODY, world.solids, from, WALL_GRACE_REACH_TILES) ? from : null;
 }
 
 /**

@@ -231,8 +231,7 @@ const scenarios = {
 const COLUMN_WIDTH = 18;
 const DRAWN_BOX_TOLERANCE_PX = 1.5;
 
-/** The screen rectangle, in CSS pixels, where the stage camera draws a body whose feet are at `pos`. */
-function projectBody(pos, body, viewport, screen) {
+function bodyScreenRectPx(pos, body, viewport, screen) {
   const contentHeight = screen.height - viewport.letterbox.top - viewport.letterbox.bottom;
   const pixelsPerTile = contentHeight / viewport.visibleHeight;
   const leftEdge = COLUMN_WIDTH / 2 - viewport.visibleWidth / 2;
@@ -280,7 +279,7 @@ scenarios['player-spawn'] = async (session, { outDir, device }) => {
     window.__climb.getState(),
   );
   const drawn = await whiteBox(session.page, await session.page.screenshot({ scale: 'css' }));
-  const expectedBox = projectBody(world.spawn, body, viewport, drawn.screen);
+  const expectedBox = bodyScreenRectPx(world.spawn, body, viewport, drawn.screen);
   const drawnBoxOffset = drawn.box
     ? Math.max(
         ...['left', 'right', 'top', 'bottom'].map((edge) =>
