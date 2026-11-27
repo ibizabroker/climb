@@ -3,16 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createIntents, type Intents } from './intents';
 import { createTouchControls, type TouchControls } from './touch';
 
-const RECTS = {
-  left: { left: 0, top: 700, right: 100, bottom: 800 },
-  right: { left: 110, top: 700, right: 210, bottom: 800 },
-  jump: { left: 280, top: 680, right: 400, bottom: 800 },
-} as const;
+const STICK = { left: 0, top: 700, right: 210, bottom: 800 };
+const JUMP = { left: 280, top: 680, right: 400, bottom: 800 };
+const LAND = { clientX: 100, clientY: 750 };
+const at = (clientX: number) => ({ clientX, clientY: 750 });
+const jumpCentre = { clientX: 340, clientY: 740 };
 
-function centre(button: keyof typeof RECTS): { clientX: number; clientY: number } {
-  const r = RECTS[button];
-  return { clientX: (r.left + r.right) / 2, clientY: (r.top + r.bottom) / 2 };
-}
+const rectOf = (r: typeof STICK) => ({ ...r, width: 0, height: 0, x: 0, y: 0 }) as DOMRect;
 
 function mockMatchMedia(coarse: boolean): void {
   vi.stubGlobal('matchMedia', (query: string) => ({
@@ -20,6 +17,11 @@ function mockMatchMedia(coarse: boolean): void {
     addEventListener: () => {},
     removeEventListener: () => {},
   }));
+}
+
+function mockRects(from: HTMLElement): void {
+  (from.querySelector('[data-stick]') as HTMLElement).getBoundingClientRect = () => rectOf(STICK);
+  (from.querySelector('[data-button="jump"]') as HTMLElement).getBoundingClientRect = () => rectOf(JUMP);
 }
 
 describe('createTouchControls', () => {
@@ -45,10 +47,7 @@ describe('createTouchControls', () => {
     controls = createTouchControls(root, intents);
     surface = root.querySelector('.touch-controls') as HTMLElement;
     surface.setPointerCapture = () => {};
-    for (const [button, rect] of Object.entries(RECTS)) {
-      const el = root.querySelector(`[data-button="${button}"]`) as HTMLElement;
-      el.getBoundingClientRect = () => ({ ...rect, width: 0, height: 0, x: 0, y: 0 }) as DOMRect;
-    }
+    mockRects(root);
   });
 
   afterEach(() => {
@@ -57,41 +56,67 @@ describe('createTouchControls', () => {
     vi.unstubAllGlobals();
   });
 
-  it('reports move 1 and jumpHeld with two simultaneous pointers', () => {
-    send('pointerdown', 1, centre('right'));
-    send('pointerdown', 2, centre('jump'));
+  it('reports move 1 and jumpHeld with a stick thumb and a jump thumb at once', () => {
+    send('pointerdown', 1, LAND);
+    send('pointermove', 1, at(150));
+    send('pointerdown', 2, jumpCentre);
     expect(sample()).toMatchObject({ move: 1, jumpHeld: true });
     expect(sample()).toMatchObject({ move: 1, jumpHeld: true, jumpPressed: false });
   });
 
+  it('holds nothing while the knob stays in the deadzone', () => {
+    send('pointerdown', 1, LAND);
+    send('pointermove', 1, at(106));
+    expect(sample().move).toBe(0);
+  });
+
+  it('runs right when dragged right and left when dragged left', () => {
+    send('pointerdown', 1, LAND);
+    send('pointermove', 1, at(150));
+    expect(sample().move).toBe(1);
+    send('pointerup', 1);
+    send('pointerdown', 1, LAND);
+    send('pointermove', 1, at(50));
+    expect(sample().move).toBe(-1);
+  });
+
+  it('measures the drag from where the thumb landed', () => {
+    send('pointerdown', 1, at(30));
+    expect(sample().move).toBe(0);
+    send('pointermove', 1, at(70));
+    expect(sample().move).toBe(1);
+  });
+
+  it('flips from right to left across the centre without lifting', () => {
+    send('pointerdown', 1, LAND);
+    send('pointermove', 1, at(150));
+    expect(sample().move).toBe(1);
+    send('pointermove', 1, at(100));
+    expect(sample().move).toBe(0);
+    send('pointermove', 1, at(50));
+    expect(sample().move).toBe(-1);
+  });
+
   it('keeps Right held when the other thumb releases Jump', () => {
-    send('pointerdown', 1, centre('right'));
-    send('pointerdown', 2, centre('jump'));
+    send('pointerdown', 1, LAND);
+    send('pointermove', 1, at(150));
+    send('pointerdown', 2, jumpCentre);
     send('pointerup', 2);
     sample();
     expect(sample()).toMatchObject({ move: 1, jumpHeld: false });
   });
 
-  it('flips move from -1 to 1 when a thumb slides from Left to Right', () => {
-    send('pointerdown', 1, centre('left'));
-    expect(sample().move).toBe(-1);
-    send('pointermove', 1, centre('right'));
-    expect(sample().move).toBe(1);
-    send('pointermove', 1, { clientX: 150, clientY: 300 });
-    expect(sample().move).toBe(0);
+  it('keeps the stick held when its thumb drags past the region and onto Jump', () => {
+    send('pointerdown', 1, LAND);
+    send('pointermove', 1, at(150));
+    send('pointermove', 1, jumpCentre);
+    expect(sample()).toMatchObject({ move: 1, jumpHeld: false });
   });
 
-  it('keeps tracking a thumb that crosses the gap between buttons', () => {
-    send('pointerdown', 1, centre('left'));
-    send('pointermove', 1, { clientX: 105, clientY: 750 });
-    expect(sample().move).toBe(0);
-    send('pointermove', 1, centre('right'));
-    expect(sample().move).toBe(1);
-  });
-
-  it('clears only the button of the pointer that was cancelled', () => {
-    send('pointerdown', 1, centre('right'));
-    send('pointerdown', 2, centre('jump'));
+  it('clears only the control of the pointer that was cancelled', () => {
+    send('pointerdown', 1, LAND);
+    send('pointermove', 1, at(150));
+    send('pointerdown', 2, jumpCentre);
     send('pointercancel', 2);
     sample();
     expect(sample()).toMatchObject({ move: 1, jumpHeld: false });
@@ -99,36 +124,46 @@ describe('createTouchControls', () => {
     expect(sample().move).toBe(0);
   });
 
-  it('ignores a press outside every button', () => {
-    send('pointerdown', 1, { clientX: 150, clientY: 300 });
+  it('stops on lift', () => {
+    send('pointerdown', 1, LAND);
+    send('pointermove', 1, at(150));
+    send('pointerup', 1);
+    expect(sample().move).toBe(0);
+  });
+
+  it('ignores a press outside the stick region and Jump', () => {
+    send('pointerdown', 1, { clientX: 250, clientY: 300 });
+    send('pointermove', 1, at(150));
     expect(sample()).toMatchObject({ move: 0, jumpHeld: false });
   });
 
-  it('presses a button when a thumb that landed beside it slides onto it', () => {
-    send('pointerdown', 1, { clientX: 105, clientY: 750 });
-    expect(sample().move).toBe(0);
-    send('pointermove', 1, centre('right'));
+  it('starts the stick when a thumb that landed above the region slides into it', () => {
+    send('pointerdown', 1, { clientX: 100, clientY: 650 });
+    send('pointermove', 1, at(100));
+    send('pointermove', 1, at(150));
     expect(sample().move).toBe(1);
   });
 
-  it('presses Jump when a thumb lands above the buttons and slides down onto it', () => {
+  it('presses Jump when a thumb lands above it and slides down onto it', () => {
     send('pointerdown', 1, { clientX: 340, clientY: 660 });
-    send('pointermove', 1, centre('jump'));
+    send('pointermove', 1, jumpCentre);
     expect(sample().jumpHeld).toBe(true);
   });
 
-  it('releases a button when its pointer capture is lost and the lift lands elsewhere', () => {
-    send('pointerdown', 1, centre('right'));
+  it('releases the stick when its pointer capture is lost and the lift lands elsewhere', () => {
+    send('pointerdown', 1, LAND);
+    send('pointermove', 1, at(150));
     expect(sample().move).toBe(1);
     send('lostpointercapture', 1);
     document.body.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1, bubbles: true }));
     expect(sample().move).toBe(0);
   });
 
-  it('keeps a button held when capture moves from the button to the zone', () => {
-    const button = root.querySelector('[data-button="right"]') as HTMLElement;
-    send('pointerdown', 1, centre('right'));
-    button.dispatchEvent(new PointerEvent('lostpointercapture', { pointerId: 1, bubbles: true }));
+  it('keeps the stick held when capture moves from a child to the zone', () => {
+    const region = root.querySelector('[data-stick]') as HTMLElement;
+    send('pointerdown', 1, LAND);
+    send('pointermove', 1, at(150));
+    region.dispatchEvent(new PointerEvent('lostpointercapture', { pointerId: 1, bubbles: true }));
     expect(sample().move).toBe(1);
   });
 
@@ -136,44 +171,43 @@ describe('createTouchControls', () => {
     const stamps: number[] = [];
     const other = document.createElement('div');
     document.body.append(other);
-    const own = createTouchControls(other, intents, undefined, (at) => stamps.push(at));
+    const own = createTouchControls(other, intents, undefined, (stamp) => stamps.push(stamp));
     const zone = other.querySelector('.touch-controls') as HTMLElement;
     zone.setPointerCapture = () => {};
-    for (const [button, rect] of Object.entries(RECTS)) {
-      (other.querySelector(`[data-button="${button}"]`) as HTMLElement).getBoundingClientRect = () =>
-        ({ ...rect, width: 0, height: 0, x: 0, y: 0 }) as DOMRect;
-    }
-    const fire = (type: string, at: { clientX: number; clientY: number }, timeStamp: number) => {
-      const event = new PointerEvent(type, { ...at, pointerId: 5, bubbles: true, cancelable: true });
+    mockRects(other);
+    const fire = (type: string, where: { clientX: number; clientY: number }, timeStamp: number) => {
+      const event = new PointerEvent(type, { ...where, pointerId: 5, bubbles: true, cancelable: true });
       Object.defineProperty(event, 'timeStamp', { value: timeStamp });
       zone.dispatchEvent(event);
     };
-    fire('pointerdown', { clientX: 105, clientY: 750 }, 10);
-    fire('pointermove', centre('right'), 20);
-    fire('pointermove', centre('right'), 30);
-    fire('pointermove', centre('jump'), 40);
+    fire('pointerdown', LAND, 10);
+    fire('pointermove', at(150), 20);
+    fire('pointermove', at(160), 30);
+    fire('pointermove', at(50), 40);
     expect(stamps).toEqual([20, 40]);
     own.destroy();
     other.remove();
   });
 
   it('releases everything on window blur', () => {
-    send('pointerdown', 1, centre('left'));
-    send('pointerdown', 2, centre('jump'));
+    send('pointerdown', 1, LAND);
+    send('pointermove', 1, at(50));
+    send('pointerdown', 2, jumpCentre);
     window.dispatchEvent(new Event('blur'));
     sample();
     expect(sample()).toMatchObject({ move: 0, jumpHeld: false });
   });
 
   it('releases everything when the page becomes hidden', () => {
-    send('pointerdown', 1, centre('left'));
+    send('pointerdown', 1, LAND);
+    send('pointermove', 1, at(50));
     Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });
     document.dispatchEvent(new Event('visibilitychange'));
     Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
     expect(sample().move).toBe(0);
   });
 
-  it('applies size settings to the button geometry and opacity as a CSS variable', () => {
+  it('applies size settings to the control geometry and opacity as a CSS variable', () => {
     const jump = root.querySelector('[data-button="jump"]') as HTMLElement;
     const small = Number.parseFloat(jump.style.width);
     controls.setSettings({ scale: 1.5, opacity: 0.2 });

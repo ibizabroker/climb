@@ -12,9 +12,10 @@ import {
   waitForMode,
 } from './movement.mjs';
 
-const BUTTONS = ['left', 'right', 'jump'];
+const CONTROLS = ['stick', 'jump'];
+const controlSelector = (name) => (name === 'stick' ? '[data-stick]' : `[data-button="${name}"]`);
 
-async function rectOf(page, button, selector = `[data-button="${button}"]`) {
+async function rectOf(page, name, selector = controlSelector(name)) {
   return page.evaluate((query) => {
     const el = document.querySelector(query);
     if (!el) return null;
@@ -28,7 +29,21 @@ async function centreOf(page, button) {
   return { x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 };
 }
 
-function createRig(cdp) {
+const STICK_PUSH_RATIO = 0.4;
+
+async function stickPoints(page) {
+  const r = await rectOf(page, 'stick');
+  const land = { x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 };
+  const push = r.height * STICK_PUSH_RATIO;
+  return { land, left: { x: land.x - push, y: land.y }, right: { x: land.x + push, y: land.y }, region: r };
+}
+
+async function dragStick(rig, id, stick, to) {
+  if (!rig.has(id)) await rig.down(id, stick.land);
+  await rig.move(id, stick[to]);
+}
+
+function createCdpRig(cdp) {
   const points = new Map();
   const send = (type, timestamp) =>
     cdp.send('Input.dispatchTouchEvent', {
@@ -63,6 +78,53 @@ function createRig(cdp) {
   };
 }
 
+/** WebKit has no CDP. This sends the pointer events a touch makes from inside the page. Synthetic pointers cannot be captured, so capture is stubbed out. */
+function createPointerRig(page) {
+  const points = new Map();
+  const fire = (type, id, p) =>
+    page.evaluate(
+      ({ type, id, p }) => {
+        const zone = document.querySelector('.touch-controls');
+        zone.setPointerCapture = () => {};
+        const target = type === 'pointerdown' ? document.elementFromPoint(p.x, p.y) : zone;
+        target?.dispatchEvent(
+          new PointerEvent(type, {
+            pointerId: id,
+            pointerType: 'touch',
+            isPrimary: id === 1,
+            clientX: p.x,
+            clientY: p.y,
+            bubbles: true,
+            cancelable: true,
+          }),
+        );
+      },
+      { type, id, p },
+    );
+  return {
+    async down(id, p) {
+      points.set(id, p);
+      await fire('pointerdown', id, p);
+    },
+    async move(id, p) {
+      points.set(id, p);
+      await fire('pointermove', id, p);
+    },
+    async up(id) {
+      const ended = points.get(id);
+      await fire('pointerup', id, ended);
+      points.delete(id);
+      return ended;
+    },
+    has: (id) => points.has(id),
+    async upAll() {
+      for (const id of [...points.keys()]) await this.up(id);
+    },
+  };
+}
+
+const createRig = (session) => (session.cdp ? createCdpRig(session.cdp) : createPointerRig(session.page));
+
 const SHAFT_START = { x: 7.3, y: 126 };
 const TOP_PLATFORM_X = 14;
 const SHAFT_TOP = 169;
@@ -92,27 +154,26 @@ const openSkySpawn = async (page) => ({ x: TOP_PLATFORM_X, y: (await getState(pa
 async function layout(session, { outDir }) {
   const { page } = session;
   await page.waitForTimeout(500);
-  const rects = Object.fromEntries(await Promise.all(BUTTONS.map(async (b) => [b, await rectOf(page, b)])));
+  const rects = Object.fromEntries(await Promise.all(CONTROLS.map(async (b) => [b, await rectOf(page, b)])));
   const dash = await page.evaluate(() => document.querySelector('[data-button="dash"]') !== null);
   const screenshot = await shoot(page, outDir, 'touch-layout');
   const { innerWidth, innerHeight } = await page.evaluate(() => ({
     innerWidth: window.innerWidth,
     innerHeight: window.innerHeight,
   }));
-  const l = rects.left;
-  const r = rects.right;
+  const s = rects.stick;
   const j = rects.jump;
   const meter = await rectOf(page, null, '#meter');
-  const overlapsMeter = BUTTONS.some(
+  const overlapsMeter = CONTROLS.some(
     (b) => rects[b].left < meter.right && rects[b].right > meter.left && rects[b].top < meter.bottom && rects[b].bottom > meter.top,
   );
   const aboveFade = await page.evaluate(() => {
     const z = (el) => Number(getComputedStyle(el).zIndex) || 0;
     return z(document.querySelector('.touch-controls')) > z(document.querySelector('#fade'));
   });
-  const visible = BUTTONS.every((b) => rects[b] && rects[b].width > 0);
+  const visible = CONTROLS.every((b) => rects[b] && rects[b].width > 0);
   const centreX = (rect) => (rect.left + rect.right) / 2;
-  const bottomLeft = centreX(l) < innerWidth / 2 && centreX(r) < innerWidth / 2 && l.top > innerHeight / 2;
+  const bottomLeft = centreX(s) < innerWidth / 2 && s.right < j.left && s.top > innerHeight / 2;
   const bottomRight = centreX(j) > innerWidth / 2 && j.top > innerHeight / 2;
   return {
     screenshot,
@@ -121,7 +182,7 @@ async function layout(session, { outDir }) {
     meter,
     overlapsMeter,
     aboveFade,
-    pass: visible && !overlapsMeter && aboveFade && bottomLeft && bottomRight && !dash && l.right <= r.left,
+    pass: visible && !overlapsMeter && aboveFade && bottomLeft && bottomRight && !dash && j.left - s.right >= MIN_JUMP_GAP_PX - 0.5,
   };
 }
 
@@ -129,7 +190,7 @@ async function desktopNoTouch(session, { outDir }) {
   const { page } = session;
   await page.waitForTimeout(500);
   const shown = await page.evaluate(
-    () => [...document.querySelectorAll('[data-button]')].filter((el) => el.getBoundingClientRect().width > 0).length,
+    () => [...document.querySelectorAll('[data-button], [data-stick]')].filter((el) => el.getBoundingClientRect().width > 0).length,
   );
   const screenshot = await shoot(page, outDir, 'desktop-no-touch');
   return { screenshot, buttonsShown: shown, pass: shown === 0 };
@@ -138,19 +199,19 @@ async function desktopNoTouch(session, { outDir }) {
 async function setUpJump(session) {
   requireChromium(session);
   const { page } = session;
-  const rig = createRig(session.cdp);
-  const right = await centreOf(page, 'right');
+  const rig = createRig(session);
+  const stick = await stickPoints(page);
   const jump = await centreOf(page, 'jump');
   await placeAt(page, await openSkySpawn(page));
   const start = await getState(page);
   await startTracking(page);
-  return { page, rig, right, jump, start };
+  return { page, rig, stick, jump, start };
 }
 
 async function shortJump(session, { outDir }) {
   const TAP_MS = 30;
   const LEAD_MS = 150;
-  const { page, rig, right, jump, start } = await setUpJump(session);
+  const { page, rig, stick, jump, start } = await setUpJump(session);
   await page.evaluate(() => {
     window.__tapEvents = [];
     for (const type of ['pointerdown', 'pointerup']) {
@@ -163,7 +224,7 @@ async function shortJump(session, { outDir }) {
       );
     }
   });
-  await rig.down(THUMB_MOVE, right);
+  await dragStick(rig, THUMB_MOVE, stick, 'right');
   const downAtSeconds = (Date.now() + LEAD_MS) / 1000;
   await rig.down(THUMB_JUMP, jump, downAtSeconds);
   await rig.up(THUMB_JUMP, downAtSeconds + TAP_MS / 1000);
@@ -204,8 +265,8 @@ async function shortJump(session, { outDir }) {
 }
 
 async function fullJump(session, { outDir }) {
-  const { page, rig, right, jump, start } = await setUpJump(session);
-  await rig.down(THUMB_MOVE, right);
+  const { page, rig, stick, jump, start } = await setUpJump(session);
+  await dragStick(rig, THUMB_MOVE, stick, 'right');
   await rig.down(THUMB_JUMP, jump);
   await waitForMode(page, 'airborne');
   const screenshot = await shoot(page, outDir, 'touch-full-jump');
@@ -227,18 +288,17 @@ async function fullJump(session, { outDir }) {
 }
 
 async function slide(session, { outDir }) {
-  requireChromium(session);
   const { page } = session;
-  const rig = createRig(session.cdp);
-  const left = await centreOf(page, 'left');
-  const right = await centreOf(page, 'right');
-  await rig.down(THUMB_MOVE, left);
+  const rig = createRig(session);
+  const stick = await stickPoints(page);
+  await placeAt(page, await openSkySpawn(page));
+  await dragStick(rig, THUMB_MOVE, stick, 'left');
   await waitFor(page, () => window.__climb.getState().player.vel.x < -1);
   const goingLeft = (await getState(page)).player.vel.x;
   const crossedAtTick = (await getState(page)).tick;
   const STEPS = 10;
   for (let i = 1; i <= STEPS; i++) {
-    await rig.move(THUMB_MOVE, { x: left.x + ((right.x - left.x) * i) / STEPS, y: left.y });
+    await rig.move(THUMB_MOVE, { x: stick.left.x + ((stick.right.x - stick.left.x) * i) / STEPS, y: stick.land.y });
   }
   await waitFor(page, () => window.__climb.getState().player.vel.x > 1);
   const after = await getState(page);
@@ -255,24 +315,115 @@ async function slide(session, { outDir }) {
   };
 }
 
+const knobState = (page) =>
+  page.evaluate(() => {
+    const region = document.querySelector('[data-stick]');
+    const base = region.querySelector('.touch-stick-base').getBoundingClientRect();
+    const knob = region.querySelector('.touch-stick-knob').getBoundingClientRect();
+    return {
+      active: region.classList.contains('active'),
+      baseCentreX: (base.left + base.right) / 2,
+      knobCentreX: (knob.left + knob.right) / 2,
+      baseRadius: base.width / 2,
+    };
+  });
+
+async function stickDrag(session, { outDir }) {
+  const { page } = session;
+  const rig = createRig(session);
+  const stick = await stickPoints(page);
+  await placeAt(page, await openSkySpawn(page));
+  const idle = await knobState(page);
+
+  await rig.down(THUMB_MOVE, stick.land);
+  const landed = await knobState(page);
+  const vxAtLanding = (await getState(page)).player.vel.x;
+  await rig.move(THUMB_MOVE, stick.right);
+  await waitFor(page, () => window.__climb.getState().player.vel.x > 1);
+  const right = await knobState(page);
+  const vxRight = (await getState(page)).player.vel.x;
+  const screenshotRight = await shoot(page, outDir, 'touch-stick-right');
+
+  await rig.move(THUMB_MOVE, stick.left);
+  await waitFor(page, () => window.__climb.getState().player.vel.x < -1);
+  const left = await knobState(page);
+  const vxLeft = (await getState(page)).player.vel.x;
+  const screenshotLeft = await shoot(page, outDir, 'touch-stick-left');
+
+  await rig.up(THUMB_MOVE);
+  await page.waitForTimeout(100);
+  const released = await knobState(page);
+  const stopTick = (await getState(page)).tick;
+  await waitFor(page, () => Math.abs(window.__climb.getState().player.vel.x) < 0.05);
+  const stopped = await getState(page);
+  const screenshotReleased = await shoot(page, outDir, 'touch-stick-released');
+
+  const knobClamped = [right, left].every((k) => Math.abs(k.knobCentreX - k.baseCentreX) <= k.baseRadius + 1);
+  return {
+    screenshots: [screenshotRight, screenshotLeft, screenshotReleased],
+    idleActive: idle.active,
+    vxAtLanding,
+    vxRight,
+    vxLeft,
+    knobRight: right.knobCentreX - right.baseCentreX,
+    knobLeft: left.knobCentreX - left.baseCentreX,
+    stepsToStop: stopped.tick - stopTick,
+    pass:
+      !idle.active &&
+      landed.active &&
+      Math.abs(vxAtLanding) < 0.01 &&
+      vxRight > 1 &&
+      right.knobCentreX > right.baseCentreX &&
+      vxLeft < -1 &&
+      left.knobCentreX < left.baseCentreX &&
+      knobClamped &&
+      !released.active &&
+      Math.abs(stopped.player.vel.x) < 0.05,
+  };
+}
+
+async function stickJump(session, { outDir }) {
+  const { page } = session;
+  const rig = createRig(session);
+  const stick = await stickPoints(page);
+  const jump = await centreOf(page, 'jump');
+  await placeAt(page, await openSkySpawn(page));
+  await dragStick(rig, THUMB_MOVE, stick, 'right');
+  await rig.down(THUMB_JUMP, jump);
+  await waitFor(page, () => {
+    const { mode, vel } = window.__climb.getState().player;
+    return mode.kind === 'airborne' && vel.x > 1;
+  });
+  const both = (await getState(page)).player;
+  const screenshot = await shoot(page, outDir, 'touch-stick-jump');
+  await rig.up(THUMB_JUMP);
+  await page.waitForTimeout(150);
+  const afterJumpLift = (await getState(page)).player;
+  await rig.up(THUMB_MOVE);
+  await page.waitForTimeout(100);
+  const active = (await knobState(page)).active;
+  return {
+    screenshot,
+    airborneWhileRunning: { mode: both.mode.kind, vx: both.vel.x },
+    vxAfterJumpLift: afterJumpLift.vel.x,
+    stickActiveAfterLift: active,
+    pass: both.mode.kind === 'airborne' && both.vel.x > 1 && afterJumpLift.vel.x > 1 && !active,
+  };
+}
+
 async function wallClimb(session, { outDir }) {
   requireChromium(session);
   const { page } = session;
-  const rig = createRig(session.cdp);
-  const centres = {
-    left: await centreOf(page, 'left'),
-    right: await centreOf(page, 'right'),
-    jump: await centreOf(page, 'jump'),
-  };
+  const rig = createRig(session);
+  const stick = await stickPoints(page);
+  const centres = { jump: await centreOf(page, 'jump') };
   await placeAt(page, SHAFT_START);
 
   let direction = 0;
   const steer = async (next) => {
     if (next === direction) return;
-    const target = next === 0 ? null : centres[next < 0 ? 'left' : 'right'];
-    if (target === null) await rig.up(THUMB_MOVE);
-    else if (rig.has(THUMB_MOVE)) await rig.move(THUMB_MOVE, target);
-    else await rig.down(THUMB_MOVE, target);
+    if (next === 0) await rig.up(THUMB_MOVE);
+    else await dragStick(rig, THUMB_MOVE, stick, next < 0 ? 'left' : 'right');
     direction = next;
   };
   const setJump = async (down) => {
@@ -341,9 +492,9 @@ async function safeArea(session, { outDir }) {
     innerWidth: window.innerWidth,
     innerHeight: window.innerHeight,
   }));
-  const rects = Object.fromEntries(await Promise.all(BUTTONS.map(async (b) => [b, await rectOf(page, b)])));
+  const rects = Object.fromEntries(await Promise.all(CONTROLS.map(async (b) => [b, await rectOf(page, b)])));
   const screenshot = await shoot(page, outDir, 'safe-area');
-  const inside = BUTTONS.every((b) => {
+  const inside = CONTROLS.every((b) => {
     const r = rects[b];
     return (
       r.left >= INSETS.left &&
@@ -358,11 +509,12 @@ async function safeArea(session, { outDir }) {
 async function settings(session, { outDir, port }) {
   const { page } = session;
   const before = await rectOf(page, 'jump');
+  const stickBefore = await rectOf(page, 'stick');
   await page.goto(`http://localhost:${port}/?debug`);
   await page.waitForFunction(() => window.__climb !== undefined);
   await page.evaluate(() => {
     const folder = [...document.querySelectorAll('.lil-gui .lil-gui')].find(
-      (el) => el.querySelector('.lil-title')?.textContent === 'Touch buttons',
+      (el) => el.querySelector('.lil-title')?.textContent === 'Touch controls',
     );
     const setNamed = (name, value) => {
       const row = [...folder.querySelectorAll('.lil-controller')].find(
@@ -380,7 +532,9 @@ async function settings(session, { outDir, port }) {
   await page.waitForFunction(() => window.__climb !== undefined);
   await page.waitForTimeout(500);
   const after = await rectOf(page, 'jump');
+  const stickAfter = await rectOf(page, 'stick');
   const opacity = await page.evaluate(() => getComputedStyle(document.querySelector('[data-button="jump"]')).opacity);
+  const stickOpacity = await page.evaluate(() => getComputedStyle(document.querySelector('[data-stick]')).opacity);
   const stored = await page.evaluate(() => localStorage.getItem('climb.touch.v1'));
   const screenshot = await shoot(page, outDir, 'touch-settings');
   return {
@@ -389,21 +543,26 @@ async function settings(session, { outDir, port }) {
     jumpWidthBefore: before.width,
     jumpWidthAfter: after.width,
     opacity,
-    pass: Math.abs(after.width / before.width - 1.5) < 0.02 && Math.abs(Number(opacity) - 0.2) < 0.01,
+    stickHeightBefore: stickBefore.height,
+    stickHeightAfter: stickAfter.height,
+    stickOpacity,
+    pass:
+      Math.abs(after.width / before.width - 1.5) < 0.02 &&
+      Math.abs(stickAfter.height / stickBefore.height - 1.5) < 0.02 &&
+      Math.abs(Number(opacity) - 0.2) < 0.01 &&
+      Math.abs(Number(stickOpacity) - 0.2) < 0.01,
   };
 }
 
 async function fuzz(session, { outDir }) {
   requireChromium(session);
   const { page } = session;
-  const rig = createRig(session.cdp);
-  const centres = {
-    left: await centreOf(page, 'left'),
-    right: await centreOf(page, 'right'),
-    jump: await centreOf(page, 'jump'),
-  };
+  const rig = createRig(session);
+  const stick = await stickPoints(page);
+  const centres = { left: stick.left, right: stick.right, land: stick.land, jump: await centreOf(page, 'jump') };
+  const targets = Object.keys(centres);
   const random = mulberry32(42);
-  const pick = () => BUTTONS[Math.floor(random() * BUTTONS.length)];
+  const pick = () => targets[Math.floor(random() * targets.length)];
   const ids = [THUMB_MOVE, THUMB_JUMP, 3];
   const end = Date.now() + 60_000;
   let events = 0;
@@ -442,8 +601,9 @@ async function fuzz(session, { outDir }) {
 async function latency(session) {
   requireChromium(session);
   const { page } = session;
-  const rig = createRig(session.cdp);
+  const rig = createRig(session);
   const centres = { jump: await centreOf(page, 'jump') };
+  const stick = await stickPoints(page);
   await page.waitForTimeout(1000);
   await page.evaluate(() => {
     window.__delivery = [];
@@ -451,9 +611,16 @@ async function latency(session) {
   });
   const random = mulberry32(7);
   for (let i = 0; i < 60; i++) {
-    await rig.down(THUMB_JUMP, centres.jump);
-    await page.waitForTimeout(20);
-    await rig.up(THUMB_JUMP);
+    if (i % 2 === 0) {
+      await rig.down(THUMB_JUMP, centres.jump);
+      await page.waitForTimeout(20);
+      await rig.up(THUMB_JUMP);
+    } else {
+      await rig.down(THUMB_MOVE, stick.land);
+      await rig.move(THUMB_MOVE, stick[i % 4 === 1 ? 'right' : 'left']);
+      await page.waitForTimeout(20);
+      await rig.up(THUMB_MOVE);
+    }
     await page.waitForTimeout(150 + random() * 100);
   }
   const { touchToStepMs, handlerToStepMs } = await page.evaluate(() => window.__climb.perf());
@@ -485,18 +652,20 @@ async function reachPlayer(page, predicate, timeoutMs = 600) {
 }
 
 async function edgeLanding(session, { outDir }) {
-  requireChromium(session);
   const { page } = session;
-  const rig = createRig(session.cdp);
-  const rects = Object.fromEntries(await Promise.all(BUTTONS.map(async (b) => [b, await rectOf(page, b)])));
+  const rig = createRig(session);
+  const rects = Object.fromEntries(await Promise.all(CONTROLS.map(async (b) => [b, await rectOf(page, b)])));
+  const stick = await stickPoints(page);
   const zone = await rectOf(page, null, '.touch-controls');
   const mid = (r) => ({ x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 });
   await placeAt(page, await openSkySpawn(page));
 
-  const gap = { x: (rects.left.right + rects.right.left) / 2, y: mid(rects.left).y };
-  await rig.down(THUMB_MOVE, gap);
-  await rig.move(THUMB_MOVE, mid(rects.right));
-  const slidOntoRight = await reachPlayer(page, (p) => p.vel.x > 1);
+  const aboveStick = { x: stick.land.x, y: stick.region.top - 8 };
+  const stickInZone = aboveStick.y > zone.top;
+  await rig.down(THUMB_MOVE, aboveStick);
+  await rig.move(THUMB_MOVE, stick.land);
+  await rig.move(THUMB_MOVE, stick.right);
+  const slidOntoStick = await reachPlayer(page, (p) => p.vel.x > 1);
   await rig.up(THUMB_MOVE);
 
   await placeAt(page, await openSkySpawn(page));
@@ -508,21 +677,34 @@ async function edgeLanding(session, { outDir }) {
   await rig.up(THUMB_JUMP);
   await waitForMode(page, 'grounded');
 
-  const aboveZone = { x: mid(rects.left).x, y: zone.top - 20 };
+  const aboveZone = { x: stick.land.x, y: zone.top - 20 };
   await rig.down(THUMB_MOVE, aboveZone);
-  await rig.move(THUMB_MOVE, mid(rects.left));
+  await rig.move(THUMB_MOVE, stick.land);
+  await rig.move(THUMB_MOVE, stick.left);
   const stolen = await reachPlayer(page, (p) => p.vel.x < -1, 400);
   await rig.up(THUMB_MOVE);
   const screenshot = await shoot(page, outDir, 'touch-edge-landing');
   return {
     screenshot,
     zone,
-    slidOntoRight,
+    slidOntoStick,
+    stickInZone,
     inZone,
     slidOntoJump,
-    gameAreaTouchPressedButton: stolen,
-    pass: slidOntoRight && inZone && slidOntoJump && !stolen,
+    gameAreaTouchPressedControl: stolen,
+    pass: slidOntoStick && stickInZone && inZone && slidOntoJump && !stolen,
   };
+}
+
+function hitsAtCentres() {
+  const selectors = { stick: '[data-stick]', jump: '[data-button="jump"]' };
+  return Object.fromEntries(
+    Object.entries(selectors).map(([name, selector]) => {
+      const r = document.querySelector(selector).getBoundingClientRect();
+      const el = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+      return [name, el?.closest(selectors.stick) ? 'stick' : el?.closest(selectors.jump) ? 'jump' : null];
+    }),
+  );
 }
 
 const SCALE_FIT_CASES = [
@@ -544,24 +726,16 @@ async function scaleFit(session) {
     await page.reload();
     await page.waitForFunction(() => window.__climb !== undefined);
     await page.waitForTimeout(300);
-    const rects = Object.fromEntries(await Promise.all(BUTTONS.map(async (b) => [b, await rectOf(page, b)])));
-    const hits = await page.evaluate(() =>
-      Object.fromEntries(
-        ['left', 'right', 'jump'].map((b) => {
-          const r = document.querySelector(`[data-button="${b}"]`).getBoundingClientRect();
-          const el = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
-          return [b, el?.closest('[data-button]')?.dataset.button ?? null];
-        }),
-      ),
-    );
-    const gapPx = rects.jump.left - rects.right.right;
-    const inside = rects.left.left >= insets && rects.jump.right <= width - insets;
+    const rects = Object.fromEntries(await Promise.all(CONTROLS.map(async (b) => [b, await rectOf(page, b)])));
+    const hits = await page.evaluate(hitsAtCentres);
+    const gapPx = rects.jump.left - rects.stick.right;
+    const inside = rects.stick.left >= insets && rects.jump.right <= width - insets;
     cases.push({
       width,
       insets,
       gapPx,
       hits,
-      pass: gapPx >= MIN_JUMP_GAP_PX - 0.5 && inside && ['left', 'right', 'jump'].every((b) => hits[b] === b),
+      pass: gapPx >= MIN_JUMP_GAP_PX - 0.5 && inside && CONTROLS.every((b) => hits[b] === b),
     });
   }
   return { cases, pass: cases.every((c) => c.pass) };
@@ -572,26 +746,20 @@ async function panelClear(session, { outDir, port }) {
   await page.goto(`http://localhost:${port}/?debug`);
   await page.waitForFunction(() => window.__climb !== undefined);
   await page.waitForTimeout(400);
-  const measure = () =>
-    page.evaluate(() => {
+  const measure = async () => ({
+    hits: await page.evaluate(hitsAtCentres),
+    ...(await page.evaluate(() => {
       const root = document.querySelector('.lil-gui.lil-root');
       const box = root.getBoundingClientRect();
       const zone = document.querySelector('.touch-controls').getBoundingClientRect();
-      const hits = Object.fromEntries(
-        ['left', 'right', 'jump'].map((b) => {
-          const r = document.querySelector(`[data-button="${b}"]`).getBoundingClientRect();
-          const el = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
-          return [b, el?.closest('[data-button]')?.dataset.button ?? null];
-        }),
-      );
       return {
         closed: root.classList.contains('lil-closed'),
         panelBottom: box.bottom,
         zoneTop: zone.top,
-        hits,
       };
-    });
-  const clear = (m) => ['left', 'right', 'jump'].every((b) => m.hits[b] === b) && m.panelBottom <= m.zoneTop + 0.5;
+    })),
+  });
+  const clear = (m) => CONTROLS.every((b) => m.hits[b] === b) && m.panelBottom <= m.zoneTop + 0.5;
   const collapsed = await measure();
   const collapsedShot = await shoot(page, outDir, 'touch-panel-collapsed');
   await page.locator('.lil-gui.lil-root > .lil-title').click();
@@ -615,6 +783,8 @@ export const touchScenarios = {
   'touch-short-jump': shortJump,
   'touch-full-jump': fullJump,
   'touch-slide': slide,
+  'touch-stick-drag': stickDrag,
+  'touch-stick-jump': stickJump,
   'touch-wall-climb': wallClimb,
   'touch-safe-area': safeArea,
   'touch-settings': settings,
