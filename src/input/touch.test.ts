@@ -27,6 +27,7 @@ describe('createTouchControls', () => {
   let intents: Intents;
   let controls: TouchControls;
   let surface: HTMLElement;
+  const sample = () => intents.sampleFrame(performance.now() + 1000);
 
   function send(
     type: 'pointerdown' | 'pointermove' | 'pointerup' | 'pointercancel',
@@ -59,56 +60,56 @@ describe('createTouchControls', () => {
   it('reports move 1 and jumpHeld with two simultaneous pointers', () => {
     send('pointerdown', 1, centre('right'));
     send('pointerdown', 2, centre('jump'));
-    expect(intents.sampleFrame()).toMatchObject({ move: 1, jumpHeld: true });
-    expect(intents.sampleFrame()).toMatchObject({ move: 1, jumpHeld: true, jumpPressed: false });
+    expect(sample()).toMatchObject({ move: 1, jumpHeld: true });
+    expect(sample()).toMatchObject({ move: 1, jumpHeld: true, jumpPressed: false });
   });
 
   it('keeps Right held when the other thumb releases Jump', () => {
     send('pointerdown', 1, centre('right'));
     send('pointerdown', 2, centre('jump'));
     send('pointerup', 2);
-    intents.sampleFrame();
-    expect(intents.sampleFrame()).toMatchObject({ move: 1, jumpHeld: false });
+    sample();
+    expect(sample()).toMatchObject({ move: 1, jumpHeld: false });
   });
 
   it('flips move from -1 to 1 when a thumb slides from Left to Right', () => {
     send('pointerdown', 1, centre('left'));
-    expect(intents.sampleFrame().move).toBe(-1);
+    expect(sample().move).toBe(-1);
     send('pointermove', 1, centre('right'));
-    expect(intents.sampleFrame().move).toBe(1);
+    expect(sample().move).toBe(1);
     send('pointermove', 1, { clientX: 150, clientY: 300 });
-    expect(intents.sampleFrame().move).toBe(0);
+    expect(sample().move).toBe(0);
   });
 
   it('keeps tracking a thumb that crosses the gap between buttons', () => {
     send('pointerdown', 1, centre('left'));
     send('pointermove', 1, { clientX: 105, clientY: 750 });
-    expect(intents.sampleFrame().move).toBe(0);
+    expect(sample().move).toBe(0);
     send('pointermove', 1, centre('right'));
-    expect(intents.sampleFrame().move).toBe(1);
+    expect(sample().move).toBe(1);
   });
 
   it('clears only the button of the pointer that was cancelled', () => {
     send('pointerdown', 1, centre('right'));
     send('pointerdown', 2, centre('jump'));
     send('pointercancel', 2);
-    intents.sampleFrame();
-    expect(intents.sampleFrame()).toMatchObject({ move: 1, jumpHeld: false });
+    sample();
+    expect(sample()).toMatchObject({ move: 1, jumpHeld: false });
     send('pointercancel', 1);
-    expect(intents.sampleFrame().move).toBe(0);
+    expect(sample().move).toBe(0);
   });
 
   it('ignores a press outside every button', () => {
     send('pointerdown', 1, { clientX: 150, clientY: 300 });
-    expect(intents.sampleFrame()).toMatchObject({ move: 0, jumpHeld: false });
+    expect(sample()).toMatchObject({ move: 0, jumpHeld: false });
   });
 
   it('releases everything on window blur', () => {
     send('pointerdown', 1, centre('left'));
     send('pointerdown', 2, centre('jump'));
     window.dispatchEvent(new Event('blur'));
-    intents.sampleFrame();
-    expect(intents.sampleFrame()).toMatchObject({ move: 0, jumpHeld: false });
+    sample();
+    expect(sample()).toMatchObject({ move: 0, jumpHeld: false });
   });
 
   it('releases everything when the page becomes hidden', () => {
@@ -116,11 +117,11 @@ describe('createTouchControls', () => {
     Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });
     document.dispatchEvent(new Event('visibilitychange'));
     Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
-    expect(intents.sampleFrame().move).toBe(0);
+    expect(sample().move).toBe(0);
   });
 
   it('applies size and opacity settings as CSS variables', () => {
-    controls.setSettings({ size: 1.5, opacity: 0.2 });
+    controls.setSettings({ scale: 1.5, opacity: 0.2 });
     expect(surface.style.getPropertyValue('--touch-scale')).toBe('1.5');
     expect(surface.style.getPropertyValue('--touch-opacity')).toBe('0.2');
   });

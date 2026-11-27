@@ -2,15 +2,13 @@ import './touch.css';
 import type { Button, Intents } from './intents';
 
 export interface TouchSettings {
-  /** Multiplier on the base button size. */
-  size: number;
-  /** Button opacity, 0 to 1. */
+  scale: number;
   opacity: number;
 }
 
-export const TOUCH_SIZE_RANGE = { min: 0.7, max: 1.5 } as const;
+export const TOUCH_SCALE_RANGE = { min: 0.7, max: 1.5 } as const;
 export const TOUCH_OPACITY_RANGE = { min: 0.2, max: 1 } as const;
-export const DEFAULT_TOUCH_SETTINGS: TouchSettings = { size: 1, opacity: 0.6 };
+export const DEFAULT_TOUCH_SETTINGS: TouchSettings = { scale: 1, opacity: 0.6 };
 
 export interface TouchControls {
   setSettings: (settings: TouchSettings) => void;
@@ -27,7 +25,6 @@ export function createTouchControls(
   root: HTMLElement,
   intents: Intents,
   settings: TouchSettings = DEFAULT_TOUCH_SETTINGS,
-  /** Called when a thumb lands on a button. */
   onPress?: () => void,
 ): TouchControls {
   const coarse = window.matchMedia('(pointer: coarse)');
@@ -44,8 +41,7 @@ export function createTouchControls(
   }
   root.append(container);
 
-  /** Every pointer that started on a button, and the button it is over now, if any. */
-  const pressed = new Map<number, Button | null>();
+  const buttonUnderPointer = new Map<number, Button | null>();
   const writerId = (pointerId: number) => `touch:${pointerId}`;
 
   function buttonAt(x: number, y: number): Button | null {
@@ -56,16 +52,16 @@ export function createTouchControls(
     return null;
   }
 
-  function setPressed(pointerId: number, next: Button | null): void {
-    const current = pressed.get(pointerId) ?? null;
+  function moveTo(pointerId: number, next: Button | null, at: number): void {
+    const current = buttonUnderPointer.get(pointerId) ?? null;
     if (current === next) return;
     if (current) {
-      intents.release(current, writerId(pointerId));
+      intents.release(current, writerId(pointerId), at);
       elements.get(current)?.classList.remove('active');
     }
-    pressed.set(pointerId, next);
+    buttonUnderPointer.set(pointerId, next);
     if (next) {
-      intents.hold(next, writerId(pointerId));
+      intents.hold(next, writerId(pointerId), at);
       elements.get(next)?.classList.add('active');
     }
   }
@@ -75,37 +71,41 @@ export function createTouchControls(
     if (!target) return;
     event.preventDefault();
     container.setPointerCapture(event.pointerId);
-    setPressed(event.pointerId, target);
+    moveTo(event.pointerId, target, event.timeStamp);
     onPress?.();
   }
 
   function onMove(event: PointerEvent): void {
-    if (!pressed.has(event.pointerId)) return;
-    setPressed(event.pointerId, buttonAt(event.clientX, event.clientY));
+    if (!buttonUnderPointer.has(event.pointerId)) return;
+    moveTo(event.pointerId, buttonAt(event.clientX, event.clientY), event.timeStamp);
   }
 
   function onEnd(event: PointerEvent): void {
-    setPressed(event.pointerId, null);
-    pressed.delete(event.pointerId);
+    moveTo(event.pointerId, null, event.timeStamp);
+    buttonUnderPointer.delete(event.pointerId);
   }
 
-  function releaseEverything(): void {
-    for (const pointerId of [...pressed.keys()]) setPressed(pointerId, null);
-    pressed.clear();
-    intents.releaseAll();
+  function releaseEverything(at: number): void {
+    for (const pointerId of [...buttonUnderPointer.keys()]) moveTo(pointerId, null, at);
+    buttonUnderPointer.clear();
+    intents.releaseAll(at);
   }
 
-  function onVisibility(): void {
-    if (document.visibilityState === 'hidden') releaseEverything();
+  function onBlur(event: Event): void {
+    releaseEverything(event.timeStamp);
+  }
+
+  function onVisibility(event: Event): void {
+    if (document.visibilityState === 'hidden') releaseEverything(event.timeStamp);
   }
 
   function applyVisibility(): void {
     container.hidden = !coarse.matches;
-    if (container.hidden) releaseEverything();
+    if (container.hidden) releaseEverything(performance.now());
   }
 
   function setSettings(next: TouchSettings): void {
-    container.style.setProperty('--touch-scale', String(next.size));
+    container.style.setProperty('--touch-scale', String(next.scale));
     container.style.setProperty('--touch-opacity', String(next.opacity));
   }
 
@@ -114,7 +114,7 @@ export function createTouchControls(
   container.addEventListener('pointerup', onEnd);
   container.addEventListener('pointercancel', onEnd);
   container.addEventListener('contextmenu', (event) => event.preventDefault());
-  window.addEventListener('blur', releaseEverything);
+  window.addEventListener('blur', onBlur);
   document.addEventListener('visibilitychange', onVisibility);
   coarse.addEventListener('change', applyVisibility);
 
@@ -124,8 +124,8 @@ export function createTouchControls(
   return {
     setSettings,
     destroy() {
-      releaseEverything();
-      window.removeEventListener('blur', releaseEverything);
+      releaseEverything(performance.now());
+      window.removeEventListener('blur', onBlur);
       document.removeEventListener('visibilitychange', onVisibility);
       coarse.removeEventListener('change', applyVisibility);
       container.remove();

@@ -1,4 +1,16 @@
-import { apexOf, getState, mulberry32, rise, shoot, track } from './movement.mjs';
+import {
+  apexHiddenBetweenSamples,
+  apexOf,
+  getState,
+  mulberry32,
+  rise,
+  riseWhenHeldFor,
+  shoot,
+  startTracking,
+  stopTracking,
+  waitFor,
+  waitForMode,
+} from './movement.mjs';
 
 const BUTTONS = ['left', 'right', 'jump'];
 
@@ -16,28 +28,29 @@ async function centreOf(page, button) {
   return { x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 };
 }
 
-/** Drives several touch points at once through CDP, one id per thumb. */
 function createRig(cdp) {
   const points = new Map();
-  const send = (type) =>
+  const send = (type, timestamp) =>
     cdp.send('Input.dispatchTouchEvent', {
       type,
       touchPoints: [...points].map(([id, p]) => ({ id, x: p.x, y: p.y })),
+      ...(timestamp === undefined ? {} : { timestamp }),
     });
   return {
-    async down(id, p) {
+    async down(id, p, timestamp) {
       points.set(id, p);
-      await send('touchStart');
+      await send('touchStart', timestamp);
     },
     async move(id, p) {
       points.set(id, p);
       await send('touchMove');
     },
-    async up(id) {
+    async up(id, timestamp) {
       const ended = points.get(id);
       await cdp.send('Input.dispatchTouchEvent', {
         type: 'touchEnd',
         touchPoints: [...points].filter(([k]) => k === id).map(([k, p]) => ({ id: k, x: p.x, y: p.y })),
+        ...(timestamp === undefined ? {} : { timestamp }),
       });
       points.delete(id);
       return ended;
@@ -54,7 +67,6 @@ const SHAFT_START = { x: 8.5, y: 126 };
 const TOP_PLATFORM_X = 14;
 const SHAFT_TOP = 169;
 
-/** Puts the player live at `spawn` with a zero-frame replay. */
 async function placeAt(page, spawn) {
   const { tuning } = await getState(page);
   await page.evaluate(
@@ -75,37 +87,7 @@ function requireChromium(session) {
   if (!session.cdp) throw new Error('touch scenarios that send CDP touches need a Chromium device, use --device pixel-7');
 }
 
-const topPlatformSpawn = async (page) => ({ x: TOP_PLATFORM_X, y: (await getState(page)).world.height });
-
-/** Holds Right and presses Jump for `holdMs` from the top platform, which has open sky above it, by touch or by keyboard. */
-async function jumpFromTopPlatform(session, outDir, name, holdMs, input) {
-  const { page } = session;
-  const rig = input === 'touch' ? createRig(session.cdp) : null;
-  const right = input === 'touch' ? await centreOf(page, 'right') : null;
-  const jump = input === 'touch' ? await centreOf(page, 'jump') : null;
-  await placeAt(page, await topPlatformSpawn(page));
-  const start = await getState(page);
-  const tracking = track(page, holdMs + 1500);
-  if (rig) {
-    await rig.down(THUMB_MOVE, right);
-    await rig.down(THUMB_JUMP, jump);
-  } else {
-    await page.keyboard.down('ArrowRight');
-    await page.keyboard.down('Space');
-  }
-  const pressedAt = Date.now();
-  await page.waitForTimeout(Math.min(holdMs, 300));
-  const screenshot = input === 'touch' ? await shoot(page, outDir, name) : null;
-  await page.waitForTimeout(Math.max(0, holdMs - (Date.now() - pressedAt)));
-  if (rig) await rig.up(THUMB_JUMP);
-  else await page.keyboard.up('Space');
-  const heldMs = Date.now() - pressedAt;
-  await page.waitForTimeout(100);
-  if (rig) await rig.up(THUMB_MOVE);
-  else await page.keyboard.up('ArrowRight');
-  const samples = await tracking;
-  return { start, screenshot, heldMs, apex: apexOf(samples, start.player.pos.y) };
-}
+const openSkySpawn = async (page) => ({ x: TOP_PLATFORM_X, y: (await getState(page)).world.height });
 
 async function layout(session, { outDir }) {
   const { page } = session;
@@ -142,62 +124,88 @@ async function desktopNoTouch(session, { outDir }) {
   return { screenshot, buttonsShown: shown, pass: shown === 0 };
 }
 
-async function shortJump(session, { outDir }) {
+async function setUpJump(session) {
   requireChromium(session);
   const { page } = session;
   const rig = createRig(session.cdp);
   const right = await centreOf(page, 'right');
   const jump = await centreOf(page, 'jump');
-  const spawn = await topPlatformSpawn(page);
-  await placeAt(page, spawn);
+  await placeAt(page, await openSkySpawn(page));
   const start = await getState(page);
-  const tracking = track(page, 1500);
+  await startTracking(page);
+  return { page, rig, right, jump, start };
+}
+
+async function shortJump(session, { outDir }) {
+  const TAP_MS = 30;
+  const LEAD_MS = 20;
+  const { page, rig, right, jump, start } = await setUpJump(session);
   await page.evaluate(() => {
-    window.__tap = {};
-    window.addEventListener('pointerdown', (e) => { if (e.clientX > innerWidth / 2) window.__tap.down = e.timeStamp; }, true);
-    window.addEventListener('pointerup', (e) => { if (e.clientX > innerWidth / 2) window.__tap.up = e.timeStamp; }, true);
+    window.__tapEvents = [];
+    for (const type of ['pointerdown', 'pointerup']) {
+      window.addEventListener(
+        type,
+        (e) => {
+          if (e.clientX > innerWidth / 2) window.__tapEvents.push({ type, stampMs: e.timeStamp, heardMs: performance.now() });
+        },
+        true,
+      );
+    }
   });
   await rig.down(THUMB_MOVE, right);
-  await rig.down(THUMB_JUMP, jump);
-  await rig.up(THUMB_JUMP);
-  const tapMs = await page.evaluate(() => window.__tap.up - window.__tap.down);
-  await page.waitForTimeout(120);
+  const downAtSeconds = (Date.now() + LEAD_MS) / 1000;
+  await rig.down(THUMB_JUMP, jump, downAtSeconds);
+  await rig.up(THUMB_JUMP, downAtSeconds + TAP_MS / 1000);
+  await waitFor(page, () => window.__climb.getState().player.mode.kind === 'airborne');
   const screenshot = await shoot(page, outDir, 'touch-short-jump');
+  await waitForMode(page, 'grounded');
+  const samples = await stopTracking(page);
   await rig.up(THUMB_MOVE);
-  const apex = apexOf(await tracking, start.player.pos.y);
 
-  await placeAt(page, spawn);
-  const keyboardTracking = track(page, 1500);
-  await page.keyboard.down('ArrowRight');
-  await page.keyboard.down('Space');
-  await page.waitForTimeout(30);
-  await page.keyboard.up('Space');
-  await page.waitForTimeout(120);
-  await page.keyboard.up('ArrowRight');
-  const keyboardApex = apexOf(await keyboardTracking, start.player.pos.y);
-
+  const events = await page.evaluate(() => window.__tapEvents);
+  const down = events.find((e) => e.type === 'pointerdown');
+  const up = events.find((e) => e.type === 'pointerup');
+  if (!down || !up) return { screenshot, events, pass: false };
+  const stampGapMs = up.stampMs - down.stampMs;
+  const stepsInGap = (stampGapMs / 1000) * 120;
+  const heldSteps = [...new Set([Math.floor(stepsInGap), Math.ceil(stepsInGap)])];
+  const expectedApexes = heldSteps.map((steps) => riseWhenHeldFor(steps, start.tuning));
+  const apex = apexOf(samples, start.player.pos.y);
   const fullApex = rise(start.tuning.jumpVelocity, start.tuning);
   return {
     screenshot,
+    stampGapMs,
+    lagMs: [down, up].map((e) => e.heardMs - e.stampMs),
+    heldSteps,
+    expectedApexes,
     apex,
-    tapMs,
-    keyboardApex,
     fullApex,
-    pass: apex > 0 && apex < fullApex / 2,
+    pass:
+      apex < fullApex / 2 &&
+      expectedApexes.some((expected) => Math.abs(apex - expected) <= apexHiddenBetweenSamples(start.tuning)),
   };
 }
 
 async function fullJump(session, { outDir }) {
-  const touch = await jumpFromTopPlatform(session, outDir, 'touch-full-jump', 600, 'touch');
-  const keyboard = await jumpFromTopPlatform(session, outDir, 'unused', 600, 'keyboard');
-  const expectedApex = rise(touch.start.tuning.jumpVelocity, touch.start.tuning);
+  const { page, rig, right, jump, start } = await setUpJump(session);
+  await rig.down(THUMB_MOVE, right);
+  await rig.down(THUMB_JUMP, jump);
+  await waitForMode(page, 'airborne');
+  const screenshot = await shoot(page, outDir, 'touch-full-jump');
+  await waitFor(page, () => {
+    const { mode, vel } = window.__climb.getState().player;
+    return mode.kind !== 'airborne' || vel.y <= 0;
+  });
+  await rig.up(THUMB_JUMP);
+  await waitForMode(page, 'grounded');
+  await rig.up(THUMB_MOVE);
+  const apex = apexOf(await stopTracking(page), start.player.pos.y);
+  const expectedApex = rise(start.tuning.jumpVelocity, start.tuning);
   return {
-    screenshot: touch.screenshot,
-    heldMs: touch.heldMs,
-    apex: touch.apex,
-    keyboardApex: keyboard.apex,
+    screenshot,
+    apex,
     expectedApex,
-    pass: Math.abs(touch.apex - keyboard.apex) <= 0.1,
+    pass: Math.abs(apex - expectedApex) <= apexHiddenBetweenSamples(start.tuning),
   };
 }
 
@@ -207,29 +215,26 @@ async function slide(session, { outDir }) {
   const rig = createRig(session.cdp);
   const left = await centreOf(page, 'left');
   const right = await centreOf(page, 'right');
-  await page.waitForTimeout(300);
   await rig.down(THUMB_MOVE, left);
-  await page.waitForTimeout(250);
+  await waitFor(page, () => window.__climb.getState().player.vel.x < -1);
   const goingLeft = (await getState(page)).player.vel.x;
-  const crossedAt = Date.now();
+  const crossedAtTick = (await getState(page)).tick;
   const STEPS = 10;
   for (let i = 1; i <= STEPS; i++) {
     await rig.move(THUMB_MOVE, { x: left.x + ((right.x - left.x) * i) / STEPS, y: left.y });
   }
-  await page.waitForFunction(() => window.__climb.getState().player.vel.x > 1, undefined, { polling: 'raf' });
-  const reverseMs = Date.now() - crossedAt;
-  const goingRight = (await getState(page)).player.vel.x;
-  await page.waitForTimeout(150);
+  await waitFor(page, () => window.__climb.getState().player.vel.x > 1);
+  const after = await getState(page);
   const screenshot = await shoot(page, outDir, 'touch-slide');
   const fingerDown = rig.has(THUMB_MOVE);
   await rig.up(THUMB_MOVE);
   return {
     screenshot,
-    goingRight,
     goingLeft,
-    reverseMs,
+    goingRight: after.player.vel.x,
+    stepsToReverse: after.tick - crossedAtTick,
     fingerDown,
-    pass: goingLeft < -1 && goingRight > 1 && fingerDown,
+    pass: goingLeft < -1 && after.player.vel.x > 1 && fingerDown,
   };
 }
 
@@ -347,7 +352,7 @@ async function settings(session, { outDir, port }) {
       input.dispatchEvent(new Event('input', { bubbles: true }));
       input.dispatchEvent(new Event('change', { bubbles: true }));
     };
-    setNamed('size', 1.5);
+    setNamed('scale', 1.5);
     setNamed('opacity', 0.2);
   });
   await page.reload();
@@ -430,19 +435,19 @@ async function latency(session) {
     await rig.up(THUMB_JUMP);
     await page.waitForTimeout(150 + random() * 100);
   }
-  const { inputMs } = await page.evaluate(() => window.__climb.perf());
+  const { touchToStepMs } = await page.evaluate(() => window.__climb.perf());
   const delivery = await page.evaluate(() => window.__delivery);
   const stats = (values) => {
     const sorted = [...values].sort((a, b) => a - b);
     const q = (p) => sorted[Math.min(sorted.length - 1, Math.ceil((p / 100) * sorted.length) - 1)];
     return { p50: q(50), p95: q(95), max: sorted.at(-1) };
   };
-  const handlerToStep = stats(inputMs);
+  const handlerToStep = stats(touchToStepMs);
   return {
-    samples: inputMs.length,
+    samples: touchToStepMs.length,
     handlerToStepMs: handlerToStep,
     harnessDeliveryMs: stats(delivery),
-    pass: inputMs.length >= 50 && handlerToStep.p95 <= 25,
+    pass: touchToStepMs.length >= 50 && handlerToStep.p95 <= 25,
   };
 }
 

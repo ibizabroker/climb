@@ -56,8 +56,8 @@ describe('parseStoredTouch', () => {
   });
 
   it('keeps a valid field and defaults an out-of-range one', () => {
-    expect(parseStoredTouch('{"size":1.5,"opacity":7}')).toEqual({
-      size: 1.5,
+    expect(parseStoredTouch('{"scale":1.5,"opacity":7}')).toEqual({
+      scale: 1.5,
       opacity: DEFAULT_TOUCH_SETTINGS.opacity,
     });
   });

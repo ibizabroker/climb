@@ -13,8 +13,7 @@ export interface PerfSamples {
   workMs: number[];
   stepMs: number[];
   stepsPerFrame: number[];
-  /** Milliseconds from the pointerdown handler of a touch on a button to the step that first read it. */
-  inputMs: number[];
+  touchToStepMs: number[];
 }
 
 export interface ClimbState {
@@ -53,7 +52,7 @@ declare global {
 
 export interface DebugRecorder {
   recordFrame: (frameMs: number, workMs: number, steps: number, stepMs: number) => void;
-  recordInput: (latencyMs: number) => void;
+  recordTouchToStep: (latencyMs: number) => void;
 }
 
 function push(buffer: number[], value: number): void {
@@ -69,7 +68,7 @@ export function installDebugHook({
   loadReplay,
   lastReplay,
 }: DebugSources): DebugRecorder {
-  const samples: PerfSamples = { frameMs: [], workMs: [], stepMs: [], stepsPerFrame: [], inputMs: [] };
+  const samples: PerfSamples = { frameMs: [], workMs: [], stepMs: [], stepsPerFrame: [], touchToStepMs: [] };
 
   window.__climb = {
     getState: () => structuredClone(getState()),
@@ -80,14 +79,14 @@ export function installDebugHook({
       frameMs: [...samples.frameMs],
       workMs: [...samples.workMs],
       stepMs: [...samples.stepMs],
-      inputMs: [...samples.inputMs],
+      touchToStepMs: [...samples.touchToStepMs],
       stepsPerFrame: [...samples.stepsPerFrame],
     }),
   };
 
   return {
-    recordInput(latencyMs) {
-      push(samples.inputMs, latencyMs);
+    recordTouchToStep(latencyMs) {
+      push(samples.touchToStepMs, latencyMs);
     },
     recordFrame(frameMs, workMs, steps, stepMs) {
       push(samples.frameMs, frameMs);

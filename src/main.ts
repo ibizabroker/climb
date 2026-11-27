@@ -101,7 +101,7 @@ const panel = createPanel({
     },
   },
   touch: {
-    live: touchSettings,
+    settings: touchSettings,
     onChange: () => {
       saveTouch(touchSettings);
       touchControls.setSettings(touchSettings);
@@ -159,7 +159,7 @@ const loop = createLoop({
     inputScript.feed(tick, stepTime);
     const frame = intents.sampleFrame(stepTime);
     if (pendingTouchAt !== null) {
-      recorder.recordInput(performance.now() - pendingTouchAt);
+      recorder.recordTouchToStep(performance.now() - pendingTouchAt);
       pendingTouchAt = null;
     }
     previous = current;

@@ -1,7 +1,7 @@
 import GUI from 'lil-gui';
 import {
   TOUCH_OPACITY_RANGE,
-  TOUCH_SIZE_RANGE,
+  TOUCH_SCALE_RANGE,
   type TouchSettings,
 } from '../input/touch';
 import { deriveFeel } from '../sim/feel';
@@ -25,8 +25,7 @@ export interface PanelOptions {
   readonly copyText: (text: string) => void;
   readonly startOpen: boolean;
   readonly touch: {
-    /** Mutated in place by the panel. */
-    readonly live: { -readonly [K in keyof TouchSettings]: TouchSettings[K] };
+    readonly settings: TouchSettings;
     readonly onChange: () => void;
   };
 }
@@ -84,10 +83,10 @@ export function createPanel(options: PanelOptions): Panel {
 
   const touchFolder = gui.addFolder('Touch buttons');
   touchFolder
-    .add(options.touch.live, 'size', TOUCH_SIZE_RANGE.min, TOUCH_SIZE_RANGE.max, 0.05)
+    .add(options.touch.settings, 'scale', TOUCH_SCALE_RANGE.min, TOUCH_SCALE_RANGE.max, 0.05)
     .onChange(options.touch.onChange);
   touchFolder
-    .add(options.touch.live, 'opacity', TOUCH_OPACITY_RANGE.min, TOUCH_OPACITY_RANGE.max, 0.05)
+    .add(options.touch.settings, 'opacity', TOUCH_OPACITY_RANGE.min, TOUCH_OPACITY_RANGE.max, 0.05)
     .onChange(options.touch.onChange);
 
   const status = { text: 'idle' };

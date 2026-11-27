@@ -1,7 +1,7 @@
 import {
   DEFAULT_TOUCH_SETTINGS,
   TOUCH_OPACITY_RANGE,
-  TOUCH_SIZE_RANGE,
+  TOUCH_SCALE_RANGE,
   type TouchSettings,
 } from '../input/touch';
 import { DEFAULT_TUNING, inTuningRange, type Tuning } from '../sim/tuning';
@@ -65,7 +65,7 @@ export function parseStoredTouch(raw: string | null): TouchSettings {
   }
   if (!isRecord(parsed)) return DEFAULT_TOUCH_SETTINGS;
   return {
-    size: inRange(parsed.size, TOUCH_SIZE_RANGE, DEFAULT_TOUCH_SETTINGS.size),
+    scale: inRange(parsed.scale, TOUCH_SCALE_RANGE, DEFAULT_TOUCH_SETTINGS.scale),
     opacity: inRange(parsed.opacity, TOUCH_OPACITY_RANGE, DEFAULT_TOUCH_SETTINGS.opacity),
   };
 }

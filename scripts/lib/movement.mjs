@@ -36,7 +36,7 @@ export function waitFor(page, predicate, arg) {
   return page.waitForFunction(predicate, arg, { polling: 'raf', timeout: WAIT_MS });
 }
 
-const waitForMode = (page, kind) =>
+export const waitForMode = (page, kind) =>
   waitFor(page, (wanted) => window.__climb.getState().player.mode.kind === wanted, kind);
 
 export const waitForTick = (page, tick) =>
@@ -93,7 +93,7 @@ function stepsToLand(sample, floorTop, tuning) {
 
 export const apexOf = (samples, fromY) => Math.max(...samples.map((s) => s.pos.y)) - fromY;
 
-function apexHiddenBetweenSamples(tuning) {
+export function apexHiddenBetweenSamples(tuning) {
   const stepsFromNearestSample = MAX_STEPS_PER_FRAME / 2;
   const fallGravity = tuning.gravity * tuning.fallGravityMultiplier;
   return (fallGravity / 2) * (stepsFromNearestSample * STEP_SECONDS) ** 2;
