@@ -117,6 +117,11 @@ async function shoot(page, outDir, name) {
   return path;
 }
 
+async function reloadPage(page) {
+  await page.reload();
+  await page.waitForFunction(() => window.__climb !== undefined);
+}
+
 async function timeLedgeWalkThenReload(page) {
   const { world, tuning } = await getState(page);
   await startTracking(page);
@@ -134,8 +139,7 @@ async function timeLedgeWalkThenReload(page) {
   if (!last) throw new Error('no sample of the fall from the spawn ledge');
   const landTick = last.tick + stepsToLand(last, floorTopOf(world), tuning);
 
-  await page.reload();
-  await page.waitForFunction(() => window.__climb !== undefined);
+  await reloadPage(page);
   return { leaveStep: stepBeforeTick(base, phaseStartTick(last)), landStep: stepBeforeTick(base, landTick) };
 }
 
@@ -237,7 +241,7 @@ async function run({ page }, { outDir }) {
 async function coyote({ page }, { outDir }) {
   const { tuning, world } = await getState(page);
   const coyoteSteps = msToSteps(tuning.coyoteMs);
-  const { leaveStep } = await timeLedgeWalkThenReload(page);
+  const { leaveStep, landStep } = await timeLedgeWalkThenReload(page);
   const pressStep = leaveStep + coyoteSteps;
 
   await startTracking(page);
@@ -259,6 +263,9 @@ async function coyote({ page }, { outDir }) {
   const jumpTick = jumped >= 0 ? phaseStartTick(samples[jumped]) : null;
   const stepsFromLedgeToJump = leaveTick !== null && jumpTick !== null ? jumpTick - leaveTick : null;
   const landedFirst = beforeJump.some((s) => s.tick > leaveTick && s.mode.kind === 'grounded');
+
+  await reloadPage(page);
+  const late = await pressOneStepPastCoyote(page, pressStep + 1, landStep);
   return {
     screenshot,
     coyoteSteps,
@@ -266,11 +273,36 @@ async function coyote({ page }, { outDir }) {
     originBeforeJump: offLedge?.mode.origin.via ?? null,
     stepsFromLedgeToJump,
     apexAboveLedge: apexOf(samples, world.spawn.y),
+    ...late,
     pass:
       stepsFromLedgeToJump !== null &&
       !landedFirst &&
       stepsFromLedgeToJump >= 1 &&
-      stepsFromLedgeToJump <= coyoteSteps,
+      stepsFromLedgeToJump <= coyoteSteps &&
+      late.lateStepsFromLedgeToPress === coyoteSteps + 1 &&
+      !late.latePressJumpedBeforeLanding,
+  };
+}
+
+async function pressOneStepPastCoyote(page, pressStep, landStep) {
+  await startTracking(page);
+  const base = await scriptInput(page, [
+    { step: 0, button: 'right', down: true },
+    { step: pressStep, button: 'jump', down: true },
+    { step: landStep + 30, button: 'jump', down: false },
+    { step: landStep + 30, button: 'right', down: false },
+  ]);
+  const landTick = tickAfterStep(base, landStep);
+  await waitForTick(page, landTick + MAX_STEPS_PER_FRAME);
+  const samples = await stopTracking(page);
+
+  const pressed = samples.find((s) => isAirborneVia(s, 'ledge') && s.mode.bufferedJump !== null);
+  const pressTick = pressed ? pressed.tick - pressed.mode.bufferedJump : null;
+  return {
+    lateStepsFromLedgeToPress: pressed ? pressTick - phaseStartTick(pressed) : null,
+    latePressJumpedBeforeLanding: samples.some(
+      (s) => isAirborneVia(s, 'jump') && phaseStartTick(s) < landTick,
+    ),
   };
 }
 
@@ -303,19 +335,69 @@ async function buffer({ page }, { outDir }) {
     : null;
   const jumpTick = jumped >= 0 ? phaseStartTick(samples[jumped]) : null;
   const stoodFirst = beforeJump.some((s) => s.tick > pressTick && s.mode.kind === 'grounded');
+
+  await reloadPage(page);
+  const early = await pressOneStepBeforeBuffer(page, bufferSteps);
   return {
     screenshot,
     bufferSteps,
     pressStep,
     stepsFromPressToJump: pressTick !== null && jumpTick !== null ? jumpTick - pressTick : null,
     stepsFromLandingToJump: landTick !== null && jumpTick !== null ? jumpTick - landTick : null,
+    ...early,
     pass:
       pressTick !== null &&
       jumpTick !== null &&
       !stoodFirst &&
       jumpTick === landTick &&
       jumpTick - pressTick >= 1 &&
-      jumpTick - pressTick <= bufferSteps,
+      jumpTick - pressTick <= bufferSteps &&
+      early.earlyStepsFromPressToLanding === bufferSteps + 1 &&
+      !early.earlyPressJumpedOnLanding,
+  };
+}
+
+/**
+ * Hops in place twice from the spawn. The first hop times the flight, and the
+ * second repeats it with a press one step before the buffer window opens. A
+ * hop has no coyote time, so only the buffer can answer that press.
+ */
+async function pressOneStepBeforeBuffer(page, bufferSteps) {
+  const { tuning, world } = await getState(page);
+  const hop = [
+    { step: 0, button: 'jump', down: true },
+    { step: TAP_STEPS, button: 'jump', down: false },
+  ];
+
+  await startTracking(page);
+  const timingBase = await scriptInput(page, hop);
+  await waitForLandingAfter(page, tickAfterStep(timingBase, TAP_STEPS));
+  const lastInAir = (await stopTracking(page)).findLast((s) => isAirborneVia(s, 'jump'));
+  if (!lastInAir) throw new Error('no sample of the timing hop');
+  const landStep = stepBeforeTick(
+    timingBase,
+    lastInAir.tick + stepsToLand(lastInAir, world.spawn.y, tuning),
+  );
+  const pressStep = landStep - bufferSteps - 1;
+
+  await startTracking(page);
+  const base = await scriptInput(page, [
+    ...hop,
+    { step: pressStep, button: 'jump', down: true },
+    { step: landStep + 30, button: 'jump', down: false },
+  ]);
+  const landTick = tickAfterStep(base, landStep);
+  await waitForTick(page, landTick + MAX_STEPS_PER_FRAME);
+  const samples = await stopTracking(page);
+
+  const pressed = samples.find((s) => isAirborneVia(s, 'jump') && s.mode.bufferedJump !== null);
+  const pressTick = pressed ? pressed.tick - pressed.mode.bufferedJump : null;
+  return {
+    earlyPressStep: pressStep,
+    earlyStepsFromPressToLanding: pressed ? landTick - pressTick : null,
+    earlyPressJumpedOnLanding: samples.some(
+      (s) => isAirborneVia(s, 'jump') && phaseStartTick(s) >= landTick,
+    ),
   };
 }
 
