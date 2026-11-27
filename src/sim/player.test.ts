@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PLAYER_BODY, spawnPlayer, stepPlayer } from './player';
+import { TEST_TOWER_BANDS } from '../level/chunks/test-tower';
 import { script, simulate, TOWER } from './testkit';
 import { DEFAULT_TUNING as T } from './tuning';
 import { STEP_HZ, STEP_SECONDS as DT, type InputFrame, type Player, type Rect } from './types';
@@ -440,6 +441,30 @@ describe('fall death', () => {
     expect(trace.at(-1)?.mode.kind).toBe('dead');
   });
 
+  describe('after a wall slide', () => {
+    const slideOff = (wallBottom: number) => {
+      const wall: Rect = { left: 10, bottom: wallBottom, right: 11, top: wallBottom + 2 * FALL_LIMIT_TILES };
+      const world: World = {
+        ...FLAT,
+        solids: [FLOOR, wall],
+        spawn: { x: wall.left - PLAYER_BODY.halfWidth, y: wall.top - 1 },
+      };
+      return simulate(spawnPlayer(world), script({ steps: 24 * STEP_HZ, move: 1 }), world);
+    };
+
+    it('lets a slide run any length, because sliding is controlled descent', () => {
+      const trace = slideOff(FLOOR.top);
+      expect(trace.some((p) => p.mode.kind === 'dead')).toBe(false);
+      expect(trace.some((p) => p.mode.kind === 'wallSlide')).toBe(true);
+      expect(trace.at(-1)?.mode.kind).toBe('grounded');
+    });
+
+    it('measures the drop off the bottom of the wall from where the slide ended', () => {
+      expect(slideOff(FLOOR.top + FALL_LIMIT_TILES - 1).some((p) => p.mode.kind === 'dead')).toBe(false);
+      expect(slideOff(FLOOR.top + FALL_LIMIT_TILES + 1).at(-1)?.mode.kind).toBe('dead');
+    });
+  });
+
   it('forgets the fall on landing', () => {
     const ledge: Rect = { left: 0, bottom: 1, right: 10, top: 1 + FALL_LIMIT_TILES - 1 };
     const mid: Rect = { left: 10, bottom: 1, right: 20, top: 1 + FALL_LIMIT_TILES / 2 };
@@ -475,5 +500,18 @@ describe('the test tower', () => {
       if (isInsideSolid(player, TOWER)) throw new Error(`inside a solid at step ${step}`);
     }
     expect(Number.isFinite(player.pos.x) && Number.isFinite(player.pos.y)).toBe(true);
+  });
+
+  it('lets the player slide the whole shaft wall at the capped slide speed', () => {
+    const shaft = TEST_TOWER_BANDS.find((b) => b.name === 'shaft')!.shaft!;
+    const world: World = {
+      ...TOWER,
+      spawn: { x: shaft.interiorLeft + PLAYER_BODY.halfWidth, y: shaft.wallTop - 1 },
+    };
+    const trace = simulate(spawnPlayer(world), script({ steps: 20 * STEP_HZ, move: -1 }), world);
+    expect(shaft.wallTop - shaft.wallBottom).toBeGreaterThan(world.fallLimit);
+    expect(trace.some((p) => p.mode.kind === 'dead')).toBe(false);
+    expect(trace.at(-1)?.mode.kind).toBe('grounded');
+    expect(trace.at(-1)!.pos.y).toBeLessThan(shaft.wallBottom);
   });
 });
