@@ -1,0 +1,137 @@
+import type { Body, Contacts, Rect, Side, Vec2 } from './types';
+
+export interface MoveResult {
+  readonly pos: Vec2;
+  readonly contacts: Contacts;
+}
+
+const grownLeft = (s: Rect, body: Body) => s.left - body.halfWidth;
+const grownRight = (s: Rect, body: Body) => s.right + body.halfWidth;
+const grownBottom = (s: Rect, body: Body) => s.bottom - body.height;
+
+function inRow(s: Rect, y: number, body: Body): boolean {
+  return grownBottom(s, body) < y && y < s.top;
+}
+
+function inColumn(s: Rect, x: number, body: Body): boolean {
+  return grownLeft(s, body) < x && x < grownRight(s, body);
+}
+
+function sweepX(x: number, y: number, toX: number, body: Body, solids: readonly Rect[]): number {
+  let stop = toX;
+  for (const s of solids) {
+    if (!inRow(s, y, body)) continue;
+    if (toX > x) {
+      const edge = grownLeft(s, body);
+      if (edge >= x && edge < stop) stop = edge;
+    } else if (toX < x) {
+      const edge = grownRight(s, body);
+      if (edge <= x && edge > stop) stop = edge;
+    }
+  }
+  return stop;
+}
+
+function sweepY(x: number, y: number, toY: number, body: Body, solids: readonly Rect[]): number {
+  let stop = toY;
+  for (const s of solids) {
+    if (!inColumn(s, x, body)) continue;
+    if (toY > y) {
+      const edge = grownBottom(s, body);
+      if (edge >= y && edge < stop) stop = edge;
+    } else if (toY < y) {
+      const edge = s.top;
+      if (edge <= y && edge > stop) stop = edge;
+    }
+  }
+  return stop;
+}
+
+function correctCorner(
+  x: number,
+  y: number,
+  toY: number,
+  dx: number,
+  body: Body,
+  solids: readonly Rect[],
+  cornerCorrection: number,
+): Vec2 | null {
+  let clearLeft = x;
+  let clearRight = x;
+  for (const s of solids) {
+    if (!inColumn(s, x, body) || grownBottom(s, body) !== y) continue;
+    clearLeft = Math.min(clearLeft, grownLeft(s, body));
+    clearRight = Math.max(clearRight, grownRight(s, body));
+  }
+
+  const left = dx <= 0 ? clearLeft : null;
+  const right = dx >= 0 ? clearRight : null;
+  const nearestFirst =
+    left !== null && right !== null && right - x < x - left ? [right, left] : [left, right];
+
+  for (const target of nearestFirst) {
+    if (target === null || Math.abs(target - x) > cornerCorrection) continue;
+    if (sweepX(x, y, target, body, solids) !== target) continue;
+    const risen = sweepY(target, y, toY, body, solids);
+    if (risen > y) return { x: target, y: risen };
+  }
+  return null;
+}
+
+/**
+ * Moves the body by `delta`, x first and then y. Each axis sweeps the whole
+ * displacement to the nearest face ahead, so no speed tunnels through a solid.
+ * The body must not start inside a solid, and it never ends inside one.
+ */
+export function moveAndCollide(
+  pos: Vec2,
+  body: Body,
+  delta: Vec2,
+  solids: readonly Rect[],
+  cornerCorrection: number,
+): MoveResult {
+  const x = sweepX(pos.x, pos.y, pos.x + delta.x, body, solids);
+  const toY = pos.y + delta.y;
+  const y = sweepY(x, pos.y, toY, body, solids);
+
+  const hitCeiling = delta.y > 0 && y < toY;
+  const corrected = hitCeiling
+    ? correctCorner(x, y, toY, delta.x, body, solids, cornerCorrection)
+    : null;
+  const next = corrected ?? { x, y };
+  return { pos: next, contacts: contactsAt(next, body, solids) };
+}
+
+/** The faces the body rests against at `pos`. */
+export function contactsAt(pos: Vec2, body: Body, solids: readonly Rect[]): Contacts {
+  let below = false;
+  let above = false;
+  let left = false;
+  let right = false;
+  for (const s of solids) {
+    if (inColumn(s, pos.x, body)) {
+      if (pos.y === s.top) below = true;
+      if (pos.y === grownBottom(s, body)) above = true;
+    }
+    if (inRow(s, pos.y, body)) {
+      if (pos.x === grownRight(s, body)) left = true;
+      if (pos.x === grownLeft(s, body)) right = true;
+    }
+  }
+  return { below, above, left, right };
+}
+
+/** Whether a wall face on `side` is level with the body and at most `reach` away from it. */
+export function isBesideWall(
+  pos: Vec2,
+  body: Body,
+  solids: readonly Rect[],
+  side: Side,
+  reach: number,
+): boolean {
+  return solids.some((s) => {
+    if (!inRow(s, pos.y, body)) return false;
+    const gap = side === 1 ? grownLeft(s, body) - pos.x : pos.x - grownRight(s, body);
+    return gap >= 0 && gap <= reach;
+  });
+}

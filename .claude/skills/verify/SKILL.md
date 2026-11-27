@@ -5,7 +5,7 @@ description: Boot the Climb dev server and drive the real page in Playwright on 
 
 # Verify Climb
 
-Climb is a three.js and TypeScript browser game served by Vite. The surface is one canvas page. You drive it with Playwright through `scripts/drive.mjs` and read state only through `window.__climb`, which is read-only.
+Climb is a three.js and TypeScript browser game served by Vite. The surface is one canvas page. You drive it with Playwright through `scripts/drive.mjs` and read state only through `window.__climb`. Its `getState()` and `perf()` are read-only. Its `scriptInput()` feeds input, and it cannot set state.
 
 Tests alone do not verify a change. Run the page.
 
@@ -67,11 +67,17 @@ Scenarios:
 - `tick-rate` reads `getState().tick` across 5 seconds measured inside the page. It passes within 2 percent of 120 steps per second. On a loaded host it can read low, because the 8-step catch-up cap drops time by design.
 - `hide-resume` emulates a hidden tab from the harness (default `--mode hidden`): an init script makes `document.visibilityState` and `hidden` report hidden, fires `visibilitychange`, holds `requestAnimationFrame` callbacks, and shows the page after 10 seconds. It passes when zero ticks advance while hidden, the resume frame ran at most 8 steps, and about 60 ticks advance in the next 500 ms. `--mode stall` stalls the main thread for 10 seconds instead.
 
+- `player-spawn`, `keyboard`, `tap-timing`, `run`, `full-jump`, `short-jump`, `coyote`, `buffer`, `wall-slide`, `wall-climb`, `fuzz`, and `tour` drive the player. `keyboard`, `full-jump`, `wall-slide`, and `fuzz` send real key events. `tap-timing` sends a key tap with chosen event times through CDP, on Chromium only. The others schedule input by simulation step. See `features/movement.md`.
+
 To add a scenario, add a function to the `scenarios` object in `scripts/drive.mjs`. It receives the session (`page`, `cdp` on Chromium, `consoleErrors`, `consoleLog`) and returns an object with `pass` and a `screenshot` path.
 
 ### State
 
-Read state with `await page.evaluate(() => window.__climb.getState())`, which returns `{ tick, viewport: { visibleWidth, visibleHeight, letterbox } }`. Read timing with `window.__climb.perf()`, which returns `frameMs`, `workMs`, `stepMs`, and `stepsPerFrame` sample arrays, one entry per frame. Do not set state through the page. Later PRs add player state to `getState()`.
+Read state with `await page.evaluate(() => window.__climb.getState())`, which returns `{ tick, viewport, player: { pos, vel, mode }, body, world: { solids, spawn }, tuning }`. `player.mode.kind` is `grounded`, `airborne`, `wallSlide`, or `dead`. Read timing with `window.__climb.perf()`, which returns `frameMs`, `workMs`, `stepMs`, and `stepsPerFrame` sample arrays, one entry per frame. Do not set state through the page.
+
+### Scripted input
+
+`window.__climb.scriptInput(events)` schedules input by simulation step and returns the tick that step 0 counts from. Each event is `{ step, button, down }`, where `button` is `left`, `right`, or `jump`, and step 0 is the next step to run. The event at step `k` shows first in the state at tick `base + k + 1`. The events go through the same intents as key events. Use it when a check depends on which step an input lands on, because key events sent from Node land on steps that depend on host speed.
 
 ### Frame time
 
@@ -92,7 +98,7 @@ Bundle size: `npm run build` prints the gzipped JavaScript size.
 
 - Save screenshots to `/tmp/swarm-<pr-id>/worker-<n>/<slug>.png` or the `--out` directory you were given, and report each path.
 - Capture the action and the resulting state. Pair a screenshot with the JSON line that measured it.
-- Exercise real input only. Do not call the sim, set `tick`, or patch the page to make a scenario pass.
+- Deliver input only as real key events or through `scriptInput`. Do not call the sim, set `tick`, or patch the page to make a scenario pass.
 - Quote the JSON line in your report, not only the word pass.
 - A console error fails every scenario, even when the measurement passes.
 

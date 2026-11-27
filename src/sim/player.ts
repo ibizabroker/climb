@@ -1,0 +1,217 @@
+import { contactsAt, isBesideWall, moveAndCollide } from './collide';
+import { msToSteps, type Tuning } from './tuning';
+import {
+  STEP_SECONDS,
+  type Body,
+  type Contacts,
+  type InputFrame,
+  type Player,
+  type PlayerMode,
+  type Side,
+  type Vec2,
+} from './types';
+import type { World } from './world';
+
+export const PLAYER_BODY: Body = { halfWidth: 0.375, height: 0.875 };
+
+const WALL_GRACE_MARGIN_TILES = 0.01;
+
+export function spawnPlayer(world: World): Player {
+  const standing = contactsAt(world.spawn, PLAYER_BODY, world.solids).below;
+  return {
+    pos: world.spawn,
+    vel: { x: 0, y: 0 },
+    mode: standing
+      ? { kind: 'grounded' }
+      : { kind: 'airborne', origin: { via: 'drop' }, steps: 0, bufferedJump: null },
+  };
+}
+
+function approach(value: number, target: number, maxChange: number): number {
+  return value < target
+    ? Math.min(value + maxChange, target)
+    : Math.max(value - maxChange, target);
+}
+
+function isInputLocked(mode: PlayerMode, tuning: Tuning): boolean {
+  return (
+    mode.kind === 'airborne' &&
+    mode.origin.via === 'wallJump' &&
+    mode.steps < msToSteps(tuning.wallJumpLockMs)
+  );
+}
+
+function verticalVelocity(player: Player, input: InputFrame, tuning: Tuning): number {
+  const { mode } = player;
+  if (mode.kind === 'grounded') return 0;
+
+  let vy = player.vel.y;
+  if (mode.kind === 'airborne' && !input.jumpHeld) {
+    if (mode.origin.via === 'jump') {
+      vy = Math.min(vy, tuning.jumpVelocity * tuning.jumpCutMultiplier);
+    } else if (mode.origin.via === 'wallJump') {
+      vy = Math.min(vy, tuning.wallJumpVelocityY * tuning.jumpCutMultiplier);
+    }
+  }
+
+  const gravity = vy > 0 ? tuning.gravity : tuning.gravity * tuning.fallGravityMultiplier;
+  vy = Math.max(vy - gravity * STEP_SECONDS, -tuning.maxFallSpeed);
+  return mode.kind === 'wallSlide' ? Math.max(vy, -tuning.wallSlideSpeed) : vy;
+}
+
+function isInLedgeGrace(mode: PlayerMode, coyoteSteps: number): boolean {
+  return mode.kind === 'airborne' && mode.origin.via === 'ledge' && mode.steps <= coyoteSteps;
+}
+
+function keepFalling(previous: PlayerMode, jumpBuffer: number | null): PlayerMode {
+  switch (previous.kind) {
+    case 'grounded':
+      return { kind: 'airborne', origin: { via: 'ledge' }, steps: 0, bufferedJump: jumpBuffer };
+    case 'wallSlide':
+      return {
+        kind: 'airborne',
+        origin: { via: 'wall', from: previous.side },
+        steps: 0,
+        bufferedJump: jumpBuffer,
+      };
+    case 'airborne':
+      return { ...previous, steps: previous.steps + 1, bufferedJump: jumpBuffer };
+    case 'dead':
+      return previous;
+  }
+}
+
+function classify(
+  previous: PlayerMode,
+  contacts: Contacts,
+  move: -1 | 0 | 1,
+  vy: number,
+  jumpBuffer: number | null,
+  coyoteSteps: number,
+): PlayerMode {
+  if (contacts.below && vy <= 0) return { kind: 'grounded' };
+
+  const falling = keepFalling(previous, jumpBuffer);
+  const pressingIntoWall = (move === -1 && contacts.left) || (move === 1 && contacts.right);
+  const ledgeJumpStillOpen = isInLedgeGrace(falling, coyoteSteps);
+  if (pressingIntoWall && vy <= 0 && !ledgeJumpStillOpen) return { kind: 'wallSlide', side: move };
+  return falling;
+}
+
+function touchedWall(
+  mode: PlayerMode,
+  before: Contacts,
+  after: Contacts,
+  move: -1 | 0 | 1,
+): Side | null {
+  if (mode.kind === 'wallSlide') return mode.side;
+  if (mode.kind !== 'airborne') return null;
+
+  const left = before.left || after.left;
+  const right = before.right || after.right;
+  if (left && right) return move === 1 ? 1 : -1;
+  if (left) return -1;
+  if (right) return 1;
+  return null;
+}
+
+function wallGraceReach(tuning: Tuning, coyoteSteps: number): number {
+  const gainPerStep = tuning.runAcceleration * tuning.airControl * STEP_SECONDS;
+  let vx = 0;
+  let drift = 0;
+  for (let step = 0; step <= coyoteSteps; step++) {
+    vx = Math.min(vx + gainPerStep, tuning.runSpeed);
+    drift += vx * STEP_SECONDS;
+  }
+  return drift + WALL_GRACE_MARGIN_TILES;
+}
+
+function wallLeftInGrace(
+  mode: PlayerMode,
+  pos: Vec2,
+  world: World,
+  tuning: Tuning,
+  coyoteSteps: number,
+): Side | null {
+  if (mode.kind !== 'airborne' || mode.origin.via !== 'wall') return null;
+  if (mode.steps > coyoteSteps) return null;
+  const { from } = mode.origin;
+  const reach = wallGraceReach(tuning, coyoteSteps);
+  return isBesideWall(pos, PLAYER_BODY, world.solids, from, reach) ? from : null;
+}
+
+/**
+ * Advances the player by one fixed step. The result depends only on the four
+ * arguments. Every jump launches after the move, from the mode and contacts the
+ * move produced, so a buffered press fires on the step that lands.
+ */
+export function stepPlayer(
+  player: Player,
+  input: InputFrame,
+  world: World,
+  tuning: Tuning,
+): Player {
+  const previous = player.mode;
+  if (previous.kind === 'dead') return player;
+
+  const locked = isInputLocked(previous, tuning);
+  const move = locked ? 0 : input.move;
+
+  let vx = player.vel.x;
+  if (!locked) {
+    const control = previous.kind === 'grounded' ? 1 : tuning.airControl;
+    vx = approach(vx, move * tuning.runSpeed, tuning.runAcceleration * control * STEP_SECONDS);
+  }
+  let vy = verticalVelocity(player, input, tuning);
+
+  const { pos, contacts } = moveAndCollide(
+    player.pos,
+    PLAYER_BODY,
+    { x: vx * STEP_SECONDS, y: vy * STEP_SECONDS },
+    world.solids,
+    tuning.cornerCorrection,
+  );
+  if ((contacts.left && vx < 0) || (contacts.right && vx > 0)) vx = 0;
+  if ((contacts.below && vy < 0) || (contacts.above && vy > 0)) vy = 0;
+
+  const bufferAge =
+    previous.kind === 'airborne' && previous.bufferedJump !== null
+      ? previous.bufferedJump + 1
+      : null;
+  const hasBufferedJump = bufferAge !== null && bufferAge <= msToSteps(tuning.jumpBufferMs);
+  const wantsJump = input.jumpPressed || hasBufferedJump;
+  const jumpBuffer = input.jumpPressed ? 0 : hasBufferedJump ? bufferAge : null;
+
+  const coyoteSteps = msToSteps(tuning.coyoteMs);
+  const mode = classify(previous, contacts, move, vy, jumpBuffer, coyoteSteps);
+  if (mode.kind === 'wallSlide') vy = Math.max(vy, -tuning.wallSlideSpeed);
+
+  if (wantsJump) {
+    if (mode.kind === 'grounded' || isInLedgeGrace(mode, coyoteSteps)) {
+      return {
+        pos,
+        vel: { x: vx, y: tuning.jumpVelocity },
+        mode: { kind: 'airborne', origin: { via: 'jump' }, steps: 0, bufferedJump: null },
+      };
+    }
+
+    const before = contactsAt(player.pos, PLAYER_BODY, world.solids);
+    const wall =
+      touchedWall(mode, before, contacts, move) ??
+      wallLeftInGrace(mode, pos, world, tuning, coyoteSteps);
+    if (wall !== null) {
+      return {
+        pos,
+        vel: { x: -wall * tuning.wallJumpVelocityX, y: tuning.wallJumpVelocityY },
+        mode: {
+          kind: 'airborne',
+          origin: { via: 'wallJump', from: wall },
+          steps: 0,
+          bufferedJump: null,
+        },
+      };
+    }
+  }
+
+  return { pos, vel: { x: vx, y: vy }, mode };
+}

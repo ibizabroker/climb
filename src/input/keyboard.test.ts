@@ -1,0 +1,74 @@
+import { describe, expect, it } from 'vitest';
+import { createIntents } from './intents';
+import { bindKeyboard } from './keyboard';
+
+const LATER = Number.MAX_SAFE_INTEGER;
+
+function harness() {
+  const document = Object.assign(new EventTarget(), { visibilityState: 'visible' });
+  const window = Object.assign(new EventTarget(), { document });
+  const intents = createIntents();
+  bindKeyboard(window as unknown as Window, intents);
+
+  const key = (type: 'keydown' | 'keyup', code: string, init: object = {}) => {
+    const event = Object.assign(new Event(type, { cancelable: true }), { code, ...init });
+    window.dispatchEvent(event);
+    return event;
+  };
+  return { window, document, intents, key };
+}
+
+describe('bindKeyboard', () => {
+  it.each([
+    ['ArrowLeft', -1],
+    ['KeyA', -1],
+    ['ArrowRight', 1],
+    ['KeyD', 1],
+  ])('moves with %s', (code, move) => {
+    const h = harness();
+    h.key('keydown', code);
+    expect(h.intents.sampleFrame(LATER).move).toBe(move);
+    h.key('keyup', code);
+    expect(h.intents.sampleFrame(LATER).move).toBe(0);
+  });
+
+  it.each(['ArrowUp', 'KeyW', 'Space', 'KeyZ'])('jumps with %s', (code) => {
+    const h = harness();
+    expect(h.key('keydown', code).defaultPrevented).toBe(true);
+    expect(h.intents.sampleFrame(LATER)).toMatchObject({ jumpPressed: true, jumpHeld: true });
+  });
+
+  it('stamps a key with the time of its event, not of the frame that reads it', () => {
+    const h = harness();
+    const down = h.key('keydown', 'Space');
+    expect(h.intents.sampleFrame(down.timeStamp - 0.001).jumpPressed).toBe(false);
+    expect(h.intents.sampleFrame(down.timeStamp).jumpPressed).toBe(true);
+  });
+
+  it('ignores auto-repeat and keys pressed with a modifier', () => {
+    const h = harness();
+    h.key('keydown', 'Space', { repeat: true });
+    h.key('keydown', 'KeyD', { metaKey: true });
+    expect(h.intents.sampleFrame(LATER)).toEqual({ move: 0, jumpHeld: false, jumpPressed: false });
+  });
+
+  it('releases every key when the window loses focus', () => {
+    const h = harness();
+    h.key('keydown', 'KeyD');
+    h.window.dispatchEvent(new Event('blur'));
+    expect(h.intents.sampleFrame(LATER).move).toBe(0);
+  });
+
+  it('releases every key when the tab becomes hidden, and not when it is shown again', () => {
+    const h = harness();
+    h.key('keydown', 'KeyD');
+    h.document.visibilityState = 'hidden';
+    h.document.dispatchEvent(new Event('visibilitychange'));
+    expect(h.intents.sampleFrame(LATER).move).toBe(0);
+
+    h.key('keydown', 'KeyA');
+    h.document.visibilityState = 'visible';
+    h.document.dispatchEvent(new Event('visibilitychange'));
+    expect(h.intents.sampleFrame(LATER).move).toBe(-1);
+  });
+});

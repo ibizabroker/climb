@@ -1,0 +1,461 @@
+import { describe, expect, it } from 'vitest';
+import { PLAYER_BODY, spawnPlayer, stepPlayer } from './player';
+import { script, simulate } from './testkit';
+import { DEFAULT_TUNING as T } from './tuning';
+import { STEP_HZ, STEP_SECONDS as DT, type InputFrame, type Player, type Rect } from './types';
+import { TEST_ROOM, type World } from './world';
+
+const FLOOR: Rect = { left: 0, bottom: 0, right: 40, top: 1 };
+const FLAT: World = { solids: [FLOOR], spawn: { x: 20, y: 1 } };
+
+const stepsIn = (ms: number) => Math.round((ms * STEP_HZ) / 1000);
+
+function rise(v: number): number {
+  const lostPerStep = T.gravity * DT;
+  const steps = Math.floor(v / lostPerStep);
+  return DT * (steps * v - (lostPerStep * steps * (steps + 1)) / 2);
+}
+
+function riseWhenHeldFor(heldSteps: number): number {
+  const lostPerStep = T.gravity * DT;
+  const cap = T.jumpVelocity * T.jumpCutMultiplier;
+  let height = 0;
+  let v = T.jumpVelocity;
+  for (let i = 1; i < heldSteps; i++) {
+    v -= lostPerStep;
+    height += v * DT;
+  }
+  return height + rise(Math.min(v, cap));
+}
+
+const apexAbove = (trace: readonly Player[], y: number) =>
+  Math.max(...trace.map((p) => p.pos.y)) - y;
+
+const firstStep = (trace: readonly Player[], kind: Player['mode']['kind']) => {
+  const index = trace.findIndex((p) => p.mode.kind === kind);
+  if (index < 0) throw new Error(`the trace never becomes ${kind}`);
+  return index;
+};
+
+function isInsideSolid(player: Player, world: World): boolean {
+  return world.solids.some(
+    (s) =>
+      player.pos.x + PLAYER_BODY.halfWidth > s.left &&
+      player.pos.x - PLAYER_BODY.halfWidth < s.right &&
+      player.pos.y + PLAYER_BODY.height > s.bottom &&
+      player.pos.y < s.top,
+  );
+}
+
+describe('running', () => {
+  it('accelerates to the run speed and holds it', () => {
+    const trace = simulate(spawnPlayer(FLAT), script({ steps: 120, move: 1 }), FLAT);
+    const rampSteps = Math.ceil(T.runSpeed / (T.runAcceleration * DT));
+
+    expect(trace[2]?.vel.x).toBeCloseTo(3 * T.runAcceleration * DT, 9);
+    expect(trace[rampSteps]?.vel.x).toBe(T.runSpeed);
+    expect(trace[119]?.vel.x).toBe(T.runSpeed);
+    expect(trace[119]?.mode.kind).toBe('grounded');
+  });
+
+  it('brakes to a stop when the input is released', () => {
+    const trace = simulate(
+      spawnPlayer(FLAT),
+      script({ steps: 60, move: -1 }, { steps: 60 }),
+      FLAT,
+    );
+    expect(trace[59]?.vel.x).toBe(-T.runSpeed);
+    expect(trace[119]?.vel.x).toBe(0);
+  });
+
+  it('steers more slowly in the air', () => {
+    const start = spawnPlayer({ ...FLAT, spawn: { x: 20, y: 10 } });
+    const [afterOne] = simulate(start, script({ steps: 1, move: 1 }), FLAT);
+    expect(afterOne?.vel.x).toBeCloseTo(T.runAcceleration * T.airControl * DT, 9);
+  });
+});
+
+describe('jumping', () => {
+  const start = spawnPlayer(FLAT);
+
+  it('reaches the full apex while jump is held', () => {
+    const trace = simulate(start, script({ steps: 120, jump: true }), FLAT);
+    const apex = apexAbove(trace, start.pos.y);
+
+    expect(Math.abs(apex - rise(T.jumpVelocity))).toBeLessThan(0.05);
+    expect(apex).toBeCloseTo(rise(T.jumpVelocity), 9);
+    expect(trace[119]?.mode.kind).toBe('grounded');
+  });
+
+  it('reaches less than half the full apex on a one-step tap', () => {
+    const trace = simulate(start, script({ steps: 1, jump: true }, { steps: 120 }), FLAT);
+    const apex = apexAbove(trace, start.pos.y);
+
+    expect(apex).toBeCloseTo(rise(T.jumpVelocity * T.jumpCutMultiplier), 9);
+    expect(apex).toBeLessThan(rise(T.jumpVelocity) / 2);
+  });
+
+  it.each([4, 6])('stays under half the full apex when held for %i steps', (heldSteps) => {
+    const trace = simulate(
+      start,
+      script({ steps: heldSteps, jump: true }, { steps: 120 }),
+      FLAT,
+    );
+    const apex = apexAbove(trace, start.pos.y);
+
+    expect(apex).toBeCloseTo(riseWhenHeldFor(heldSteps), 9);
+    expect(apex).toBeLessThan(rise(T.jumpVelocity) / 2);
+  });
+
+  it('does not jump again while jump stays held', () => {
+    const trace = simulate(start, script({ steps: 240, jump: true }), FLAT);
+    const landed = trace.findIndex((p, i) => i > 0 && p.mode.kind === 'grounded');
+    expect(landed).toBeGreaterThan(0);
+    expect(trace.slice(landed).every((p) => p.mode.kind === 'grounded')).toBe(true);
+  });
+
+  it('falls faster than it rises and never exceeds the maximum fall speed', () => {
+    const high = spawnPlayer({ ...FLAT, spawn: { x: 20, y: 30 } });
+    const trace = simulate(high, script({ steps: 80 }), FLAT);
+
+    expect(trace[0]?.vel.y).toBeCloseTo(-T.gravity * T.fallGravityMultiplier * DT, 9);
+    expect(Math.min(...trace.map((p) => p.vel.y))).toBe(-T.maxFallSpeed);
+  });
+});
+
+describe('coyote time', () => {
+  const LEDGE: Rect = { left: 0, bottom: 0, right: 10, top: 5 };
+  const world: World = { solids: [LEDGE], spawn: { x: 9.5, y: 5 } };
+  const start = spawnPlayer(world);
+  const coyoteSteps = stepsIn(T.coyoteMs);
+  const leftLedgeAt = firstStep(simulate(start, script({ steps: 60, move: 1 }), world), 'airborne');
+
+  const pressAfterLeaving = (steps: number) => {
+    const pressAt = leftLedgeAt + steps;
+    const frames = script({ steps: pressAt, move: 1 }, { steps: 1, move: 1, jump: true });
+    return simulate(start, frames, world)[pressAt];
+  };
+
+  it('jumps when pressed on the last step of the window', () => {
+    const player = pressAfterLeaving(coyoteSteps);
+    expect(player?.vel.y).toBe(T.jumpVelocity);
+    expect(player?.mode).toMatchObject({ kind: 'airborne', origin: { via: 'jump' } });
+  });
+
+  it('jumps when pressed on the step that leaves the ledge', () => {
+    expect(pressAfterLeaving(0)?.vel.y).toBe(T.jumpVelocity);
+  });
+
+  it('does not jump when pressed one step after the window', () => {
+    const player = pressAfterLeaving(coyoteSteps + 1);
+    expect(player?.vel.y).toBeLessThan(0);
+    expect(player?.mode).toMatchObject({ kind: 'airborne', origin: { via: 'ledge' } });
+  });
+
+  it.each([1, 2, coyoteSteps])(
+    'jumps up, not off the wall, %i steps after a ledge that ends beside a wall',
+    (steps) => {
+      const wall: Rect = { left: 10.9, bottom: -10, right: 12, top: 20 };
+      const beside: World = { solids: [LEDGE, wall], spawn: world.spawn };
+      const pressAt = leftLedgeAt + steps;
+      const frames = script({ steps: pressAt, move: 1 }, { steps: 1, move: 1, jump: true });
+      const player = simulate(spawnPlayer(beside), frames, beside)[pressAt];
+
+      expect(player?.vel.y).toBe(T.jumpVelocity);
+      expect(player?.mode).toMatchObject({ kind: 'airborne', origin: { via: 'jump' } });
+    },
+  );
+
+  it('slides on that wall once the window has passed', () => {
+    const wall: Rect = { left: 10.9, bottom: -10, right: 12, top: 20 };
+    const beside: World = { solids: [LEDGE, wall], spawn: world.spawn };
+    const frames = script({ steps: leftLedgeAt + coyoteSteps + 2, move: 1 });
+    const trace = simulate(spawnPlayer(beside), frames, beside);
+    expect(trace[leftLedgeAt + coyoteSteps]?.mode.kind).toBe('airborne');
+    expect(trace[leftLedgeAt + coyoteSteps + 1]?.mode).toEqual({ kind: 'wallSlide', side: 1 });
+  });
+
+  it('allows one coyote jump, not two', () => {
+    const frames = script(
+      { steps: leftLedgeAt + 2, move: 1 },
+      { steps: 1, jump: true },
+      { steps: 1 },
+      { steps: 1, jump: true },
+    );
+    const trace = simulate(start, frames, world);
+    const last = trace[trace.length - 1];
+    expect(last?.vel.y).toBeLessThan(T.jumpVelocity);
+    expect(last?.mode).toMatchObject({ origin: { via: 'jump' }, bufferedJump: 0 });
+  });
+});
+
+describe('jump buffer', () => {
+  const world: World = { ...FLAT, spawn: { x: 20, y: 4 } };
+  const start = spawnPlayer(world);
+  const bufferSteps = stepsIn(T.jumpBufferMs);
+  const landsAt = firstStep(simulate(start, script({ steps: 120 }), world), 'grounded');
+
+  const pressBeforeLanding = (steps: number) => {
+    const frames = script(
+      { steps: landsAt - steps },
+      { steps: 1, jump: true },
+      { steps: steps + 10 },
+    );
+    return simulate(start, frames, world);
+  };
+
+  it('fires on the landing step when pressed at the start of the window', () => {
+    const landing = pressBeforeLanding(bufferSteps)[landsAt];
+    expect(landing?.pos.y).toBe(FLOOR.top);
+    expect(landing?.vel.y).toBe(T.jumpVelocity);
+    expect(landing?.mode).toMatchObject({ kind: 'airborne', origin: { via: 'jump' } });
+  });
+
+  it('fires on the landing step when pressed one step before landing', () => {
+    expect(pressBeforeLanding(1)[landsAt]?.vel.y).toBe(T.jumpVelocity);
+  });
+
+  it('does not fire when pressed one step before the window', () => {
+    const trace = pressBeforeLanding(bufferSteps + 1);
+    expect(trace[landsAt]?.mode.kind).toBe('grounded');
+    expect(trace[landsAt + 5]?.mode.kind).toBe('grounded');
+  });
+});
+
+describe('wall slide and wall jump', () => {
+  const WALL: Rect = { left: 10, bottom: 1, right: 11, top: 40 };
+  const atWall = WALL.left - PLAYER_BODY.halfWidth;
+  const world: World = { solids: [FLOOR, WALL], spawn: { x: atWall, y: 30 } };
+  const start = spawnPlayer(world);
+  const lockSteps = stepsIn(T.wallJumpLockMs);
+  const slideSteps = 60;
+
+  it('caps the fall at the wall-slide speed while pressing into the wall', () => {
+    const sliding = simulate(start, script({ steps: slideSteps, move: 1 }), world);
+    const free = simulate(start, script({ steps: slideSteps }), world);
+
+    expect(sliding[slideSteps - 1]?.mode).toEqual({ kind: 'wallSlide', side: 1 });
+    expect(sliding[slideSteps - 1]?.vel.y).toBe(-T.wallSlideSpeed);
+    expect(free[slideSteps - 1]?.mode.kind).toBe('airborne');
+    expect(free[slideSteps - 1]?.vel.y).toBeLessThan(-T.wallSlideSpeed);
+  });
+
+  it('stops sliding when the input lets go of the wall', () => {
+    const trace = simulate(start, script({ steps: slideSteps, move: 1 }, { steps: 1 }), world);
+    expect(trace[slideSteps]?.mode).toMatchObject({
+      kind: 'airborne',
+      origin: { via: 'wall', from: 1 },
+    });
+  });
+
+  describe.each([
+    ['the default tuning', T],
+    ['full air control', { ...T, airControl: 1 }],
+  ])('after steering away from the wall with %s', (_, tuning) => {
+    const coyoteSteps = stepsIn(tuning.coyoteMs);
+    const pressAfterLeaving = (steps: number) => {
+      const pressAt = slideSteps + steps;
+      const frames = script(
+        { steps: slideSteps, move: 1 },
+        { steps, move: -1 },
+        { steps: 1, move: -1, jump: true },
+      );
+      return simulate(start, frames, world, tuning)[pressAt];
+    };
+
+    it('still wall-jumps on the last step of the coyote window', () => {
+      expect(pressAfterLeaving(coyoteSteps)?.vel).toEqual({
+        x: -tuning.wallJumpVelocityX,
+        y: tuning.wallJumpVelocityY,
+      });
+    });
+
+    it('wall-jumps when the press and the turn share a step', () => {
+      expect(pressAfterLeaving(0)?.vel.y).toBe(tuning.wallJumpVelocityY);
+    });
+
+    it('does not jump one step after the window', () => {
+      const player = pressAfterLeaving(coyoteSteps + 1);
+      expect(player?.vel.y).toBeLessThan(0);
+      expect(player?.mode).toMatchObject({ origin: { via: 'wall' }, bufferedJump: 0 });
+    });
+  });
+
+  describe('wall grace away from the wall', () => {
+    const press: InputFrame = { move: 1, jumpHeld: true, jumpPressed: true };
+    const justLeft = (pos: Player['pos']): Player => ({
+      pos,
+      vel: { x: 0, y: -T.wallSlideSpeed },
+      mode: { kind: 'airborne', origin: { via: 'wall', from: 1 }, steps: 1, bufferedJump: null },
+    });
+
+    it('does not wall-jump after sliding off the bottom of the wall into open air', () => {
+      const SHORT_WALL: Rect = { left: 10, bottom: 20, right: 11, top: 40 };
+      const open: World = { solids: [FLOOR, SHORT_WALL], spawn: { x: atWall, y: 20.5 } };
+      const frames = script({ steps: 200, move: 1 });
+      const trace = simulate(spawnPlayer(open), frames, open);
+      const slidOffAt = trace.findIndex(
+        (p, i) => p.mode.kind === 'airborne' && trace[i - 1]?.mode.kind === 'wallSlide',
+      );
+      const below = trace[slidOffAt];
+      if (!below) throw new Error('the body never slid off the wall');
+      expect(below.mode).toMatchObject({ origin: { via: 'wall', from: 1 }, steps: 0 });
+      expect(below.pos.y + PLAYER_BODY.height).toBeLessThanOrEqual(SHORT_WALL.bottom);
+
+      const pressed = stepPlayer(below, press, open, T);
+      expect(pressed.vel.y).toBeLessThan(0);
+      expect(pressed.mode).toMatchObject({ origin: { via: 'wall' }, bufferedJump: 0 });
+    });
+
+    it('wall-jumps while the body still overlaps the wall vertically', () => {
+      const SHORT_WALL: Rect = { left: 10, bottom: 20, right: 11, top: 40 };
+      const open: World = { solids: [FLOOR, SHORT_WALL], spawn: world.spawn };
+      const headBesideWall = { x: atWall - 0.1, y: SHORT_WALL.bottom - PLAYER_BODY.height + 0.2 };
+      const pressed = stepPlayer(justLeft(headBesideWall), { ...press, move: -1 }, open, T);
+      expect(pressed.mode).toMatchObject({ origin: { via: 'wallJump', from: 1 } });
+    });
+
+    it.each([
+      ['the default tuning', T],
+      ['full air control', { ...T, airControl: 1 }],
+    ])('does not wall-jump from farther than steering can drift in the window with %s', (_, tuning) => {
+      const gainPerStep = tuning.runAcceleration * tuning.airControl * DT;
+      let farthestDrift = 0;
+      for (let step = 1; step <= stepsIn(tuning.coyoteMs) + 1; step++) {
+        farthestDrift += Math.min(step * gainPerStep, tuning.runSpeed) * DT;
+      }
+      const pressAt = (gap: number) =>
+        stepPlayer(justLeft({ x: atWall - gap, y: 30 }), { ...press, move: 0 }, world, tuning);
+
+      expect(pressAt(farthestDrift).mode).toMatchObject({ origin: { via: 'wallJump', from: 1 } });
+
+      const far = pressAt(farthestDrift + 0.05);
+      expect(far.vel.y).toBeLessThan(0);
+      expect(far.mode).toMatchObject({ origin: { via: 'wall' }, bufferedJump: 0 });
+    });
+  });
+
+  it('jumps away from the wall and ignores input for the lock time', () => {
+    const frames = script(
+      { steps: slideSteps, move: 1 },
+      { steps: lockSteps + 2, move: 1, jump: true },
+    );
+    const trace = simulate(start, frames, world);
+    const launch = trace[slideSteps];
+
+    expect(launch?.vel).toEqual({ x: -T.wallJumpVelocityX, y: T.wallJumpVelocityY });
+    expect(launch?.mode).toMatchObject({ kind: 'airborne', origin: { via: 'wallJump', from: 1 } });
+
+    for (let step = 1; step <= lockSteps; step++) {
+      expect(trace[slideSteps + step]?.vel.x).toBe(-T.wallJumpVelocityX);
+    }
+    expect(trace[slideSteps + lockSteps]?.pos.x).toBeCloseTo(
+      atWall - T.wallJumpVelocityX * lockSteps * DT,
+      9,
+    );
+    expect(trace[slideSteps + lockSteps + 1]?.vel.x).toBeCloseTo(
+      -T.wallJumpVelocityX + T.runAcceleration * T.airControl * DT,
+      9,
+    );
+  });
+
+  it('wall-jumps from a wall it touches without pressing into it', () => {
+    const frames = script({ steps: 10 }, { steps: 1, jump: true });
+    const launch = simulate(start, frames, world)[10];
+    expect(launch?.vel).toEqual({ x: -T.wallJumpVelocityX, y: T.wallJumpVelocityY });
+  });
+
+  it('jumps straight up when standing against a wall', () => {
+    const grounded = spawnPlayer({ ...world, spawn: { x: atWall, y: FLOOR.top } });
+    const [launch] = simulate(grounded, script({ steps: 1, move: 1, jump: true }), world);
+    expect(launch?.vel).toEqual({ x: 0, y: T.jumpVelocity });
+  });
+});
+
+describe('corner correction', () => {
+  const LEDGE: Rect = { left: 20, bottom: 3, right: 24, top: 4 };
+  const world: World = { solids: [FLOOR, LEDGE], spawn: FLAT.spawn };
+  const underLedge = LEDGE.bottom - PLAYER_BODY.height;
+  const jumpWithOverlap = (overlap: number) => {
+    const x = LEDGE.left - PLAYER_BODY.halfWidth + overlap;
+    const start = spawnPlayer({ ...world, spawn: { x, y: FLOOR.top } });
+    return simulate(start, script({ steps: 120, jump: true }), world);
+  };
+
+  it('passes a ledge corner it clips within the correction width', () => {
+    const trace = jumpWithOverlap(T.cornerCorrection - 0.05);
+    expect(apexAbove(trace, FLOOR.top)).toBeCloseTo(rise(T.jumpVelocity), 9);
+    expect(trace[60]?.pos.x).toBe(LEDGE.left - PLAYER_BODY.halfWidth);
+  });
+
+  it('stops under a ledge corner it clips beyond the correction width', () => {
+    const trace = jumpWithOverlap(T.cornerCorrection + 0.05);
+    expect(Math.max(...trace.map((p) => p.pos.y))).toBe(underLedge);
+  });
+});
+
+describe('dead', () => {
+  it('stays put', () => {
+    const dead: Player = { ...spawnPlayer(FLAT), mode: { kind: 'dead' } };
+    const next = stepPlayer(dead, { move: 1, jumpHeld: true, jumpPressed: true }, FLAT, T);
+    expect(next).toBe(dead);
+  });
+});
+
+describe('the test room', () => {
+  it('spawns the player standing', () => {
+    expect(spawnPlayer(TEST_ROOM).mode.kind).toBe('grounded');
+  });
+
+  it('keeps the player out of solids under 30 seconds of random input', () => {
+    let seed = 42;
+    const random = () => {
+      seed = (seed * 1664525 + 1013904223) % 4294967296;
+      return seed / 4294967296;
+    };
+
+    let player = spawnPlayer(TEST_ROOM);
+    let frame: InputFrame = { move: 0, jumpHeld: false, jumpPressed: false };
+    for (let step = 0; step < 30 * STEP_HZ; step++) {
+      if (step % 6 === 0) {
+        const jumpHeld = random() < 0.5;
+        const move = random() < 0.4 ? -1 : random() < 0.66 ? 1 : 0;
+        frame = { move, jumpHeld, jumpPressed: jumpHeld && !frame.jumpHeld };
+      } else {
+        frame = { ...frame, jumpPressed: false };
+      }
+      player = stepPlayer(player, frame, TEST_ROOM, T);
+      if (isInsideSolid(player, TEST_ROOM)) throw new Error(`inside a solid at step ${step}`);
+    }
+    expect(Number.isFinite(player.pos.x) && Number.isFinite(player.pos.y)).toBe(true);
+  });
+
+  it('lets wall jumps alone climb the shaft to the top ledge', () => {
+    const shaftLeft = 13 + PLAYER_BODY.halfWidth;
+    const shaftRight = 17 - PLAYER_BODY.halfWidth;
+    const topLedge = 15;
+
+    let player = spawnPlayer(TEST_ROOM);
+    let reachedTop = false;
+    for (let step = 0; step < 20 * STEP_HZ && !reachedTop; step++) {
+      const { pos, mode } = player;
+      const inAir = mode.kind !== 'grounded';
+      let frame: InputFrame;
+      if (!inAir && pos.x < 15) {
+        frame = { move: 1, jumpHeld: false, jumpPressed: false };
+      } else if (!inAir) {
+        frame = { move: 1, jumpHeld: true, jumpPressed: true };
+      } else if (pos.x === shaftRight) {
+        frame = { move: -1, jumpHeld: true, jumpPressed: true };
+      } else if (pos.x === shaftLeft && pos.y < topLedge - 1) {
+        frame = { move: 1, jumpHeld: true, jumpPressed: true };
+      } else {
+        const heading = player.vel.x < 0 ? -1 : 1;
+        frame = { move: heading, jumpHeld: true, jumpPressed: false };
+      }
+      player = stepPlayer(player, frame, TEST_ROOM, T);
+      reachedTop = player.mode.kind === 'grounded' && player.pos.y === topLedge;
+    }
+    expect(reachedTop).toBe(true);
+  });
+});
