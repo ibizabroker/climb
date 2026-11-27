@@ -15,7 +15,7 @@ function run(steps: number, frameMs: number, schedule: (tick: number) => Scripte
   const frames: InputFrame[] = [];
   const loop = createLoop({
     step: (stepTime) => {
-      inputScript.feed(tick);
+      inputScript.feed(tick, stepTime);
       frames.push(intents.sampleFrame(stepTime));
       tick++;
     },
@@ -86,7 +86,7 @@ describe('createInputScript', () => {
     intents.hold('right', 'ArrowRight', STEP_MS * 1.5);
     inputScript.schedule([{ step: 0, button: 'jump', down: true }], 0);
 
-    inputScript.feed(0);
+    inputScript.feed(0, STEP_MS);
     expect(intents.sampleFrame(STEP_MS)).toEqual({ move: 0, jumpHeld: true, jumpPressed: true });
     expect(intents.sampleFrame(STEP_MS * 2).move).toBe(1);
   });

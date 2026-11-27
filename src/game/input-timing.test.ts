@@ -4,7 +4,7 @@ import { spawnPlayer } from '../sim/player';
 import { script, simulate } from '../sim/testkit';
 import type { InputFrame, Rect } from '../sim/types';
 import type { World } from '../sim/world';
-import { createLoop, STEP_SECONDS } from './loop';
+import { createLoop, MAX_CATCH_UP_STEPS, STEP_SECONDS } from './loop';
 
 const STEP_MS = STEP_SECONDS * 1000;
 const STEPS = 96;
@@ -124,61 +124,94 @@ describe('key events through createLoop and createIntents', () => {
   });
 
   describe('when the loop drops time', () => {
-    const COMPARED_STEPS = 64;
     const sixtyFps = Array.from({ length: 120 }, (_, i) => (i + 1) * 2 * STEP_MS);
-    const tenFps = Array.from({ length: 20 }, (_, i) => (i + 1) * 100);
     const hitchAfter = (lastFrame: number, ms: number) => [
       ...sixtyFps.filter((t) => t <= lastFrame),
       ...sixtyFps.map((t) => lastFrame + ms + t - sixtyFps[0]!),
     ];
-    const tapAt = (down: number, ms: number): KeyEvent[] => [
-      { at: down, button: 'jump', down: true },
-      { at: down + ms, button: 'jump', down: false },
-    ];
-    const isIdle = (frame: InputFrame) => frame.move === 0 && !frame.jumpHeld;
-    const sinceFirstInput = (frames: readonly InputFrame[]) => {
-      const first = frames.findIndex((frame) => !isIdle(frame));
-      return frames.slice(first, first + COMPARED_STEPS);
-    };
+    const TEN_FPS_MS = 100;
 
-    it('keeps a tap that falls in the time dropped by one 120 ms frame', () => {
-      const lastFrameBeforeHitch = 4 * STEP_MS;
-      const tap = tapAt(100.3, 30);
-      expect(play(tap, hitchAfter(lastFrameBeforeHitch, 120))).toEqual(play(tap, sixtyFps));
-    });
-
-    it('stops delaying input once the replayed tap is released', () => {
-      const lastFrameBeforeHitch = 4 * STEP_MS;
-      const hitchEnd = lastFrameBeforeHitch + 120;
-      const stepsRunByHitchEnd = 4 + 8;
-      const secondPress = 500.3;
+    it('turns a tap that falls entirely in dropped time into a one-step tap at 10 fps', () => {
+      const tenFps = Array.from({ length: 20 }, (_, i) => (i + 1) * TEN_FPS_MS);
+      const stepsBeforeTap = 2 * MAX_CATCH_UP_STEPS;
       const frames = play(
-        [...tapAt(100.3, 30), { at: secondPress, button: 'jump', down: true }],
-        hitchAfter(lastFrameBeforeHitch, 120),
+        [
+          { at: 170.3, button: 'jump', down: true },
+          { at: 195.3, button: 'jump', down: false },
+        ],
+        tenFps,
       );
-      const stepOfSecondPress = stepsRunByHitchEnd + Math.ceil((secondPress - hitchEnd) / STEP_MS);
-      const pressed = frames.map((frame) => frame.jumpPressed);
-      expect(pressed.lastIndexOf(true)).toBe(stepOfSecondPress - 1);
+      expect(frames).toEqual(
+        script(
+          { steps: stepsBeforeTap },
+          { steps: 1, jump: true },
+          { steps: STEPS - stepsBeforeTap - 1 },
+        ),
+      );
     });
 
-    const tapStarts = Array.from({ length: 24 }, (_, i) => 140.3 + i * 5);
-    it.each(tapStarts)('holds a 30 ms tap from %f ms for the same steps at 10 fps', (down) => {
-      const tap = tapAt(down, 30);
-      expect(sinceFirstInput(play(tap, tenFps))).toEqual(sinceFirstInput(play(tap, sixtyFps)));
-    });
+    const HELD_MS = 5000;
+    const withinAFrame = Array.from({ length: 20 }, (_, i) => HELD_MS + 0.3 + i * 5);
 
-    it('holds a 45 ms tap that spans all of the dropped time for the same steps at 10 fps', () => {
-      const tap = tapAt(160.3, 45);
-      expect(sinceFirstInput(play(tap, tenFps))).toEqual(sinceFirstInput(play(tap, sixtyFps)));
-    });
+    function lagAfterHeard(
+      events: readonly KeyEvent[],
+      applied: (frame: InputFrame) => boolean,
+    ): number {
+      let clock = 0;
+      let heardAt = 0;
+      let appliedAt: number | null = null;
+      let delivered = 0;
+      const intents = createIntents();
+      const loop = createLoop({
+        step: (stepTime) => {
+          const frame = intents.sampleFrame(stepTime);
+          const allDelivered = delivered === events.length;
+          if (appliedAt === null && allDelivered && applied(frame)) appliedAt = clock;
+        },
+        render: () => {},
+        now: () => clock,
+      });
+      while (appliedAt === null && clock < HELD_MS * 4) {
+        clock += TEN_FPS_MS;
+        for (; delivered < events.length && events[delivered]!.at <= clock; delivered++) {
+          const { at, button, down } = events[delivered]!;
+          if (down) intents.hold(button, button, at);
+          else intents.release(button, button, at);
+          heardAt = clock;
+        }
+        loop.frame();
+      }
+      if (appliedAt === null) throw new Error('the input never applied');
+      return appliedAt - heardAt;
+    }
 
-    it('runs for the same steps at 10 fps', () => {
-      const runKeys: KeyEvent[] = [
-        { at: 50.1, button: 'right', down: true },
-        { at: 400.7, button: 'right', down: false },
-      ];
-      expect(play(runKeys, tenFps)).toEqual(play(runKeys, sixtyFps));
-    });
+    it.each(withinAFrame)(
+      'applies a jump pressed at %f ms, after holding Right for 5 s at 10 fps, by the next frame',
+      (press) => {
+        const lag = lagAfterHeard(
+          [
+            { at: 50.1, button: 'right', down: true },
+            { at: press, button: 'jump', down: true },
+          ],
+          (frame) => frame.jumpPressed,
+        );
+        expect(lag).toBeLessThanOrEqual(TEN_FPS_MS);
+      },
+    );
+
+    it.each(withinAFrame)(
+      'stops a run released at %f ms, after holding Right for 5 s at 10 fps, by the next frame',
+      (release) => {
+        const lag = lagAfterHeard(
+          [
+            { at: 50.1, button: 'right', down: true },
+            { at: release, button: 'right', down: false },
+          ],
+          (frame) => frame.move === 0,
+        );
+        expect(lag).toBeLessThanOrEqual(TEN_FPS_MS);
+      },
+    );
 
     it.each([
       ['after', 1100.3],

@@ -1,4 +1,4 @@
-import { BUTTONS, ON_NEXT_SAMPLE, type Button, type Intents } from './intents';
+import { BUTTONS, type Button, type Intents } from './intents';
 
 /** One scripted button change. `step` counts simulation steps from the call that schedules it, and step 0 is the next step to run. */
 export interface ScriptedInput {
@@ -10,8 +10,8 @@ export interface ScriptedInput {
 export interface InputScript {
   /** `tick` is the number of steps run so far. */
   schedule: (events: readonly ScriptedInput[], tick: number) => void;
-  /** Writes the events due on the step that follows `tick` into intents. Call it before that step samples its frame. */
-  feed: (tick: number) => void;
+  /** Writes the events due on the step that follows `tick` into intents. Call it before that step samples its frame, with the `stepTime` it samples at. */
+  feed: (tick: number, stepTime: number) => void;
 }
 
 const WRITER = 'script';
@@ -35,12 +35,12 @@ export function createInputScript(intents: Intents): InputScript {
       const scheduled = events.map((event) => ({ ...event, tick: tick + event.step }));
       pending = [...pending, ...scheduled].sort((a, b) => a.tick - b.tick);
     },
-    feed(tick) {
+    feed(tick, stepTime) {
       const due = pending.filter((event) => event.tick <= tick);
       pending = pending.slice(due.length);
       for (const { button, down } of due) {
-        if (down) intents.hold(button, WRITER, ON_NEXT_SAMPLE);
-        else intents.release(button, WRITER, ON_NEXT_SAMPLE);
+        if (down) intents.hold(button, WRITER, stepTime);
+        else intents.release(button, WRITER, stepTime);
       }
     },
   };
