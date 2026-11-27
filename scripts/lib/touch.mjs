@@ -326,17 +326,18 @@ const waitSteps = (page, steps) =>
     steps,
   );
 
-/** The largest |vel.x| the player has on any step over the next `steps` steps. */
-const peakSpeedOver = (page, steps) =>
+/** The lowest and highest vel.x the player has on any step over the next `steps` steps. */
+const speedRangeOver = (page, steps) =>
   page.evaluate(
     (steps) =>
       new Promise((resolve) => {
         const start = window.__climb.getState().tick;
-        let peak = 0;
+        const range = { min: Infinity, max: -Infinity };
         const poll = () => {
           const { tick, player } = window.__climb.getState();
-          peak = Math.max(peak, Math.abs(player.vel.x));
-          if (tick - start >= steps) resolve(peak);
+          range.min = Math.min(range.min, player.vel.x);
+          range.max = Math.max(range.max, player.vel.x);
+          if (tick - start >= steps) resolve(range);
           else requestAnimationFrame(poll);
         };
         poll();
@@ -480,6 +481,7 @@ async function stickDrag(session, { outDir }) {
 
 const DEADZONE_PROBE_RATIO = 0.2;
 const DEADZONE_STEPS = 60;
+const peakOf = ({ min, max }) => Math.max(Math.abs(min), Math.abs(max));
 
 async function stickDeadzone(session, { outDir }) {
   const { page } = session;
@@ -494,13 +496,13 @@ async function stickDeadzone(session, { outDir }) {
   await rig.move(THUMB_MOVE, probe(1));
   await nextFrames(page);
   const knobRight = offsetOf(await knobState(page));
-  const peakRight = await peakSpeedOver(page, DEADZONE_STEPS);
+  const peakRight = peakOf(await speedRangeOver(page, DEADZONE_STEPS));
   const screenshot = await shoot(page, outDir, 'touch-stick-deadzone');
 
   await rig.move(THUMB_MOVE, probe(-1));
   await nextFrames(page);
   const knobLeft = offsetOf(await knobState(page));
-  const peakLeft = await peakSpeedOver(page, DEADZONE_STEPS);
+  const peakLeft = peakOf(await speedRangeOver(page, DEADZONE_STEPS));
 
   await rig.move(THUMB_MOVE, stick.right);
   const pastDeadzone = await reachRunSpeed(page, 1);
@@ -520,6 +522,56 @@ async function stickDeadzone(session, { outDir }) {
       peakRight === 0 &&
       peakLeft === 0 &&
       pastDeadzone !== null,
+  };
+}
+
+const THUMB_SECOND = 3;
+const SECOND_THUMB_STEPS = 60;
+
+async function secondThumb(session, { outDir }) {
+  const { page } = session;
+  const rig = createRig(session);
+  const stick = await stickPoints(page);
+  await placeAt(page, await openSkySpawn(page));
+  const offsetOf = (k) => k.knobCentreX - k.baseCentreX;
+
+  await rig.down(THUMB_MOVE, stick.land);
+  await rig.move(THUMB_MOVE, stick.left);
+  const first = await reachRunSpeed(page, -1);
+  const knobBefore = await knobState(page);
+  await rig.down(THUMB_SECOND, stick.right);
+  await rig.move(THUMB_SECOND, { x: stick.right.x + 8, y: stick.right.y });
+  const range = await speedRangeOver(page, SECOND_THUMB_STEPS);
+  const knobDuring = await knobState(page);
+  const screenshot = await shoot(page, outDir, 'touch-second-thumb');
+
+  const { stopped } = await stopAfterLift(page, rig, THUMB_MOVE);
+  const inactive = !(await knobState(page)).active;
+  await rig.move(THUMB_SECOND, stick.land);
+  await rig.move(THUMB_SECOND, stick.left);
+  const steerLeft = await reachRunSpeed(page, -1);
+  await rig.move(THUMB_SECOND, stick.right);
+  const steerRight = await reachRunSpeed(page, 1);
+  await rig.up(THUMB_SECOND);
+  const runSpeed = first?.runSpeed ?? 0;
+  return {
+    screenshot,
+    first,
+    speedRangeWhileSecondThumbDown: range,
+    knobBefore: offsetOf(knobBefore),
+    knobDuring: offsetOf(knobDuring),
+    stoppedAfterFirstLift: stopped !== null,
+    stickInactiveAfterFirstLift: inactive,
+    steerRight,
+    steerLeft,
+    pass:
+      first !== null &&
+      range.max <= -runSpeed + SPEED_EPSILON &&
+      range.min >= -runSpeed - SPEED_EPSILON &&
+      Math.abs(offsetOf(knobDuring) - offsetOf(knobBefore)) <= 1 &&
+      stopped !== null &&
+      steerRight !== null &&
+      steerLeft !== null,
   };
 }
 
@@ -948,6 +1000,7 @@ export const touchScenarios = {
   'touch-slide': slide,
   'touch-stick-drag': stickDrag,
   'touch-stick-deadzone': stickDeadzone,
+  'touch-second-thumb': secondThumb,
   'touch-stick-jump': stickJump,
   'touch-wall-climb': wallClimb,
   'touch-safe-area': safeArea,
