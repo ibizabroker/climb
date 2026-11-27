@@ -24,6 +24,7 @@ export interface PanelOptions {
   readonly replay: ReplayControls;
   readonly copyText: (text: string) => void;
   readonly startOpen: boolean;
+  readonly startCollapsed: boolean;
   readonly touch: {
     readonly settings: TouchSettings;
     readonly onChange: () => void;
@@ -38,7 +39,7 @@ export interface Panel {
 }
 
 const PANEL_CSS = `
-.lil-gui.lil-root { max-height: 100dvh; z-index: 10; }
+.lil-gui.lil-root { max-height: calc(100dvh - var(--touch-zone-height, 0px)); z-index: 10; }
 `;
 
 export function createPanel(options: PanelOptions): Panel {
@@ -118,6 +119,7 @@ export function createPanel(options: PanelOptions): Panel {
     .name('Copy JSON');
 
   refreshDerived();
+  if (options.startCollapsed) gui.close();
   if (!options.startOpen) gui.hide();
 
   return {

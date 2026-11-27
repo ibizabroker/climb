@@ -108,6 +108,7 @@ const panel = createPanel({
   },
   copyText: (text) => void copyText(text),
   startOpen: new URLSearchParams(location.search).has('debug'),
+  startCollapsed: window.matchMedia('(pointer: coarse)').matches,
 });
 
 window.addEventListener('keydown', (event) => {
