@@ -120,18 +120,44 @@ async function cornerBand({ page }, { outDir }) {
   };
 }
 
+const FADE_OUT_STEPS = 0.4 * STEP_HZ;
+
+function sampleUntilFadeClears(page) {
+  return page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        const out = [];
+        const sample = () => {
+          const { tick, fade, player } = window.__climb.getState();
+          out.push({ tick, fade, kind: player.mode.kind, pos: player.pos });
+          const sawIn = out.some((s) => s.fade.phase === 'in');
+          if (sawIn && fade.phase === 'clear') resolve(out);
+          else requestAnimationFrame(sample);
+        };
+        requestAnimationFrame(sample);
+      }),
+  );
+}
+
+/**
+ * Reads the fade from game state, not screen pixels: each sample's phase and
+ * step count say which step its phase began on, so the step that went fully
+ * black is known even when no frame was drawn on it. stepFade enters 'in' only
+ * from a finished 'out', on the step the player moves to spawn.
+ */
+function fadeSteps(samples) {
+  const out = samples.find((s) => s.fade.phase === 'out');
+  const firstIn = samples.find((s) => s.fade.phase === 'in');
+  if (!out || !firstIn) return null;
+  const deathStep = out.tick - out.fade.steps;
+  const blackStep = firstIn.tick - firstIn.fade.steps - 1;
+  return { deathStep, blackStep, outSteps: blackStep - deathStep, respawnedAt: firstIn.pos };
+}
+
 async function fallDeath({ page }, { outDir }) {
   await playReplayToEnd(page, replayText('test-tower-shaft-edge'));
   const before = await getState(page);
-  await page.evaluate(() => {
-    window.__peakFade = 0;
-    const watch = () => {
-      const opacity = Number(document.getElementById('fade').style.opacity || 0);
-      window.__peakFade = Math.max(window.__peakFade, opacity);
-      requestAnimationFrame(watch);
-    };
-    requestAnimationFrame(watch);
-  });
+  const watching = sampleUntilFadeClears(page);
   await waitForMode(page, 'dead');
   const dead = await getState(page);
   await waitFor(page, () => {
@@ -139,22 +165,26 @@ async function fallDeath({ page }, { outDir }) {
     return fade.phase === 'out' && fade.steps >= 10;
   });
   const fading = await shoot(page, outDir, 'fall-death');
-  await waitForMode(page, 'grounded');
-  await waitFor(page, () => window.__climb.getState().fade.phase === 'clear');
+  const samples = await watching;
   const after = await getState(page);
   await shoot(page, outDir, 'respawned');
-  const peakFade = await page.evaluate(() => window.__peakFade);
-  const atSpawn = after.player.pos.x === after.world.spawn.x && after.player.pos.y === after.world.spawn.y;
+  const fade = fadeSteps(samples);
+  const { spawn } = after.world;
+  const atSpawn = after.player.pos.x === spawn.x && after.player.pos.y === spawn.y;
   return {
     screenshot: fading,
     deathHeight: dead.player.pos.y,
     startedFrom: before.player.pos,
     respawn: after.player.pos,
     bestAfter: after.meter.best,
-    peakFade,
+    fade,
+    samples: samples.length,
     pass:
       dead.player.mode.kind === 'dead' &&
-      peakFade >= 0.99 &&
+      fade !== null &&
+      fade.outSteps === FADE_OUT_STEPS &&
+      fade.respawnedAt.x === spawn.x &&
+      fade.respawnedAt.y === spawn.y &&
       atSpawn &&
       after.meter.best >= 100 &&
       after.meter.height === 0,
