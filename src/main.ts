@@ -5,6 +5,7 @@ import { parseReplay } from './debug/replay-json';
 import { loadTouch, loadTuning, saveTouch, saveTuning } from './debug/storage';
 import { cameraView, columnDrawHeight, followCamera, type CameraState } from './game/camera';
 import { createLoop, STEP_HZ } from './game/loop';
+import { createPressLatency } from './game/press-latency';
 import { CLEAR, fadeOpacity, stepFade } from './game/respawn';
 import { createIntents } from './input/intents';
 import { bindKeyboard } from './input/keyboard';
@@ -36,10 +37,8 @@ const intents = createIntents();
 bindKeyboard(window, intents);
 const inputScript = createInputScript(intents);
 const touchSettings = { ...loadTouch() };
-let pendingTouchAt: number | null = null;
-const touchControls = createTouchControls(container, intents, touchSettings, () => {
-  pendingTouchAt ??= performance.now();
-});
+const pressLatency = createPressLatency();
+const touchControls = createTouchControls(container, intents, touchSettings, (at) => pressLatency.pressed(at, performance.now()));
 
 type Session =
   | { readonly kind: 'live' }
@@ -158,9 +157,8 @@ const loop = createLoop({
     if (batchSteps === 0) batchStart = performance.now();
     inputScript.feed(tick, stepTime);
     const frame = intents.sampleFrame(stepTime);
-    if (pendingTouchAt !== null) {
-      recorder.recordTouchToStep(performance.now() - pendingTouchAt);
-      pendingTouchAt = null;
+    for (const latency of pressLatency.stepped(stepTime, performance.now())) {
+      recorder.recordPressLatency(latency);
     }
     previous = current;
     if (session.kind === 'playing') {

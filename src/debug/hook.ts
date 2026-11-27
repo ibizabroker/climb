@@ -1,4 +1,5 @@
 import type { CameraState } from '../game/camera';
+import type { PressLatencies } from '../game/press-latency';
 import type { Fade } from '../game/respawn';
 import type { ScriptedInput } from '../input/script';
 import type { ColumnViewport } from '../render/layout';
@@ -14,6 +15,7 @@ export interface PerfSamples {
   stepMs: number[];
   stepsPerFrame: number[];
   touchToStepMs: number[];
+  handlerToStepMs: number[];
 }
 
 export interface ClimbState {
@@ -52,7 +54,7 @@ declare global {
 
 export interface DebugRecorder {
   recordFrame: (frameMs: number, workMs: number, steps: number, stepMs: number) => void;
-  recordTouchToStep: (latencyMs: number) => void;
+  recordPressLatency: (latency: PressLatencies) => void;
 }
 
 function push(buffer: number[], value: number): void {
@@ -68,7 +70,7 @@ export function installDebugHook({
   loadReplay,
   lastReplay,
 }: DebugSources): DebugRecorder {
-  const samples: PerfSamples = { frameMs: [], workMs: [], stepMs: [], stepsPerFrame: [], touchToStepMs: [] };
+  const samples: PerfSamples = { frameMs: [], workMs: [], stepMs: [], stepsPerFrame: [], touchToStepMs: [], handlerToStepMs: [] };
 
   window.__climb = {
     getState: () => structuredClone(getState()),
@@ -80,13 +82,15 @@ export function installDebugHook({
       workMs: [...samples.workMs],
       stepMs: [...samples.stepMs],
       touchToStepMs: [...samples.touchToStepMs],
+      handlerToStepMs: [...samples.handlerToStepMs],
       stepsPerFrame: [...samples.stepsPerFrame],
     }),
   };
 
   return {
-    recordTouchToStep(latencyMs) {
-      push(samples.touchToStepMs, latencyMs);
+    recordPressLatency({ touchToStepMs, handlerToStepMs }) {
+      push(samples.touchToStepMs, touchToStepMs);
+      push(samples.handlerToStepMs, handlerToStepMs);
     },
     recordFrame(frameMs, workMs, steps, stepMs) {
       push(samples.frameMs, frameMs);
