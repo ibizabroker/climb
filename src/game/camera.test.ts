@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { deriveFeel, skyAboveTop, TALLEST_TUNING } from '../sim/feel';
-import { PLAYER_BODY, spawnPlayer } from '../sim/player';
+import { PLAYER_BODY, spawnPlayer, stepPlayer } from '../sim/player';
 import { script, simulate, TOWER } from '../sim/testkit';
 import { COLUMN_MAX_HEIGHT } from '../render/layout';
-import { DEFAULT_TUNING } from '../sim/tuning';
-import { TEST_ROOM } from '../sim/world';
+import { DEFAULT_TUNING, TUNING_RANGES, type Tuning } from '../sim/tuning';
+import { meterHeight, TEST_ROOM } from '../sim/world';
 import { STEP_HZ, STEP_SECONDS } from '../sim/types';
 import type { Player } from '../sim/types';
 import type { World } from '../sim/world';
 import { cameraView, columnDrawHeight, followCamera } from './camera';
-import type { CameraState } from './camera';
+import type { CameraState, CameraView } from './camera';
 
 const BODY_HEIGHT = 1;
 const GROUNDED = { kind: 'grounded' } as const;
@@ -102,11 +102,16 @@ describe('the view at the top of the tower', () => {
         it(`keeps the whole body in a ${visibleHeight} tile view for ${move} at jump velocity ${tuning.jumpVelocity}`, () => {
           const trace = simulate(spawnPlayer(onTopLedge), frames, onTopLedge, tuning);
           const view = cameraView(visibleHeight, TOWER.height, tuning);
-          let camera: CameraState = { y: view.maxY };
+          let camera: CameraState = { y: view.restMaxY };
           let headroom = Infinity;
+          let highestCamera = camera.y;
           for (const player of trace) {
             camera = followCamera(camera, player, view);
+            highestCamera = Math.max(highestCamera, camera.y);
             headroom = Math.min(headroom, camera.y + visibleHeight / 2 - (player.pos.y + PLAYER_BODY.height));
+          }
+          if (tuning === DEFAULT_TUNING) {
+            expect(highestCamera, 'rests where it did').toBeLessThanOrEqual(TOWER.height + skyAboveTop(tuning) - visibleHeight / 2);
           }
           const wallJumped = trace.some((p) => p.mode.kind === 'airborne' && p.mode.origin.via === 'wallJump');
           expect(wallJumped).toBe(move.includes('wall jump'));
@@ -114,6 +119,67 @@ describe('the view at the top of the tower', () => {
           expect(headroom).toBeGreaterThan(0);
         });
       }
+    }
+  }
+});
+
+describe('chained wall jumps between the sky walls at extreme in-range tunings', () => {
+  const onTopLedge: World = { ...TOWER, spawn: { x: 17 - PLAYER_BODY.halfWidth, y: TOWER.height } };
+  const atAWall = (p: Player) => p.pos.x === 1 + PLAYER_BODY.halfWidth || p.pos.x === 17 - PLAYER_BODY.halfWidth;
+
+  function pingPong(tuning: Tuning): Player[] {
+    let player = spawnPlayer(onTopLedge);
+    let wasPressed = false;
+    const trace: Player[] = [];
+    for (let step = 0; step < 10 * STEP_HZ; step++) {
+      const press: boolean = (step === 0 || (atAWall(player) && player.mode.kind !== 'grounded')) && !wasPressed;
+      const move = player.vel.x < 0 ? -1 : 1;
+      player = stepPlayer(player, { move, jumpHeld: true, jumpPressed: press }, onTopLedge, tuning);
+      wasPressed = press;
+      trace.push(player);
+    }
+    return trace;
+  }
+
+  function settledOnTop(view: CameraView): CameraState {
+    let camera: CameraState = { y: view.minY };
+    const standing = spawnPlayer(onTopLedge);
+    for (let step = 0; step < 10 * STEP_HZ; step++) camera = followCamera(camera, standing, view);
+    return camera;
+  }
+
+  const tunings: Tuning[] = [
+    { ...DEFAULT_TUNING, gravity: TUNING_RANGES.gravity.min },
+    { ...DEFAULT_TUNING, wallJumpVelocityX: TUNING_RANGES.wallJumpVelocityX.max, wallJumpVelocityY: TUNING_RANGES.wallJumpVelocityY.max },
+  ];
+  for (const tuning of tunings) {
+    const name = `gravity ${tuning.gravity}, wall jump ${tuning.wallJumpVelocityX} by ${tuning.wallJumpVelocityY}`;
+    const trace = pingPong(tuning);
+
+    it(`climbs above the one-jump sky at ${name}`, () => {
+      const peak = Math.max(...trace.map((p) => p.pos.y));
+      expect(peak).toBeGreaterThan(TOWER.height + skyAboveTop(DEFAULT_TUNING));
+    });
+
+    it(`reads the meter no higher than the tower top at ${name}`, () => {
+      const top = TOWER.height - TOWER.spawn.y;
+      const readings = trace.map((p) => meterHeight(p, TOWER));
+      expect(Math.max(...readings)).toBe(top);
+    });
+
+    for (const visibleHeight of [32, COLUMN_MAX_HEIGHT]) {
+      it(`keeps the whole body in a ${visibleHeight} tile view at ${name}`, () => {
+        const view = cameraView(visibleHeight, TOWER.height, tuning);
+        let camera = settledOnTop(view);
+        let worst = Infinity;
+        for (const player of trace) {
+          camera = followCamera(camera, player, view);
+          const top = camera.y + visibleHeight / 2;
+          const bottom = camera.y - visibleHeight / 2;
+          worst = Math.min(worst, top - (player.pos.y + PLAYER_BODY.height), player.pos.y - bottom);
+        }
+        expect(worst).toBeGreaterThan(0);
+      });
     }
   }
 });

@@ -17,7 +17,7 @@ import { PLAYER_BODY, spawnPlayer, stepPlayer } from './sim/player';
 import { playReplay, recordReplay, type Replay, type ReplayRecorder } from './sim/replay';
 import type { Tuning } from './sim/tuning';
 import type { Player } from './sim/types';
-import { TEST_ROOM, worldOf } from './sim/world';
+import { meterHeight, TEST_ROOM, worldOf } from './sim/world';
 
 const container = document.getElementById('app');
 if (!container) throw new Error('missing #app');
@@ -51,7 +51,6 @@ let best = 0;
 const viewOf = () => cameraView(stage.getViewport().visibleHeight, world.height, tuning);
 const startingCamera = (): CameraState => ({ y: viewOf().minY });
 let camera = startingCamera();
-const heightOf = (player: Player) => Math.max(0, Math.floor(player.pos.y - world.spawn.y));
 
 const restartAt = (spawn: Replay['spawn']): void => {
   previous = current = spawnPlayer({ ...world, spawn });
@@ -109,7 +108,7 @@ const recorder = installDebugHook({
     viewport: stage.getViewport(),
     player: current,
     camera,
-    meter: { height: heightOf(current), best, top: world.height - world.spawn.y },
+    meter: { height: meterHeight(current, world), best, top: world.height - world.spawn.y },
     fade,
     parseMs,
     drawCalls: stage.drawCalls(),
@@ -167,7 +166,7 @@ const loop = createLoop({
       camera = startingCamera();
     }
     camera = followCamera(camera, current, viewOf());
-    best = Math.max(best, heightOf(current));
+    best = Math.max(best, meterHeight(current, world));
     tick++;
     batchSteps++;
     batchEnd = performance.now();
@@ -176,7 +175,7 @@ const loop = createLoop({
     greybox.draw(previous, current, alpha);
     stage.setCameraY(camera.y);
     hud.update({
-      height: heightOf(current),
+      height: meterHeight(current, world),
       best,
       fade: fadeOpacity(fade),
       viewport: stage.getViewport(),

@@ -1,7 +1,9 @@
 import { COLUMN_MAX_HEIGHT } from '../render/layout';
-import { skyAboveTop, TALLEST_SKY_TILES } from '../sim/feel';
+import { SKY_MARGIN_TILES, skyAboveTop } from '../sim/feel';
+import { PLAYER_BODY } from '../sim/player';
 import type { Tuning } from '../sim/tuning';
 import { STEP_SECONDS, type Player } from '../sim/types';
+import { CEILING_TILES, SKY_TILES } from '../sim/world';
 
 export interface CameraState {
   /** Height in tiles of the view's centre. */
@@ -11,6 +13,9 @@ export interface CameraState {
 export interface CameraView {
   readonly visibleHeight: number;
   readonly minY: number;
+  /** Highest centre the camera eases to: the top row plus one jump and a wall jump of sky. */
+  readonly restMaxY: number;
+  /** Highest centre at all, with the ceiling at the top of the view. Above `restMaxY` the camera only keeps the body in view. */
   readonly maxY: number;
 }
 
@@ -34,17 +39,22 @@ export function followCamera(prev: CameraState, player: Player, view: CameraView
 
   const eased = prev.y + (target - prev.y) * (1 - Math.exp(-EASE_RATE * STEP_SECONDS));
   const keepInView = Math.min(feet + half * 0.9, Math.max(feet - half * 0.9, eased));
-  return { y: Math.min(view.maxY, Math.max(view.minY, keepInView)) };
+  const resting = Math.min(view.restMaxY, Math.max(view.minY, keepInView));
+  const showHead = feet + PLAYER_BODY.height + SKY_MARGIN_TILES - half;
+  return { y: Math.min(view.maxY, Math.max(resting, showHead)) };
 }
 
 export function cameraView(visibleHeight: number, levelHeight: number, tuning: Tuning): CameraView {
+  const half = visibleHeight / 2;
+  const maxY = Math.max(half, levelHeight + SKY_TILES + CEILING_TILES - half);
   return {
     visibleHeight,
-    minY: visibleHeight / 2,
-    maxY: Math.max(visibleHeight / 2, levelHeight + skyAboveTop(tuning) - visibleHeight / 2),
+    minY: half,
+    restMaxY: Math.min(maxY, Math.max(half, levelHeight + skyAboveTop(tuning) - half)),
+    maxY,
   };
 }
 
 export function columnDrawHeight(levelHeight: number): number {
-  return Math.max(COLUMN_MAX_HEIGHT, levelHeight + TALLEST_SKY_TILES);
+  return Math.max(COLUMN_MAX_HEIGHT, levelHeight + SKY_TILES + CEILING_TILES);
 }

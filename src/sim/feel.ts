@@ -36,7 +36,7 @@ export function deriveFeel(tuning: Tuning): DerivedFeel {
   };
 }
 
-const SKY_MARGIN_TILES = 0.5;
+export const SKY_MARGIN_TILES = 0.5;
 
 export function skyAboveTop(tuning: Tuning): number {
   const jump = deriveFeel(tuning).apexTiles;
@@ -50,5 +50,3 @@ export const TALLEST_TUNING: Tuning = {
   wallJumpVelocityY: TUNING_RANGES.wallJumpVelocityY.max,
   gravity: TUNING_RANGES.gravity.min,
 };
-
-export const TALLEST_SKY_TILES = skyAboveTop(TALLEST_TUNING);

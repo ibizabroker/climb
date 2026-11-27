@@ -1,8 +1,10 @@
 import { parseChunk, type Chunk } from '../level/chunk';
-import { TALLEST_SKY_TILES } from './feel';
-import type { Rect, Vec2 } from './types';
+import type { Player, Rect, Vec2 } from './types';
 
 export const FALL_LIMIT_TILES = 32;
+/** Open sky between the top row and the ceiling. One fall limit, so a drop from the ceiling onto the top row is never fatal. */
+export const SKY_TILES = FALL_LIMIT_TILES;
+export const CEILING_TILES = 1;
 
 export interface World {
   readonly solids: readonly Rect[];
@@ -14,11 +16,17 @@ export interface World {
 }
 
 function closeColumnAbove(height: number, width: number): Rect[] {
-  const sky = { bottom: height, top: height + TALLEST_SKY_TILES };
+  const sky = { bottom: height, top: height + SKY_TILES };
   const leftSkyWall = { left: 0, right: 1, ...sky };
   const rightSkyWall = { left: width - 1, right: width, ...sky };
-  const skyCeiling = { left: 0, right: width, bottom: sky.top, top: sky.top + 1 };
+  const skyCeiling = { left: 0, right: width, bottom: sky.top, top: sky.top + CEILING_TILES };
   return [leftSkyWall, rightSkyWall, skyCeiling];
+}
+
+/** Whole tiles climbed above the spawn, from 0 at the spawn to the tower top. */
+export function meterHeight(player: Player, world: World): number {
+  const climbed = Math.floor(player.pos.y - world.spawn.y);
+  return Math.min(world.height - world.spawn.y, Math.max(0, climbed));
 }
 
 export function worldOf(chunk: Chunk): World {
