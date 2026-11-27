@@ -532,6 +532,95 @@ async function keyboard({ page }, { outDir }) {
   return { screenshot, jumped, pass: jumped };
 }
 
+const SPACE = { key: ' ', code: 'Space', windowsVirtualKeyCode: 32, nativeVirtualKeyCode: 32 };
+
+function recordSpaceEvents(page) {
+  return page.evaluate(() => {
+    window.__climbSpaceEvents = [];
+    for (const type of ['keydown', 'keyup']) {
+      window.addEventListener(type, (event) => {
+        if (event.code !== 'Space') return;
+        window.__climbSpaceEvents.push({
+          type,
+          trusted: event.isTrusted,
+          stampMs: event.timeStamp,
+          heardMs: performance.now(),
+        });
+      });
+    }
+  });
+}
+
+/**
+ * Sends one trusted Space tap whose two events carry times 30 ms apart and a
+ * little in the future, both sent at once. Only `event.timeStamp` then says
+ * how long the tap is, so a build that times a key by when it hears it fails.
+ */
+async function tapTiming({ page, cdp }, { outDir }) {
+  const TAP_MS = 30;
+  const LEAD_MS = 20;
+  if (!cdp) {
+    return {
+      result: 'inconclusive',
+      reason: 'only Chromium can send a key event with a chosen time, through CDP',
+      pass: false,
+    };
+  }
+  const start = await getState(page);
+  await recordSpaceEvents(page);
+  await startTracking(page);
+
+  const downAtSeconds = (Date.now() + LEAD_MS) / 1000;
+  await cdp.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', timestamp: downAtSeconds, ...SPACE });
+  await cdp.send('Input.dispatchKeyEvent', {
+    type: 'keyUp',
+    timestamp: downAtSeconds + TAP_MS / 1000,
+    ...SPACE,
+  });
+  await waitForTick(page, start.tick + msToSteps(LEAD_MS + TAP_MS) + 2 * MAX_STEPS_PER_FRAME);
+  const screenshot = await shoot(page, outDir, 'tap-timing');
+  await waitForMode(page, 'grounded');
+  const samples = await stopTracking(page);
+  const events = await page.evaluate(() => window.__climbSpaceEvents);
+
+  const down = events.find((e) => e.type === 'keydown');
+  const up = events.find((e) => e.type === 'keyup');
+  if (!down || !up) return { screenshot, events, pass: false };
+
+  const stampGapMs = up.stampMs - down.stampMs;
+  const stepsInGap = stampGapMs / (STEP_SECONDS * 1000);
+  const heldStepsByStamps = [...new Set([Math.floor(stepsInGap), Math.ceil(stepsInGap)])];
+  const expectedApexes = heldStepsByStamps.map((steps) => riseWhenHeldFor(steps, start.tuning));
+  const apex = apexOf(samples, start.player.pos.y);
+  const tolerance = apexHiddenBetweenSamples(start.tuning);
+  const lagMs = [down, up].map((e) => e.heardMs - e.stampMs);
+  const measured = {
+    screenshot,
+    trusted: down.trusted && up.trusted,
+    stampGapMs,
+    lagMs,
+    heldStepsByStamps,
+    expectedApexes,
+    oneStepApex: riseWhenHeldFor(1, start.tuning),
+    apex,
+  };
+  if (Math.max(...lagMs) > 0) {
+    return {
+      ...measured,
+      result: 'inconclusive',
+      reason: 'the page heard an event after its time, so the step for that time may already have run',
+      pass: false,
+    };
+  }
+  return {
+    ...measured,
+    pass:
+      measured.trusted &&
+      Math.abs(stampGapMs - TAP_MS) < 0.5 &&
+      expectedApexes.some((expected) => Math.abs(apex - expected) <= tolerance),
+  };
+}
+
 function mulberry32(seed) {
   let a = seed;
   return () => {
@@ -602,6 +691,7 @@ async function tour(session, options) {
 
 export const movementScenarios = {
   keyboard,
+  'tap-timing': tapTiming,
   run,
   'full-jump': fullJump,
   'short-jump': shortJump,
