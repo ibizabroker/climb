@@ -7,7 +7,7 @@ import { TOWER } from '../sim/testkit';
 import { STEP_HZ } from '../sim/types';
 import { cameraView, followCamera, type CameraState } from './camera';
 
-const load = (name: string) => parseReplay(readFileSync(`scripts/replays/${name}.json`, 'utf8'));
+const load = (name: string) => parseReplay(readFileSync(`scripts/replays/${name}.json`, 'utf8'), TOWER);
 
 describe('the committed tower replays', () => {
   const clear = playReplay(load('test-tower-clear'), TOWER);

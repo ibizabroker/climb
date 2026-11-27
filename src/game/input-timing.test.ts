@@ -3,7 +3,7 @@ import { createIntents, type Button } from '../input/intents';
 import { spawnPlayer } from '../sim/player';
 import { script, simulate } from '../sim/testkit';
 import type { InputFrame, Rect } from '../sim/types';
-import type { World } from '../sim/world';
+import { FALL_LIMIT_TILES, type World } from '../sim/world';
 import { createLoop, MAX_CATCH_UP_STEPS, STEP_SECONDS } from './loop';
 
 const STEP_MS = STEP_SECONDS * 1000;
@@ -61,7 +61,12 @@ const PACINGS: ReadonlyArray<readonly [string, readonly number[]]> = [
 ];
 
 const FLOOR: Rect = { left: 0, bottom: 0, right: 40, top: 1 };
-const FLAT: World = { solids: [FLOOR], spawn: { x: 20, y: 1 } };
+const FLAT: World = {
+  solids: [FLOOR],
+  spawn: { x: 20, y: 1 },
+  fallLimit: FALL_LIMIT_TILES,
+  height: 100,
+};
 const apexOf = (frames: readonly InputFrame[]) =>
   Math.max(...simulate(spawnPlayer(FLAT), frames, FLAT).map((p) => p.pos.y)) - FLAT.spawn.y;
 

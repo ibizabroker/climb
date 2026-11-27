@@ -291,12 +291,18 @@ describe('wall slide and wall jump', () => {
     const justLeft = (pos: Player['pos']): Player => ({
       pos,
       vel: { x: 0, y: -T.wallSlideSpeed },
-      mode: { kind: 'airborne', origin: { via: 'wall', from: 1 }, steps: 1, bufferedJump: null },
+      mode: {
+        kind: 'airborne',
+        origin: { via: 'wall', from: 1 },
+        steps: 1,
+        bufferedJump: null,
+        fallFrom: pos.y,
+      },
     });
 
     it('does not wall-jump after sliding off the bottom of the wall into open air', () => {
       const SHORT_WALL: Rect = { left: 10, bottom: 20, right: 11, top: 40 };
-      const open: World = { solids: [FLOOR, SHORT_WALL], spawn: { x: atWall, y: 20.5 } };
+      const open: World = { ...FLAT, solids: [FLOOR, SHORT_WALL], spawn: { x: atWall, y: 20.5 } };
       const frames = script({ steps: 200, move: 1 });
       const trace = simulate(spawnPlayer(open), frames, open);
       const slidOffAt = trace.findIndex(
@@ -314,7 +320,7 @@ describe('wall slide and wall jump', () => {
 
     it('wall-jumps while the body still overlaps the wall vertically', () => {
       const SHORT_WALL: Rect = { left: 10, bottom: 20, right: 11, top: 40 };
-      const open: World = { solids: [FLOOR, SHORT_WALL], spawn: world.spawn };
+      const open: World = { ...FLAT, solids: [FLOOR, SHORT_WALL], spawn: world.spawn };
       const headBesideWall = { x: atWall - 0.1, y: SHORT_WALL.bottom - PLAYER_BODY.height + 0.2 };
       const pressed = stepPlayer(justLeft(headBesideWall), { ...press, move: -1 }, open, T);
       expect(pressed.mode).toMatchObject({ origin: { via: 'wallJump', from: 1 } });
