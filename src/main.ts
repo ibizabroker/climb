@@ -109,7 +109,7 @@ const recorder = installDebugHook({
     return tick;
   },
   loadReplay: (json) => {
-    lastReplay = parseReplay(json);
+    lastReplay = parseReplay(json, world);
     play(lastReplay);
   },
   lastReplay: () => (lastReplay ? JSON.stringify(lastReplay) : null),

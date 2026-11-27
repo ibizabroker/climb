@@ -28,4 +28,22 @@ describe('parseStoredTuning', () => {
   it('ignores unknown keys', () => {
     expect(parseStoredTuning('{"bogus":1}')).toEqual(DEFAULT_TUNING);
   });
+
+  it.each([
+    ['gravity', 0],
+    ['gravity', -48],
+    ['maxFallSpeed', -5],
+    ['runSpeed', 1e9],
+    ['coyoteMs', 1e12],
+  ] as const)('falls back for %s = %s, outside the panel range', (key, value) => {
+    expect(parseStoredTuning(JSON.stringify({ [key]: value }))[key]).toBe(DEFAULT_TUNING[key]);
+  });
+
+  it('keeps a value at the edge of its range', () => {
+    expect(parseStoredTuning('{"coyoteMs":300,"airControl":0}')).toEqual({
+      ...DEFAULT_TUNING,
+      coyoteMs: 300,
+      airControl: 0,
+    });
+  });
 });

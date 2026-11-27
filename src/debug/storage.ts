@@ -1,4 +1,4 @@
-import { DEFAULT_TUNING, type Tuning } from '../sim/tuning';
+import { DEFAULT_TUNING, inTuningRange, type Tuning } from '../sim/tuning';
 
 export const TUNING_STORAGE_KEY = 'climb.tuning.v1';
 
@@ -22,7 +22,7 @@ export function parseStoredTuning(raw: string | null): Tuning {
   const tuning: { -readonly [K in TuningKey]: number } = { ...DEFAULT_TUNING };
   for (const key of TUNING_KEYS) {
     const value = parsed[key];
-    if (typeof value === 'number' && Number.isFinite(value)) tuning[key] = value;
+    if (inTuningRange(key, value)) tuning[key] = value;
   }
   return tuning;
 }
