@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { PLAYER_BODY } from '../../sim/player';
 import { DEFAULT_TUNING } from '../../sim/tuning';
 import type { Level } from '../chunk';
 import { parseChunk } from '../chunk';
@@ -41,8 +42,17 @@ describe('test tower', () => {
   it('is an 18 wide, 250 tall chunk that spawns on the floor', () => {
     expect(TEST_TOWER.width).toBe(18);
     expect(level.height).toBe(250);
-    expect(level.spawn).toEqual({ x: 3.5, y: 2 });
-    expect(solidAt(3.5, 1.5)).toBe(true);
+    expect(level.spawn).toEqual({ x: 8.5, y: 2 });
+    expect(solidAt(8.5, 1.5)).toBe(true);
+  });
+
+  it('leaves the spawn column clear for a full jump', () => {
+    const { x, y } = level.spawn;
+    const reachTop = y + fullApex + PLAYER_BODY.height;
+    const blocking = level.solids.filter(
+      (r) => r.left < x + PLAYER_BODY.halfWidth && r.right > x - PLAYER_BODY.halfWidth && r.top > y && r.bottom < reachTop,
+    );
+    expect(blocking).toEqual([]);
   });
 
   it('puts every route ledge on solid tiles with room to stand', () => {
