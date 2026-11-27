@@ -74,7 +74,6 @@ const RUNNING_JUMP_CEILING_DROP = 0.5;
 const PRESS_EARLY_BY = [0, 0.25, 0.5];
 const RUNNING_JUMP_CLEARANCE = 0.5;
 
-/** Counts the presses that land, and the lowest the feet are above the target as the body first reaches over it. */
 function runningJumpLandings(from: Ledge, to: Ledge, hold: 'full' | 'hop') {
   const toward = towardOf(from, to);
   const start = toward === 1 ? from.left + HALF : from.right - HALF;

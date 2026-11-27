@@ -23,7 +23,6 @@ function closeColumnAbove(height: number, width: number): Rect[] {
   return [leftSkyWall, rightSkyWall, skyCeiling];
 }
 
-/** Whole tiles climbed above the spawn, from 0 at the spawn to the tower top. */
 export function meterHeight(player: Player, world: World): number {
   const climbed = Math.floor(player.pos.y - world.spawn.y);
   return Math.min(world.height - world.spawn.y, Math.max(0, climbed));

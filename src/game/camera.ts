@@ -13,7 +13,6 @@ export interface CameraState {
 export interface CameraView {
   readonly visibleHeight: number;
   readonly minY: number;
-  /** Highest centre the camera eases to: the top row plus one jump and a wall jump of sky. */
   readonly restMaxY: number;
   /** Highest centre at all, with the ceiling at the top of the view. Above `restMaxY` the camera only keeps the body in view. */
   readonly maxY: number;
