@@ -2,11 +2,10 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { DEVICE_NAMES, openPage, parseArgs } from './lib/browser.mjs';
 
+const STALL_MS = 10_000;
 const FILL_RGB = [0x1d, 0x1d, 0x22];
 const BACKGROUND_RGB = [0x0b, 0x0b, 0x0f];
 
-// Finds the grey column in a screenshot by scanning its middle row for pixels
-// that differ from the clear colour. Runs in the page so no image library is needed.
 async function measureColumn(session, outDir, name) {
   const { page } = session;
   const path = join(outDir, `${name}.png`);
@@ -173,12 +172,12 @@ const scenarios = {
     const { page } = session;
     await page.waitForTimeout(1000);
     const before = await page.evaluate(() => window.__climb.perf().maxStepsPerFrame);
-    // A background tab stops requestAnimationFrame. A 10 s main-thread stall gives the
-    // loop the same 10 s gap on the next frame, on every engine.
-    await page.evaluate(() => {
-      const end = performance.now() + 10_000;
+    // A background tab stops requestAnimationFrame. A main-thread stall gives the loop
+    // the same gap on the next frame, on every engine.
+    await page.evaluate((ms) => {
+      const end = performance.now() + ms;
       while (performance.now() < end);
-    });
+    }, STALL_MS);
     await page.waitForTimeout(1500);
     const afterPerf = await page.evaluate(() => window.__climb.perf());
     const t1 = (await page.evaluate(() => window.__climb.getState())).tick;
@@ -193,7 +192,7 @@ const scenarios = {
       longestFrameMs: Math.max(...afterPerf.frameMs),
       tickAdvancedAfterResume: t2 > t1,
       pass:
-        afterPerf.maxStepsPerFrame <= 8 && t2 > t1 && Math.max(...afterPerf.frameMs) >= 9000,
+        afterPerf.maxStepsPerFrame <= 8 && t2 > t1 && Math.max(...afterPerf.frameMs) >= STALL_MS * 0.9,
     };
   },
 };

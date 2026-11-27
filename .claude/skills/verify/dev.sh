@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Start, check, or stop the Vite dev server for one verification run.
-# Usage: dev.sh start|doctor|stop <port>
 set -euo pipefail
 
 cmd="${1:-}"

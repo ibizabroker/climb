@@ -1,12 +1,16 @@
 import { chromium, devices, webkit } from '@playwright/test';
 
+function fullscreen(device) {
+  return { ...device, viewport: { ...device.screen } };
+}
+
 const PRESETS = {
   desktop: {
     engine: chromium,
     context: { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 },
   },
-  'iphone-13': { engine: webkit, context: devices['iPhone 13'] },
-  'pixel-7': { engine: chromium, context: devices['Pixel 7'] },
+  'iphone-13': { engine: webkit, context: fullscreen(devices['iPhone 13']) },
+  'pixel-7': { engine: chromium, context: fullscreen(devices['Pixel 7']) },
 };
 
 export const DEVICE_NAMES = Object.keys(PRESETS);
@@ -32,15 +36,12 @@ export function parseArgs(argv) {
   return { positional, flags };
 }
 
-// Mobile presets run at the full device screen, as a fullscreen page would, so
-// the column maps to the whole screen width and height.
 export async function openPage({ device, port, video, outDir, cpuThrottle }) {
   const preset = PRESETS[device];
   if (!preset) {
     throw new Error(`unknown device "${device}", expected one of ${DEVICE_NAMES.join(', ')}`);
   }
   const context = { ...preset.context };
-  if (context.screen) context.viewport = { ...context.screen };
   if (video) context.recordVideo = { dir: outDir, size: context.viewport };
 
   const browser = await preset.engine.launch();
