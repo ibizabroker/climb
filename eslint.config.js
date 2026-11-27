@@ -18,8 +18,15 @@ export default tseslint.config(
     languageOptions: { globals: { ...globals.node, ...globals.browser } },
   },
   {
-    files: ['src/sim/**/*.ts', 'src/level/**/*.ts'],
+    files: ['src/{sim,level}/**/*.{ts,mts,cts,js,mjs}'],
     rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: 'ImportExpression',
+          message: `${pureLayerMessage} Dynamic import() is banned here.`,
+        },
+      ],
       'no-restricted-imports': [
         'error',
         {
@@ -27,6 +34,8 @@ export default tseslint.config(
             { group: ['three', 'three/*'], message: pureLayerMessage },
             {
               group: [
+                '../main',
+                '**/main',
                 '**/render',
                 '**/render/**',
                 '**/input',
