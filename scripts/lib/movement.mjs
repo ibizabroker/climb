@@ -7,7 +7,7 @@ const WAIT_MS = 60_000;
 
 const msToSteps = (ms) => Math.round((ms * STEP_HZ) / 1000);
 
-const getState = (page) => page.evaluate(() => window.__climb.getState());
+export const getState = (page) => page.evaluate(() => window.__climb.getState());
 
 const scriptInput = (page, events) =>
   page.evaluate((scripted) => window.__climb.scriptInput(scripted), events);
@@ -111,7 +111,7 @@ function isInsideSolid(pos, body, solids) {
   );
 }
 
-async function shoot(page, outDir, name) {
+export async function shoot(page, outDir, name) {
   const path = join(outDir, `${name}.png`);
   await page.screenshot({ path });
   return path;

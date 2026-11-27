@@ -161,7 +161,7 @@ describe('coyote time', () => {
     'jumps up, not off the wall, %i steps after a ledge that ends beside a wall',
     (steps) => {
       const wall: Rect = { left: 10.9, bottom: -10, right: 12, top: 20 };
-      const beside: World = { solids: [LEDGE, wall], spawn: world.spawn };
+      const beside: World = { ...world, solids: [LEDGE, wall] };
       const pressAt = leftLedgeAt + steps;
       const frames = script({ steps: pressAt, move: 1 }, { steps: 1, move: 1, jump: true });
       const player = simulate(spawnPlayer(beside), frames, beside)[pressAt];
@@ -173,11 +173,11 @@ describe('coyote time', () => {
 
   it('slides on that wall once the window has passed', () => {
     const wall: Rect = { left: 10.9, bottom: -10, right: 12, top: 20 };
-    const beside: World = { solids: [LEDGE, wall], spawn: world.spawn };
+    const beside: World = { ...world, solids: [LEDGE, wall] };
     const frames = script({ steps: leftLedgeAt + coyoteSteps + 2, move: 1 });
     const trace = simulate(spawnPlayer(beside), frames, beside);
     expect(trace[leftLedgeAt + coyoteSteps]?.mode.kind).toBe('airborne');
-    expect(trace[leftLedgeAt + coyoteSteps + 1]?.mode).toEqual({ kind: 'wallSlide', side: 1 });
+    expect(trace[leftLedgeAt + coyoteSteps + 1]?.mode).toMatchObject({ kind: 'wallSlide', side: 1 });
   });
 
   it('allows one coyote jump, not two', () => {

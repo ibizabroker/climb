@@ -1,6 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { getState, movementScenarios, shoot, waitForPlayer } from './movement.mjs';
+import { getState, movementScenarios, shoot } from './movement.mjs';
+
+const waitForPlayer = (page, predicate) =>
+  page.waitForFunction(
+    (source) => new Function('player', `return (${source})(player)`)(window.__climb.getState().player),
+    predicate.toString(),
+    { polling: 'raf', timeout: 30_000 },
+  );
 
 const REPLAY_DIR = new URL('../replays/', import.meta.url).pathname;
 const replayText = (name) => readFileSync(join(REPLAY_DIR, `${name}.json`), 'utf8');
