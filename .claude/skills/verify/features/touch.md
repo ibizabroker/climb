@@ -17,7 +17,7 @@ Run each on `pixel-7`. On `iphone-13` the CDP scenarios use in-page pointer even
 - `touch-layout`: stick bottom-left, Jump bottom-right, 16 px gap, no Dash.
 - `touch-stick-drag`: drag right, drag left, release. Passes when the knob follows, velocity matches the direction, and the player stops on lift.
 - `touch-slide`: drag left, then across the centre to the right without lifting.
-- `touch-stick-jump`: stick right and Jump together, then lift Jump while the stick stays held.
+- `touch-stick-jump`: stick left and Jump together, then lift Jump while the stick stays held.
 - `touch-edge-landing`: a thumb that slides into the stick region or onto Jump starts it, and a touch that starts in the game area does not.
 - `touch-short-jump`, `touch-full-jump` (Chromium only): stick right plus a 30 ms or held Jump.
 - `touch-wall-climb`, `touch-fuzz`, `touch-latency`, `touch-safe-area`, `touch-scale-fit` (Chromium only), `touch-panel-clear`, `touch-settings`.

@@ -388,11 +388,11 @@ async function stickJump(session, { outDir }) {
   const stick = await stickPoints(page);
   const jump = await centreOf(page, 'jump');
   await placeAt(page, await openSkySpawn(page));
-  await dragStick(rig, THUMB_MOVE, stick, 'right');
+  await dragStick(rig, THUMB_MOVE, stick, 'left');
   await rig.down(THUMB_JUMP, jump);
   await waitFor(page, () => {
     const { mode, vel } = window.__climb.getState().player;
-    return mode.kind === 'airborne' && vel.x > 1;
+    return mode.kind === 'airborne' && vel.x < -1;
   });
   const both = (await getState(page)).player;
   const screenshot = await shoot(page, outDir, 'touch-stick-jump');
@@ -407,7 +407,7 @@ async function stickJump(session, { outDir }) {
     airborneWhileRunning: { mode: both.mode.kind, vx: both.vel.x },
     vxAfterJumpLift: afterJumpLift.vel.x,
     stickActiveAfterLift: active,
-    pass: both.mode.kind === 'airborne' && both.vel.x > 1 && afterJumpLift.vel.x > 1 && !active,
+    pass: both.mode.kind === 'airborne' && both.vel.x < -1 && afterJumpLift.vel.x < -1 && !active,
   };
 }
 
