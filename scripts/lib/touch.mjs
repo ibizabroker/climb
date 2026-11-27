@@ -14,13 +14,13 @@ import {
 
 const BUTTONS = ['left', 'right', 'jump'];
 
-async function rectOf(page, button) {
-  return page.evaluate((name) => {
-    const el = document.querySelector(`[data-button="${name}"]`);
+async function rectOf(page, button, selector = `[data-button="${button}"]`) {
+  return page.evaluate((query) => {
+    const el = document.querySelector(query);
     if (!el) return null;
     const r = el.getBoundingClientRect();
     return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height };
-  }, button);
+  }, selector);
 }
 
 async function centreOf(page, button) {
@@ -63,7 +63,7 @@ function createRig(cdp) {
   };
 }
 
-const SHAFT_START = { x: 8.5, y: 126 };
+const SHAFT_START = { x: 7.3, y: 126 };
 const TOP_PLATFORM_X = 14;
 const SHAFT_TOP = 169;
 
@@ -102,6 +102,14 @@ async function layout(session, { outDir }) {
   const l = rects.left;
   const r = rects.right;
   const j = rects.jump;
+  const meter = await rectOf(page, null, '#meter');
+  const overlapsMeter = BUTTONS.some(
+    (b) => rects[b].left < meter.right && rects[b].right > meter.left && rects[b].top < meter.bottom && rects[b].bottom > meter.top,
+  );
+  const aboveFade = await page.evaluate(() => {
+    const z = (el) => Number(getComputedStyle(el).zIndex) || 0;
+    return z(document.querySelector('.touch-controls')) > z(document.querySelector('#fade'));
+  });
   const visible = BUTTONS.every((b) => rects[b] && rects[b].width > 0);
   const centreX = (rect) => (rect.left + rect.right) / 2;
   const bottomLeft = centreX(l) < innerWidth / 2 && centreX(r) < innerWidth / 2 && l.top > innerHeight / 2;
@@ -110,7 +118,10 @@ async function layout(session, { outDir }) {
     screenshot,
     rects,
     dash,
-    pass: visible && bottomLeft && bottomRight && !dash && l.right <= r.left,
+    meter,
+    overlapsMeter,
+    aboveFade,
+    pass: visible && !overlapsMeter && aboveFade && bottomLeft && bottomRight && !dash && l.right <= r.left,
   };
 }
 
@@ -268,9 +279,10 @@ async function wallClimb(session, { outDir }) {
   let lastSide = -1;
   let wallJumps = 0;
   let wasSliding = false;
+  let wasAirborne = false;
   let top = 0;
   let screenshot;
-  await steer(-1);
+  await steer(1);
   while (Date.now() - started < 40_000) {
     const { player } = await getState(page);
     top = Math.max(top, player.pos.y);
@@ -290,9 +302,10 @@ async function wallClimb(session, { outDir }) {
       if (mode.origin.via !== 'wallJump') await setJump(true);
     } else {
       wasSliding = false;
-      await setJump(false);
+      if (wasAirborne) await setJump(false);
       await setJump(true);
     }
+    wasAirborne = mode.kind !== 'grounded';
     if (!screenshot && player.pos.y > 150) screenshot = await shoot(page, outDir, 'touch-wall-climb');
   }
   await rig.upAll();
