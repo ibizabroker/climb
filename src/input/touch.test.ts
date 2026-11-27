@@ -241,6 +241,33 @@ describe('createTouchControls', () => {
     expect(sample().move).toBe(0);
   });
 
+  it.each([
+    ['window blur', () => window.dispatchEvent(new Event('blur'))],
+    [
+      'the page becoming hidden',
+      () => {
+        Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });
+        document.dispatchEvent(new Event('visibilitychange'));
+        Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
+      },
+    ],
+  ])('releases a held direction and Jump on %s, and the same fingers moving on do not hold them again', (_name, interrupt) => {
+    send('pointerdown', 1, LAND);
+    send('pointermove', 1, at(150));
+    send('pointerdown', 2, jumpCentre);
+    expect(sample()).toMatchObject({ move: 1, jumpHeld: true });
+    interrupt();
+    expect(sample()).toMatchObject({ move: 0, jumpHeld: false });
+    expect(root.querySelector('[data-stick]')?.classList.contains('active')).toBe(false);
+    send('pointermove', 1, at(160));
+    send('pointermove', 2, jumpCentre);
+    send('pointermove', 1, jumpCentre);
+    expect(sample()).toMatchObject({ move: 0, jumpHeld: false });
+    send('pointerdown', 1, LAND);
+    send('pointermove', 1, at(160));
+    expect(sample().move).toBe(1);
+  });
+
   it('applies size settings to the control geometry and opacity as a CSS variable', () => {
     const jump = root.querySelector('[data-button="jump"]') as HTMLElement;
     const small = Number.parseFloat(jump.style.width);
