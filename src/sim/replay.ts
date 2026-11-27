@@ -31,7 +31,7 @@ export function recordReplay(world: World, tuning: Tuning): ReplayRecorder {
 
 /** `trace[i]` is the player after `frames[i]`. The replay's own spawn overrides the world's. */
 export function playReplay(replay: Replay, world: World): Player[] {
-  const replayWorld: World = { solids: world.solids, spawn: replay.spawn };
+  const replayWorld: World = { ...world, spawn: replay.spawn };
   const trace: Player[] = [];
   let player = spawnPlayer(replayWorld);
   for (const frame of replay.frames) {

@@ -1,0 +1,70 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { parseReplay } from '../debug/replay-json';
+import { PLAYER_BODY, stepPlayer } from '../sim/player';
+import { playReplay } from '../sim/replay';
+import { TOWER } from '../sim/testkit';
+import { STEP_HZ } from '../sim/types';
+import { cameraView, followCamera, type CameraState } from './camera';
+
+const load = (name: string) => parseReplay(readFileSync(`scripts/replays/${name}.json`, 'utf8'), TOWER);
+
+describe('the committed tower replays', () => {
+  const clearReplay = load('test-tower-clear');
+  const clear = playReplay(clearReplay, TOWER);
+
+  it('climb from spawn to the top row without dying', () => {
+    expect(clear.some((p) => p.mode.kind === 'dead')).toBe(false);
+    const last = clear.at(-1)!;
+    expect(last.mode.kind).toBe('grounded');
+    expect(last.pos.y).toBe(TOWER.height);
+  });
+
+  it('take a human-scale climb', () => {
+    const seconds = clear.length / STEP_HZ;
+    expect(seconds).toBeGreaterThan(45);
+    expect(seconds).toBeLessThan(240);
+  });
+
+  it('stop the moment the player steps off the stair top and the shaft top', () => {
+    for (const [name, top] of [['test-tower-stairs-edge', 69], ['test-tower-shaft-edge', 169]] as const) {
+      const last = playReplay(load(name), TOWER).at(-1)!;
+      expect(last.mode).toMatchObject({ kind: 'airborne', fallFrom: top });
+    }
+  });
+
+  it('kill the fall off the shaft top that brushes the shaft wall once, 20 tiles down', () => {
+    const edge = load('test-tower-shaft-edge');
+    let player = playReplay(edge, TOWER).at(-1)!;
+    const brushBelow = player.pos.y - 20;
+    let slideSteps = 0;
+    for (let step = 0; step < 10 * STEP_HZ && player.mode.kind !== 'grounded' && player.mode.kind !== 'dead'; step++) {
+      const move = slideSteps === 0 && player.pos.y < brushBelow ? -1 : 0;
+      player = stepPlayer(player, { move, jumpHeld: false, jumpPressed: false }, TOWER, edge.tuning);
+      if (player.mode.kind === 'wallSlide') slideSteps++;
+    }
+    expect(slideSteps).toBe(1);
+    expect(player.mode.kind).toBe('dead');
+  });
+
+  it('climb the corner band alone, from standing on the shaft top', () => {
+    const corner = playReplay(load('test-tower-corner'), TOWER);
+    expect(corner.some((p) => p.mode.kind === 'dead')).toBe(false);
+    expect([corner.at(-1)?.mode.kind, corner.at(-1)?.pos.y]).toEqual(['grounded', TOWER.height]);
+  });
+
+  for (const visibleHeight of [32, 42]) {
+    it(`keep the player inside a ${visibleHeight} tile view the whole way`, () => {
+      const view = cameraView(visibleHeight, TOWER.height, clearReplay.tuning);
+      let camera: CameraState = { y: view.minY };
+      let worst = Infinity;
+      for (const player of clear) {
+        camera = followCamera(camera, player, view);
+        const bottom = camera.y - visibleHeight / 2;
+        const top = camera.y + visibleHeight / 2;
+        worst = Math.min(worst, player.pos.y - bottom, top - (player.pos.y + PLAYER_BODY.height));
+      }
+      expect(worst).toBeGreaterThan(0);
+    });
+  }
+});

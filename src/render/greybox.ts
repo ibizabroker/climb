@@ -1,5 +1,5 @@
-import { Mesh, MeshBasicMaterial, PlaneGeometry, type Scene } from 'three';
-import type { Body, Player } from '../sim/types';
+import { BufferGeometry, Float32BufferAttribute, Mesh, MeshBasicMaterial, PlaneGeometry, type Scene } from 'three';
+import type { Body, Player, Rect } from '../sim/types';
 import type { World } from '../sim/world';
 
 const SOLID_COLOR = 0x5a5a66;
@@ -11,15 +11,19 @@ export interface Greybox {
   draw: (previous: Player, current: Player, alpha: number) => void;
 }
 
-export function createGreybox(scene: Scene, world: World, body: Body): Greybox {
-  const solidMaterial = new MeshBasicMaterial({ color: SOLID_COLOR });
-  for (const solid of world.solids) {
-    const width = solid.right - solid.left;
-    const height = solid.top - solid.bottom;
-    const mesh = new Mesh(new PlaneGeometry(width, height), solidMaterial);
-    mesh.position.set(solid.left + width / 2, solid.bottom + height / 2, 0);
-    scene.add(mesh);
+function mergedSolids(solids: readonly Rect[]): BufferGeometry {
+  const positions: number[] = [];
+  for (const { left, bottom, right, top } of solids) {
+    positions.push(left, bottom, 0, right, bottom, 0, right, top, 0);
+    positions.push(left, bottom, 0, right, top, 0, left, top, 0);
   }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
+  return geometry;
+}
+
+export function createGreybox(scene: Scene, world: World, body: Body): Greybox {
+  scene.add(new Mesh(mergedSolids(world.solids), new MeshBasicMaterial({ color: SOLID_COLOR })));
 
   const player = new Mesh(
     new PlaneGeometry(body.halfWidth * 2, body.height),

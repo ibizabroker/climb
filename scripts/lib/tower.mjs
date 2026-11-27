@@ -1,0 +1,346 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import {
+  getState,
+  isInsideSolid,
+  mulberry32,
+  scriptInput,
+  shoot,
+  startTracking,
+  stopTracking,
+  waitFor,
+  waitForTick,
+} from './movement.mjs';
+
+const STEP_HZ = 120;
+
+const waitForMode = (page, kind) =>
+  waitFor(page, (wanted) => window.__climb.getState().player.mode.kind === wanted, kind);
+
+const REPLAY_DIR = new URL('../replays/', import.meta.url).pathname;
+const replayText = (name) => readFileSync(join(REPLAY_DIR, `${name}.json`), 'utf8');
+
+async function playReplayToEnd(page, text) {
+  await page.evaluate((json) => window.__climb.loadReplay(json), text);
+  const samples = await page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        const out = [];
+        const sample = () => {
+          const s = window.__climb.getState();
+          out.push({
+            tick: s.tick,
+            y: s.player.pos.y,
+            cameraY: s.camera.y,
+            visibleHeight: s.viewport.visibleHeight,
+            kind: s.player.mode.kind,
+          });
+          if (s.replay.mode === 'playing') requestAnimationFrame(sample);
+          else resolve(out);
+        };
+        requestAnimationFrame(sample);
+      }),
+  );
+  return samples;
+}
+
+function viewMargin(samples, bodyHeight) {
+  return Math.min(
+    ...samples.map((s) =>
+      Math.min(s.y - (s.cameraY - s.visibleHeight / 2), s.cameraY + s.visibleHeight / 2 - (s.y + bodyHeight)),
+    ),
+  );
+}
+
+async function plotTrace(page, samples, path) {
+  const view = await page.context().newPage();
+  const data = samples.map((s) => [s.tick, s.y, s.cameraY, s.visibleHeight]);
+  await view.setViewportSize({ width: 900, height: 600 });
+  await view.setContent('<body style="margin:0;background:#0b0b0f"><canvas id="c" width="900" height="600"></canvas></body>');
+  await view.evaluate((rows) => {
+    const ctx = document.getElementById('c').getContext('2d');
+    const t0 = rows[0][0];
+    const t1 = rows[rows.length - 1][0];
+    const x = (t) => 40 + ((t - t0) / (t1 - t0)) * 840;
+    const y = (v) => 580 - (v / 260) * 560;
+    ctx.fillStyle = 'rgba(120,160,255,0.25)';
+    ctx.beginPath();
+    rows.forEach(([t, , c, h], i) => (i ? ctx.lineTo(x(t), y(c + h / 2)) : ctx.moveTo(x(t), y(c + h / 2))));
+    for (let i = rows.length - 1; i >= 0; i--) ctx.lineTo(x(rows[i][0]), y(rows[i][2] - rows[i][3] / 2));
+    ctx.fill();
+    ctx.strokeStyle = '#fff';
+    ctx.beginPath();
+    rows.forEach(([t, py], i) => (i ? ctx.lineTo(x(t), y(py)) : ctx.moveTo(x(t), y(py))));
+    ctx.stroke();
+    ctx.fillStyle = '#ccc';
+    ctx.font = '14px monospace';
+    ctx.fillText('player height (white) inside the camera view (blue band), by tick', 40, 18);
+  }, data);
+  await view.screenshot({ path });
+  await view.close();
+}
+
+async function towerReplay({ page }, { outDir, device }) {
+  const started = Date.now();
+  const samples = await playReplayToEnd(page, replayText('test-tower-clear'));
+  const wallSeconds = (Date.now() - started) / 1000;
+  const state = await getState(page);
+  const screenshot = await shoot(page, outDir, device === 'iphone-13' ? 'tower-iphone' : 'tower-top');
+  const plot = join(outDir, `camera-trace-${device}.png`);
+  await plotTrace(page, samples, plot);
+  const margin = viewMargin(samples, state.body.height);
+  const top = state.world.height;
+  return {
+    screenshot,
+    plot,
+    wallSeconds,
+    samples: samples.length,
+    final: state.player.pos,
+    mode: state.player.mode.kind,
+    meter: state.meter,
+    towerHeight: top,
+    smallestViewMargin: margin,
+    pass:
+      state.player.mode.kind === 'grounded' &&
+      state.player.pos.y === top &&
+      state.meter.best === state.meter.top &&
+      margin > 0,
+  };
+}
+
+async function cornerBand({ page }, { outDir }) {
+  const samples = await playReplayToEnd(page, replayText('test-tower-corner'));
+  const state = await getState(page);
+  const screenshot = await shoot(page, outDir, 'corner-band');
+  return {
+    screenshot,
+    final: state.player.pos,
+    seconds: samples.length ? (samples.at(-1).tick - samples[0].tick) / 120 : 0,
+    pass: state.player.mode.kind === 'grounded' && state.player.pos.y === state.world.height,
+  };
+}
+
+const FADE_OUT_STEPS = 0.4 * STEP_HZ;
+
+function sampleUntilFadeClears(page) {
+  return page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        const out = [];
+        const sample = () => {
+          const { tick, fade, player } = window.__climb.getState();
+          out.push({ tick, fade, kind: player.mode.kind, pos: player.pos });
+          const sawIn = out.some((s) => s.fade.phase === 'in');
+          if (sawIn && fade.phase === 'clear') resolve(out);
+          else requestAnimationFrame(sample);
+        };
+        requestAnimationFrame(sample);
+      }),
+  );
+}
+
+function fadeSteps(samples) {
+  const out = samples.find((s) => s.fade.phase === 'out');
+  const firstIn = samples.find((s) => s.fade.phase === 'in');
+  if (!out || !firstIn) return null;
+  const stepOf = (sample) => sample.tick - 1;
+  const outCountsFrom = 1;
+  const deathStep = stepOf(out) - (out.fade.steps - outCountsFrom);
+  const blackStep = stepOf(firstIn) - firstIn.fade.steps;
+  return { deathStep, blackStep, outSteps: blackStep - deathStep, respawnedAt: firstIn.pos };
+}
+
+async function fallDeath({ page }, { outDir }) {
+  await playReplayToEnd(page, replayText('test-tower-shaft-edge'));
+  const before = await getState(page);
+  const watching = sampleUntilFadeClears(page);
+  await waitForMode(page, 'dead');
+  const dead = await getState(page);
+  await waitFor(page, () => {
+    const { fade } = window.__climb.getState();
+    return fade.phase === 'out' && fade.steps >= 10;
+  });
+  const fading = await shoot(page, outDir, 'fall-death');
+  const samples = await watching;
+  const after = await getState(page);
+  await shoot(page, outDir, 'respawned');
+  const fade = fadeSteps(samples);
+  const { spawn } = after.world;
+  const atSpawn = after.player.pos.x === spawn.x && after.player.pos.y === spawn.y;
+  return {
+    screenshot: fading,
+    deathHeight: dead.player.pos.y,
+    startedFrom: before.player.pos,
+    respawn: after.player.pos,
+    bestAfter: after.meter.best,
+    fade,
+    samples: samples.length,
+    pass:
+      dead.player.mode.kind === 'dead' &&
+      fade !== null &&
+      fade.outSteps === FADE_OUT_STEPS &&
+      fade.respawnedAt.x === spawn.x &&
+      fade.respawnedAt.y === spawn.y &&
+      atSpawn &&
+      after.meter.best >= 100 &&
+      after.meter.height === 0,
+  };
+}
+
+async function shortDrop({ page }, { outDir }) {
+  await playReplayToEnd(page, replayText('test-tower-stairs-edge'));
+  const before = await getState(page);
+  await waitForMode(page, 'grounded');
+  const landed = await getState(page);
+  await waitForTick(page, landed.tick + 1.2 * STEP_HZ);
+  const after = await getState(page);
+  const screenshot = await shoot(page, outDir, 'short-drop');
+  const dropped = before.player.pos.y - after.player.pos.y;
+  const margin = Math.min(
+    after.player.pos.y - (after.camera.y - after.viewport.visibleHeight / 2),
+    after.camera.y + after.viewport.visibleHeight / 2 - (after.player.pos.y + after.body.height),
+  );
+  return {
+    screenshot,
+    dropped,
+    cameraBefore: before.camera.y,
+    cameraAfter: after.camera.y,
+    mode: after.player.mode.kind,
+    pass:
+      after.player.mode.kind === 'grounded' &&
+      dropped > 5 &&
+      dropped < after.world.fallLimit &&
+      after.camera.y < before.camera.y &&
+      margin > 0,
+  };
+}
+
+const FUZZ_SEED = 42;
+const FUZZ_STEPS = 60 * STEP_HZ;
+const FUZZ_BUTTONS = ['left', 'right', 'jump'];
+
+function fuzzScript(seed, steps) {
+  const random = mulberry32(seed);
+  const held = new Set();
+  const events = [];
+  for (let step = 0; step < steps; step += 1 + Math.floor(random() * 12)) {
+    const button = FUZZ_BUTTONS[Math.floor(random() * FUZZ_BUTTONS.length)];
+    const down = !held.has(button);
+    if (down) held.add(button);
+    else held.delete(button);
+    events.push({ step, button, down });
+  }
+  for (const button of held) events.push({ step: steps, button, down: false });
+  return events;
+}
+
+async function towerFuzz({ page }, { outDir }) {
+  const { body, world } = await getState(page);
+  const events = fuzzScript(FUZZ_SEED, FUZZ_STEPS);
+  await startTracking(page);
+  const base = await scriptInput(page, events);
+  await page.waitForFunction((end) => window.__climb.getState().tick > end, base + FUZZ_STEPS, {
+    polling: 'raf',
+    timeout: 2 * FUZZ_STEPS * (1000 / STEP_HZ),
+  });
+  const samples = await stopTracking(page);
+  const inside = samples.filter((s) => isInsideSolid(s.pos, body, world.solids));
+  const modes = [...new Set(samples.map((s) => s.mode.kind))];
+  const { meter } = await getState(page);
+  const screenshot = await shoot(page, outDir, 'tower-fuzz');
+  return {
+    screenshot,
+    seed: FUZZ_SEED,
+    events: events.length,
+    steps: FUZZ_STEPS,
+    frames: samples.length,
+    modesSeen: modes,
+    framesInsideSolid: inside.length,
+    firstInside: inside[0] ?? null,
+    best: meter.best,
+    pass: inside.length === 0 && samples.length > 0 && modes.length >= 2,
+  };
+}
+
+const COLUMN_WIDTH = 18;
+
+async function meter({ page }, { outDir }) {
+  await page.waitForTimeout(300);
+  const { viewport } = await getState(page);
+  const screen = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }));
+  const rect = await page.evaluate(() => {
+    const { left, right, top, bottom } = document.getElementById('meter').getBoundingClientRect();
+    return { left, right, top, bottom };
+  });
+  const tilePx = screen.width / viewport.visibleWidth;
+  const play = {
+    left: (screen.width - (COLUMN_WIDTH - 2) * tilePx) / 2,
+    right: (screen.width + (COLUMN_WIDTH - 2) * tilePx) / 2,
+  };
+  const screenshot = await shoot(page, outDir, 'meter');
+  const offPlay = rect.left >= play.right - 0.5 || rect.right <= play.left + 0.5;
+  const onScreen = rect.left >= 0 && rect.right <= screen.width + 0.5 && rect.top >= 0 && rect.bottom <= screen.height;
+  return { screenshot, screen, meter: rect, play, tilePx, offPlay, onScreen, pass: offPlay && onScreen && rect.right > rect.left };
+}
+
+const FRAME_RGB = [0x8a, 0x8a, 0x94];
+const FILL_RGB = [0x1d, 0x1d, 0x22];
+
+async function frameRows(page) {
+  const png = await page.screenshot({ scale: 'css' });
+  return page.evaluate(
+    async ({ b64, frame, fill }) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${b64}`;
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = image.width;
+      canvas.height = image.height;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(image, 0, 0);
+      const { data } = ctx.getImageData(0, 0, image.width, image.height);
+      const near = (i, rgb) =>
+        Math.abs(data[i] - rgb[0]) + Math.abs(data[i + 1] - rgb[1]) + Math.abs(data[i + 2] - rgb[2]) < 16;
+      const canvasTop = Math.round(document.querySelector('canvas').getBoundingClientRect().top);
+      const frameLines = [];
+      for (let y = 0; y < image.height; y++) {
+        let count = 0;
+        for (let x = 0; x < image.width; x++) if (near((y * image.width + x) * 4, frame)) count++;
+        if (count > image.width / 2) frameLines.push(y);
+      }
+      let fillAtTop = 0;
+      for (let x = 0; x < image.width; x++) if (near((canvasTop * image.width + x) * 4, fill)) fillAtTop++;
+      return { width: image.width, height: image.height, canvasTop, frameLines, fillAtTop };
+    },
+    { b64: png.toString('base64'), frame: FRAME_RGB, fill: FILL_RGB },
+  );
+}
+
+async function columnFrame({ page }, { outDir }) {
+  await page.setViewportSize({ width: 360, height: 900 });
+  const url = new URL(page.url());
+  url.searchParams.set('world', 'test-room');
+  await page.goto(url.href);
+  await page.waitForFunction(() => window.__climb !== undefined);
+  await page.waitForTimeout(400);
+  const { viewport, world } = await getState(page);
+  const rows = await frameRows(page);
+  const screenshot = await shoot(page, outDir, 'column-frame');
+  return {
+    screenshot,
+    visibleHeight: viewport.visibleHeight,
+    worldHeight: world.height,
+    ...rows,
+    pass: viewport.visibleHeight > world.height && rows.frameLines.length === 0 && rows.fillAtTop > rows.width / 2,
+  };
+}
+
+export const towerScenarios = {
+  meter,
+  'column-frame': columnFrame,
+  'tower-replay': towerReplay,
+  'corner-band': cornerBand,
+  'fall-death': fallDeath,
+  'short-drop': shortDrop,
+  'tower-fuzz': towerFuzz,
+};

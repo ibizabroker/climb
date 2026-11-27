@@ -1,4 +1,5 @@
-import type { Tuning } from './tuning';
+import { PLAYER_BODY } from './player';
+import { DEFAULT_TUNING, TUNING_RANGES, type Tuning } from './tuning';
 import { STEP_SECONDS } from './types';
 
 export interface DerivedFeel {
@@ -34,3 +35,18 @@ export function deriveFeel(tuning: Tuning): DerivedFeel {
     runningJumpReachTiles: tuning.runSpeed * step * STEP_SECONDS,
   };
 }
+
+export const SKY_MARGIN_TILES = 0.5;
+
+export function skyAboveTop(tuning: Tuning): number {
+  const jump = deriveFeel(tuning).apexTiles;
+  const wallJump = deriveFeel({ ...tuning, jumpVelocity: tuning.wallJumpVelocityY }).apexTiles;
+  return jump + wallJump + PLAYER_BODY.height + SKY_MARGIN_TILES;
+}
+
+export const TALLEST_TUNING: Tuning = {
+  ...DEFAULT_TUNING,
+  jumpVelocity: TUNING_RANGES.jumpVelocity.max,
+  wallJumpVelocityY: TUNING_RANGES.wallJumpVelocityY.max,
+  gravity: TUNING_RANGES.gravity.min,
+};

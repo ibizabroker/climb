@@ -4,11 +4,13 @@ import { stepPlayer, spawnPlayer } from './player';
 import { script } from './testkit';
 import { DEFAULT_TUNING, type Tuning } from './tuning';
 import { STEP_SECONDS, type Player } from './types';
-import type { World } from './world';
+import { FALL_LIMIT_TILES, type World } from './world';
 
 const FLAT: World = {
   solids: [{ left: 0, bottom: 0, right: 400, top: 1 }],
   spawn: { x: 2, y: 1 },
+  fallLimit: FALL_LIMIT_TILES,
+  height: 100,
 };
 
 /** Continuous-time apex v^2/2g, which the 120 Hz integrator undershoots by about v*dt/2. */

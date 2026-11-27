@@ -1,7 +1,8 @@
 import { stepPlayer } from './player';
 import { DEFAULT_TUNING, type Tuning } from './tuning';
 import type { InputFrame, Player } from './types';
-import type { World } from './world';
+import { TEST_TOWER } from '../level/chunks/test-tower';
+import { worldOf, type World } from './world';
 
 /** A stretch of constant input. `jump` is the physical button. */
 export interface Segment {
@@ -38,3 +39,5 @@ export function simulate(
   }
   return trace;
 }
+
+export const TOWER: World = worldOf(TEST_TOWER);

@@ -12,7 +12,6 @@ import {
   WebGLRenderer,
 } from 'three';
 import {
-  COLUMN_MAX_HEIGHT,
   COLUMN_WIDTH,
   columnViewport,
   type ColumnViewport,
@@ -25,31 +24,34 @@ const COLUMN_CENTER_X = COLUMN_WIDTH / 2;
 export interface Stage {
   scene: Scene;
   render: () => void;
+  /** Height in tiles of the view's centre. */
+  setCameraY: (y: number) => void;
   getViewport: () => ColumnViewport;
+  /** Draw calls of the last render. */
+  drawCalls: () => number;
 }
 
-function buildColumn(scene: Scene): void {
+function buildColumn(scene: Scene, columnHeight: number): void {
   const fill = new Mesh(
-    new PlaneGeometry(COLUMN_WIDTH, COLUMN_MAX_HEIGHT),
+    new PlaneGeometry(COLUMN_WIDTH, columnHeight),
     new MeshBasicMaterial({ color: new Color(0x1d1d22) }),
   );
-  fill.position.set(COLUMN_CENTER_X, COLUMN_MAX_HEIGHT / 2, -0.01);
+  fill.position.set(COLUMN_CENTER_X, columnHeight / 2, -0.01);
   scene.add(fill);
 
   const frame = new Line(
     new BufferGeometry().setFromPoints([
+      new Vector3(0, columnHeight, 0),
       new Vector3(0, 0, 0),
       new Vector3(COLUMN_WIDTH, 0, 0),
-      new Vector3(COLUMN_WIDTH, COLUMN_MAX_HEIGHT, 0),
-      new Vector3(0, COLUMN_MAX_HEIGHT, 0),
-      new Vector3(0, 0, 0),
+      new Vector3(COLUMN_WIDTH, columnHeight, 0),
     ]),
     new LineBasicMaterial({ color: 0x8a8a94 }),
   );
   scene.add(frame);
 }
 
-export function createStage(container: HTMLElement): Stage {
+export function createStage(container: HTMLElement, columnHeight: number): Stage {
   const renderer = new WebGLRenderer({ antialias: false });
   renderer.setClearColor(0x0b0b0f);
   const canvas = renderer.domElement;
@@ -58,10 +60,11 @@ export function createStage(container: HTMLElement): Stage {
   container.appendChild(canvas);
 
   const scene = new Scene();
-  buildColumn(scene);
+  buildColumn(scene, columnHeight);
   const camera = new PerspectiveCamera(FOV_DEGREES, 1, 0.1, 200);
 
   let viewport = columnViewport({ width: 1, height: 1 });
+  let cameraY = 0;
 
   function resize(): void {
     const width = container.clientWidth;
@@ -77,7 +80,7 @@ export function createStage(container: HTMLElement): Stage {
     camera.aspect = viewport.visibleWidth / viewport.visibleHeight;
     camera.position.set(
       COLUMN_CENTER_X,
-      halfHeight,
+      cameraY,
       halfHeight / Math.tan((FOV_DEGREES * Math.PI) / 360),
     );
     camera.updateProjectionMatrix();
@@ -89,6 +92,11 @@ export function createStage(container: HTMLElement): Stage {
   return {
     scene,
     render: () => renderer.render(scene, camera),
+    setCameraY(y) {
+      cameraY = y;
+      camera.position.y = y;
+    },
     getViewport: () => viewport,
+    drawCalls: () => renderer.info.render.calls,
   };
 }

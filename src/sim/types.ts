@@ -52,8 +52,14 @@ export type PlayerMode =
       readonly steps: number;
       /** Whole steps since a jump press found nothing to jump from, or null. */
       readonly bufferedJump: number | null;
+      readonly fallFrom: number;
     }
-  | { readonly kind: 'wallSlide'; readonly side: Side }
+  | {
+      readonly kind: 'wallSlide';
+      readonly side: Side;
+      readonly steps: number;
+      readonly fallFrom: number;
+    }
   | { readonly kind: 'dead' };
 
 export interface Player {

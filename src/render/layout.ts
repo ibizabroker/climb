@@ -49,3 +49,29 @@ export function columnViewport(screen: ScreenSize): ColumnViewport {
     letterbox: { top: bar, bottom: bar },
   };
 }
+
+export interface MeterBox {
+  readonly left: number;
+  readonly top: number;
+  readonly width: number;
+  readonly fontPx: number;
+  readonly placement: 'gutter' | 'wall';
+}
+
+const METER_MARGIN_PX = 8;
+const METER_FONT_PX = 14;
+const MONOSPACE_ADVANCE_EM = 0.62;
+const WIDE_METER_CHARS = 8;
+const WALL_METER_CHARS = 3;
+
+export function meterBox(screen: ScreenSize, viewport: ColumnViewport): MeterBox {
+  const tilePx = screen.width / viewport.visibleWidth;
+  const columnRight = (screen.width + COLUMN_WIDTH * tilePx) / 2;
+  const top = viewport.letterbox.top + METER_MARGIN_PX;
+  const wideWidth = WIDE_METER_CHARS * METER_FONT_PX * MONOSPACE_ADVANCE_EM;
+  if (screen.width - columnRight >= wideWidth + 2 * METER_MARGIN_PX) {
+    return { left: columnRight + METER_MARGIN_PX, top, width: wideWidth, fontPx: METER_FONT_PX, placement: 'gutter' };
+  }
+  const fontPx = Math.min(METER_FONT_PX, Math.floor(tilePx / (WALL_METER_CHARS * MONOSPACE_ADVANCE_EM)));
+  return { left: columnRight - tilePx, top, width: tilePx, fontPx, placement: 'wall' };
+}
