@@ -115,7 +115,6 @@ function touchedWall(
   return null;
 }
 
-/** The farthest the body can steer from a wall it stopped sliding on before the grace ends. */
 function wallGraceReach(tuning: Tuning, coyoteSteps: number): number {
   const gainPerStep = tuning.runAcceleration * tuning.airControl * STEP_SECONDS;
   let vx = 0;

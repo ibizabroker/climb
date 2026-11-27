@@ -357,11 +357,6 @@ async function buffer({ page }, { outDir }) {
   };
 }
 
-/**
- * Hops in place twice from the spawn. The first hop times the flight, and the
- * second repeats it with a press one step before the buffer window opens. A
- * hop has no coyote time, so only the buffer can answer that press.
- */
 async function pressOneStepBeforeBuffer(page, bufferSteps) {
   const { tuning, world } = await getState(page);
   const hop = [
@@ -551,11 +546,6 @@ function recordSpaceEvents(page) {
   });
 }
 
-/**
- * Sends one trusted Space tap whose two events carry times 30 ms apart and a
- * little in the future, both sent at once. Only `event.timeStamp` then says
- * how long the tap is, so a build that times a key by when it hears it fails.
- */
 async function tapTiming({ page, cdp }, { outDir }) {
   const TAP_MS = 30;
   const LEAD_MS = 20;
