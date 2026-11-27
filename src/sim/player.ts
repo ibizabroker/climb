@@ -23,7 +23,13 @@ export function spawnPlayer(world: World): Player {
     vel: { x: 0, y: 0 },
     mode: standing
       ? { kind: 'grounded' }
-      : { kind: 'airborne', origin: { via: 'drop' }, steps: 0, bufferedJump: null },
+      : {
+          kind: 'airborne',
+          origin: { via: 'drop' },
+          steps: 0,
+          bufferedJump: null,
+          fallFrom: world.spawn.y,
+        },
   };
 }
 
@@ -63,19 +69,35 @@ function isInLedgeGrace(mode: PlayerMode, coyoteSteps: number): boolean {
   return mode.kind === 'airborne' && mode.origin.via === 'ledge' && mode.steps <= coyoteSteps;
 }
 
-function keepFalling(previous: PlayerMode, jumpBuffer: number | null): PlayerMode {
+function keepFalling(
+  previous: PlayerMode,
+  jumpBuffer: number | null,
+  highest: number,
+): PlayerMode {
   switch (previous.kind) {
     case 'grounded':
-      return { kind: 'airborne', origin: { via: 'ledge' }, steps: 0, bufferedJump: jumpBuffer };
+      return {
+        kind: 'airborne',
+        origin: { via: 'ledge' },
+        steps: 0,
+        bufferedJump: jumpBuffer,
+        fallFrom: highest,
+      };
     case 'wallSlide':
       return {
         kind: 'airborne',
         origin: { via: 'wall', from: previous.side },
         steps: 0,
         bufferedJump: jumpBuffer,
+        fallFrom: highest,
       };
     case 'airborne':
-      return { ...previous, steps: previous.steps + 1, bufferedJump: jumpBuffer };
+      return {
+        ...previous,
+        steps: previous.steps + 1,
+        bufferedJump: jumpBuffer,
+        fallFrom: highest,
+      };
     case 'dead':
       return previous;
   }
@@ -88,13 +110,14 @@ function classify(
   vy: number,
   jumpBuffer: number | null,
   coyoteSteps: number,
+  highest: number,
 ): PlayerMode {
   if (contacts.below && vy <= 0) return { kind: 'grounded' };
 
-  const falling = keepFalling(previous, jumpBuffer);
+  const falling = keepFalling(previous, jumpBuffer, highest);
   const pressingIntoWall = (move === -1 && contacts.left) || (move === 1 && contacts.right);
   const ledgeJumpStillOpen = isInLedgeGrace(falling, coyoteSteps);
-  if (pressingIntoWall && vy <= 0 && !ledgeJumpStillOpen) return { kind: 'wallSlide', side: move };
+  if (pressingIntoWall && vy <= 0 && !ledgeJumpStillOpen) return { kind: 'wallSlide', side: move, fallFrom: highest };
   return falling;
 }
 
@@ -183,15 +206,34 @@ export function stepPlayer(
   const jumpBuffer = input.jumpPressed ? 0 : hasBufferedJump ? bufferAge : null;
 
   const coyoteSteps = msToSteps(tuning.coyoteMs);
-  const mode = classify(previous, contacts, move, vy, jumpBuffer, coyoteSteps);
+  const highest = Math.max(
+    previous.kind === 'airborne' || previous.kind === 'wallSlide'
+      ? previous.fallFrom
+      : player.pos.y,
+    pos.y,
+  );
+  const mode = classify(previous, contacts, move, vy, jumpBuffer, coyoteSteps, highest);
   if (mode.kind === 'wallSlide') vy = Math.max(vy, -tuning.wallSlideSpeed);
+
+  if (
+    (mode.kind === 'airborne' || mode.kind === 'wallSlide') &&
+    mode.fallFrom - pos.y > world.fallLimit
+  ) {
+    return { pos, vel: { x: 0, y: 0 }, mode: { kind: 'dead' } };
+  }
 
   if (wantsJump) {
     if (mode.kind === 'grounded' || isInLedgeGrace(mode, coyoteSteps)) {
       return {
         pos,
         vel: { x: vx, y: tuning.jumpVelocity },
-        mode: { kind: 'airborne', origin: { via: 'jump' }, steps: 0, bufferedJump: null },
+        mode: {
+          kind: 'airborne',
+          origin: { via: 'jump' },
+          steps: 0,
+          bufferedJump: null,
+          fallFrom: highest,
+        },
       };
     }
 
@@ -208,6 +250,7 @@ export function stepPlayer(
           origin: { via: 'wallJump', from: wall },
           steps: 0,
           bufferedJump: null,
+          fallFrom: highest,
         },
       };
     }

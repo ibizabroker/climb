@@ -1,3 +1,5 @@
+import type { CameraState } from '../game/camera';
+import type { Fade } from '../game/respawn';
 import type { ScriptedInput } from '../input/script';
 import type { ColumnViewport } from '../render/layout';
 import type { Tuning } from '../sim/tuning';
@@ -17,6 +19,10 @@ export interface ClimbState {
   tick: number;
   viewport: ColumnViewport;
   player: Player;
+  camera: CameraState;
+  /** Tiles above the spawn: now, the best so far, and the top of the tower. */
+  meter: { height: number; best: number; top: number };
+  fade: Fade;
   body: Body;
   world: World;
   tuning: Tuning;

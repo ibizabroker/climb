@@ -3,25 +3,32 @@ import { installDebugHook } from './debug/hook';
 import { createPanel } from './debug/panel';
 import { parseReplay } from './debug/replay-json';
 import { loadTuning, saveTuning } from './debug/storage';
+import { cameraView, followCamera, type CameraState } from './game/camera';
 import { createLoop, STEP_HZ } from './game/loop';
+import { CLEAR, fadeOpacity, stepFade } from './game/respawn';
 import { createIntents } from './input/intents';
 import { bindKeyboard } from './input/keyboard';
 import { createInputScript } from './input/script';
+import { TEST_TOWER } from './level/chunks/test-tower';
 import { createGreybox } from './render/greybox';
+import { createHud } from './render/hud';
 import { createStage } from './render/stage';
 import { PLAYER_BODY, spawnPlayer, stepPlayer } from './sim/player';
 import { playReplay, recordReplay, type Replay, type ReplayRecorder } from './sim/replay';
 import type { Tuning } from './sim/tuning';
 import type { Player } from './sim/types';
-import { TEST_ROOM } from './sim/world';
+import { worldOf } from './sim/world';
 
 const container = document.getElementById('app');
 if (!container) throw new Error('missing #app');
 
-const world = TEST_ROOM;
+const parseStarted = performance.now();
+const world = worldOf(TEST_TOWER);
+const parseMs = performance.now() - parseStarted;
 const tuning: { -readonly [K in keyof Tuning]: Tuning[K] } = { ...loadTuning() };
 
-const stage = createStage(container);
+const stage = createStage(container, world.height);
+const hud = createHud(container);
 const greybox = createGreybox(stage.scene, world, PLAYER_BODY);
 const intents = createIntents();
 bindKeyboard(window, intents);
@@ -37,9 +44,18 @@ let previous = spawnPlayer(world);
 let current = previous;
 let session: Session = { kind: 'live' };
 let lastReplay: Replay | null = null;
+let fade = CLEAR;
+let best = 0;
+
+const viewOf = () => cameraView(stage.getViewport().visibleHeight, world.height);
+const startingCamera = (): CameraState => ({ y: viewOf().minY });
+let camera = startingCamera();
+const heightOf = (player: Player) => Math.max(0, Math.floor(player.pos.y - world.spawn.y));
 
 const restartAt = (spawn: Replay['spawn']): void => {
-  previous = current = spawnPlayer({ solids: world.solids, spawn });
+  previous = current = spawnPlayer({ ...world, spawn });
+  camera = startingCamera();
+  fade = CLEAR;
 };
 
 function startRecording(): void {
@@ -91,6 +107,11 @@ const recorder = installDebugHook({
     tick,
     viewport: stage.getViewport(),
     player: current,
+    camera,
+    meter: { height: heightOf(current), best, top: world.height - world.spawn.y },
+    fade,
+    parseMs,
+    drawCalls: stage.drawCalls(),
     body: PLAYER_BODY,
     world,
     tuning,
@@ -138,12 +159,27 @@ const loop = createLoop({
       if (session.kind === 'recording') session.recorder.push(frame);
       current = stepPlayer(current, frame, world, tuning);
     }
+    const faded = stepFade(fade, current.mode.kind === 'dead');
+    fade = faded.fade;
+    if (faded.respawn) {
+      previous = current = spawnPlayer(world);
+      camera = startingCamera();
+    }
+    camera = followCamera(camera, current, viewOf());
+    best = Math.max(best, heightOf(current));
     tick++;
     batchSteps++;
     batchEnd = performance.now();
   },
   render: (alpha) => {
     greybox.draw(previous, current, alpha);
+    stage.setCameraY(camera.y);
+    hud.update({
+      height: heightOf(current),
+      best,
+      fade: fadeOpacity(fade),
+      viewport: stage.getViewport(),
+    });
     stage.render();
   },
   now: () => performance.now(),

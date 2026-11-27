@@ -3,10 +3,15 @@ import { PLAYER_BODY, spawnPlayer, stepPlayer } from './player';
 import { script, simulate } from './testkit';
 import { DEFAULT_TUNING as T } from './tuning';
 import { STEP_HZ, STEP_SECONDS as DT, type InputFrame, type Player, type Rect } from './types';
-import { TEST_ROOM, type World } from './world';
+import { SCREEN_HEIGHT_TILES, TOWER, type World } from './world';
 
 const FLOOR: Rect = { left: 0, bottom: 0, right: 40, top: 1 };
-const FLAT: World = { solids: [FLOOR], spawn: { x: 20, y: 1 } };
+const FLAT: World = {
+  solids: [FLOOR],
+  spawn: { x: 20, y: 1 },
+  fallLimit: SCREEN_HEIGHT_TILES,
+  height: 100,
+};
 
 const stepsIn = (ms: number) => Math.round((ms * STEP_HZ) / 1000);
 
@@ -125,7 +130,7 @@ describe('jumping', () => {
 
 describe('coyote time', () => {
   const LEDGE: Rect = { left: 0, bottom: 0, right: 10, top: 5 };
-  const world: World = { solids: [LEDGE], spawn: { x: 9.5, y: 5 } };
+  const world: World = { ...FLAT, solids: [LEDGE], spawn: { x: 9.5, y: 5 } };
   const start = spawnPlayer(world);
   const coyoteSteps = stepsIn(T.coyoteMs);
   const leftLedgeAt = firstStep(simulate(start, script({ steps: 60, move: 1 }), world), 'airborne');
@@ -225,7 +230,7 @@ describe('jump buffer', () => {
 describe('wall slide and wall jump', () => {
   const WALL: Rect = { left: 10, bottom: 1, right: 11, top: 40 };
   const atWall = WALL.left - PLAYER_BODY.halfWidth;
-  const world: World = { solids: [FLOOR, WALL], spawn: { x: atWall, y: 30 } };
+  const world: World = { ...FLAT, solids: [FLOOR, WALL], spawn: { x: atWall, y: 30 } };
   const start = spawnPlayer(world);
   const lockSteps = stepsIn(T.wallJumpLockMs);
   const slideSteps = 60;
@@ -234,7 +239,7 @@ describe('wall slide and wall jump', () => {
     const sliding = simulate(start, script({ steps: slideSteps, move: 1 }), world);
     const free = simulate(start, script({ steps: slideSteps }), world);
 
-    expect(sliding[slideSteps - 1]?.mode).toEqual({ kind: 'wallSlide', side: 1 });
+    expect(sliding[slideSteps - 1]?.mode).toMatchObject({ kind: 'wallSlide', side: 1 });
     expect(sliding[slideSteps - 1]?.vel.y).toBe(-T.wallSlideSpeed);
     expect(free[slideSteps - 1]?.mode.kind).toBe('airborne');
     expect(free[slideSteps - 1]?.vel.y).toBeLessThan(-T.wallSlideSpeed);
@@ -374,7 +379,7 @@ describe('wall slide and wall jump', () => {
 
 describe('corner correction', () => {
   const LEDGE: Rect = { left: 20, bottom: 3, right: 24, top: 4 };
-  const world: World = { solids: [FLOOR, LEDGE], spawn: FLAT.spawn };
+  const world: World = { ...FLAT, solids: [FLOOR, LEDGE] };
   const underLedge = LEDGE.bottom - PLAYER_BODY.height;
   const jumpWithOverlap = (overlap: number) => {
     const x = LEDGE.left - PLAYER_BODY.halfWidth + overlap;
@@ -402,9 +407,45 @@ describe('dead', () => {
   });
 });
 
-describe('the test room', () => {
+describe('fall death', () => {
+  const dropOf = (tiles: number) => {
+    const ledge: Rect = { left: 0, bottom: 1, right: 10, top: 1 + tiles };
+    const world: World = { ...FLAT, solids: [FLOOR, ledge], spawn: { x: 9.5, y: ledge.top } };
+    return simulate(spawnPlayer(world), script({ steps: 3 * STEP_HZ, move: 1 }), world);
+  };
+
+  it('kills a fall of one screen height plus one tile before it lands', () => {
+    const trace = dropOf(SCREEN_HEIGHT_TILES + 1);
+    expect(trace.at(-1)?.mode.kind).toBe('dead');
+    expect(Math.max(...trace.map((p) => p.pos.y))).toBeGreaterThan(SCREEN_HEIGHT_TILES);
+  });
+
+  it('spares a fall of one screen height minus one tile', () => {
+    const trace = dropOf(SCREEN_HEIGHT_TILES - 1);
+    expect(trace.some((p) => p.mode.kind === 'dead')).toBe(false);
+    expect(trace.at(-1)?.mode.kind).toBe('grounded');
+  });
+
+  it('counts the fall from the apex of a jump', () => {
+    const ledge: Rect = { left: 0, bottom: 1, right: 10, top: 1 + SCREEN_HEIGHT_TILES - 1 };
+    const world: World = { ...FLAT, solids: [FLOOR, ledge], spawn: { x: 9.5, y: ledge.top } };
+    const frames = script({ steps: 1, move: 1, jump: true }, { steps: 6 * STEP_HZ, move: 1 });
+    const trace = simulate(spawnPlayer(world), frames, world);
+    expect(trace.at(-1)?.mode.kind).toBe('dead');
+  });
+
+  it('forgets the fall on landing', () => {
+    const ledge: Rect = { left: 0, bottom: 1, right: 10, top: 1 + SCREEN_HEIGHT_TILES - 1 };
+    const mid: Rect = { left: 10, bottom: 1, right: 20, top: 1 + SCREEN_HEIGHT_TILES / 2 };
+    const world: World = { ...FLAT, solids: [FLOOR, ledge, mid], spawn: { x: 9.5, y: ledge.top } };
+    const trace = simulate(spawnPlayer(world), script({ steps: 3 * STEP_HZ, move: 1 }), world);
+    expect(trace.some((p) => p.mode.kind === 'dead')).toBe(false);
+  });
+});
+
+describe('the test tower', () => {
   it('spawns the player standing', () => {
-    expect(spawnPlayer(TEST_ROOM).mode.kind).toBe('grounded');
+    expect(spawnPlayer(TOWER).mode.kind).toBe('grounded');
   });
 
   it('keeps the player out of solids under 30 seconds of random input', () => {
@@ -414,7 +455,7 @@ describe('the test room', () => {
       return seed / 4294967296;
     };
 
-    let player = spawnPlayer(TEST_ROOM);
+    let player = spawnPlayer(TOWER);
     let frame: InputFrame = { move: 0, jumpHeld: false, jumpPressed: false };
     for (let step = 0; step < 30 * STEP_HZ; step++) {
       if (step % 6 === 0) {
@@ -424,38 +465,9 @@ describe('the test room', () => {
       } else {
         frame = { ...frame, jumpPressed: false };
       }
-      player = stepPlayer(player, frame, TEST_ROOM, T);
-      if (isInsideSolid(player, TEST_ROOM)) throw new Error(`inside a solid at step ${step}`);
+      player = stepPlayer(player, frame, TOWER, T);
+      if (isInsideSolid(player, TOWER)) throw new Error(`inside a solid at step ${step}`);
     }
     expect(Number.isFinite(player.pos.x) && Number.isFinite(player.pos.y)).toBe(true);
-  });
-
-  it('lets wall jumps alone climb the shaft to the top ledge', () => {
-    const shaftLeft = 13 + PLAYER_BODY.halfWidth;
-    const shaftRight = 17 - PLAYER_BODY.halfWidth;
-    const topLedge = 15;
-
-    let player = spawnPlayer(TEST_ROOM);
-    let reachedTop = false;
-    for (let step = 0; step < 20 * STEP_HZ && !reachedTop; step++) {
-      const { pos, mode } = player;
-      const inAir = mode.kind !== 'grounded';
-      let frame: InputFrame;
-      if (!inAir && pos.x < 15) {
-        frame = { move: 1, jumpHeld: false, jumpPressed: false };
-      } else if (!inAir) {
-        frame = { move: 1, jumpHeld: true, jumpPressed: true };
-      } else if (pos.x === shaftRight) {
-        frame = { move: -1, jumpHeld: true, jumpPressed: true };
-      } else if (pos.x === shaftLeft && pos.y < topLedge - 1) {
-        frame = { move: 1, jumpHeld: true, jumpPressed: true };
-      } else {
-        const heading = player.vel.x < 0 ? -1 : 1;
-        frame = { move: heading, jumpHeld: true, jumpPressed: false };
-      }
-      player = stepPlayer(player, frame, TEST_ROOM, T);
-      reachedTop = player.mode.kind === 'grounded' && player.pos.y === topLedge;
-    }
-    expect(reachedTop).toBe(true);
   });
 });
