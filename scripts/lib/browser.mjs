@@ -9,6 +9,10 @@ const PRESETS = {
     engine: chromium,
     context: { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 },
   },
+  ultrawide: {
+    engine: chromium,
+    context: { viewport: { width: 2560, height: 1080 }, deviceScaleFactor: 1 },
+  },
   'iphone-13': { engine: webkit, context: fullscreen(devices['iPhone 13']) },
   'pixel-7': { engine: chromium, context: fullscreen(devices['Pixel 7']) },
 };

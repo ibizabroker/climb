@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { openPage, parseArgs } from './lib/browser.mjs';
 import { controlPageHtml } from './lib/control-page.mjs';
 
@@ -40,7 +41,7 @@ function lastWindow(values, windowMs) {
 }
 
 const { flags } = parseArgs(process.argv.slice(2), {
-  valueFlags: ['device', 'port', 'cpu-throttle', 'runs'],
+  valueFlags: ['device', 'port', 'cpu-throttle', 'runs', 'replay'],
   boolFlags: ['control', 'head-only'],
 });
 const device = flags.device ?? 'desktop';
@@ -85,6 +86,10 @@ async function sampleOnce(side, controlHtml) {
     html: side === 'control' ? controlHtml : undefined,
   });
   try {
+    if (side === 'head' && flags.replay) {
+      const text = readFileSync(flags.replay, 'utf8');
+      await session.page.evaluate((json) => window.__climb.loadReplay(json), text);
+    }
     await session.page.waitForTimeout(WARMUP_MS);
     await session.page.waitForTimeout(SAMPLE_MS);
     const [samples, renderer] = await Promise.all([
@@ -95,6 +100,13 @@ async function sampleOnce(side, controlHtml) {
         return info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : 'unavailable';
       }),
     ]);
+    const scene =
+      side === 'head'
+        ? await session.page.evaluate(() => {
+            const { drawCalls, parseMs, player, meter } = window.__climb.getState();
+            return { drawCalls, parseMs, height: meter.height, mode: player.mode.kind };
+          })
+        : undefined;
     const start = lastWindow(samples.frameMs, SAMPLE_MS);
     const stepped = samples.stepMs.slice(start).filter((_, i) => samples.stepsPerFrame[start + i] > 0);
     return {
@@ -104,6 +116,7 @@ async function sampleOnce(side, controlHtml) {
       workMs: summarize(samples.workMs.slice(start)),
       stepMs: summarize(stepped),
       maxStepsPerFrame: Math.max(0, ...samples.stepsPerFrame.slice(start)),
+      scene,
       consoleErrors: session.consoleErrors,
     };
   } finally {
