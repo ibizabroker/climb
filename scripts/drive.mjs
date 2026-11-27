@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { DEVICE_NAMES, HIDDEN_TAB_EMULATION, openPage, parseArgs } from './lib/browser.mjs';
 import { movementScenarios } from './lib/movement.mjs';
 import { panelScenarios } from './lib/panel.mjs';
+import { touchScenarios } from './lib/touch.mjs';
 import { towerScenarios } from './lib/tower.mjs';
 
 const HIDDEN_MS = 10_000;
@@ -310,7 +311,7 @@ scenarios['player-spawn'] = async (session, { outDir, device }) => {
     pass: atSpawn && player.mode.kind === 'grounded' && drawnAtSpawn && columnOk,
   };
 };
-Object.assign(scenarios, movementScenarios, panelScenarios, towerScenarios);
+Object.assign(scenarios, movementScenarios, panelScenarios, towerScenarios, touchScenarios);
 
 const { positional, flags } = parseArgs(process.argv.slice(2), {
   valueFlags: ['port', 'device', 'out', 'mode'],
@@ -352,7 +353,7 @@ const session = await openPage({
   initScript: name === 'hide-resume' && mode === 'hidden' ? HIDDEN_TAB_EMULATION : undefined,
 });
 try {
-  const result = await scenarios[name](session, { outDir, device, mode });
+  const result = await scenarios[name](session, { outDir, device, mode, port });
   const errors = session.consoleErrors;
   const pass = result.pass && errors.length === 0;
   console.log(JSON.stringify({ scenario: name, device, ...result, consoleErrors: errors, pass }));

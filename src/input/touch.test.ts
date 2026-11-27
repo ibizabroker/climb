@@ -80,6 +80,14 @@ describe('createTouchControls', () => {
     expect(intents.sampleFrame().move).toBe(0);
   });
 
+  it('keeps tracking a thumb that crosses the gap between buttons', () => {
+    send('pointerdown', 1, centre('left'));
+    send('pointermove', 1, { clientX: 105, clientY: 750 });
+    expect(intents.sampleFrame().move).toBe(0);
+    send('pointermove', 1, centre('right'));
+    expect(intents.sampleFrame().move).toBe(1);
+  });
+
   it('clears only the button of the pointer that was cancelled', () => {
     send('pointerdown', 1, centre('right'));
     send('pointerdown', 2, centre('jump'));

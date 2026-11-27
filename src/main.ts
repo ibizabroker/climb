@@ -36,7 +36,10 @@ const intents = createIntents();
 bindKeyboard(window, intents);
 const inputScript = createInputScript(intents);
 const touchSettings = { ...loadTouch() };
-const touchControls = createTouchControls(container, intents, touchSettings);
+let pendingTouchAt: number | null = null;
+const touchControls = createTouchControls(container, intents, touchSettings, () => {
+  pendingTouchAt ??= performance.now();
+});
 
 type Session =
   | { readonly kind: 'live' }
@@ -155,6 +158,10 @@ const loop = createLoop({
     if (batchSteps === 0) batchStart = performance.now();
     inputScript.feed(tick, stepTime);
     const frame = intents.sampleFrame(stepTime);
+    if (pendingTouchAt !== null) {
+      recorder.recordInput(performance.now() - pendingTouchAt);
+      pendingTouchAt = null;
+    }
     previous = current;
     if (session.kind === 'playing') {
       const next = session.trace[session.index];

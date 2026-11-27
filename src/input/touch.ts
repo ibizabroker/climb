@@ -27,6 +27,8 @@ export function createTouchControls(
   root: HTMLElement,
   intents: Intents,
   settings: TouchSettings = DEFAULT_TOUCH_SETTINGS,
+  /** Called when a thumb lands on a button. */
+  onPress?: () => void,
 ): TouchControls {
   const coarse = window.matchMedia('(pointer: coarse)');
   const container = document.createElement('div');
@@ -42,7 +44,8 @@ export function createTouchControls(
   }
   root.append(container);
 
-  const pressed = new Map<number, Button>();
+  /** Every pointer that started on a button, and the button it is over now, if any. */
+  const pressed = new Map<number, Button | null>();
   const writerId = (pointerId: number) => `touch:${pointerId}`;
 
   function buttonAt(x: number, y: number): Button | null {
@@ -60,12 +63,10 @@ export function createTouchControls(
       intents.release(current, writerId(pointerId));
       elements.get(current)?.classList.remove('active');
     }
+    pressed.set(pointerId, next);
     if (next) {
-      pressed.set(pointerId, next);
       intents.hold(next, writerId(pointerId));
       elements.get(next)?.classList.add('active');
-    } else {
-      pressed.delete(pointerId);
     }
   }
 
@@ -75,6 +76,7 @@ export function createTouchControls(
     event.preventDefault();
     container.setPointerCapture(event.pointerId);
     setPressed(event.pointerId, target);
+    onPress?.();
   }
 
   function onMove(event: PointerEvent): void {
@@ -84,10 +86,12 @@ export function createTouchControls(
 
   function onEnd(event: PointerEvent): void {
     setPressed(event.pointerId, null);
+    pressed.delete(event.pointerId);
   }
 
   function releaseEverything(): void {
     for (const pointerId of [...pressed.keys()]) setPressed(pointerId, null);
+    pressed.clear();
     intents.releaseAll();
   }
 
