@@ -23,6 +23,7 @@ const MAX_PIXEL_RATIO = 2;
 const COLUMN_CENTER_X = COLUMN_WIDTH / 2;
 
 export interface Stage {
+  scene: Scene;
   render: () => void;
   getViewport: () => ColumnViewport;
 }
@@ -86,6 +87,7 @@ export function createStage(container: HTMLElement): Stage {
   window.addEventListener('resize', resize);
 
   return {
+    scene,
     render: () => renderer.render(scene, camera),
     getViewport: () => viewport,
   };

@@ -1,4 +1,7 @@
 import type { ColumnViewport } from '../render/layout';
+import type { Tuning } from '../sim/tuning';
+import type { Body, Player } from '../sim/types';
+import type { World } from '../sim/world';
 
 const MAX_SAMPLES = 1200;
 
@@ -12,6 +15,10 @@ export interface PerfSamples {
 export interface ClimbState {
   tick: number;
   viewport: ColumnViewport;
+  player: Player;
+  body: Body;
+  world: World;
+  tuning: Tuning;
 }
 
 export interface ClimbDebug {

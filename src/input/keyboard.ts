@@ -1,0 +1,30 @@
+import type { Button, Intents } from './intents';
+
+const BINDINGS: Readonly<Record<string, Button>> = {
+  ArrowLeft: 'left',
+  KeyA: 'left',
+  ArrowRight: 'right',
+  KeyD: 'right',
+  ArrowUp: 'jump',
+  KeyW: 'jump',
+  Space: 'jump',
+  KeyZ: 'jump',
+};
+
+export function bindKeyboard(target: Window, intents: Intents): void {
+  target.addEventListener('keydown', (event) => {
+    const button = BINDINGS[event.code];
+    if (!button || event.metaKey || event.ctrlKey || event.altKey) return;
+    event.preventDefault();
+    const isAutoRepeat = event.repeat;
+    if (!isAutoRepeat) intents.hold(button, event.code);
+  });
+
+  target.addEventListener('keyup', (event) => {
+    const button = BINDINGS[event.code];
+    if (button) intents.release(button, event.code);
+  });
+
+  // A key released while the window is unfocused never sends keyup.
+  target.addEventListener('blur', () => intents.releaseAll());
+}

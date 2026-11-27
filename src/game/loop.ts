@@ -1,5 +1,6 @@
-export const STEP_HZ = 120;
-export const STEP_SECONDS = 1 / STEP_HZ;
+import { STEP_HZ, STEP_SECONDS } from '../sim/types';
+
+export { STEP_HZ, STEP_SECONDS };
 export const MAX_CATCH_UP_STEPS = 8;
 
 const STEP_MS = STEP_SECONDS * 1000;

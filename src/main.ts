@@ -1,16 +1,35 @@
 import { installDebugHook } from './debug/hook';
 import { createLoop, STEP_HZ } from './game/loop';
+import { createIntents } from './input/intents';
+import { bindKeyboard } from './input/keyboard';
+import { createGreybox } from './render/greybox';
 import { createStage } from './render/stage';
+import { PLAYER_BODY, spawnPlayer, stepPlayer } from './sim/player';
+import { DEFAULT_TUNING } from './sim/tuning';
+import { TEST_ROOM } from './sim/world';
 
 const container = document.getElementById('app');
 if (!container) throw new Error('missing #app');
 
+const world = TEST_ROOM;
+const tuning = DEFAULT_TUNING;
+
 const stage = createStage(container);
+const greybox = createGreybox(stage.scene, world, PLAYER_BODY);
+const intents = createIntents();
+bindKeyboard(window, intents);
+
 let tick = 0;
+let previous = spawnPlayer(world);
+let current = previous;
 
 const recorder = installDebugHook(() => ({
   tick,
   viewport: stage.getViewport(),
+  player: current,
+  body: PLAYER_BODY,
+  world,
+  tuning,
 }));
 
 let batchStart = 0;
@@ -20,11 +39,16 @@ let batchSteps = 0;
 const loop = createLoop({
   step: () => {
     if (batchSteps === 0) batchStart = performance.now();
+    previous = current;
+    current = stepPlayer(current, intents.sampleFrame(), world, tuning);
     tick++;
     batchSteps++;
     batchEnd = performance.now();
   },
-  render: () => stage.render(),
+  render: (alpha) => {
+    greybox.draw(previous, current, alpha);
+    stage.render();
+  },
   now: () => performance.now(),
 });
 
