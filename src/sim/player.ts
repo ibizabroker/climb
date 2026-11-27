@@ -1,4 +1,4 @@
-import { contactsAt, moveAndCollide } from './collide';
+import { contactsAt, isBesideWall, moveAndCollide } from './collide';
 import { msToSteps, type Tuning } from './tuning';
 import {
   STEP_SECONDS,
@@ -8,10 +8,14 @@ import {
   type Player,
   type PlayerMode,
   type Side,
+  type Vec2,
 } from './types';
 import type { World } from './world';
 
 export const PLAYER_BODY: Body = { halfWidth: 0.375, height: 0.875 };
+
+/** Tiles between the body and a wall it left, beyond which the wall grace ends. */
+const WALL_GRACE_REACH = 0.5;
 
 export function spawnPlayer(world: World): Player {
   const standing = contactsAt(world.spawn, PLAYER_BODY, world.solids).below;
@@ -95,12 +99,11 @@ function classify(
   return falling;
 }
 
-function wallToJumpFrom(
+function touchedWall(
   mode: PlayerMode,
   before: Contacts,
   after: Contacts,
   move: -1 | 0 | 1,
-  tuning: Tuning,
 ): Side | null {
   if (mode.kind === 'wallSlide') return mode.side;
   if (mode.kind !== 'airborne') return null;
@@ -110,9 +113,19 @@ function wallToJumpFrom(
   if (left && right) return move === 1 ? 1 : -1;
   if (left) return -1;
   if (right) return 1;
+  return null;
+}
 
-  const { origin } = mode;
-  return origin.via === 'wall' && mode.steps <= msToSteps(tuning.coyoteMs) ? origin.from : null;
+function wallLeftInGrace(
+  mode: PlayerMode,
+  pos: Vec2,
+  world: World,
+  coyoteSteps: number,
+): Side | null {
+  if (mode.kind !== 'airborne' || mode.origin.via !== 'wall') return null;
+  if (mode.steps > coyoteSteps) return null;
+  const { from } = mode.origin;
+  return isBesideWall(pos, PLAYER_BODY, world.solids, from, WALL_GRACE_REACH) ? from : null;
 }
 
 /**
@@ -171,7 +184,9 @@ export function stepPlayer(
     }
 
     const before = contactsAt(player.pos, PLAYER_BODY, world.solids);
-    const wall = wallToJumpFrom(mode, before, contacts, move, tuning);
+    const wall =
+      touchedWall(mode, before, contacts, move) ??
+      wallLeftInGrace(mode, pos, world, coyoteSteps);
     if (wall !== null) {
       return {
         pos,

@@ -1,4 +1,4 @@
-import type { Body, Contacts, Rect, Vec2 } from './types';
+import type { Body, Contacts, Rect, Side, Vec2 } from './types';
 
 export interface MoveResult {
   readonly pos: Vec2;
@@ -119,4 +119,19 @@ export function contactsAt(pos: Vec2, body: Body, solids: readonly Rect[]): Cont
     }
   }
   return { below, above, left, right };
+}
+
+/** Whether a wall face on `side` is level with the body and at most `reach` away from it. */
+export function isBesideWall(
+  pos: Vec2,
+  body: Body,
+  solids: readonly Rect[],
+  side: Side,
+  reach: number,
+): boolean {
+  return solids.some((s) => {
+    if (!inRow(s, pos.y, body)) return false;
+    const gap = side === 1 ? grownLeft(s, body) - pos.x : pos.x - grownRight(s, body);
+    return gap >= 0 && gap <= reach;
+  });
 }

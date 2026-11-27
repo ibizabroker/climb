@@ -278,6 +278,50 @@ describe('wall slide and wall jump', () => {
     });
   });
 
+  describe('wall grace away from the wall', () => {
+    const press: InputFrame = { move: 1, jumpHeld: true, jumpPressed: true };
+    const justLeft = (pos: Player['pos']): Player => ({
+      pos,
+      vel: { x: 0, y: -T.wallSlideSpeed },
+      mode: { kind: 'airborne', origin: { via: 'wall', from: 1 }, steps: 1, bufferedJump: null },
+    });
+
+    it('does not wall-jump after sliding off the bottom of the wall into open air', () => {
+      const SHORT_WALL: Rect = { left: 10, bottom: 20, right: 11, top: 40 };
+      const open: World = { solids: [FLOOR, SHORT_WALL], spawn: { x: atWall, y: 20.5 } };
+      const frames = script({ steps: 200, move: 1 });
+      const trace = simulate(spawnPlayer(open), frames, open);
+      const slidOffAt = trace.findIndex(
+        (p, i) => p.mode.kind === 'airborne' && trace[i - 1]?.mode.kind === 'wallSlide',
+      );
+      const below = trace[slidOffAt];
+      if (!below) throw new Error('the body never slid off the wall');
+      expect(below.mode).toMatchObject({ origin: { via: 'wall', from: 1 }, steps: 0 });
+      expect(below.pos.y + PLAYER_BODY.height).toBeLessThanOrEqual(SHORT_WALL.bottom);
+
+      const pressed = stepPlayer(below, press, open, T);
+      expect(pressed.vel.y).toBeLessThan(0);
+      expect(pressed.mode).toMatchObject({ origin: { via: 'wall' }, bufferedJump: 0 });
+    });
+
+    it('wall-jumps while the body still overlaps the wall vertically', () => {
+      const SHORT_WALL: Rect = { left: 10, bottom: 20, right: 11, top: 40 };
+      const open: World = { solids: [FLOOR, SHORT_WALL], spawn: world.spawn };
+      const headBesideWall = { x: atWall - 0.1, y: SHORT_WALL.bottom - PLAYER_BODY.height + 0.2 };
+      const pressed = stepPlayer(justLeft(headBesideWall), { ...press, move: -1 }, open, T);
+      expect(pressed.mode).toMatchObject({ origin: { via: 'wallJump', from: 1 } });
+    });
+
+    it('does not wall-jump from more than half a tile away', () => {
+      const near = stepPlayer(justLeft({ x: atWall - 0.4, y: 30 }), { ...press, move: -1 }, world, T);
+      expect(near.mode).toMatchObject({ origin: { via: 'wallJump', from: 1 } });
+
+      const far = stepPlayer(justLeft({ x: atWall - 0.6, y: 30 }), { ...press, move: -1 }, world, T);
+      expect(far.vel.y).toBeLessThan(0);
+      expect(far.mode).toMatchObject({ origin: { via: 'wall' }, bufferedJump: 0 });
+    });
+  });
+
   it('jumps away from the wall and ignores input for the lock time', () => {
     const frames = script(
       { steps: slideSteps, move: 1 },
