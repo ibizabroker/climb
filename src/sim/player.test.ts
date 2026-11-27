@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { PLAYER_BODY, spawnPlayer, stepPlayer } from './player';
 import { TEST_TOWER, TEST_TOWER_BANDS } from '../level/chunks/test-tower';
 import { script, simulate, TOWER } from './testkit';
-import { DEFAULT_TUNING as T, TUNING_RANGES } from './tuning';
+import { TALLEST_TUNING } from './feel';
+import { DEFAULT_TUNING as T } from './tuning';
 import { STEP_HZ, STEP_SECONDS as DT, type InputFrame, type Player, type Rect } from './types';
 import { FALL_LIMIT_TILES, TEST_ROOM, type World } from './world';
 
@@ -538,13 +539,7 @@ describe('the test tower', () => {
     expect(spawnPlayer(TOWER).mode.kind).toBe('grounded');
   });
 
-  const tallest = {
-    ...T,
-    jumpVelocity: TUNING_RANGES.jumpVelocity.max,
-    wallJumpVelocityY: TUNING_RANGES.wallJumpVelocityY.max,
-    gravity: TUNING_RANGES.gravity.min,
-  };
-  for (const [name, tuning] of [['default', T], ['tallest in-range', tallest]] as const) {
+  for (const [name, tuning] of [['default', T], ['tallest in-range', TALLEST_TUNING]] as const) {
     it(`keeps a running jump off the top ledge inside the column at ${name} tuning`, () => {
       const world: World = { ...TOWER, spawn: { x: 14, y: TOWER.height } };
       let player = spawnPlayer(world);

@@ -49,10 +49,13 @@ export function skyAboveTop(tuning: Tuning): number {
   return jump + wallJump + PLAYER_BODY.height + SKY_MARGIN_TILES;
 }
 
-/** The sky the strongest in-range tuning needs, so the column walls close it for any tuning. */
-export const TALLEST_SKY_TILES = skyAboveTop({
+/** The in-range tuning that jumps highest: the fastest launches under the weakest gravity. */
+export const TALLEST_TUNING: Tuning = {
   ...DEFAULT_TUNING,
   jumpVelocity: TUNING_RANGES.jumpVelocity.max,
   wallJumpVelocityY: TUNING_RANGES.wallJumpVelocityY.max,
   gravity: TUNING_RANGES.gravity.min,
-});
+};
+
+/** The sky TALLEST_TUNING needs, so the column walls close it for any tuning. */
+export const TALLEST_SKY_TILES = skyAboveTop(TALLEST_TUNING);
