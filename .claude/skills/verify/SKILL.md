@@ -11,7 +11,7 @@ Tests alone do not verify a change. Run the page.
 
 ## Launch
 
-Pick a free port. Parallel runs must not share one, so use `5173 + n` for lane `n`.
+Pick a free port. Parallel runs must not share one, so use `5173 + n` for lane `n`. A swarm numbers its lanes from 1, so lane 7 uses 5180. A solo run uses 5173.
 
 ```
 .claude/skills/verify/dev.sh start 5180
