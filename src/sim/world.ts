@@ -1,4 +1,5 @@
 import { parseChunk, type Chunk } from '../level/chunk';
+import { TALLEST_SKY_TILES } from './feel';
 import type { Rect, Vec2 } from './types';
 
 export const FALL_LIMIT_TILES = 32;
@@ -12,10 +13,20 @@ export interface World {
   readonly height: number;
 }
 
+/**
+ * Closes the column above the chunk's top row: its side walls carry on through
+ * the sky under a ceiling, so no jump or chain of wall jumps leaves the column.
+ */
 export function worldOf(chunk: Chunk): World {
   const level = parseChunk(chunk);
+  const sky = { bottom: level.height, top: level.height + TALLEST_SKY_TILES };
   return {
-    solids: level.solids,
+    solids: [
+      ...level.solids,
+      { left: 0, right: 1, ...sky },
+      { left: chunk.width - 1, right: chunk.width, ...sky },
+      { left: 0, right: chunk.width, bottom: sky.top, top: sky.top + 1 },
+    ],
     spawn: level.spawn,
     fallLimit: FALL_LIMIT_TILES,
     height: level.height,

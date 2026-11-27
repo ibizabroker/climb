@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { PLAYER_BODY, spawnPlayer, stepPlayer } from './player';
-import { TEST_TOWER_BANDS } from '../level/chunks/test-tower';
+import { TEST_TOWER, TEST_TOWER_BANDS } from '../level/chunks/test-tower';
 import { script, simulate, TOWER } from './testkit';
-import { DEFAULT_TUNING as T } from './tuning';
+import { DEFAULT_TUNING as T, TUNING_RANGES } from './tuning';
 import { STEP_HZ, STEP_SECONDS as DT, type InputFrame, type Player, type Rect } from './types';
 import { FALL_LIMIT_TILES, type World } from './world';
 
@@ -501,6 +501,27 @@ describe('the test tower', () => {
     }
     expect(Number.isFinite(player.pos.x) && Number.isFinite(player.pos.y)).toBe(true);
   });
+
+  const tallest = {
+    ...T,
+    jumpVelocity: TUNING_RANGES.jumpVelocity.max,
+    wallJumpVelocityY: TUNING_RANGES.wallJumpVelocityY.max,
+    gravity: TUNING_RANGES.gravity.min,
+  };
+  for (const [name, tuning] of [['default', T], ['tallest in-range', tallest]] as const) {
+    it(`keeps a running jump off the top ledge inside the column at ${name} tuning`, () => {
+      const world: World = { ...TOWER, spawn: { x: 14, y: TOWER.height } };
+      let player = spawnPlayer(world);
+      expect(player.mode.kind).toBe('grounded');
+      let widest = { left: player.pos.x, right: player.pos.x };
+      for (let step = 0; step < 30 * STEP_HZ; step++) {
+        player = stepPlayer(player, { move: 1, jumpHeld: true, jumpPressed: step % 30 === 0 }, world, tuning);
+        widest = { left: Math.min(widest.left, player.pos.x), right: Math.max(widest.right, player.pos.x) };
+      }
+      expect(widest.left - PLAYER_BODY.halfWidth).toBeGreaterThanOrEqual(1);
+      expect(widest.right + PLAYER_BODY.halfWidth).toBeLessThanOrEqual(TEST_TOWER.width - 1);
+    });
+  }
 
   it('lets the player slide the whole shaft wall at the capped slide speed', () => {
     const shaft = TEST_TOWER_BANDS.find((b) => b.name === 'shaft')!.shaft!;

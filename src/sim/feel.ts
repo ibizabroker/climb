@@ -1,4 +1,5 @@
-import type { Tuning } from './tuning';
+import { PLAYER_BODY } from './player';
+import { DEFAULT_TUNING, TUNING_RANGES, type Tuning } from './tuning';
 import { STEP_SECONDS } from './types';
 
 export interface DerivedFeel {
@@ -34,3 +35,24 @@ export function deriveFeel(tuning: Tuning): DerivedFeel {
     runningJumpReachTiles: tuning.runSpeed * step * STEP_SECONDS,
   };
 }
+
+const SKY_MARGIN_TILES = 0.5;
+
+/**
+ * Open column a player standing on the top row needs above it to keep the
+ * whole body in the column: a full jump, then a wall jump off the column wall
+ * at its apex, plus the body and a margin.
+ */
+export function skyAboveTop(tuning: Tuning): number {
+  const jump = deriveFeel(tuning).apexTiles;
+  const wallJump = deriveFeel({ ...tuning, jumpVelocity: tuning.wallJumpVelocityY }).apexTiles;
+  return jump + wallJump + PLAYER_BODY.height + SKY_MARGIN_TILES;
+}
+
+/** The sky the strongest in-range tuning needs, so the column walls close it for any tuning. */
+export const TALLEST_SKY_TILES = skyAboveTop({
+  ...DEFAULT_TUNING,
+  jumpVelocity: TUNING_RANGES.jumpVelocity.max,
+  wallJumpVelocityY: TUNING_RANGES.wallJumpVelocityY.max,
+  gravity: TUNING_RANGES.gravity.min,
+});
