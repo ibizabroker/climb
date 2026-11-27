@@ -315,6 +315,16 @@ async function slide(session, { outDir }) {
   };
 }
 
+const nextFrames = (page, count = 2) =>
+  page.evaluate(
+    (count) =>
+      new Promise((resolve) => {
+        const tick = (left) => (left === 0 ? resolve() : requestAnimationFrame(() => tick(left - 1)));
+        tick(count);
+      }),
+    count,
+  );
+
 const knobState = (page) =>
   page.evaluate(() => {
     const region = document.querySelector('[data-stick]');
@@ -328,6 +338,41 @@ const knobState = (page) =>
     };
   });
 
+const STEP_SECONDS = 1 / 120;
+const RELEASE_SLACK_STEPS = 6;
+const SPEED_EPSILON = 1e-3;
+const OVERSHOOT_RADII = 2.5;
+
+/** Resolves with the player's speed once it equals `direction` times the running `tuning.runSpeed`, or null after the timeout. */
+async function reachRunSpeed(page, direction) {
+  const reached = await page
+    .waitForFunction(
+      ({ direction, epsilon }) => {
+        const { player, tuning } = window.__climb.getState();
+        return Math.abs(player.vel.x - direction * tuning.runSpeed) < epsilon
+          ? { vx: player.vel.x, runSpeed: tuning.runSpeed }
+          : false;
+      },
+      { direction, epsilon: SPEED_EPSILON },
+      { polling: 'raf', timeout: 2000 },
+    )
+    .catch(() => null);
+  return reached ? reached.jsonValue() : null;
+}
+
+async function stopAfterLift(page, rig, id) {
+  const before = await getState(page);
+  await rig.up(id);
+  const stopped = await page
+    .waitForFunction(() => Math.abs(window.__climb.getState().player.vel.x) < 0.05, undefined, {
+      polling: 'raf',
+      timeout: 2000,
+    })
+    .then(() => getState(page))
+    .catch(() => null);
+  return { before, stopped };
+}
+
 async function stickDrag(session, { outDir }) {
   const { page } = session;
   const rig = createRig(session);
@@ -339,46 +384,62 @@ async function stickDrag(session, { outDir }) {
   const landed = await knobState(page);
   const vxAtLanding = (await getState(page)).player.vel.x;
   await rig.move(THUMB_MOVE, stick.right);
-  await waitFor(page, () => window.__climb.getState().player.vel.x > 1);
+  const speedRight = await reachRunSpeed(page, 1);
   const right = await knobState(page);
-  const vxRight = (await getState(page)).player.vel.x;
   const screenshotRight = await shoot(page, outDir, 'touch-stick-right');
+  const overshoot = (direction) => ({ x: stick.land.x + direction * OVERSHOOT_RADII * right.baseRadius, y: stick.land.y });
+  await rig.move(THUMB_MOVE, overshoot(1));
+  await nextFrames(page);
+  const pulledRight = await knobState(page);
 
   await rig.move(THUMB_MOVE, stick.left);
-  await waitFor(page, () => window.__climb.getState().player.vel.x < -1);
+  const speedLeft = await reachRunSpeed(page, -1);
   const left = await knobState(page);
-  const vxLeft = (await getState(page)).player.vel.x;
   const screenshotLeft = await shoot(page, outDir, 'touch-stick-left');
+  await rig.move(THUMB_MOVE, overshoot(-1));
+  await nextFrames(page);
+  const pulledLeft = await knobState(page);
 
-  await rig.up(THUMB_MOVE);
-  await page.waitForTimeout(100);
+  const { before, stopped } = await stopAfterLift(page, rig, THUMB_MOVE);
   const released = await knobState(page);
-  const stopTick = (await getState(page)).tick;
-  await waitFor(page, () => Math.abs(window.__climb.getState().player.vel.x) < 0.05);
-  const stopped = await getState(page);
   const screenshotReleased = await shoot(page, outDir, 'touch-stick-released');
 
-  const knobClamped = [right, left].every((k) => Math.abs(k.knobCentreX - k.baseCentreX) <= k.baseRadius + 1);
+  const { tuning } = before;
+  const stepsToStop = stopped ? stopped.tick - before.tick : null;
+  const stopBound = Math.ceil(tuning.runSpeed / (tuning.runAcceleration * STEP_SECONDS)) + RELEASE_SLACK_STEPS;
+  const atRunSpeed = (speed, direction) => speed !== null && Math.abs(speed.vx - direction * speed.runSpeed) < SPEED_EPSILON;
+  const clampedTo = (pulled, direction) =>
+    Math.abs(pulled.knobCentreX - pulled.baseCentreX - direction * pulled.baseRadius) <= 1;
+  const movingAtLift = Math.abs(before.player.vel.x) > 0.9 * tuning.runSpeed;
   return {
     screenshots: [screenshotRight, screenshotLeft, screenshotReleased],
     idleActive: idle.active,
     vxAtLanding,
-    vxRight,
-    vxLeft,
+    speedRight,
+    speedLeft,
     knobRight: right.knobCentreX - right.baseCentreX,
     knobLeft: left.knobCentreX - left.baseCentreX,
-    stepsToStop: stopped.tick - stopTick,
+    knobPulledRight: pulledRight.knobCentreX - pulledRight.baseCentreX,
+    knobPulledLeft: pulledLeft.knobCentreX - pulledLeft.baseCentreX,
+    baseRadius: right.baseRadius,
+    vxAtLift: before.player.vel.x,
+    stepsToStop,
+    stopBound,
     pass:
       !idle.active &&
       landed.active &&
       Math.abs(vxAtLanding) < 0.01 &&
-      vxRight > 1 &&
+      atRunSpeed(speedRight, 1) &&
       right.knobCentreX > right.baseCentreX &&
-      vxLeft < -1 &&
+      atRunSpeed(speedLeft, -1) &&
       left.knobCentreX < left.baseCentreX &&
-      knobClamped &&
+      clampedTo(pulledRight, 1) &&
+      clampedTo(pulledLeft, -1) &&
+      movingAtLift &&
       !released.active &&
-      Math.abs(stopped.player.vel.x) < 0.05,
+      stopped !== null &&
+      stepsToStop > 0 &&
+      stepsToStop <= stopBound,
   };
 }
 
