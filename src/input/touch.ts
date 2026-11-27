@@ -114,7 +114,7 @@ export function createTouchControls(
     stickKnob.style.left = `${grip.baseX - region.left - knobSize / 2 - 2 + clampKnobOffset(x - grip.originX, stickRadius)}px`;
   }
 
-  function startStick(pointerId: number, x: number, at: number): void {
+  function startStick(pointerId: number, x: number): void {
     const region = stickRegion.getBoundingClientRect();
     const baseX = baseCentreX(x, region.left, region.right, stickRadius);
     const grip = { kind: 'stick', originX: x, baseX, direction: null } as const;
@@ -157,7 +157,7 @@ export function createTouchControls(
     }
     if (overJump) pressJump(pointerId, at);
     else if (!stickRegion.classList.contains('active') && within(stickRegion.getBoundingClientRect(), x, y)) {
-      startStick(pointerId, x, at);
+      startStick(pointerId, x);
     }
   }
 
