@@ -315,6 +315,23 @@ async function slide(session, { outDir }) {
   };
 }
 
+const waitSteps = (page, steps) =>
+  page.evaluate(
+    (steps) =>
+      new Promise((resolve) => {
+        const start = window.__climb.getState().tick;
+        const poll = () => (window.__climb.getState().tick - start >= steps ? resolve() : requestAnimationFrame(poll));
+        poll();
+      }),
+    steps,
+  );
+
+const controlsActive = (page) =>
+  page.evaluate(() => ({
+    stick: document.querySelector('[data-stick]').classList.contains('active'),
+    jump: document.querySelector('[data-button="jump"]').classList.contains('active'),
+  }));
+
 const nextFrames = (page, count = 2) =>
   page.evaluate(
     (count) =>
@@ -641,6 +658,14 @@ async function fuzz(session, { outDir }) {
     await page.waitForTimeout(10 + random() * 90);
   }
   await rig.upAll();
+  const stopped = await page
+    .waitForFunction(() => Math.abs(window.__climb.getState().player.vel.x) < 0.05, undefined, { polling: 'raf', timeout: 5000 })
+    .then(() => true, () => false);
+  const activeAfter = await controlsActive(page);
+  await placeAt(page, await openSkySpawn(page));
+  const spawned = await getState(page);
+  await waitSteps(page, 60);
+  const settled = await getState(page);
   const result = await page.evaluate(() => ({
     scale: window.visualViewport.scale,
     scrollX: window.scrollX,
@@ -655,7 +680,21 @@ async function fuzz(session, { outDir }) {
     events,
     ...result,
     loopStillRunning: idleAfter > idle,
-    pass: result.scale === 1 && result.scrollX === 0 && result.scrollY === 0 && idleAfter > idle,
+    stoppedAfterLift: stopped,
+    activeAfterLift: activeAfter,
+    vxAfter60Steps: settled.player.vel.x,
+    modeAfter60Steps: settled.player.mode.kind,
+    pass:
+      result.scale === 1 &&
+      result.scrollX === 0 &&
+      result.scrollY === 0 &&
+      idleAfter > idle &&
+      stopped &&
+      !activeAfter.stick &&
+      !activeAfter.jump &&
+      settled.player.vel.x === 0 &&
+      settled.player.pos.x === spawned.player.pos.x &&
+      settled.player.mode.kind === 'grounded',
   };
 }
 
