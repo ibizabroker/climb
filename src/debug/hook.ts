@@ -20,6 +20,7 @@ export interface ClimbState {
   body: Body;
   world: World;
   tuning: Tuning;
+  replay: { mode: 'live' | 'recording' | 'playing'; step: number };
 }
 
 export interface ClimbDebug {
@@ -27,6 +28,10 @@ export interface ClimbDebug {
   /** Schedules input by simulation step and returns the tick that step 0 counts from. */
   scriptInput: (events: readonly ScriptedInput[]) => number;
   perf: () => PerfSamples;
+  /** Throws on malformed JSON. Starts playing the replay from its spawn. */
+  loadReplay: (json: string) => void;
+  /** The last recorded or loaded replay as JSON, or null. */
+  lastReplay: () => string | null;
 }
 
 declare global {
@@ -44,17 +49,21 @@ function push(buffer: number[], value: number): void {
   if (buffer.length > MAX_SAMPLES) buffer.shift();
 }
 
-export interface DebugSources {
-  getState: () => ClimbState;
-  scriptInput: ClimbDebug['scriptInput'];
-}
+export type DebugSources = Omit<ClimbDebug, 'perf'>;
 
-export function installDebugHook({ getState, scriptInput }: DebugSources): DebugRecorder {
+export function installDebugHook({
+  getState,
+  scriptInput,
+  loadReplay,
+  lastReplay,
+}: DebugSources): DebugRecorder {
   const samples: PerfSamples = { frameMs: [], workMs: [], stepMs: [], stepsPerFrame: [] };
 
   window.__climb = {
     getState: () => structuredClone(getState()),
     scriptInput,
+    loadReplay,
+    lastReplay,
     perf: () => ({
       frameMs: [...samples.frameMs],
       workMs: [...samples.workMs],

@@ -10,7 +10,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-/** Per-field fallback: a field that is missing, non-finite, or not a number takes its default. */
 export function parseStoredTuning(raw: string | null): Tuning {
   if (raw === null) return DEFAULT_TUNING;
   let parsed: unknown;
@@ -26,4 +25,20 @@ export function parseStoredTuning(raw: string | null): Tuning {
     if (typeof value === 'number' && Number.isFinite(value)) tuning[key] = value;
   }
   return tuning;
+}
+
+export function loadTuning(): Tuning {
+  try {
+    return parseStoredTuning(localStorage.getItem(TUNING_STORAGE_KEY));
+  } catch {
+    return DEFAULT_TUNING;
+  }
+}
+
+export function saveTuning(tuning: Tuning): void {
+  try {
+    localStorage.setItem(TUNING_STORAGE_KEY, JSON.stringify(tuning));
+  } catch {
+    // Storage is blocked or full, and the session still works without persistence.
+  }
 }

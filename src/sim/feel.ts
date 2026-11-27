@@ -1,27 +1,36 @@
 import type { Tuning } from './tuning';
+import { STEP_SECONDS } from './types';
 
 export interface DerivedFeel {
   /** Height of a full held jump above the launch point, in tiles. */
   readonly apexTiles: number;
   readonly timeToApexSeconds: number;
-  /** Horizontal distance of a full jump from launch to the launch height, at full run speed, in tiles. */
+  /** Distance from launch to landing on the launch height, at full run speed, in tiles. */
   readonly runningJumpReachTiles: number;
 }
 
-function timeToFall(height: number, tuning: Tuning): number {
-  const fallGravity = tuning.gravity * tuning.fallGravityMultiplier;
-  const capDistance = (tuning.maxFallSpeed * tuning.maxFallSpeed) / (2 * fallGravity);
-  if (height <= capDistance) return Math.sqrt((2 * height) / fallGravity);
-  return tuning.maxFallSpeed / fallGravity + (height - capDistance) / tuning.maxFallSpeed;
-}
+const MAX_AIR_STEPS = 100_000;
 
 export function deriveFeel(tuning: Tuning): DerivedFeel {
-  const apexTiles = (tuning.jumpVelocity * tuning.jumpVelocity) / (2 * tuning.gravity);
-  const timeToApexSeconds = tuning.jumpVelocity / tuning.gravity;
-  const airSeconds = timeToApexSeconds + timeToFall(apexTiles, tuning);
+  let vy = tuning.jumpVelocity;
+  let y = 0;
+  let apexTiles = 0;
+  let apexStep = 0;
+  let step = 0;
+  while (step < MAX_AIR_STEPS) {
+    const gravity = vy > 0 ? tuning.gravity : tuning.gravity * tuning.fallGravityMultiplier;
+    vy = Math.max(vy - gravity * STEP_SECONDS, -tuning.maxFallSpeed);
+    y += vy * STEP_SECONDS;
+    step++;
+    if (y > apexTiles) {
+      apexTiles = y;
+      apexStep = step;
+    }
+    if (y <= 0) break;
+  }
   return {
     apexTiles,
-    timeToApexSeconds,
-    runningJumpReachTiles: tuning.runSpeed * airSeconds,
+    timeToApexSeconds: apexStep * STEP_SECONDS,
+    runningJumpReachTiles: tuning.runSpeed * step * STEP_SECONDS,
   };
 }

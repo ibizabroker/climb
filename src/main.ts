@@ -1,4 +1,8 @@
+import { copyText } from './debug/clipboard';
 import { installDebugHook } from './debug/hook';
+import { createPanel } from './debug/panel';
+import { parseReplay } from './debug/replay-json';
+import { loadTuning, saveTuning } from './debug/storage';
 import { createLoop, STEP_HZ } from './game/loop';
 import { createIntents } from './input/intents';
 import { bindKeyboard } from './input/keyboard';
@@ -6,14 +10,16 @@ import { createInputScript } from './input/script';
 import { createGreybox } from './render/greybox';
 import { createStage } from './render/stage';
 import { PLAYER_BODY, spawnPlayer, stepPlayer } from './sim/player';
-import { DEFAULT_TUNING } from './sim/tuning';
+import { playReplay, recordReplay, type Replay, type ReplayRecorder } from './sim/replay';
+import type { Tuning } from './sim/tuning';
+import type { Player } from './sim/types';
 import { TEST_ROOM } from './sim/world';
 
 const container = document.getElementById('app');
 if (!container) throw new Error('missing #app');
 
 const world = TEST_ROOM;
-const tuning = DEFAULT_TUNING;
+const tuning: { -readonly [K in keyof Tuning]: Tuning[K] } = { ...loadTuning() };
 
 const stage = createStage(container);
 const greybox = createGreybox(stage.scene, world, PLAYER_BODY);
@@ -21,9 +27,64 @@ const intents = createIntents();
 bindKeyboard(window, intents);
 const inputScript = createInputScript(intents);
 
+type Session =
+  | { readonly kind: 'live' }
+  | { readonly kind: 'recording'; readonly recorder: ReplayRecorder }
+  | { readonly kind: 'playing'; readonly trace: readonly Player[]; index: number };
+
 let tick = 0;
 let previous = spawnPlayer(world);
 let current = previous;
+let session: Session = { kind: 'live' };
+let lastReplay: Replay | null = null;
+
+const restartAt = (spawn: Replay['spawn']): void => {
+  previous = current = spawnPlayer({ solids: world.solids, spawn });
+};
+
+function startRecording(): void {
+  restartAt(world.spawn);
+  session = { kind: 'recording', recorder: recordReplay(world, tuning) };
+  panel.setStatus('recording');
+}
+
+function stopRecording(): void {
+  if (session.kind !== 'recording') return;
+  lastReplay = session.recorder.finish();
+  session = { kind: 'live' };
+  panel.setStatus(`recorded ${lastReplay.frames.length} steps`);
+}
+
+function play(replay: Replay): void {
+  restartAt(replay.spawn);
+  session = { kind: 'playing', trace: playReplay(replay, world), index: 0 };
+  panel.setStatus('replaying');
+}
+
+const panel = createPanel({
+  live: tuning,
+  onTuningChange: () => {
+    saveTuning(tuning);
+    if (session.kind === 'recording') {
+      session = { kind: 'live' };
+      panel.setStatus('tuning edited, recording discarded');
+    }
+  },
+  replay: {
+    start: startRecording,
+    stop: stopRecording,
+    playLast: () => {
+      if (lastReplay) play(lastReplay);
+      else panel.setStatus('nothing recorded');
+    },
+  },
+  copyText: (text) => void copyText(text),
+  startOpen: new URLSearchParams(location.search).has('debug'),
+});
+
+window.addEventListener('keydown', (event) => {
+  if (event.code === 'Backquote') panel.toggle();
+});
 
 const recorder = installDebugHook({
   getState: () => ({
@@ -33,11 +94,25 @@ const recorder = installDebugHook({
     body: PLAYER_BODY,
     world,
     tuning,
+    replay: {
+      mode: session.kind,
+      step:
+        session.kind === 'playing'
+          ? session.index
+          : session.kind === 'recording'
+            ? session.recorder.length()
+            : 0,
+    },
   }),
   scriptInput: (events) => {
     inputScript.schedule(events, tick);
     return tick;
   },
+  loadReplay: (json) => {
+    lastReplay = parseReplay(json);
+    play(lastReplay);
+  },
+  lastReplay: () => (lastReplay ? JSON.stringify(lastReplay) : null),
 });
 
 let batchStart = 0;
@@ -47,9 +122,22 @@ let batchSteps = 0;
 const loop = createLoop({
   step: (stepTime) => {
     if (batchSteps === 0) batchStart = performance.now();
-    previous = current;
     inputScript.feed(tick, stepTime);
-    current = stepPlayer(current, intents.sampleFrame(stepTime), world, tuning);
+    const frame = intents.sampleFrame(stepTime);
+    previous = current;
+    if (session.kind === 'playing') {
+      const next = session.trace[session.index];
+      if (next) {
+        current = next;
+        session.index++;
+      } else {
+        session = { kind: 'live' };
+        panel.setStatus('replay finished');
+      }
+    } else {
+      if (session.kind === 'recording') session.recorder.push(frame);
+      current = stepPlayer(current, frame, world, tuning);
+    }
     tick++;
     batchSteps++;
     batchEnd = performance.now();
