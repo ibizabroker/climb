@@ -228,11 +228,26 @@ const scenarios = {
   },
 };
 
-scenarios['player-spawn'] = async (session, { outDir, device }) => {
-  await session.page.waitForTimeout(300);
-  const m = await measureColumn(session, outDir, 'player-spawn');
-  const { player, world } = await session.page.evaluate(() => window.__climb.getState());
-  const whitePixels = await session.page.evaluate(async (b64) => {
+const COLUMN_WIDTH = 18;
+const DRAWN_BOX_TOLERANCE_PX = 1.5;
+
+/** The screen rectangle, in CSS pixels, where the stage camera draws a body whose feet are at `pos`. */
+function projectBody(pos, body, viewport, screen) {
+  const contentHeight = screen.height - viewport.letterbox.top - viewport.letterbox.bottom;
+  const pixelsPerTile = contentHeight / viewport.visibleHeight;
+  const leftEdge = COLUMN_WIDTH / 2 - viewport.visibleWidth / 2;
+  const toX = (x) => (x - leftEdge) * pixelsPerTile;
+  const toY = (y) => viewport.letterbox.top + (viewport.visibleHeight - y) * pixelsPerTile;
+  return {
+    left: toX(pos.x - body.halfWidth),
+    right: toX(pos.x + body.halfWidth),
+    top: toY(pos.y + body.height),
+    bottom: toY(pos.y),
+  };
+}
+
+function whiteBox(page, png) {
+  return page.evaluate(async (b64) => {
     const image = new Image();
     image.src = `data:image/png;base64,${b64}`;
     await image.decode();
@@ -242,13 +257,39 @@ scenarios['player-spawn'] = async (session, { outDir, device }) => {
     const ctx = canvas.getContext('2d');
     ctx.drawImage(image, 0, 0);
     const { data } = ctx.getImageData(0, 0, image.width, image.height);
-    let count = 0;
+    const box = { left: image.width, right: 0, top: image.height, bottom: 0 };
+    let pixels = 0;
     for (let i = 0; i < data.length; i += 4) {
-      if (data[i] > 240 && data[i + 1] > 240 && data[i + 2] > 240) count++;
+      if (data[i] <= 240 || data[i + 1] <= 240 || data[i + 2] <= 240) continue;
+      const x = (i / 4) % image.width;
+      const y = Math.floor(i / 4 / image.width);
+      box.left = Math.min(box.left, x);
+      box.right = Math.max(box.right, x + 1);
+      box.top = Math.min(box.top, y);
+      box.bottom = Math.max(box.bottom, y + 1);
+      pixels++;
     }
-    return count;
-  }, (await session.page.screenshot({ scale: 'css' })).toString('base64'));
+    return { pixels, box: pixels > 0 ? box : null, screen: { width: image.width, height: image.height } };
+  }, png.toString('base64'));
+}
+
+scenarios['player-spawn'] = async (session, { outDir, device }) => {
+  await session.page.waitForTimeout(300);
+  const m = await measureColumn(session, outDir, 'player-spawn');
+  const { player, world, body, viewport } = await session.page.evaluate(() =>
+    window.__climb.getState(),
+  );
+  const drawn = await whiteBox(session.page, await session.page.screenshot({ scale: 'css' }));
+  const expectedBox = projectBody(world.spawn, body, viewport, drawn.screen);
+  const drawnBoxOffset = drawn.box
+    ? Math.max(
+        ...['left', 'right', 'top', 'bottom'].map((edge) =>
+          Math.abs(drawn.box[edge] - expectedBox[edge]),
+        ),
+      )
+    : null;
   const atSpawn = player.pos.x === world.spawn.x && player.pos.y === world.spawn.y;
+  const drawnAtSpawn = drawnBoxOffset !== null && drawnBoxOffset <= DRAWN_BOX_TOLERANCE_PX;
   const aspectOk = Math.abs(m.widthOverHeight / (9 / 16) - 1) <= 0.01;
   const columnOk =
     device === 'desktop'
@@ -257,11 +298,15 @@ scenarios['player-spawn'] = async (session, { outDir, device }) => {
   return {
     screenshot: m.path,
     player,
-    whitePixels,
+    whitePixels: drawn.pixels,
+    drawnBox: drawn.box,
+    expectedBox,
+    drawnBoxOffset,
     measured: m,
     atSpawn,
+    drawnAtSpawn,
     columnOk,
-    pass: atSpawn && player.mode.kind === 'grounded' && whitePixels > 0 && columnOk,
+    pass: atSpawn && player.mode.kind === 'grounded' && drawnAtSpawn && columnOk,
   };
 };
 Object.assign(scenarios, movementScenarios);

@@ -12,7 +12,7 @@ This directory is the maintained source for verifying the user-facing behavior o
 ## Driving conventions
 
 - Deliver input only through `node scripts/drive.mjs <scenario> --port <port> --device <desktop|iphone-13|pixel-7>`.
-- Read state only through `window.__climb.getState()` and `window.__climb.perf()`.
+- Read state only through `window.__climb.getState()` and `window.__climb.perf()`. `window.__climb.scriptInput()` feeds input by simulation step and sets no state.
 - Treat every command as literal. Keep flag names unchanged.
 - Run each recipe on all three devices unless the recipe says otherwise.
 

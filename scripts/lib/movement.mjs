@@ -1,8 +1,20 @@
 import { join } from 'node:path';
 
-const STEP_SECONDS = 1 / 120;
+const STEP_HZ = 120;
+const STEP_SECONDS = 1 / STEP_HZ;
+const TAP_STEPS = 4;
+const WAIT_MS = 60_000;
+
+const msToSteps = (ms) => Math.round((ms * STEP_HZ) / 1000);
 
 const getState = (page) => page.evaluate(() => window.__climb.getState());
+
+/**
+ * Schedules input by simulation step, so it lands on the same steps at any frame rate.
+ * Returns the tick that step 0 counts from. The event at step k shows first in the state at tick base + k + 1.
+ */
+const scriptInput = (page, events) =>
+  page.evaluate((scripted) => window.__climb.scriptInput(scripted), events);
 
 function startTracking(page) {
   return page.evaluate(() => {
@@ -22,15 +34,34 @@ function startTracking(page) {
   });
 }
 
-/** Returns one sample of the player per animation frame since `startTracking`. */
+/** Returns one sample of the player per animation frame since `startTracking`. The loop caps a frame at 8 steps, so two samples are never further apart. */
 const stopTracking = (page) => page.evaluate(() => window.__climbTracking());
 
 function waitFor(page, predicate, arg) {
-  return page.waitForFunction(predicate, arg, { polling: 'raf', timeout: 10_000 });
+  return page.waitForFunction(predicate, arg, { polling: 'raf', timeout: WAIT_MS });
 }
 
 const waitForMode = (page, kind) =>
   waitFor(page, (wanted) => window.__climb.getState().player.mode.kind === wanted, kind);
+
+const waitForTick = (page, tick) =>
+  waitFor(page, (wanted) => window.__climb.getState().tick >= wanted, tick);
+
+const waitForLandingAfter = (page, tick) =>
+  waitFor(
+    page,
+    (after) => {
+      const state = window.__climb.getState();
+      return state.tick > after && state.player.mode.kind === 'grounded';
+    },
+    tick,
+  );
+
+const isAirborneVia = (sample, via) =>
+  sample.mode.kind === 'airborne' && sample.mode.origin.via === via;
+
+/** The tick of the state that began an airborne sample's phase. */
+const phaseStart = (sample) => sample.tick - sample.mode.steps;
 
 function rise(v, tuning) {
   const lostPerStep = tuning.gravity * STEP_SECONDS;
@@ -38,7 +69,36 @@ function rise(v, tuning) {
   return STEP_SECONDS * (steps * v - (lostPerStep * steps * (steps + 1)) / 2);
 }
 
+function riseWhenHeldFor(heldSteps, tuning) {
+  const lostPerStep = tuning.gravity * STEP_SECONDS;
+  let height = 0;
+  let v = tuning.jumpVelocity;
+  for (let i = 1; i < heldSteps; i++) {
+    v -= lostPerStep;
+    height += v * STEP_SECONDS;
+  }
+  return height + rise(Math.min(v, tuning.jumpVelocity * tuning.jumpCutMultiplier), tuning);
+}
+
+/** Steps until a body in free fall from `sample` stands on a floor at `floorTop`. */
+function stepsToLand(sample, floorTop, tuning) {
+  let y = sample.pos.y;
+  let vy = sample.vel.y;
+  for (let steps = 1; steps < 10_000; steps++) {
+    const gravity = vy > 0 ? tuning.gravity : tuning.gravity * tuning.fallGravityMultiplier;
+    vy = Math.max(vy - gravity * STEP_SECONDS, -tuning.maxFallSpeed);
+    y += vy * STEP_SECONDS;
+    if (y <= floorTop) return steps;
+  }
+  throw new Error('the body never lands');
+}
+
 const apexOf = (samples, fromY) => Math.max(...samples.map((s) => s.pos.y)) - fromY;
+
+/** The apex can fall between two samples 8 steps apart, which hides at most this much height. */
+const APEX_TOLERANCE = 0.05;
+
+const floorTopOf = (world) => Math.min(...world.solids.map((s) => s.top));
 
 function isInsideSolid(pos, body, solids) {
   return solids.some(
@@ -56,147 +116,213 @@ async function shoot(page, outDir, name) {
   return path;
 }
 
-async function walkOffSpawnLedge(page) {
-  await page.keyboard.down('ArrowRight');
-  await waitForMode(page, 'airborne');
-  await page.keyboard.up('ArrowRight');
-  await waitFor(page, () => {
-    const { mode, vel } = window.__climb.getState().player;
-    return mode.kind === 'grounded' && vel.x === 0;
-  });
-}
-
-async function jumpFor(page, holdMs, outDir, name) {
-  const start = await getState(page);
+/**
+ * Walks right off the spawn ledge on a fresh page and reloads. Returns the steps, counted from the
+ * first step of the walk, that leave the ledge and that land on the floor. A fresh page repeats them exactly.
+ */
+async function timeLedgeWalk(page) {
+  const { world, tuning } = await getState(page);
   await startTracking(page);
-  const pressedAt = Date.now();
-  await page.keyboard.down('Space');
-  await page.waitForTimeout(Math.min(holdMs, 300));
-  const screenshot = await shoot(page, outDir, name);
-  await page.waitForTimeout(Math.max(0, holdMs - (Date.now() - pressedAt)));
-  await page.keyboard.up('Space');
-  const heldMs = Date.now() - pressedAt;
-  await waitForMode(page, 'grounded');
-  const samples = await stopTracking(page);
-  return { start, screenshot, heldMs, apex: apexOf(samples, start.player.pos.y) };
+  const base = await scriptInput(page, [{ step: 0, button: 'right', down: true }]);
+  await waitFor(
+    page,
+    (ledgeY) => {
+      const { mode, pos } = window.__climb.getState().player;
+      return mode.kind === 'grounded' && pos.y < ledgeY;
+    },
+    world.spawn.y,
+  );
+  const falling = (await stopTracking(page)).filter((s) => isAirborneVia(s, 'ledge'));
+  const last = falling.at(-1);
+  if (!last) throw new Error('no sample of the fall from the spawn ledge');
+  const landTick = last.tick + stepsToLand(last, floorTopOf(world), tuning);
+
+  await page.reload();
+  await page.waitForFunction(() => window.__climb !== undefined);
+  return { leaveStep: phaseStart(last) - base - 1, landStep: landTick - base - 1 };
 }
 
 async function fullJump({ page }, { outDir, device }) {
   const name = device === 'iphone-13' ? 'webkit-jump' : 'full-jump';
-  const { start, screenshot, heldMs, apex } = await jumpFor(page, 600, outDir, name);
+  const start = await getState(page);
+  await startTracking(page);
+  await page.keyboard.down('Space');
+  await waitForMode(page, 'airborne');
+  const screenshot = await shoot(page, outDir, name);
+  await waitFor(page, () => {
+    const { mode, vel } = window.__climb.getState().player;
+    return mode.kind !== 'airborne' || vel.y <= 0;
+  });
+  await page.keyboard.up('Space');
+  await waitForMode(page, 'grounded');
+  const apex = apexOf(await stopTracking(page), start.player.pos.y);
   const expectedApex = rise(start.tuning.jumpVelocity, start.tuning);
-  return { screenshot, heldMs, apex, expectedApex, pass: Math.abs(apex - expectedApex) <= 0.1 };
+  return { screenshot, apex, expectedApex, pass: Math.abs(apex - expectedApex) <= APEX_TOLERANCE };
 }
 
 async function shortJump({ page }, { outDir }) {
   const start = await getState(page);
   await startTracking(page);
-  const pressedAt = Date.now();
-  await page.keyboard.down('Space');
-  await page.waitForTimeout(30);
-  await page.keyboard.up('Space');
-  const heldMs = Date.now() - pressedAt;
-  await page.waitForTimeout(120);
+  const base = await scriptInput(page, [
+    { step: 0, button: 'jump', down: true },
+    { step: TAP_STEPS, button: 'jump', down: false },
+  ]);
+  await waitForTick(page, base + TAP_STEPS + 1);
   const screenshot = await shoot(page, outDir, 'short-jump');
-  await waitForMode(page, 'grounded');
-  const apex = apexOf(await stopTracking(page), start.player.pos.y);
+  await waitForLandingAfter(page, base + TAP_STEPS);
+  const samples = await stopTracking(page);
+
+  const jump = samples.find((s) => isAirborneVia(s, 'jump'));
+  const apex = apexOf(samples, start.player.pos.y);
+  const expectedApex = riseWhenHeldFor(TAP_STEPS, start.tuning);
   const fullApex = rise(start.tuning.jumpVelocity, start.tuning);
-  return { screenshot, heldMs, apex, fullApex, pass: apex > 0 && apex < fullApex / 2 };
+  return {
+    screenshot,
+    heldSteps: TAP_STEPS,
+    jumpStep: jump ? phaseStart(jump) - base - 1 : null,
+    apex,
+    expectedApex,
+    fullApex,
+    pass:
+      jump !== undefined &&
+      phaseStart(jump) === base + 1 &&
+      Math.abs(apex - expectedApex) <= APEX_TOLERANCE &&
+      apex < fullApex / 2,
+  };
 }
 
 async function run({ page }, { outDir }) {
-  await walkOffSpawnLedge(page);
-  const { tuning } = await getState(page);
-  await page.keyboard.down('ArrowRight');
-  await page.waitForTimeout(1000);
-  const { player } = await getState(page);
+  const MEASURED_STEPS = 60;
+  const { tuning, world } = await getState(page);
+  const floorTop = floorTopOf(world);
+  const rampSteps = Math.ceil(tuning.runSpeed / (tuning.runAcceleration * STEP_SECONDS));
+
+  await startTracking(page);
+  await scriptInput(page, [{ step: 0, button: 'right', down: true }]);
+  const landed = await waitFor(
+    page,
+    (floor) => {
+      const state = window.__climb.getState();
+      const { mode, pos } = state.player;
+      return mode.kind === 'grounded' && pos.y === floor ? state.tick : false;
+    },
+    floorTop,
+  );
+  const fromTick = (await landed.jsonValue()) + rampSteps;
+  await waitForTick(page, fromTick + MEASURED_STEPS);
   const screenshot = await shoot(page, outDir, 'run');
-  await page.keyboard.up('ArrowRight');
+  const samples = await stopTracking(page);
+  await scriptInput(page, [{ step: 0, button: 'right', down: false }]);
+
+  const measured = samples.filter((s) => s.tick >= fromTick && s.tick <= fromTick + MEASURED_STEPS);
+  const first = measured[0];
+  const last = measured.at(-1);
+  const steps = first ? last.tick - first.tick : 0;
+  const speed = steps > 0 ? (last.pos.x - first.pos.x) / (steps * STEP_SECONDS) : null;
   return {
     screenshot,
-    speed: player.vel.x,
+    steps,
+    tiles: first ? last.pos.x - first.pos.x : null,
+    speed,
     runSpeed: tuning.runSpeed,
-    mode: player.mode.kind,
-    pass: player.mode.kind === 'grounded' && Math.abs(player.vel.x / tuning.runSpeed - 1) <= 0.02,
+    pass:
+      steps >= MEASURED_STEPS / 2 &&
+      measured.every((s) => s.mode.kind === 'grounded') &&
+      Math.abs(speed / tuning.runSpeed - 1) <= 0.005,
   };
 }
 
 async function coyote({ page }, { outDir }) {
-  await startTracking(page);
-  await page.keyboard.down('ArrowRight');
-  await waitForMode(page, 'airborne');
-  const ledgeY = (await getState(page)).world.spawn.y;
-  await page.waitForTimeout(50);
-  await page.keyboard.down('Space');
-  await page.waitForTimeout(150);
-  const screenshot = await shoot(page, outDir, 'coyote');
-  await page.keyboard.up('Space');
-  await page.keyboard.up('ArrowRight');
-  await waitForMode(page, 'grounded');
+  const { tuning, world } = await getState(page);
+  const coyoteSteps = msToSteps(tuning.coyoteMs);
+  const { leaveStep } = await timeLedgeWalk(page);
+  const pressStep = leaveStep + coyoteSteps;
 
+  await startTracking(page);
+  const base = await scriptInput(page, [
+    { step: 0, button: 'right', down: true },
+    { step: pressStep, button: 'jump', down: true },
+    { step: pressStep + 30, button: 'jump', down: false },
+    { step: pressStep + 30, button: 'right', down: false },
+  ]);
+  await waitForTick(page, base + pressStep + 4);
+  const screenshot = await shoot(page, outDir, 'coyote');
+  await waitForLandingAfter(page, base + pressStep + 1);
   const samples = await stopTracking(page);
-  const left = samples.findIndex((s) => s.mode.kind === 'airborne');
-  const jumped = samples.findIndex(
-    (s, i) => i > left && s.mode.kind === 'airborne' && s.mode.origin.via === 'jump',
-  );
-  const landedFirst =
-    jumped > 0 && samples.slice(left, jumped).some((s) => s.mode.kind === 'grounded');
-  const jump = samples[jumped];
+
+  const jumped = samples.findIndex((s) => isAirborneVia(s, 'jump'));
+  const beforeJump = samples.slice(0, Math.max(jumped, 0));
+  const offLedge = beforeJump.findLast((s) => isAirborneVia(s, 'ledge'));
+  const leaveTick = offLedge ? phaseStart(offLedge) : null;
+  const jumpTick = jumped >= 0 ? phaseStart(samples[jumped]) : null;
+  const stepsFromLedgeToJump = leaveTick !== null && jumpTick !== null ? jumpTick - leaveTick : null;
+  const landedFirst = beforeJump.some((s) => s.tick > leaveTick && s.mode.kind === 'grounded');
   return {
     screenshot,
-    stepsFromLedgeToJump: jumped > 0 ? jump.tick - samples[left].tick : null,
-    velocityYAfterJump: jump?.vel.y ?? null,
-    apexAboveLedge: apexOf(samples, ledgeY),
-    pass: jumped > 0 && !landedFirst && jump.vel.y > 0 && apexOf(samples, ledgeY) > 0,
+    coyoteSteps,
+    pressStep,
+    originBeforeJump: offLedge?.mode.origin.via ?? null,
+    stepsFromLedgeToJump,
+    apexAboveLedge: apexOf(samples, world.spawn.y),
+    pass:
+      stepsFromLedgeToJump !== null &&
+      !landedFirst &&
+      stepsFromLedgeToJump >= 1 &&
+      stepsFromLedgeToJump <= coyoteSteps,
   };
 }
 
 async function buffer({ page }, { outDir }) {
   const { tuning, world } = await getState(page);
-  const floorTop = Math.min(...world.solids.map((s) => s.top));
-  const fallGravity = tuning.gravity * tuning.fallGravityMultiplier;
-  const fallMs = Math.sqrt((2 * (world.spawn.y - floorTop)) / fallGravity) * 1000;
+  const bufferSteps = msToSteps(tuning.jumpBufferMs);
+  const { landStep } = await timeLedgeWalk(page);
+  const pressStep = landStep - bufferSteps;
 
   await startTracking(page);
-  await page.keyboard.down('ArrowRight');
-  await waitForMode(page, 'airborne');
-  await page.keyboard.up('ArrowRight');
-  await page.waitForTimeout(Math.max(0, fallMs - 60));
-  await page.keyboard.down('Space');
-  await page.waitForTimeout(150);
+  const base = await scriptInput(page, [
+    { step: 0, button: 'right', down: true },
+    { step: pressStep, button: 'jump', down: true },
+    { step: landStep + 30, button: 'jump', down: false },
+    { step: landStep + 30, button: 'right', down: false },
+  ]);
+  await waitForTick(page, base + landStep + 4);
   const screenshot = await shoot(page, outDir, 'buffer');
-  await page.keyboard.up('Space');
-  await waitForMode(page, 'grounded');
-
+  await waitForLandingAfter(page, base + landStep + 1);
   const samples = await stopTracking(page);
-  const buffered = samples.findIndex(
-    (s) => s.mode.kind === 'airborne' && s.mode.bufferedJump !== null,
+
+  const jumped = samples.findIndex((s) => isAirborneVia(s, 'jump'));
+  const beforeJump = samples.slice(0, Math.max(jumped, 0));
+  const buffered = beforeJump.findLast(
+    (s) => isAirborneVia(s, 'ledge') && s.mode.bufferedJump !== null,
   );
-  const jumped = samples.findIndex(
-    (s, i) => i > buffered && s.mode.kind === 'airborne' && s.mode.origin.via === 'jump',
-  );
-  const groundedBetween =
-    buffered >= 0 &&
-    jumped > 0 &&
-    samples.slice(buffered, jumped).some((s) => s.mode.kind === 'grounded');
-  const jump = samples[jumped];
-  const riseSinceLanding = jump ? jump.pos.y - floorTop : null;
-  const maxRiseInTwoSteps = 2 * tuning.jumpVelocity * STEP_SECONDS;
+  const pressTick = buffered ? buffered.tick - buffered.mode.bufferedJump : null;
+  const landTick = buffered
+    ? buffered.tick + stepsToLand(buffered, floorTopOf(world), tuning)
+    : null;
+  const jumpTick = jumped >= 0 ? phaseStart(samples[jumped]) : null;
+  const stoodFirst = beforeJump.some((s) => s.tick > pressTick && s.mode.kind === 'grounded');
   return {
     screenshot,
-    stepsFromPressToJump: buffered >= 0 && jumped > 0 ? jump.tick - samples[buffered].tick : null,
-    riseSinceLanding,
+    bufferSteps,
+    pressStep,
+    stepsFromPressToJump: pressTick !== null && jumpTick !== null ? jumpTick - pressTick : null,
+    stepsFromLandingToJump: landTick !== null && jumpTick !== null ? jumpTick - landTick : null,
     pass:
-      buffered >= 0 &&
-      jumped > 0 &&
-      !groundedBetween &&
-      jump.vel.y > 0 &&
-      riseSinceLanding <= maxRiseInTwoSteps,
+      pressTick !== null &&
+      jumpTick !== null &&
+      !stoodFirst &&
+      jumpTick === landTick &&
+      jumpTick - pressTick >= 1 &&
+      jumpTick - pressTick <= bufferSteps,
   };
 }
 
 async function wallSlide({ page }, { outDir }) {
+  const MIN_SLIDE_STEPS = 60;
   const { tuning } = await getState(page);
+  const rampSteps = Math.ceil(
+    tuning.wallSlideSpeed / (tuning.gravity * tuning.fallGravityMultiplier * STEP_SECONDS),
+  );
   await startTracking(page);
   await page.keyboard.down('ArrowLeft');
   await waitFor(page, () => {
@@ -205,71 +331,126 @@ async function wallSlide({ page }, { outDir }) {
   });
   await page.keyboard.down('Space');
   await waitForMode(page, 'wallSlide');
-  await page.waitForTimeout(300);
+  const before = (await getState(page)).player;
   const screenshot = await shoot(page, outDir, 'wall-slide');
-  const during = (await getState(page)).player;
+  const after = (await getState(page)).player;
   await waitForMode(page, 'grounded');
   await page.keyboard.up('Space');
   await page.keyboard.up('ArrowLeft');
 
   const sliding = (await stopTracking(page)).filter((s) => s.mode.kind === 'wallSlide');
-  const fastest = Math.min(...sliding.map((s) => s.vel.y));
-  const settled = sliding.slice(8);
+  const settled = sliding.filter((s) => s.tick >= sliding[0].tick + rampSteps);
+  const first = settled[0];
+  const last = settled.at(-1);
+  const steps = first ? last.tick - first.tick : 0;
+  const speed = steps > 0 ? (first.pos.y - last.pos.y) / (steps * STEP_SECONDS) : null;
   return {
     screenshot,
-    modeAtScreenshot: during.mode,
-    slideFrames: sliding.length,
-    fastestFall: fastest,
+    modeAtScreenshot: after.mode,
+    slideSteps: steps,
+    slideSpeed: speed,
+    fastestFall: Math.min(...sliding.map((s) => s.vel.y)),
     wallSlideSpeed: tuning.wallSlideSpeed,
     pass:
-      during.mode.kind === 'wallSlide' &&
-      settled.length > 20 &&
+      before.mode.kind === 'wallSlide' &&
+      after.mode.kind === 'wallSlide' &&
+      steps >= MIN_SLIDE_STEPS &&
       settled.every((s) => s.vel.y === -tuning.wallSlideSpeed) &&
-      fastest >= -tuning.wallSlideSpeed,
+      Math.abs(speed / tuning.wallSlideSpeed - 1) <= 0.005,
   };
 }
 
+/**
+ * Runs in the page. Once per frame it reads the state and answers a wall slide with a turn and a
+ * jump on the next step, so its reaction time is at most one frame of steps on any host.
+ */
+function installClimbPolicy({ topLedge, maxSteps }) {
+  const climb = window.__climb;
+  const policy = { phase: 'approach', gaveUp: false };
+  const startTick = climb.getState().tick;
+  let heading = 1;
+  climb.scriptInput([{ step: 0, button: 'right', down: true }]);
+
+  const act = () => {
+    const { tick, player } = climb.getState();
+    const { mode, pos } = player;
+    if (mode.kind === 'grounded' && pos.y === topLedge) {
+      climb.scriptInput(['jump', 'left', 'right'].map((button) => ({ step: 0, button, down: false })));
+      policy.phase = 'done';
+      return;
+    }
+    if (tick - startTick > maxSteps) {
+      policy.gaveUp = true;
+      return;
+    }
+    if (policy.phase === 'approach' && mode.kind === 'grounded' && pos.x > 15) {
+      climb.scriptInput([{ step: 0, button: 'jump', down: true }]);
+      policy.phase = 'climb';
+    } else if (policy.phase === 'climb' && mode.kind === 'wallSlide' && mode.side === heading) {
+      heading = -heading;
+      climb.scriptInput([
+        { step: 0, button: 'jump', down: false },
+        { step: 0, button: heading === 1 ? 'left' : 'right', down: false },
+        { step: 0, button: heading === 1 ? 'right' : 'left', down: true },
+        { step: 0, button: 'jump', down: true },
+      ]);
+    }
+    requestAnimationFrame(act);
+  };
+  window.__climbPolicy = policy;
+  requestAnimationFrame(act);
+}
+
 async function wallClimb({ page }, { outDir }) {
+  const MAX_STEPS = 20 * STEP_HZ;
   const { world } = await getState(page);
   const tops = world.solids.map((s) => s.top);
   const boundaryTop = Math.max(...tops);
   const topLedge = Math.max(...tops.filter((top) => top < boundaryTop));
 
-  await page.keyboard.down('ArrowRight');
-  await waitFor(page, () => {
-    const { mode, pos } = window.__climb.getState().player;
-    return mode.kind === 'grounded' && pos.x > 15;
-  });
-  await page.keyboard.down('Space');
-
-  let wallJumps = 0;
-  let heading = 1;
-  const deadline = Date.now() + 20_000;
-  let player;
-  while (Date.now() < deadline) {
-    player = (await getState(page)).player;
-    if (player.mode.kind === 'grounded' && player.pos.y === topLedge) break;
-    if (player.mode.kind === 'wallSlide' && player.mode.side === heading) {
-      heading = -heading;
-      await page.keyboard.up('Space');
-      await page.keyboard.down(heading === 1 ? 'ArrowRight' : 'ArrowLeft');
-      await page.keyboard.up(heading === 1 ? 'ArrowLeft' : 'ArrowRight');
-      await page.keyboard.down('Space');
-      wallJumps++;
-    }
-  }
-  for (const key of ['Space', 'ArrowLeft', 'ArrowRight']) await page.keyboard.up(key);
-  await page.waitForTimeout(200);
+  await startTracking(page);
+  await page.evaluate(installClimbPolicy, { topLedge, maxSteps: MAX_STEPS });
+  await waitFor(page, () => window.__climbPolicy.phase === 'done' || window.__climbPolicy.gaveUp);
+  const samples = await stopTracking(page);
   const screenshot = await shoot(page, outDir, 'wall-climb');
-  player = (await getState(page)).player;
+  const { player } = await getState(page);
+
+  const wallJumps = new Set(samples.filter((s) => isAirborneVia(s, 'wallJump')).map(phaseStart));
   return {
     screenshot,
-    wallJumps,
+    wallJumps: wallJumps.size,
+    steps: samples.at(-1).tick - samples[0].tick,
     topLedge,
     position: player.pos,
     mode: player.mode.kind,
-    pass: player.mode.kind === 'grounded' && player.pos.y === topLedge && wallJumps >= 2,
+    pass: player.mode.kind === 'grounded' && player.pos.y === topLedge && wallJumps.size >= 2,
   };
+}
+
+/** Real key events for one key of each button. Every wait is on the state, so host speed does not matter. */
+async function keyboard({ page }, { outDir }) {
+  const velocityX = (sign) =>
+    waitFor(page, (wanted) => Math.sign(window.__climb.getState().player.vel.x) === wanted, sign);
+
+  await page.keyboard.down('ArrowRight');
+  await velocityX(1);
+  await page.keyboard.up('ArrowRight');
+  await velocityX(0);
+  await page.keyboard.down('KeyA');
+  await velocityX(-1);
+  await page.keyboard.up('KeyA');
+  await velocityX(0);
+  await waitForMode(page, 'grounded');
+
+  await startTracking(page);
+  await page.keyboard.down('Space');
+  await waitForMode(page, 'airborne');
+  const screenshot = await shoot(page, outDir, 'keyboard');
+  await page.keyboard.up('Space');
+  await waitForMode(page, 'grounded');
+  const samples = await stopTracking(page);
+  const jumped = samples.some((s) => isAirborneVia(s, 'jump'));
+  return { screenshot, jumped, pass: jumped };
 }
 
 function mulberry32(seed) {
@@ -341,6 +522,7 @@ async function tour(session, options) {
 }
 
 export const movementScenarios = {
+  keyboard,
   run,
   'full-jump': fullJump,
   'short-jump': shortJump,
