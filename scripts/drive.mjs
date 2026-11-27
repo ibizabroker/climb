@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { DEVICE_NAMES, HIDDEN_TAB_EMULATION, openPage, parseArgs } from './lib/browser.mjs';
 import { movementScenarios } from './lib/movement.mjs';
 import { panelScenarios } from './lib/panel.mjs';
+import { towerScenarios } from './lib/tower.mjs';
 
 const HIDDEN_MS = 10_000;
 const STEP_HZ = 120;
@@ -309,7 +310,7 @@ scenarios['player-spawn'] = async (session, { outDir, device }) => {
     pass: atSpawn && player.mode.kind === 'grounded' && drawnAtSpawn && columnOk,
   };
 };
-Object.assign(scenarios, movementScenarios, panelScenarios);
+Object.assign(scenarios, movementScenarios, panelScenarios, towerScenarios);
 
 const { positional, flags } = parseArgs(process.argv.slice(2), {
   valueFlags: ['port', 'device', 'out', 'mode'],
