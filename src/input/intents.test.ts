@@ -44,13 +44,24 @@ describe('createIntents', () => {
     expect(intents.sampleFrame(10).move).toBe(1);
   });
 
-  it('applies events in time order when they arrive out of order', () => {
+  it('keeps the order of arrival when a later event carries an earlier time', () => {
+    const intents = createIntents();
+    intents.hold('left', 'KeyA', 30);
+    intents.release('left', 'KeyA', 5);
+
+    expect(intents.sampleFrame(10).move).toBe(0);
+    expect(intents.sampleFrame(20).move).toBe(0);
+    expect(intents.sampleFrame(30).move).toBe(0);
+    expect(intents.sampleFrame(40).move).toBe(0);
+  });
+
+  it('applies a release that arrives first before the hold that follows it', () => {
     const intents = createIntents();
     intents.release('right', 'pointer', 20);
     intents.hold('right', 'pointer', 5);
 
-    expect(intents.sampleFrame(10).move).toBe(1);
-    expect(intents.sampleFrame(20).move).toBe(0);
+    expect(intents.sampleFrame(10).move).toBe(0);
+    expect(intents.sampleFrame(20).move).toBe(1);
   });
 
   it('applies events with equal times in arrival order', () => {

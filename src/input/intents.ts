@@ -13,7 +13,7 @@ export interface Intents {
   hold: (button: Button, id: string, at: number) => void;
   release: (button: Button, id: string, at: number) => void;
   releaseAll: (at: number) => void;
-  /** Applies the events at or before `stepTime`, then reads the frame. Call exactly once per simulation step. */
+  /** Applies, in order of arrival, the events at or before `stepTime`, then reads the frame. Call exactly once per simulation step. */
   sampleFrame: (stepTime: number) => InputFrame;
 }
 
@@ -26,52 +26,48 @@ type InputEvent =
   | ({ readonly kind: 'hold' | 'release'; readonly at: number } & Hold)
   | { readonly kind: 'releaseAll'; readonly at: number };
 
-export function createIntents(): Intents {
-  /** Ordered by `at`, and by arrival where times are equal. */
-  const queue: InputEvent[] = [];
-  /** Oldest first, so the last left or right entry is the direction to follow. */
-  let holds: readonly Hold[] = [];
-  let jumpLatched = false;
-
-  function enqueue(event: InputEvent): void {
-    let index = queue.length;
-    while (index > 0 && queue[index - 1]!.at > event.at) index--;
-    queue.splice(index, 0, event);
+function newestDirection(oldestFirst: readonly Hold[]): InputFrame['move'] {
+  let move: InputFrame['move'] = 0;
+  for (const { button } of oldestFirst) {
+    if (button !== 'jump') move = button === 'left' ? -1 : 1;
   }
+  return move;
+}
+
+export function createIntents(): Intents {
+  const inArrivalOrder: InputEvent[] = [];
+  let oldestFirst: readonly Hold[] = [];
+  let jumpLatched = false;
 
   function apply(event: InputEvent): void {
     if (event.kind === 'releaseAll') {
-      holds = [];
+      oldestFirst = [];
       return;
     }
     const { button, id } = event;
-    const isHeld = holds.some((h) => h.button === button && h.id === id);
+    const isHeld = oldestFirst.some((h) => h.button === button && h.id === id);
     if (event.kind === 'release') {
-      holds = holds.filter((h) => h.button !== button || h.id !== id);
+      oldestFirst = oldestFirst.filter((h) => h.button !== button || h.id !== id);
     } else if (!isHeld) {
-      holds = [...holds, { button, id }];
+      oldestFirst = [...oldestFirst, { button, id }];
       if (button === 'jump') jumpLatched = true;
     }
   }
 
   return {
-    hold: (button, id, at) => enqueue({ kind: 'hold', at, button, id }),
-    release: (button, id, at) => enqueue({ kind: 'release', at, button, id }),
-    releaseAll: (at) => enqueue({ kind: 'releaseAll', at }),
+    hold: (button, id, at) => void inArrivalOrder.push({ kind: 'hold', at, button, id }),
+    release: (button, id, at) => void inArrivalOrder.push({ kind: 'release', at, button, id }),
+    releaseAll: (at) => void inArrivalOrder.push({ kind: 'releaseAll', at }),
     sampleFrame(stepTime) {
       let due = 0;
-      while (due < queue.length && queue[due]!.at <= stepTime) due++;
-      queue.splice(0, due).forEach(apply);
+      while (due < inArrivalOrder.length && inArrivalOrder[due]!.at <= stepTime) due++;
+      inArrivalOrder.splice(0, due).forEach(apply);
 
       const jumpPressed = jumpLatched;
       jumpLatched = false;
 
-      let move: InputFrame['move'] = 0;
-      let jumpDown = false;
-      for (const { button } of holds) {
-        if (button === 'jump') jumpDown = true;
-        else move = button === 'left' ? -1 : 1;
-      }
+      const jumpDown = oldestFirst.some((h) => h.button === 'jump');
+      const move = newestDirection(oldestFirst);
       const tappedAndReleasedSinceLastSample = jumpPressed && !jumpDown;
       return { move, jumpHeld: jumpDown || tappedAndReleasedSinceLastSample, jumpPressed };
     },
