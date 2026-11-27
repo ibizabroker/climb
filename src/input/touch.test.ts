@@ -70,6 +70,21 @@ describe('createTouchControls', () => {
     expect(sample().move).toBe(0);
   });
 
+  it('holds nothing for a small drag either way while the knob follows the thumb', () => {
+    const knob = root.querySelector('.touch-stick-knob') as HTMLElement;
+    const radius = Number.parseFloat((root.querySelector('.touch-stick-base') as HTMLElement).style.width) / 2;
+    const knobLeft = () => Number.parseFloat(knob.style.left);
+    send('pointerdown', 1, LAND);
+    const centred = knobLeft();
+    for (const sign of [1, -1]) {
+      send('pointermove', 1, at(LAND.clientX + sign * 0.2 * radius));
+      expect(sample().move).toBe(0);
+      expect(knobLeft() - centred).toBeCloseTo(sign * 0.2 * radius);
+    }
+    send('pointermove', 1, at(LAND.clientX + 0.4 * radius));
+    expect(sample().move).toBe(1);
+  });
+
   it('runs right when dragged right and left when dragged left', () => {
     send('pointerdown', 1, LAND);
     send('pointermove', 1, at(150));

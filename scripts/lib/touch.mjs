@@ -326,6 +326,24 @@ const waitSteps = (page, steps) =>
     steps,
   );
 
+/** The largest |vel.x| the player has on any step over the next `steps` steps. */
+const peakSpeedOver = (page, steps) =>
+  page.evaluate(
+    (steps) =>
+      new Promise((resolve) => {
+        const start = window.__climb.getState().tick;
+        let peak = 0;
+        const poll = () => {
+          const { tick, player } = window.__climb.getState();
+          peak = Math.max(peak, Math.abs(player.vel.x));
+          if (tick - start >= steps) resolve(peak);
+          else requestAnimationFrame(poll);
+        };
+        poll();
+      }),
+    steps,
+  );
+
 const controlsActive = (page) =>
   page.evaluate(() => ({
     stick: document.querySelector('[data-stick]').classList.contains('active'),
@@ -457,6 +475,51 @@ async function stickDrag(session, { outDir }) {
       stopped !== null &&
       stepsToStop > 0 &&
       stepsToStop <= stopBound,
+  };
+}
+
+const DEADZONE_PROBE_RATIO = 0.2;
+const DEADZONE_STEPS = 60;
+
+async function stickDeadzone(session, { outDir }) {
+  const { page } = session;
+  const rig = createRig(session);
+  const stick = await stickPoints(page);
+  await placeAt(page, await openSkySpawn(page));
+  await rig.down(THUMB_MOVE, stick.land);
+  const { baseRadius } = await knobState(page);
+  const probe = (sign) => ({ x: stick.land.x + sign * DEADZONE_PROBE_RATIO * baseRadius, y: stick.land.y });
+  const offsetOf = (k) => k.knobCentreX - k.baseCentreX;
+
+  await rig.move(THUMB_MOVE, probe(1));
+  await nextFrames(page);
+  const knobRight = offsetOf(await knobState(page));
+  const peakRight = await peakSpeedOver(page, DEADZONE_STEPS);
+  const screenshot = await shoot(page, outDir, 'touch-stick-deadzone');
+
+  await rig.move(THUMB_MOVE, probe(-1));
+  await nextFrames(page);
+  const knobLeft = offsetOf(await knobState(page));
+  const peakLeft = await peakSpeedOver(page, DEADZONE_STEPS);
+
+  await rig.move(THUMB_MOVE, stick.right);
+  const pastDeadzone = await reachRunSpeed(page, 1);
+  await rig.up(THUMB_MOVE);
+  const expectedKnob = DEADZONE_PROBE_RATIO * baseRadius;
+  return {
+    screenshot,
+    baseRadius,
+    knobRight,
+    knobLeft,
+    peakRight,
+    peakLeft,
+    pastDeadzone,
+    pass:
+      Math.abs(knobRight - expectedKnob) <= 1.5 &&
+      Math.abs(knobLeft + expectedKnob) <= 1.5 &&
+      peakRight === 0 &&
+      peakLeft === 0 &&
+      pastDeadzone !== null,
   };
 }
 
@@ -884,6 +947,7 @@ export const touchScenarios = {
   'touch-full-jump': fullJump,
   'touch-slide': slide,
   'touch-stick-drag': stickDrag,
+  'touch-stick-deadzone': stickDeadzone,
   'touch-stick-jump': stickJump,
   'touch-wall-climb': wallClimb,
   'touch-safe-area': safeArea,
