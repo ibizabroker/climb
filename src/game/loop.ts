@@ -6,7 +6,8 @@ export const MAX_CATCH_UP_STEPS = 8;
 const STEP_MS = STEP_SECONDS * 1000;
 
 export interface LoopDeps {
-  step: () => void;
+  /** `stepTime` is the end of the time this step stands for, on the clock of `now`. */
+  step: (stepTime: number) => void;
   render: (alpha: number) => void;
   now: () => number;
 }
@@ -17,23 +18,29 @@ export interface Loop {
 
 export function createLoop({ step, render, now }: LoopDeps): Loop {
   let last = now();
-  let accumulator = 0;
+  let origin = last;
+  let stepsSinceOrigin = 0;
+  const simulatedTo = () => origin + stepsSinceOrigin * STEP_MS;
 
   return {
     frame() {
       const t = now();
-      accumulator += Math.max(0, t - last);
+      if (t < last) origin -= last - t;
       last = t;
 
       let steps = 0;
-      while (accumulator >= STEP_MS && steps < MAX_CATCH_UP_STEPS) {
-        step();
-        accumulator -= STEP_MS;
+      while (origin + (stepsSinceOrigin + 1) * STEP_MS <= t && steps < MAX_CATCH_UP_STEPS) {
+        stepsSinceOrigin++;
+        step(simulatedTo());
         steps++;
       }
-      if (accumulator >= STEP_MS) accumulator = 0;
+      const stillBehind = origin + (stepsSinceOrigin + 1) * STEP_MS <= t;
+      if (stillBehind) {
+        origin = t;
+        stepsSinceOrigin = 0;
+      }
 
-      render(accumulator / STEP_MS);
+      render((t - simulatedTo()) / STEP_MS);
       return steps;
     },
   };

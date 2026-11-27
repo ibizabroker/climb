@@ -17,14 +17,14 @@ export function bindKeyboard(target: Window, intents: Intents): void {
     if (!button || event.metaKey || event.ctrlKey || event.altKey) return;
     event.preventDefault();
     const isAutoRepeat = event.repeat;
-    if (!isAutoRepeat) intents.hold(button, event.code);
+    if (!isAutoRepeat) intents.hold(button, event.code, event.timeStamp);
   });
 
   target.addEventListener('keyup', (event) => {
     const button = BINDINGS[event.code];
-    if (button) intents.release(button, event.code);
+    if (button) intents.release(button, event.code, event.timeStamp);
   });
 
   // A key released while the window is unfocused never sends keyup.
-  target.addEventListener('blur', () => intents.releaseAll());
+  target.addEventListener('blur', (event) => intents.releaseAll(event.timeStamp));
 }

@@ -5,9 +5,11 @@ function harness() {
   let clock = 0;
   let steps = 0;
   const alphas: number[] = [];
+  const stepTimes: number[] = [];
   const loop = createLoop({
-    step: () => {
+    step: (stepTime) => {
       steps++;
+      stepTimes.push(stepTime);
     },
     render: (alpha) => {
       alphas.push(alpha);
@@ -23,8 +25,11 @@ function harness() {
       return steps;
     },
     alphas,
+    stepTimes,
   };
 }
+
+const STEP_MS = STEP_SECONDS * 1000;
 
 describe('createLoop', () => {
   it('runs at most 8 steps after a 1 second gap', () => {
@@ -64,6 +69,34 @@ describe('createLoop', () => {
       expect(alpha).toBeLessThan(1);
     }
     expect(h.alphas[0]).toBeCloseTo(3 / (STEP_SECONDS * 1000), 6);
+  });
+
+  it('gives each step the end of the slice of time it stands for', () => {
+    const h = harness();
+    h.advance(STEP_MS * 3.5);
+    h.advance(STEP_MS);
+    expect(h.stepTimes).toEqual([STEP_MS, STEP_MS * 2, STEP_MS * 3, STEP_MS * 4]);
+  });
+
+  it('never gives a step a time later than the frame that runs it', () => {
+    const h = harness();
+    let clock = 0;
+    for (const gap of [3, 12.5, 40, 7, 1000, 9, 16.7]) {
+      const before = h.stepTimes.length;
+      clock += gap;
+      h.advance(gap);
+      for (const stepTime of h.stepTimes.slice(before)) {
+        expect(stepTime).toBeLessThanOrEqual(clock);
+      }
+    }
+    expect(h.stepTimes).toEqual([...h.stepTimes].sort((a, b) => a - b));
+  });
+
+  it('restarts step times from the frame time after it drops time', () => {
+    const h = harness();
+    h.advance(1000);
+    h.advance(STEP_MS);
+    expect(h.stepTimes.at(-1)).toBe(1000 + STEP_MS);
   });
 
   it('ignores a clock that moves backwards', () => {

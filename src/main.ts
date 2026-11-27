@@ -37,10 +37,10 @@ let batchEnd = 0;
 let batchSteps = 0;
 
 const loop = createLoop({
-  step: () => {
+  step: (stepTime) => {
     if (batchSteps === 0) batchStart = performance.now();
     previous = current;
-    current = stepPlayer(current, intents.sampleFrame(), world, tuning);
+    current = stepPlayer(current, intents.sampleFrame(stepTime), world, tuning);
     tick++;
     batchSteps++;
     batchEnd = performance.now();

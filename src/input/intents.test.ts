@@ -4,104 +4,147 @@ import { createIntents } from './intents';
 const IDLE = { move: 0, jumpHeld: false, jumpPressed: false };
 
 describe('createIntents', () => {
-  it('reports a press and release between two samples as exactly one pressed frame', () => {
+  it('reports a press and release inside one step as exactly one pressed frame', () => {
     const intents = createIntents();
-    expect(intents.sampleFrame()).toEqual(IDLE);
+    expect(intents.sampleFrame(10)).toEqual(IDLE);
 
-    intents.hold('jump', 'Space');
-    intents.release('jump', 'Space');
+    intents.hold('jump', 'Space', 11);
+    intents.release('jump', 'Space', 12);
 
-    expect(intents.sampleFrame()).toEqual({ move: 0, jumpHeld: true, jumpPressed: true });
-    expect(intents.sampleFrame()).toEqual(IDLE);
+    expect(intents.sampleFrame(20)).toEqual({ move: 0, jumpHeld: true, jumpPressed: true });
+    expect(intents.sampleFrame(30)).toEqual(IDLE);
   });
 
   it('reports a held jump as pressed once and held until released', () => {
     const intents = createIntents();
-    intents.hold('jump', 'Space');
+    intents.hold('jump', 'Space', 5);
 
-    expect(intents.sampleFrame()).toEqual({ move: 0, jumpHeld: true, jumpPressed: true });
-    expect(intents.sampleFrame()).toEqual({ move: 0, jumpHeld: true, jumpPressed: false });
+    expect(intents.sampleFrame(10)).toEqual({ move: 0, jumpHeld: true, jumpPressed: true });
+    expect(intents.sampleFrame(20)).toEqual({ move: 0, jumpHeld: true, jumpPressed: false });
 
-    intents.release('jump', 'Space');
-    expect(intents.sampleFrame()).toEqual(IDLE);
+    intents.release('jump', 'Space', 25);
+    expect(intents.sampleFrame(30)).toEqual(IDLE);
+  });
+
+  it('holds an event back until a step that ends at or after its time', () => {
+    const intents = createIntents();
+    intents.hold('jump', 'Space', 25);
+    intents.release('jump', 'Space', 45);
+
+    expect(intents.sampleFrame(10)).toEqual(IDLE);
+    expect(intents.sampleFrame(20)).toEqual(IDLE);
+    expect(intents.sampleFrame(30)).toEqual({ move: 0, jumpHeld: true, jumpPressed: true });
+    expect(intents.sampleFrame(40)).toEqual({ move: 0, jumpHeld: true, jumpPressed: false });
+    expect(intents.sampleFrame(50)).toEqual(IDLE);
+  });
+
+  it('applies an event whose time equals the step time', () => {
+    const intents = createIntents();
+    intents.hold('right', 'KeyD', 10);
+    expect(intents.sampleFrame(10).move).toBe(1);
+  });
+
+  it('applies events in time order when they arrive out of order', () => {
+    const intents = createIntents();
+    intents.release('right', 'pointer', 20);
+    intents.hold('right', 'pointer', 5);
+
+    expect(intents.sampleFrame(10).move).toBe(1);
+    expect(intents.sampleFrame(20).move).toBe(0);
+  });
+
+  it('applies events with equal times in arrival order', () => {
+    const intents = createIntents();
+    intents.hold('right', 'KeyD', 5);
+    intents.release('right', 'KeyD', 5);
+    intents.hold('left', 'KeyA', 5);
+    expect(intents.sampleFrame(10).move).toBe(-1);
   });
 
   it('does not press again when a writer repeats a hold it already has', () => {
     const intents = createIntents();
-    intents.hold('jump', 'Space');
-    intents.sampleFrame();
+    intents.hold('jump', 'Space', 5);
+    intents.sampleFrame(10);
 
-    intents.hold('jump', 'Space');
-    expect(intents.sampleFrame().jumpPressed).toBe(false);
+    intents.hold('jump', 'Space', 15);
+    expect(intents.sampleFrame(20).jumpPressed).toBe(false);
   });
 
   it('presses again when a second jump key goes down while the first is held', () => {
     const intents = createIntents();
-    intents.hold('jump', 'KeyW');
-    intents.sampleFrame();
+    intents.hold('jump', 'KeyW', 5);
+    intents.sampleFrame(10);
 
-    intents.hold('jump', 'Space');
-    expect(intents.sampleFrame().jumpPressed).toBe(true);
+    intents.hold('jump', 'Space', 15);
+    expect(intents.sampleFrame(20).jumpPressed).toBe(true);
 
-    intents.release('jump', 'Space');
-    expect(intents.sampleFrame()).toEqual({ move: 0, jumpHeld: true, jumpPressed: false });
+    intents.release('jump', 'Space', 25);
+    expect(intents.sampleFrame(30)).toEqual({ move: 0, jumpHeld: true, jumpPressed: false });
   });
 
-  it('reports two taps between samples as one press', () => {
+  it('reports two taps inside one step as one press', () => {
     const intents = createIntents();
-    intents.hold('jump', 'Space');
-    intents.release('jump', 'Space');
-    intents.hold('jump', 'Space');
-    intents.release('jump', 'Space');
+    intents.hold('jump', 'Space', 1);
+    intents.release('jump', 'Space', 2);
+    intents.hold('jump', 'Space', 3);
+    intents.release('jump', 'Space', 4);
 
-    expect(intents.sampleFrame().jumpPressed).toBe(true);
-    expect(intents.sampleFrame().jumpPressed).toBe(false);
+    expect(intents.sampleFrame(10).jumpPressed).toBe(true);
+    expect(intents.sampleFrame(20).jumpPressed).toBe(false);
   });
 
   it('follows the newest direction when left and right are both held', () => {
     const intents = createIntents();
-    intents.hold('left', 'ArrowLeft');
-    expect(intents.sampleFrame().move).toBe(-1);
+    intents.hold('left', 'ArrowLeft', 5);
+    expect(intents.sampleFrame(10).move).toBe(-1);
 
-    intents.hold('right', 'ArrowRight');
-    expect(intents.sampleFrame().move).toBe(1);
+    intents.hold('right', 'ArrowRight', 15);
+    expect(intents.sampleFrame(20).move).toBe(1);
 
-    intents.release('right', 'ArrowRight');
-    expect(intents.sampleFrame().move).toBe(-1);
+    intents.release('right', 'ArrowRight', 25);
+    expect(intents.sampleFrame(30).move).toBe(-1);
 
-    intents.release('left', 'ArrowLeft');
-    expect(intents.sampleFrame().move).toBe(0);
+    intents.release('left', 'ArrowLeft', 35);
+    expect(intents.sampleFrame(40).move).toBe(0);
   });
 
   it('falls back to the newest direction still held when a newer one is released', () => {
     const intents = createIntents();
-    intents.hold('right', 'KeyD');
-    intents.hold('left', 'KeyA');
-    intents.hold('right', 'ArrowRight');
-    expect(intents.sampleFrame().move).toBe(1);
+    intents.hold('right', 'KeyD', 1);
+    intents.hold('left', 'KeyA', 2);
+    intents.hold('right', 'ArrowRight', 3);
+    expect(intents.sampleFrame(10).move).toBe(1);
 
-    intents.release('right', 'ArrowRight');
-    expect(intents.sampleFrame().move).toBe(-1);
+    intents.release('right', 'ArrowRight', 15);
+    expect(intents.sampleFrame(20).move).toBe(-1);
 
-    intents.release('left', 'KeyA');
-    expect(intents.sampleFrame().move).toBe(1);
+    intents.release('left', 'KeyA', 25);
+    expect(intents.sampleFrame(30).move).toBe(1);
   });
 
   it('keeps a button held while any of its writers holds it', () => {
     const intents = createIntents();
-    intents.hold('right', 'ArrowRight');
-    intents.hold('right', 'KeyD');
-    intents.release('right', 'KeyD');
-    expect(intents.sampleFrame().move).toBe(1);
+    intents.hold('right', 'ArrowRight', 1);
+    intents.hold('right', 'KeyD', 2);
+    intents.release('right', 'KeyD', 3);
+    expect(intents.sampleFrame(10).move).toBe(1);
   });
 
   it('drops every hold on releaseAll but keeps a press that was not read yet', () => {
     const intents = createIntents();
-    intents.hold('right', 'ArrowRight');
-    intents.hold('jump', 'Space');
-    intents.releaseAll();
+    intents.hold('right', 'ArrowRight', 1);
+    intents.hold('jump', 'Space', 2);
+    intents.releaseAll(3);
 
-    expect(intents.sampleFrame()).toEqual({ move: 0, jumpHeld: true, jumpPressed: true });
-    expect(intents.sampleFrame()).toEqual(IDLE);
+    expect(intents.sampleFrame(10)).toEqual({ move: 0, jumpHeld: true, jumpPressed: true });
+    expect(intents.sampleFrame(20)).toEqual(IDLE);
+  });
+
+  it('keeps a hold made after a releaseAll', () => {
+    const intents = createIntents();
+    intents.hold('right', 'ArrowRight', 1);
+    intents.releaseAll(2);
+    intents.hold('left', 'ArrowLeft', 3);
+    expect(intents.sampleFrame(10).move).toBe(-1);
   });
 });
