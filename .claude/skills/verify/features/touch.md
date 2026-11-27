@@ -16,6 +16,7 @@ Run each on `pixel-7`. On `iphone-13` the CDP scenarios use in-page pointer even
 
 - `touch-layout`: stick bottom-left, Jump bottom-right, 16 px gap, no Dash.
 - `touch-stick-drag`: drag right, drag left, pull far past the base each way, release. Passes when the knob follows and sits at the base radius when overshot, `vel.x` equals the running `tuning.runSpeed` in both directions, and the player stops within `runSpeed / (runAcceleration / 120)` steps plus 6 of the lift. `stepsToStop` counts from the tick read just before the lift, with the player at full speed, so it is not 0.
+- `touch-stick-deadzone`: drag 0.2 of the radius right, then left, without lifting. Passes when the knob moves by that much each way, the player's peak `|vel.x|` over 60 steps is 0 both times, and a drag to the usual push distance then reaches full run speed, so a stuck knob cannot pass.
 - `touch-slide`: drag left, then across the centre to the right without lifting.
 - `touch-stick-jump`: stick left and Jump together, then lift Jump while the stick stays held.
 - `touch-edge-landing`: a thumb that slides into the stick region or onto Jump starts it, and a touch that starts in the game area does not.
