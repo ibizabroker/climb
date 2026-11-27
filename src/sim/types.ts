@@ -7,10 +7,6 @@ export interface Vec2 {
   readonly y: number;
 }
 
-/**
- * Edges are stored, never derived from an origin and a size, because collision
- * compares them with exact equality.
- */
 export interface Rect {
   readonly left: number;
   readonly bottom: number;
@@ -40,12 +36,9 @@ export interface Contacts {
   readonly right: boolean;
 }
 
-/**
- * How the airborne phase began. Coyote time belongs to `ledge` and the input
- * lock to `wallJump`, so the two cannot be live together.
- */
 export type AirOrigin =
   | { readonly via: 'ledge' }
+  | { readonly via: 'wall'; readonly from: Side }
   | { readonly via: 'drop' }
   | { readonly via: 'jump' }
   | { readonly via: 'wallJump'; readonly from: Side };
