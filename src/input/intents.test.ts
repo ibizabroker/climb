@@ -73,6 +73,20 @@ describe('createIntents', () => {
     expect(intents.sampleFrame().move).toBe(0);
   });
 
+  it('falls back to the newest direction still held when a newer one is released', () => {
+    const intents = createIntents();
+    intents.hold('right', 'KeyD');
+    intents.hold('left', 'KeyA');
+    intents.hold('right', 'ArrowRight');
+    expect(intents.sampleFrame().move).toBe(1);
+
+    intents.release('right', 'ArrowRight');
+    expect(intents.sampleFrame().move).toBe(-1);
+
+    intents.release('left', 'KeyA');
+    expect(intents.sampleFrame().move).toBe(1);
+  });
+
   it('keeps a button held while any of its writers holds it', () => {
     const intents = createIntents();
     intents.hold('right', 'ArrowRight');

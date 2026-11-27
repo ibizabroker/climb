@@ -11,39 +11,40 @@ export interface Intents {
   sampleFrame: () => InputFrame;
 }
 
+interface Hold {
+  readonly button: Button;
+  readonly id: string;
+}
+
 export function createIntents(): Intents {
-  const holders: Record<Button, Set<string>> = {
-    left: new Set(),
-    right: new Set(),
-    jump: new Set(),
-  };
+  /** Oldest first, so the last left or right entry is the direction to follow. */
+  let holds: readonly Hold[] = [];
   let jumpLatched = false;
-  let newestDirection: -1 | 1 = 1;
 
   return {
     hold(button, id) {
-      const set = holders[button];
-      if (set.has(id)) return;
-      set.add(id);
+      if (holds.some((h) => h.button === button && h.id === id)) return;
+      holds = [...holds, { button, id }];
       if (button === 'jump') jumpLatched = true;
-      else newestDirection = button === 'left' ? -1 : 1;
     },
     release(button, id) {
-      holders[button].delete(id);
+      holds = holds.filter((h) => h.button !== button || h.id !== id);
     },
     releaseAll() {
-      for (const set of Object.values(holders)) set.clear();
+      holds = [];
     },
     sampleFrame() {
       const jumpPressed = jumpLatched;
       jumpLatched = false;
 
-      const left = holders.left.size > 0;
-      const right = holders.right.size > 0;
-      const move = left && right ? newestDirection : left ? -1 : right ? 1 : 0;
-      const tappedAndReleasedSinceLastSample = jumpPressed && holders.jump.size === 0;
-      const jumpHeld = holders.jump.size > 0 || tappedAndReleasedSinceLastSample;
-      return { move, jumpHeld, jumpPressed };
+      let move: InputFrame['move'] = 0;
+      let jumpDown = false;
+      for (const { button } of holds) {
+        if (button === 'jump') jumpDown = true;
+        else move = button === 'left' ? -1 : 1;
+      }
+      const tappedAndReleasedSinceLastSample = jumpPressed && !jumpDown;
+      return { move, jumpHeld: jumpDown || tappedAndReleasedSinceLastSample, jumpPressed };
     },
   };
 }
