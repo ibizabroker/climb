@@ -570,6 +570,7 @@ async function secondThumb(session, { outDir }) {
       range.min >= -runSpeed - SPEED_EPSILON &&
       Math.abs(offsetOf(knobDuring) - offsetOf(knobBefore)) <= 1 &&
       stopped !== null &&
+      inactive &&
       steerRight !== null &&
       steerLeft !== null,
   };
@@ -747,6 +748,10 @@ async function settings(session, { outDir, port }) {
   };
 }
 
+/** A Jump hold stuck from the fuzz keeps a later tap at full height, so a clean tap is a short hop. */
+const TAP_JUMP_MS = 30;
+const TAP_APEX_RATIO = 0.75;
+
 async function fuzz(session, { outDir }) {
   requireChromium(session);
   const { page } = session;
@@ -781,6 +786,14 @@ async function fuzz(session, { outDir }) {
   const spawned = await getState(page);
   await waitSteps(page, 60);
   const settled = await getState(page);
+  await startTracking(page);
+  await rig.down(THUMB_JUMP, centres.jump);
+  await page.waitForTimeout(TAP_JUMP_MS);
+  await rig.up(THUMB_JUMP);
+  await waitForMode(page, 'airborne');
+  await waitForMode(page, 'grounded');
+  const tapApex = apexOf(await stopTracking(page), spawned.player.pos.y);
+  const fullApex = rise(spawned.tuning.jumpVelocity, spawned.tuning);
   const result = await page.evaluate(() => ({
     scale: window.visualViewport.scale,
     scrollX: window.scrollX,
@@ -799,6 +812,8 @@ async function fuzz(session, { outDir }) {
     activeAfterLift: activeAfter,
     vxAfter60Steps: settled.player.vel.x,
     modeAfter60Steps: settled.player.mode.kind,
+    shortTapApex: tapApex,
+    fullJumpApex: fullApex,
     pass:
       result.scale === 1 &&
       result.scrollX === 0 &&
@@ -809,7 +824,9 @@ async function fuzz(session, { outDir }) {
       !activeAfter.jump &&
       settled.player.vel.x === 0 &&
       settled.player.pos.x === spawned.player.pos.x &&
-      settled.player.mode.kind === 'grounded',
+      settled.player.mode.kind === 'grounded' &&
+      tapApex > 0 &&
+      tapApex < fullApex * TAP_APEX_RATIO,
   };
 }
 
