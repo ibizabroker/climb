@@ -486,11 +486,12 @@ describe('fall death', () => {
       expect(firstStop(trace)).toBe('dead');
     });
 
+    const freeFallSteps = 137;
     const freeFallThenSlide = (slideSteps: number) => {
       const world = besideWall(FLOOR.top + 50, FLOOR.top);
-      const frames = script({ steps: 137 }, { steps: slideSteps, move: 1 }, { steps: 6 * STEP_HZ });
+      const frames = script({ steps: freeFallSteps }, { steps: slideSteps, move: 1 }, { steps: 6 * STEP_HZ });
       const trace = simulate(spawnPlayer(world), frames, world);
-      const slideEnd = trace[137 + slideSteps - 1]!.pos.y;
+      const slideEnd = trace[freeFallSteps + slideSteps - 1]!.pos.y;
       return { trace, slideEnd, drop: world.spawn.y - FLOOR.top };
     };
 
