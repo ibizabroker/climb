@@ -6,7 +6,7 @@ export interface PerfSamples {
   frameMs: number[];
   workMs: number[];
   stepMs: number[];
-  maxStepsPerFrame: number;
+  stepsPerFrame: number[];
 }
 
 export interface ClimbState {
@@ -26,8 +26,7 @@ declare global {
 }
 
 export interface DebugRecorder {
-  recordFrame: (frameMs: number, workMs: number, steps: number) => void;
-  recordStep: (stepMs: number) => void;
+  recordFrame: (frameMs: number, workMs: number, steps: number, stepMs: number) => void;
 }
 
 function push(buffer: number[], value: number): void {
@@ -36,7 +35,7 @@ function push(buffer: number[], value: number): void {
 }
 
 export function installDebugHook(getState: () => ClimbState): DebugRecorder {
-  const samples: PerfSamples = { frameMs: [], workMs: [], stepMs: [], maxStepsPerFrame: 0 };
+  const samples: PerfSamples = { frameMs: [], workMs: [], stepMs: [], stepsPerFrame: [] };
 
   window.__climb = {
     getState: () => structuredClone(getState()),
@@ -44,17 +43,15 @@ export function installDebugHook(getState: () => ClimbState): DebugRecorder {
       frameMs: [...samples.frameMs],
       workMs: [...samples.workMs],
       stepMs: [...samples.stepMs],
-      maxStepsPerFrame: samples.maxStepsPerFrame,
+      stepsPerFrame: [...samples.stepsPerFrame],
     }),
   };
 
   return {
-    recordFrame(frameMs, workMs, steps) {
-      samples.maxStepsPerFrame = Math.max(samples.maxStepsPerFrame, steps);
+    recordFrame(frameMs, workMs, steps, stepMs) {
       push(samples.frameMs, frameMs);
       push(samples.workMs, workMs);
-    },
-    recordStep(stepMs) {
+      push(samples.stepsPerFrame, steps);
       push(samples.stepMs, stepMs);
     },
   };
