@@ -149,7 +149,7 @@ async function setUpJump(session) {
 
 async function shortJump(session, { outDir }) {
   const TAP_MS = 30;
-  const LEAD_MS = 20;
+  const LEAD_MS = 150;
   const { page, rig, right, jump, start } = await setUpJump(session);
   await page.evaluate(() => {
     window.__tapEvents = [];
@@ -177,6 +177,11 @@ async function shortJump(session, { outDir }) {
   const down = events.find((e) => e.type === 'pointerdown');
   const up = events.find((e) => e.type === 'pointerup');
   if (!down || !up) return { screenshot, events, pass: false };
+  const lagMs = [down, up].map((e) => e.heardMs - e.stampMs);
+  const lateByMs = Math.max(...lagMs);
+  if (lateByMs > 0) {
+    return { screenshot, inconclusive: true, leadMs: LEAD_MS, lateByMs, lagMs, pass: false };
+  }
   const stampGapMs = up.stampMs - down.stampMs;
   const stepsInGap = (stampGapMs / 1000) * 120;
   const heldSteps = [...new Set([Math.floor(stepsInGap), Math.ceil(stepsInGap)])];
@@ -186,7 +191,8 @@ async function shortJump(session, { outDir }) {
   return {
     screenshot,
     stampGapMs,
-    lagMs: [down, up].map((e) => e.heardMs - e.stampMs),
+    leadMs: LEAD_MS,
+    lagMs,
     heldSteps,
     expectedApexes,
     apex,
@@ -328,6 +334,8 @@ async function safeArea(session, { outDir }) {
   requireChromium(session);
   const { page, cdp } = session;
   await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: INSETS });
+  await page.reload();
+  await page.waitForFunction(() => window.__climb !== undefined);
   await page.waitForTimeout(500);
   const { innerWidth, innerHeight } = await page.evaluate(() => ({
     innerWidth: window.innerWidth,
@@ -448,23 +456,160 @@ async function latency(session) {
     await rig.up(THUMB_JUMP);
     await page.waitForTimeout(150 + random() * 100);
   }
-  const { touchToStepMs } = await page.evaluate(() => window.__climb.perf());
+  const { touchToStepMs, handlerToStepMs } = await page.evaluate(() => window.__climb.perf());
   const delivery = await page.evaluate(() => window.__delivery);
   const stats = (values) => {
     const sorted = [...values].sort((a, b) => a - b);
     const q = (p) => sorted[Math.min(sorted.length - 1, Math.ceil((p / 100) * sorted.length) - 1)];
     return { p50: q(50), p95: q(95), max: sorted.at(-1) };
   };
-  const handlerToStep = stats(touchToStepMs);
+  const handlerToStep = stats(handlerToStepMs);
   return {
-    samples: touchToStepMs.length,
+    samples: handlerToStepMs.length,
+    touchToStepMs: stats(touchToStepMs),
     handlerToStepMs: handlerToStep,
     harnessDeliveryMs: stats(delivery),
-    pass: touchToStepMs.length >= 50 && handlerToStep.p95 <= 25,
+    pass: handlerToStepMs.length >= 50 && handlerToStep.p95 <= 25,
+  };
+}
+
+
+async function reachPlayer(page, predicate, timeoutMs = 600) {
+  const end = Date.now() + timeoutMs;
+  while (Date.now() < end) {
+    const state = await getState(page);
+    if (predicate(state.player)) return true;
+    await page.waitForTimeout(20);
+  }
+  return false;
+}
+
+async function edgeLanding(session, { outDir }) {
+  requireChromium(session);
+  const { page } = session;
+  const rig = createRig(session.cdp);
+  const rects = Object.fromEntries(await Promise.all(BUTTONS.map(async (b) => [b, await rectOf(page, b)])));
+  const zone = await rectOf(page, null, '.touch-controls');
+  const mid = (r) => ({ x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 });
+  await placeAt(page, await openSkySpawn(page));
+
+  const gap = { x: (rects.left.right + rects.right.left) / 2, y: mid(rects.left).y };
+  await rig.down(THUMB_MOVE, gap);
+  await rig.move(THUMB_MOVE, mid(rects.right));
+  const slidOntoRight = await reachPlayer(page, (p) => p.vel.x > 1);
+  await rig.up(THUMB_MOVE);
+
+  await placeAt(page, await openSkySpawn(page));
+  const aboveJump = { x: mid(rects.jump).x, y: rects.jump.top - 8 };
+  const inZone = aboveJump.y > zone.top;
+  await rig.down(THUMB_JUMP, aboveJump);
+  await rig.move(THUMB_JUMP, mid(rects.jump));
+  const slidOntoJump = await reachPlayer(page, (p) => p.mode.kind === 'airborne');
+  await rig.up(THUMB_JUMP);
+  await waitForMode(page, 'grounded');
+
+  const aboveZone = { x: mid(rects.left).x, y: zone.top - 20 };
+  await rig.down(THUMB_MOVE, aboveZone);
+  await rig.move(THUMB_MOVE, mid(rects.left));
+  const stolen = await reachPlayer(page, (p) => p.vel.x < -1, 400);
+  await rig.up(THUMB_MOVE);
+  const screenshot = await shoot(page, outDir, 'touch-edge-landing');
+  return {
+    screenshot,
+    zone,
+    slidOntoRight,
+    inZone,
+    slidOntoJump,
+    gameAreaTouchPressedButton: stolen,
+    pass: slidOntoRight && inZone && slidOntoJump && !stolen,
+  };
+}
+
+const SCALE_FIT_CASES = [
+  { width: 412, height: 915, insets: 0 },
+  { width: 412, height: 915, insets: 44 },
+  { width: 320, height: 640, insets: 0 },
+  { width: 320, height: 640, insets: 44 },
+];
+const MIN_JUMP_GAP_PX = 16;
+
+async function scaleFit(session) {
+  requireChromium(session);
+  const { page, cdp } = session;
+  await page.evaluate(() => localStorage.setItem('climb.touch.v1', JSON.stringify({ scale: 1.5, opacity: 0.6 })));
+  const cases = [];
+  for (const { width, height, insets } of SCALE_FIT_CASES) {
+    await page.setViewportSize({ width, height });
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, bottom: 0, left: insets, right: insets } });
+    await page.reload();
+    await page.waitForFunction(() => window.__climb !== undefined);
+    await page.waitForTimeout(300);
+    const rects = Object.fromEntries(await Promise.all(BUTTONS.map(async (b) => [b, await rectOf(page, b)])));
+    const hits = await page.evaluate(() =>
+      Object.fromEntries(
+        ['left', 'right', 'jump'].map((b) => {
+          const r = document.querySelector(`[data-button="${b}"]`).getBoundingClientRect();
+          const el = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+          return [b, el?.closest('[data-button]')?.dataset.button ?? null];
+        }),
+      ),
+    );
+    const gapPx = rects.jump.left - rects.right.right;
+    const inside = rects.left.left >= insets && rects.jump.right <= width - insets;
+    cases.push({
+      width,
+      insets,
+      gapPx,
+      hits,
+      pass: gapPx >= MIN_JUMP_GAP_PX - 0.5 && inside && ['left', 'right', 'jump'].every((b) => hits[b] === b),
+    });
+  }
+  return { cases, pass: cases.every((c) => c.pass) };
+}
+
+async function panelClear(session, { outDir, port }) {
+  const { page } = session;
+  await page.goto(`http://localhost:${port}/?debug`);
+  await page.waitForFunction(() => window.__climb !== undefined);
+  await page.waitForTimeout(400);
+  const measure = () =>
+    page.evaluate(() => {
+      const root = document.querySelector('.lil-gui.lil-root');
+      const box = root.getBoundingClientRect();
+      const zone = document.querySelector('.touch-controls').getBoundingClientRect();
+      const hits = Object.fromEntries(
+        ['left', 'right', 'jump'].map((b) => {
+          const r = document.querySelector(`[data-button="${b}"]`).getBoundingClientRect();
+          const el = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+          return [b, el?.closest('[data-button]')?.dataset.button ?? null];
+        }),
+      );
+      return {
+        closed: root.classList.contains('lil-closed'),
+        panelBottom: box.bottom,
+        zoneTop: zone.top,
+        hits,
+      };
+    });
+  const clear = (m) => ['left', 'right', 'jump'].every((b) => m.hits[b] === b) && m.panelBottom <= m.zoneTop + 0.5;
+  const collapsed = await measure();
+  const collapsedShot = await shoot(page, outDir, 'touch-panel-collapsed');
+  await page.locator('.lil-gui.lil-root > .lil-title').click();
+  await page.waitForTimeout(300);
+  const open = await measure();
+  const openShot = await shoot(page, outDir, 'touch-panel-open');
+  return {
+    screenshots: [collapsedShot, openShot],
+    collapsed,
+    open,
+    pass: collapsed.closed && clear(collapsed) && !open.closed && clear(open),
   };
 }
 
 export const touchScenarios = {
+  'touch-edge-landing': edgeLanding,
+  'touch-scale-fit': scaleFit,
+  'touch-panel-clear': panelClear,
   'touch-layout': layout,
   'touch-desktop': desktopNoTouch,
   'touch-short-jump': shortJump,

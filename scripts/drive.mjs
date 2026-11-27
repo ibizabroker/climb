@@ -356,8 +356,10 @@ try {
   const result = await scenarios[name](session, { outDir, device, mode, port });
   const errors = session.consoleErrors;
   const pass = result.pass && errors.length === 0;
-  console.log(JSON.stringify({ scenario: name, device, ...result, consoleErrors: errors, pass }));
-  process.exitCode = pass ? 0 : 1;
+  const inconclusive = Boolean(result.inconclusive);
+  const status = inconclusive ? 'inconclusive' : pass ? 'pass' : 'fail';
+  console.log(JSON.stringify({ scenario: name, device, ...result, consoleErrors: errors, status, pass }));
+  process.exitCode = inconclusive ? 3 : pass ? 0 : 1;
 } finally {
   await session.close();
 }
