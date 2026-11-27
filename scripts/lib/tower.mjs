@@ -113,10 +113,8 @@ async function cornerBand({ page }, { outDir }) {
 }
 
 async function fallDeath({ page }, { outDir }) {
-  await playReplayToEnd(page, replayText('test-tower-shaft-top'));
-  await waitForPlayer(page, (p) => p.mode.kind === 'grounded');
+  await playReplayToEnd(page, replayText('test-tower-shaft-edge'));
   const before = await getState(page);
-
   await page.evaluate(() => {
     window.__peakFade = 0;
     const watch = () => {
@@ -126,9 +124,6 @@ async function fallDeath({ page }, { outDir }) {
     };
     requestAnimationFrame(watch);
   });
-  await page.keyboard.down('ArrowRight');
-  await waitForPlayer(page, (p) => p.mode.kind === 'airborne');
-  await page.keyboard.up('ArrowRight');
   await waitForPlayer(page, (p) => p.mode.kind === 'dead');
   const dead = await getState(page);
   await page.waitForFunction(
@@ -150,18 +145,18 @@ async function fallDeath({ page }, { outDir }) {
     respawn: after.player.pos,
     bestAfter: after.meter.best,
     peakFade,
-    pass: dead.player.mode.kind === 'dead' && peakFade >= 0.99 && atSpawn && after.meter.best >= 100 && after.meter.height === 0,
+    pass:
+      dead.player.mode.kind === 'dead' &&
+      peakFade >= 0.99 &&
+      atSpawn &&
+      after.meter.best >= 100 &&
+      after.meter.height === 0,
   };
 }
 
 async function shortDrop({ page }, { outDir }) {
-  await playReplayToEnd(page, replayText('test-tower-stairs'));
-  await waitForPlayer(page, (p) => p.mode.kind === 'grounded' && p.vel.x === 0);
+  await playReplayToEnd(page, replayText('test-tower-stairs-edge'));
   const before = await getState(page);
-  const cameraBefore = before.camera.y;
-  await page.keyboard.down('ArrowLeft');
-  await waitForPlayer(page, (p) => p.mode.kind === 'airborne');
-  await page.keyboard.up('ArrowLeft');
   await waitForPlayer(page, (p) => p.mode.kind === 'grounded');
   await page.waitForTimeout(1200);
   const after = await getState(page);
@@ -174,14 +169,14 @@ async function shortDrop({ page }, { outDir }) {
   return {
     screenshot,
     dropped,
-    cameraBefore,
+    cameraBefore: before.camera.y,
     cameraAfter: after.camera.y,
     mode: after.player.mode.kind,
     pass:
       after.player.mode.kind === 'grounded' &&
       dropped > 5 &&
       dropped < after.world.fallLimit &&
-      after.camera.y < cameraBefore &&
+      after.camera.y < before.camera.y &&
       margin > 0,
   };
 }

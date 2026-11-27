@@ -25,11 +25,11 @@ describe('the committed tower replays', () => {
     expect(seconds).toBeLessThan(240);
   });
 
-  it('stop on the stair top and on the shaft top for the drive scenarios', () => {
-    const stairs = playReplay(load('test-tower-stairs'), TOWER).at(-1)!;
-    const shaft = playReplay(load('test-tower-shaft-top'), TOWER).at(-1)!;
-    expect([stairs.mode.kind, stairs.pos.y]).toEqual(['grounded', 69]);
-    expect([shaft.mode.kind, shaft.pos.y]).toEqual(['grounded', 169]);
+  it('stop the moment the player steps off the stair top and the shaft top', () => {
+    for (const [name, top] of [['test-tower-stairs-edge', 69], ['test-tower-shaft-edge', 169]] as const) {
+      const last = playReplay(load(name), TOWER).at(-1)!;
+      expect(last.mode).toMatchObject({ kind: 'airborne', fallFrom: top });
+    }
   });
 
   it('climb the corner band alone, from standing on the shaft top', () => {
