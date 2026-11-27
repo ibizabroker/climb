@@ -1,0 +1,29 @@
+# Climb verification map
+
+This directory is the maintained source for verifying the user-facing behavior of Climb. Read the index, then use the matching feature file as the recipe.
+
+## Baseline preconditions
+
+- Run `.claude/skills/verify/dev.sh start <port>` with a port you own, and `dev.sh doctor <port>` must print `ok`.
+- Run `npm ci && npx playwright install chromium webkit` once per checkout.
+- Never drive a server this run did not start.
+- The game keeps no saved data in this milestone, so there is nothing to seed or reset.
+
+## Driving conventions
+
+- Deliver input only through `node scripts/drive.mjs <scenario> --port <port> --device <desktop|iphone-13|pixel-7>`.
+- Read state only through `window.__climb.getState()` and `window.__climb.perf()`.
+- Treat every command as literal. Keep flag names unchanged.
+- Run each recipe on all three devices unless the recipe says otherwise.
+
+## Proof and skip reporting
+
+- Proof is the scenario's JSON line plus its screenshot path.
+- Record the feature ID and the device with every artifact.
+- Report an unreachable path with the attempted command and the unmet precondition.
+- Do not report a skipped device as verified through another device.
+
+## Features
+
+- [portrait-column](portrait-column.md)
+- [fixed-step-loop](fixed-step-loop.md)

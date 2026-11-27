@@ -1,0 +1,131 @@
+import { chromium, devices, webkit } from '@playwright/test';
+
+function fullscreen(device) {
+  return { ...device, viewport: { ...device.screen } };
+}
+
+const PRESETS = {
+  desktop: {
+    engine: chromium,
+    context: { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 },
+  },
+  'iphone-13': { engine: webkit, context: fullscreen(devices['iPhone 13']) },
+  'pixel-7': { engine: chromium, context: fullscreen(devices['Pixel 7']) },
+};
+
+export function HIDDEN_TAB_EMULATION() {
+  let hidden = false;
+  let held = [];
+  const raf = window.requestAnimationFrame.bind(window);
+  Object.defineProperty(Document.prototype, 'visibilityState', {
+    get: () => (hidden ? 'hidden' : 'visible'),
+    configurable: true,
+  });
+  Object.defineProperty(Document.prototype, 'hidden', { get: () => hidden, configurable: true });
+  window.requestAnimationFrame = (callback) => {
+    if (hidden) {
+      held.push(callback);
+      return 0;
+    }
+    return raf(callback);
+  };
+  window.__emu = {
+    hide() {
+      hidden = true;
+      document.dispatchEvent(new Event('visibilitychange'));
+    },
+    show() {
+      hidden = false;
+      document.dispatchEvent(new Event('visibilitychange'));
+      const pending = held;
+      held = [];
+      pending.forEach((callback) => raf(callback));
+    },
+  };
+}
+
+export const DEVICE_NAMES = Object.keys(PRESETS);
+
+function usageError(message) {
+  console.error(message);
+  process.exit(2);
+}
+
+export function parseArgs(argv, { valueFlags = [], boolFlags = [] } = {}) {
+  const positional = [];
+  const flags = {};
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (!arg.startsWith('--')) {
+      positional.push(arg);
+      continue;
+    }
+    const key = arg.slice(2);
+    if (valueFlags.includes(key)) {
+      const next = argv[i + 1];
+      if (next === undefined || next.startsWith('--')) usageError(`--${key} needs a value`);
+      flags[key] = next;
+      i++;
+    } else if (boolFlags.includes(key)) {
+      flags[key] = true;
+    } else {
+      const known = [...valueFlags, ...boolFlags].map((flag) => `--${flag}`).join(', ');
+      const glued = /[\s=]/.test(key) ? ' (a flag and its value must be separate arguments)' : '';
+      usageError(`unknown flag "${arg}"${glued}, expected one of ${known}`);
+    }
+  }
+  return { positional, flags };
+}
+
+export async function openPage({ device, port, video, outDir, cpuThrottle, initScript, html }) {
+  const preset = PRESETS[device];
+  if (!preset) {
+    throw new Error(`unknown device "${device}", expected one of ${DEVICE_NAMES.join(', ')}`);
+  }
+  const context = { ...preset.context };
+  if (video) context.recordVideo = { dir: outDir, size: context.viewport };
+
+  const browser = await preset.engine.launch();
+  const ctx = await browser.newContext(context);
+  if (initScript) await ctx.addInitScript(initScript);
+  const page = await ctx.newPage();
+
+  const consoleErrors = [];
+  const consoleLog = [];
+  page.on('console', (message) => {
+    consoleLog.push(message.text());
+    if (message.type() === 'error') consoleErrors.push(message.text());
+  });
+  page.on('pageerror', (error) => consoleErrors.push(String(error)));
+
+  let cdp = null;
+  if (preset.engine === chromium) {
+    cdp = await ctx.newCDPSession(page);
+    if (cpuThrottle && cpuThrottle > 1) {
+      await cdp.send('Emulation.setCPUThrottlingRate', { rate: cpuThrottle });
+    }
+  } else if (cpuThrottle && cpuThrottle > 1) {
+    throw new Error('--cpu-throttle needs a Chromium device');
+  }
+
+  let url = `http://localhost:${port}/`;
+  if (html) {
+    url += '__control';
+    await ctx.route(url, (route) => route.fulfill({ contentType: 'text/html', body: html }));
+  }
+  await page.goto(url);
+  await page.waitForFunction(() => window.__climb !== undefined);
+
+  return {
+    page,
+    cdp,
+    browser,
+    consoleErrors,
+    consoleLog,
+    isChromium: preset.engine === chromium,
+    async close() {
+      await ctx.close();
+      await browser.close();
+    },
+  };
+}
