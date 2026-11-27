@@ -3,7 +3,7 @@ import { installDebugHook } from './debug/hook';
 import { createPanel } from './debug/panel';
 import { parseReplay } from './debug/replay-json';
 import { loadTuning, saveTuning } from './debug/storage';
-import { cameraView, followCamera, type CameraState } from './game/camera';
+import { cameraView, columnDrawHeight, followCamera, type CameraState } from './game/camera';
 import { createLoop, STEP_HZ } from './game/loop';
 import { CLEAR, fadeOpacity, stepFade } from './game/respawn';
 import { createIntents } from './input/intents';
@@ -13,7 +13,6 @@ import { TEST_TOWER } from './level/chunks/test-tower';
 import { createGreybox } from './render/greybox';
 import { createHud } from './render/hud';
 import { createStage } from './render/stage';
-import { TALLEST_SKY_TILES } from './sim/feel';
 import { PLAYER_BODY, spawnPlayer, stepPlayer } from './sim/player';
 import { playReplay, recordReplay, type Replay, type ReplayRecorder } from './sim/replay';
 import type { Tuning } from './sim/tuning';
@@ -29,7 +28,7 @@ const world =
 const parseMs = performance.now() - parseStarted;
 const tuning: { -readonly [K in keyof Tuning]: Tuning[K] } = { ...loadTuning() };
 
-const stage = createStage(container, world.height + TALLEST_SKY_TILES);
+const stage = createStage(container, columnDrawHeight(world.height));
 const hud = createHud(container);
 const greybox = createGreybox(stage.scene, world, PLAYER_BODY);
 const intents = createIntents();

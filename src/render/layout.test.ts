@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COLUMN_MAX_HEIGHT, COLUMN_WIDTH, columnViewport } from './layout';
+import { COLUMN_MAX_HEIGHT, COLUMN_WIDTH, columnViewport, meterBox } from './layout';
 
 describe('columnViewport', () => {
   it('shows world beside the column on a 1440x900 laptop', () => {
@@ -62,4 +62,29 @@ describe('columnViewport', () => {
     expect(Number.isFinite(v.visibleWidth)).toBe(true);
     expect(Number.isFinite(v.visibleHeight)).toBe(true);
   });
+});
+
+describe('meterBox', () => {
+  const screens = {
+    'a 1440x900 laptop': { width: 1440, height: 900 },
+    'a 2560x1080 ultra-wide': { width: 2560, height: 1080 },
+    'a 390x844 phone': { width: 390, height: 844 },
+    'a 412x915 phone': { width: 412, height: 915 },
+    'a letterboxed 360x900 phone': { width: 360, height: 900 },
+    'an 800x1200 tablet': { width: 800, height: 1200 },
+    'a 600x900 window': { width: 600, height: 900 },
+  };
+
+  for (const [name, screen] of Object.entries(screens)) {
+    it(`keeps the meter on screen and off the play area on ${name}`, () => {
+      const viewport = columnViewport(screen);
+      const box = meterBox(screen, viewport);
+      const tilePx = screen.width / viewport.visibleWidth;
+      const playRight = (screen.width + (COLUMN_WIDTH - 2) * tilePx) / 2;
+      expect(box.left).toBeGreaterThanOrEqual(playRight - 1e-6);
+      expect(box.left + box.width).toBeLessThanOrEqual(screen.width + 1e-6);
+      expect(box.top).toBeGreaterThanOrEqual(viewport.letterbox.top);
+      expect(box.fontPx).toBeGreaterThanOrEqual(9);
+    });
+  }
 });

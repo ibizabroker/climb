@@ -2,11 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { deriveFeel, skyAboveTop } from '../sim/feel';
 import { PLAYER_BODY, spawnPlayer } from '../sim/player';
 import { script, simulate, TOWER } from '../sim/testkit';
-import { DEFAULT_TUNING } from '../sim/tuning';
+import { COLUMN_MAX_HEIGHT } from '../render/layout';
+import { DEFAULT_TUNING, TUNING_RANGES } from '../sim/tuning';
+import { TEST_ROOM } from '../sim/world';
 import { STEP_HZ, STEP_SECONDS } from '../sim/types';
 import type { Player } from '../sim/types';
 import type { World } from '../sim/world';
-import { cameraView, followCamera } from './camera';
+import { cameraView, columnDrawHeight, followCamera } from './camera';
 import type { CameraState } from './camera';
 
 const BODY_HEIGHT = 1;
@@ -112,6 +114,25 @@ describe('the view at the top of the tower', () => {
           expect(headroom).toBeGreaterThan(0);
         });
       }
+    }
+  }
+});
+
+describe('columnDrawHeight', () => {
+  const tallest = {
+    ...DEFAULT_TUNING,
+    jumpVelocity: TUNING_RANGES.jumpVelocity.max,
+    wallJumpVelocityY: TUNING_RANGES.wallJumpVelocityY.max,
+    gravity: TUNING_RANGES.gravity.min,
+  };
+  for (const [name, levelHeight] of [['test room', TEST_ROOM.height], ['tower', TOWER.height]] as const) {
+    for (const visibleHeight of [32, COLUMN_MAX_HEIGHT]) {
+      it(`draws the ${name} column past the top of a ${visibleHeight} tile view at any tuning`, () => {
+        for (const tuning of [DEFAULT_TUNING, tallest]) {
+          const view = cameraView(visibleHeight, levelHeight, tuning);
+          expect(view.maxY + visibleHeight / 2).toBeLessThanOrEqual(columnDrawHeight(levelHeight));
+        }
+      });
     }
   }
 });

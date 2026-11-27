@@ -266,7 +266,83 @@ async function towerFuzz({ page }, { outDir }) {
   };
 }
 
+const COLUMN_WIDTH = 18;
+
+async function meter({ page }, { outDir }) {
+  await page.waitForTimeout(300);
+  const { viewport } = await getState(page);
+  const screen = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }));
+  const rect = await page.evaluate(() => {
+    const { left, right, top, bottom } = document.getElementById('meter').getBoundingClientRect();
+    return { left, right, top, bottom };
+  });
+  const tilePx = screen.width / viewport.visibleWidth;
+  const play = {
+    left: (screen.width - (COLUMN_WIDTH - 2) * tilePx) / 2,
+    right: (screen.width + (COLUMN_WIDTH - 2) * tilePx) / 2,
+  };
+  const screenshot = await shoot(page, outDir, 'meter');
+  const offPlay = rect.left >= play.right - 0.5 || rect.right <= play.left + 0.5;
+  const onScreen = rect.left >= 0 && rect.right <= screen.width + 0.5 && rect.top >= 0 && rect.bottom <= screen.height;
+  return { screenshot, screen, meter: rect, play, tilePx, offPlay, onScreen, pass: offPlay && onScreen && rect.right > rect.left };
+}
+
+const FRAME_RGB = [0x8a, 0x8a, 0x94];
+const FILL_RGB = [0x1d, 0x1d, 0x22];
+
+async function frameRows(page) {
+  const png = await page.screenshot({ scale: 'css' });
+  return page.evaluate(
+    async ({ b64, frame, fill }) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${b64}`;
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = image.width;
+      canvas.height = image.height;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(image, 0, 0);
+      const { data } = ctx.getImageData(0, 0, image.width, image.height);
+      const near = (i, rgb) =>
+        Math.abs(data[i] - rgb[0]) + Math.abs(data[i + 1] - rgb[1]) + Math.abs(data[i + 2] - rgb[2]) < 16;
+      const canvasTop = Math.round(document.querySelector('canvas').getBoundingClientRect().top);
+      const frameLines = [];
+      for (let y = 0; y < image.height; y++) {
+        let count = 0;
+        for (let x = 0; x < image.width; x++) if (near((y * image.width + x) * 4, frame)) count++;
+        if (count > image.width / 2) frameLines.push(y);
+      }
+      let fillAtTop = 0;
+      for (let x = 0; x < image.width; x++) if (near((canvasTop * image.width + x) * 4, fill)) fillAtTop++;
+      return { width: image.width, height: image.height, canvasTop, frameLines, fillAtTop };
+    },
+    { b64: png.toString('base64'), frame: FRAME_RGB, fill: FILL_RGB },
+  );
+}
+
+/** On a letterboxed 360x900 screen the view is 42 tiles, taller than the 32-tile test room plus its sky. */
+async function columnFrame({ page }, { outDir }) {
+  await page.setViewportSize({ width: 360, height: 900 });
+  const url = new URL(page.url());
+  url.searchParams.set('world', 'test-room');
+  await page.goto(url.href);
+  await page.waitForFunction(() => window.__climb !== undefined);
+  await page.waitForTimeout(400);
+  const { viewport, world } = await getState(page);
+  const rows = await frameRows(page);
+  const screenshot = await shoot(page, outDir, 'column-frame');
+  return {
+    screenshot,
+    visibleHeight: viewport.visibleHeight,
+    worldHeight: world.height,
+    ...rows,
+    pass: viewport.visibleHeight > world.height && rows.frameLines.length === 0 && rows.fillAtTop > rows.width / 2,
+  };
+}
+
 export const towerScenarios = {
+  meter,
+  'column-frame': columnFrame,
   'tower-replay': towerReplay,
   'corner-band': cornerBand,
   'fall-death': fallDeath,

@@ -1,4 +1,5 @@
-import { skyAboveTop } from '../sim/feel';
+import { COLUMN_MAX_HEIGHT } from '../render/layout';
+import { skyAboveTop, TALLEST_SKY_TILES } from '../sim/feel';
 import type { Tuning } from '../sim/tuning';
 import { STEP_SECONDS, type Player } from '../sim/types';
 
@@ -42,4 +43,9 @@ export function cameraView(visibleHeight: number, levelHeight: number, tuning: T
     minY: visibleHeight / 2,
     maxY: Math.max(visibleHeight / 2, levelHeight + skyAboveTop(tuning) - visibleHeight / 2),
   };
+}
+
+/** How tall to draw the column so no view, at any screen height or in-range tuning, reaches its top. */
+export function columnDrawHeight(levelHeight: number): number {
+  return Math.max(COLUMN_MAX_HEIGHT, levelHeight + TALLEST_SKY_TILES);
 }

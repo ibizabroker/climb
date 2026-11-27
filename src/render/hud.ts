@@ -1,4 +1,4 @@
-import { COLUMN_WIDTH, type ColumnViewport } from './layout';
+import { meterBox, type ColumnViewport } from './layout';
 
 export interface HudFrame {
   readonly height: number;
@@ -11,19 +11,18 @@ export interface Hud {
   update: (frame: HudFrame) => void;
 }
 
-const MARGIN_PX = 8;
-
 export function createHud(container: HTMLElement): Hud {
   const meter = document.createElement('div');
   meter.id = 'meter';
   meter.style.cssText = [
     'position:absolute',
-    'top:8px',
-    'font:600 14px/1.3 ui-monospace,monospace',
+    'font-family:ui-monospace,monospace',
+    'font-weight:600',
+    'line-height:1.3',
     'color:#d8d8e0',
-    'text-align:right',
     'pointer-events:none',
     'white-space:pre',
+    'overflow:hidden',
   ].join(';');
   const curtain = document.createElement('div');
   curtain.id = 'fade';
@@ -32,21 +31,26 @@ export function createHud(container: HTMLElement): Hud {
   container.append(meter, curtain);
 
   let text = '';
+  let compact = false;
   let placedFor: ColumnViewport | null = null;
   let opacity = 0;
 
   return {
     update({ height, best, fade, viewport }) {
-      const next = `${height} m\nbest ${best}`;
+      if (viewport !== placedFor) {
+        placedFor = viewport;
+        const box = meterBox({ width: container.clientWidth, height: container.clientHeight }, viewport);
+        compact = box.compact;
+        meter.style.left = `${box.left}px`;
+        meter.style.top = `${box.top}px`;
+        meter.style.width = `${box.width}px`;
+        meter.style.fontSize = `${box.fontPx}px`;
+        meter.style.textAlign = box.compact ? 'center' : 'left';
+      }
+      const next = compact ? `${height}\n${best}` : `${height} m\nbest ${best}`;
       if (next !== text) {
         text = next;
         meter.textContent = next;
-      }
-      if (viewport !== placedFor) {
-        placedFor = viewport;
-        const columnPx = (container.clientWidth * COLUMN_WIDTH) / viewport.visibleWidth;
-        const gutter = (container.clientWidth - columnPx) / 2;
-        meter.style.right = `${gutter + MARGIN_PX}px`;
       }
       if (fade !== opacity) {
         opacity = fade;

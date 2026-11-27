@@ -41,11 +41,10 @@ function buildColumn(scene: Scene, columnHeight: number): void {
 
   const frame = new Line(
     new BufferGeometry().setFromPoints([
+      new Vector3(0, columnHeight, 0),
       new Vector3(0, 0, 0),
       new Vector3(COLUMN_WIDTH, 0, 0),
       new Vector3(COLUMN_WIDTH, columnHeight, 0),
-      new Vector3(0, columnHeight, 0),
-      new Vector3(0, 0, 0),
     ]),
     new LineBasicMaterial({ color: 0x8a8a94 }),
   );
