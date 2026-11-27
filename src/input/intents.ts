@@ -24,9 +24,10 @@ export interface Intents {
    * its own writer and never behind another writer's. Call exactly once per simulation step.
    *
    * Step times more than one step apart mean the loop dropped the time between.
-   * Input that was held or waiting in that time is not dropped with it: every
-   * waiting and later event moves back by the dropped time, until no button is
-   * held and no event waits.
+   * Input that was held or waiting in that time is not dropped with it. Every
+   * waiting and later event moves back by the dropped time, less the whole steps
+   * that passed with no button held before the first waiting event. The delay
+   * ends when no button is held and no event waits.
    */
   sampleFrame: (stepTime: number) => InputFrame;
 }
@@ -71,6 +72,7 @@ export function createIntents(): Intents {
   }
 
   function applyDue(stepTime: number): void {
+    if (inArrivalOrder.length === 0) return;
     const waiting: InputEvent[] = [];
     const waitingWriters = new Set<string>();
     let releaseAllWaits = false;
@@ -91,11 +93,12 @@ export function createIntents(): Intents {
 
   function replayInputFromDroppedTime(from: number, until: number): void {
     const dropped = until - from;
+    const loopDroppedTime = dropped > STEP_MS / 2;
+    if (!loopDroppedTime) return;
     const missed = inArrivalOrder
       .map((event) => event.at)
       .filter((at) => at !== ON_NEXT_SAMPLE && at <= until);
-    const loopDroppedTime = dropped > STEP_MS / 2;
-    if (!loopDroppedTime || (oldestFirst.length === 0 && missed.length === 0)) return;
+    if (oldestFirst.length === 0 && missed.length === 0) return;
 
     const idleSteps =
       oldestFirst.length === 0
