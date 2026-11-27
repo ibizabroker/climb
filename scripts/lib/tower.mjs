@@ -1,13 +1,21 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { getState, movementScenarios, shoot } from './movement.mjs';
+import {
+  getState,
+  isInsideSolid,
+  mulberry32,
+  scriptInput,
+  shoot,
+  startTracking,
+  stopTracking,
+  waitFor,
+  waitForTick,
+} from './movement.mjs';
 
-const waitForPlayer = (page, predicate) =>
-  page.waitForFunction(
-    (source) => new Function('player', `return (${source})(player)`)(window.__climb.getState().player),
-    predicate.toString(),
-    { polling: 'raf', timeout: 30_000 },
-  );
+const STEP_HZ = 120;
+
+const waitForMode = (page, kind) =>
+  waitFor(page, (wanted) => window.__climb.getState().player.mode.kind === wanted, kind);
 
 const REPLAY_DIR = new URL('../replays/', import.meta.url).pathname;
 const replayText = (name) => readFileSync(join(REPLAY_DIR, `${name}.json`), 'utf8');
@@ -124,16 +132,15 @@ async function fallDeath({ page }, { outDir }) {
     };
     requestAnimationFrame(watch);
   });
-  await waitForPlayer(page, (p) => p.mode.kind === 'dead');
+  await waitForMode(page, 'dead');
   const dead = await getState(page);
-  await page.waitForFunction(
-    () => window.__climb.getState().fade.phase === 'out' && window.__climb.getState().fade.steps >= 10,
-    undefined,
-    { polling: 'raf' },
-  );
+  await waitFor(page, () => {
+    const { fade } = window.__climb.getState();
+    return fade.phase === 'out' && fade.steps >= 10;
+  });
   const fading = await shoot(page, outDir, 'fall-death');
-  await waitForPlayer(page, (p) => p.mode.kind === 'grounded');
-  await page.waitForFunction(() => window.__climb.getState().fade.phase === 'clear', undefined, { polling: 'raf' });
+  await waitForMode(page, 'grounded');
+  await waitFor(page, () => window.__climb.getState().fade.phase === 'clear');
   const after = await getState(page);
   await shoot(page, outDir, 'respawned');
   const peakFade = await page.evaluate(() => window.__peakFade);
@@ -157,8 +164,9 @@ async function fallDeath({ page }, { outDir }) {
 async function shortDrop({ page }, { outDir }) {
   await playReplayToEnd(page, replayText('test-tower-stairs-edge'));
   const before = await getState(page);
-  await waitForPlayer(page, (p) => p.mode.kind === 'grounded');
-  await page.waitForTimeout(1200);
+  await waitForMode(page, 'grounded');
+  const landed = await getState(page);
+  await waitForTick(page, landed.tick + 1.2 * STEP_HZ);
   const after = await getState(page);
   const screenshot = await shoot(page, outDir, 'short-drop');
   const dropped = before.player.pos.y - after.player.pos.y;
@@ -181,13 +189,51 @@ async function shortDrop({ page }, { outDir }) {
   };
 }
 
-async function towerFuzz(session, options) {
-  const { page } = session;
-  const { outDir } = options;
-  const result = await movementScenarios.fuzz(session, { ...options, fuzzMs: 60_000 });
-  const state = await getState(page);
+const FUZZ_SEED = 42;
+const FUZZ_STEPS = 60 * STEP_HZ;
+const FUZZ_BUTTONS = ['left', 'right', 'jump'];
+
+function fuzzScript(seed, steps) {
+  const random = mulberry32(seed);
+  const held = new Set();
+  const events = [];
+  for (let step = 0; step < steps; step += 1 + Math.floor(random() * 12)) {
+    const button = FUZZ_BUTTONS[Math.floor(random() * FUZZ_BUTTONS.length)];
+    const down = !held.has(button);
+    if (down) held.add(button);
+    else held.delete(button);
+    events.push({ step, button, down });
+  }
+  for (const button of held) events.push({ step: steps, button, down: false });
+  return events;
+}
+
+async function towerFuzz({ page }, { outDir }) {
+  const { body, world } = await getState(page);
+  const events = fuzzScript(FUZZ_SEED, FUZZ_STEPS);
+  await startTracking(page);
+  const base = await scriptInput(page, events);
+  await page.waitForFunction((end) => window.__climb.getState().tick > end, base + FUZZ_STEPS, {
+    polling: 'raf',
+    timeout: 2 * FUZZ_STEPS * (1000 / STEP_HZ),
+  });
+  const samples = await stopTracking(page);
+  const inside = samples.filter((s) => isInsideSolid(s.pos, body, world.solids));
+  const modes = [...new Set(samples.map((s) => s.mode.kind))];
+  const { meter } = await getState(page);
   const screenshot = await shoot(page, outDir, 'tower-fuzz');
-  return { ...result, screenshot, best: state.meter.best };
+  return {
+    screenshot,
+    seed: FUZZ_SEED,
+    events: events.length,
+    steps: FUZZ_STEPS,
+    frames: samples.length,
+    modesSeen: modes,
+    framesInsideSolid: inside.length,
+    firstInside: inside[0] ?? null,
+    best: meter.best,
+    pass: inside.length === 0 && samples.length > 0 && modes.length >= 2,
+  };
 }
 
 export const towerScenarios = {
