@@ -36,6 +36,26 @@ describe('moveAndCollide', () => {
     expect(down.contacts.below).toBe(true);
   });
 
+  it('stops at a wall even when the move would end clear on the far side', () => {
+    const wall: Rect = { left: 4, bottom: 0, right: 5, top: 3 };
+    const right = moveAndCollide({ x: 2.5, y: 1 }, BODY, { x: 3, y: 0 }, [wall], NO_CORRECTION);
+    expect(right.pos).toEqual({ x: 4 - BODY.halfWidth, y: 1 });
+    expect(right.contacts.right).toBe(true);
+
+    const left = moveAndCollide({ x: 6.5, y: 1 }, BODY, { x: -3, y: 0 }, [wall], NO_CORRECTION);
+    expect(left.pos).toEqual({ x: 5 + BODY.halfWidth, y: 1 });
+    expect(left.contacts.left).toBe(true);
+
+    const floor: Rect = { left: 0, bottom: 0, right: 10, top: 1 };
+    const down = moveAndCollide({ x: 5, y: 2 }, BODY, { x: 0, y: -3 }, [floor], NO_CORRECTION);
+    expect(down.pos).toEqual({ x: 5, y: 1 });
+    expect(down.contacts.below).toBe(true);
+
+    const up = moveAndCollide({ x: 5, y: -2 }, BODY, { x: 0, y: 3 }, [floor], NO_CORRECTION);
+    expect(up.pos).toEqual({ x: 5, y: 0 - BODY.height });
+    expect(up.contacts.above).toBe(true);
+  });
+
   it('moves freely when nothing is in the way', () => {
     const moved = moveAndCollide({ x: 2, y: 1 }, BODY, { x: 0.5, y: 0.25 }, [], NO_CORRECTION);
     expect(moved.pos).toEqual({ x: 2.5, y: 1.25 });
