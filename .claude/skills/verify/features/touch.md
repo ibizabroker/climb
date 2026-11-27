@@ -15,7 +15,7 @@ On a coarse-pointer device the bottom touch zone holds a floating horizontal thu
 Run each on `pixel-7`. On `iphone-13` the CDP scenarios use in-page pointer events, because WebKit has no CDP touch. The recipes marked Chromium only need `pixel-7`.
 
 - `touch-layout`: stick bottom-left, Jump bottom-right, 16 px gap, no Dash.
-- `touch-stick-drag`: drag right, drag left, release. Passes when the knob follows, velocity matches the direction, and the player stops on lift.
+- `touch-stick-drag`: drag right, drag left, pull far past the base each way, release. Passes when the knob follows and sits at the base radius when overshot, `vel.x` equals the running `tuning.runSpeed` in both directions, and the player stops within `runSpeed / (runAcceleration / 120)` steps plus 6 of the lift. `stepsToStop` counts from the tick read just before the lift, with the player at full speed, so it is not 0.
 - `touch-slide`: drag left, then across the centre to the right without lifting.
 - `touch-stick-jump`: stick left and Jump together, then lift Jump while the stick stays held.
 - `touch-edge-landing`: a thumb that slides into the stick region or onto Jump starts it, and a touch that starts in the game area does not.
