@@ -1,0 +1,26 @@
+# Touch controls
+
+On a coarse-pointer device the bottom touch zone holds a floating horizontal thumbstick on the left and a Jump button on the right. Desktop shows neither.
+
+## Behavior
+
+- The stick region is the dashed pill at the bottom-left (`[data-stick]`). The base appears where a thumb lands inside it, and the knob follows the thumb horizontally, clamped to the base radius.
+- Past the deadzone (`STICK_DEADZONE_RATIO` in `src/input/stick.ts`, 28 percent of the radius) the stick holds `left` or `right` through the shared intents, at full run speed. Inside it, nothing is held.
+- Crossing the centre switches direction without lifting. Lift, `pointercancel`, `lostpointercapture`, blur, and page hide release it.
+- The stick and Jump track their own `pointerId`, so two thumbs work at once.
+- The stick region and Jump keep a 16 px gap, stay inside the safe-area insets, and follow the panel's Touch controls scale and opacity.
+
+## Scenarios
+
+Run each on `pixel-7`. On `iphone-13` the CDP scenarios use in-page pointer events, because WebKit has no CDP touch. The recipes marked Chromium only need `pixel-7`.
+
+- `touch-layout`: stick bottom-left, Jump bottom-right, 16 px gap, no Dash.
+- `touch-stick-drag`: drag right, drag left, release. Passes when the knob follows, velocity matches the direction, and the player stops on lift.
+- `touch-slide`: drag left, then across the centre to the right without lifting.
+- `touch-stick-jump`: stick right and Jump together, then lift Jump while the stick stays held.
+- `touch-edge-landing`: a thumb that slides into the stick region or onto Jump starts it, and a touch that starts in the game area does not.
+- `touch-short-jump`, `touch-full-jump` (Chromium only): stick right plus a 30 ms or held Jump.
+- `touch-wall-climb`, `touch-fuzz`, `touch-latency`, `touch-safe-area`, `touch-scale-fit` (Chromium only), `touch-panel-clear`, `touch-settings`.
+- `touch-desktop` runs on `desktop` and passes when no control shows.
+
+`touch-latency` passes when the handler-to-step p95 is at most 25 ms.

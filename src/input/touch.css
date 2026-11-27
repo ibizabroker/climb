@@ -35,3 +35,39 @@
 .touch-button.active {
   background: rgb(255 255 255 / 0.6);
 }
+
+.touch-stick-region {
+  position: absolute;
+  box-sizing: border-box;
+  border-radius: 999px;
+  border: 2px dashed rgb(255 255 255 / 0.5);
+  opacity: var(--touch-opacity);
+  touch-action: none;
+}
+
+.touch-stick-base,
+.touch-stick-knob {
+  position: absolute;
+  box-sizing: border-box;
+  border-radius: 50%;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.touch-stick-base {
+  border: 2px solid #fff;
+  background: rgb(255 255 255 / 0.15);
+}
+
+.touch-stick-knob {
+  background: rgb(255 255 255 / 0.6);
+}
+
+.touch-stick-region.active {
+  border-color: transparent;
+}
+
+.touch-stick-region.active .touch-stick-base,
+.touch-stick-region.active .touch-stick-knob {
+  visibility: visible;
+}

@@ -82,7 +82,7 @@ export function createPanel(options: PanelOptions): Panel {
       });
   }
 
-  const touchFolder = gui.addFolder('Touch buttons');
+  const touchFolder = gui.addFolder('Touch controls');
   touchFolder
     .add(options.touch.settings, 'scale', TOUCH_SCALE_RANGE.min, TOUCH_SCALE_RANGE.max, 0.05)
     .onChange(options.touch.onChange);

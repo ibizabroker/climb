@@ -1,6 +1,7 @@
 import './touch.css';
-import type { Button, Intents } from './intents';
-import { layoutTouchButtons, type SafeInsets } from './touch-layout';
+import type { Intents } from './intents';
+import { baseCentreX, clampKnobOffset, stickDirection, type StickDirection } from './stick';
+import { layoutTouchControls, type SafeInsets } from './touch-layout';
 
 export interface TouchSettings {
   scale: number;
@@ -16,11 +17,12 @@ export interface TouchControls {
   destroy: () => void;
 }
 
-const BUTTONS: readonly { button: Button; label: string }[] = [
-  { button: 'left', label: 'Left' },
-  { button: 'right', label: 'Right' },
-  { button: 'jump', label: 'Jump' },
-];
+type Grip =
+  | { readonly kind: 'none' }
+  | { readonly kind: 'jump' }
+  | { readonly kind: 'stick'; readonly originX: number; readonly baseX: number; readonly direction: StickDirection };
+
+const NO_GRIP: Grip = { kind: 'none' };
 
 export function createTouchControls(
   root: HTMLElement,
@@ -31,31 +33,30 @@ export function createTouchControls(
   const coarse = window.matchMedia('(pointer: coarse)');
   const container = document.createElement('div');
   container.className = 'touch-controls';
-  const elements = new Map<Button, HTMLElement>();
-  for (const { button, label } of BUTTONS) {
-    const el = document.createElement('div');
-    el.className = `touch-button touch-${button}`;
-    el.dataset.button = button;
-    el.setAttribute('aria-label', label);
-    elements.set(button, el);
-    container.append(el);
-  }
+  const stickRegion = document.createElement('div');
+  stickRegion.className = 'touch-stick-region';
+  stickRegion.dataset.stick = 'region';
+  stickRegion.setAttribute('aria-label', 'Move');
+  const stickBase = document.createElement('div');
+  stickBase.className = 'touch-stick-base';
+  const stickKnob = document.createElement('div');
+  stickKnob.className = 'touch-stick-knob';
+  stickRegion.append(stickBase, stickKnob);
+  const jumpButton = document.createElement('div');
+  jumpButton.className = 'touch-button touch-jump';
+  jumpButton.dataset.button = 'jump';
+  jumpButton.setAttribute('aria-label', 'Jump');
   const insetProbe = document.createElement('div');
   insetProbe.className = 'touch-inset-probe';
-  container.append(insetProbe);
+  container.append(stickRegion, jumpButton, insetProbe);
   root.append(container);
   let currentScale = settings.scale;
+  let stickRadius = 0;
 
-  const buttonUnderPointer = new Map<number, Button | null>();
+  const grips = new Map<number, Grip>();
   const writerId = (pointerId: number) => `touch:${pointerId}`;
 
-  function buttonAt(x: number, y: number): Button | null {
-    for (const [button, el] of elements) {
-      const r = el.getBoundingClientRect();
-      if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return button;
-    }
-    return null;
-  }
+  const within = (r: DOMRect, x: number, y: number) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
 
   function safeInsets(): SafeInsets {
     const style = getComputedStyle(insetProbe);
@@ -64,46 +65,107 @@ export function createTouchControls(
   }
 
   function applyLayout(): void {
-    const layout = layoutTouchButtons({
+    const layout = layoutTouchControls({
       width: window.innerWidth,
       height: window.innerHeight,
       insets: safeInsets(),
       scale: currentScale,
     });
-    const place = (button: Button, x: number, size: number) => {
-      const style = elements.get(button)?.style;
-      if (!style) return;
-      style.left = `${x}px`;
-      style.bottom = `${layout.bottom}px`;
-      style.width = style.height = `${size}px`;
-    };
-    place('left', layout.leftX, layout.unit);
-    place('right', layout.rightX, layout.unit);
-    place('jump', layout.jumpX, layout.jumpSize);
+    stickRadius = layout.stickRadius;
+    Object.assign(stickRegion.style, {
+      left: `${layout.stickX}px`,
+      bottom: `${layout.bottom}px`,
+      width: `${layout.stickWidth}px`,
+      height: `${layout.stickHeight}px`,
+    });
+    const centred = (el: HTMLElement, size: number) =>
+      Object.assign(el.style, {
+        width: `${size}px`,
+        height: `${size}px`,
+        top: `${(layout.stickHeight - size) / 2 - 2}px`,
+      });
+    centred(stickBase, 2 * layout.stickRadius);
+    centred(stickKnob, layout.knobSize);
+    Object.assign(jumpButton.style, {
+      left: `${layout.jumpX}px`,
+      bottom: `${layout.bottom}px`,
+      width: `${layout.jumpSize}px`,
+      height: `${layout.jumpSize}px`,
+    });
     container.style.height = `${layout.zoneHeight}px`;
     document.documentElement.style.setProperty('--touch-zone-height', container.hidden ? '0px' : `${layout.zoneHeight}px`);
   }
 
-  function moveTo(pointerId: number, next: Button | null, at: number): void {
-    const current = buttonUnderPointer.get(pointerId) ?? null;
-    if (current === next) return;
-    if (current) {
-      intents.release(current, writerId(pointerId), at);
-      elements.get(current)?.classList.remove('active');
-    }
-    buttonUnderPointer.set(pointerId, next);
+  function setStickDirection(pointerId: number, grip: Extract<Grip, { kind: 'stick' }>, next: StickDirection, at: number): Grip {
+    if (grip.direction === next) return grip;
+    if (grip.direction) intents.release(grip.direction, writerId(pointerId), at);
     if (next) {
       intents.hold(next, writerId(pointerId), at);
-      elements.get(next)?.classList.add('active');
       onPress?.(at);
+    }
+    return { ...grip, direction: next };
+  }
+
+  function showKnob(grip: Extract<Grip, { kind: 'stick' }>, x: number): void {
+    const region = stickRegion.getBoundingClientRect();
+    const knobSize = stickKnob.offsetWidth || Number.parseFloat(stickKnob.style.width) || 0;
+    const baseLeft = grip.baseX - region.left - stickRadius - 2;
+    stickBase.style.left = `${baseLeft}px`;
+    stickKnob.style.left = `${grip.baseX - region.left - knobSize / 2 - 2 + clampKnobOffset(x - grip.originX, stickRadius)}px`;
+  }
+
+  function startStick(pointerId: number, x: number, at: number): void {
+    const region = stickRegion.getBoundingClientRect();
+    const baseX = baseCentreX(x, region.left, region.right, stickRadius);
+    const grip = { kind: 'stick', originX: x, baseX, direction: null } as const;
+    stickRegion.classList.add('active');
+    showKnob(grip, x);
+    grips.set(pointerId, grip);
+  }
+
+  function dragStick(pointerId: number, grip: Extract<Grip, { kind: 'stick' }>, x: number, at: number): void {
+    showKnob(grip, x);
+    grips.set(pointerId, setStickDirection(pointerId, grip, stickDirection(x - grip.originX, stickRadius), at));
+  }
+
+  function pressJump(pointerId: number, at: number): void {
+    grips.set(pointerId, { kind: 'jump' });
+    intents.hold('jump', writerId(pointerId), at);
+    jumpButton.classList.add('active');
+    onPress?.(at);
+  }
+
+  function release(pointerId: number, at: number): void {
+    const grip = grips.get(pointerId) ?? NO_GRIP;
+    if (grip.kind === 'jump') {
+      intents.release('jump', writerId(pointerId), at);
+      jumpButton.classList.remove('active');
+    } else if (grip.kind === 'stick') {
+      setStickDirection(pointerId, grip, null, at);
+      stickRegion.classList.remove('active');
+    }
+    grips.set(pointerId, NO_GRIP);
+  }
+
+  function follow(pointerId: number, x: number, y: number, at: number): void {
+    const grip = grips.get(pointerId) ?? NO_GRIP;
+    if (grip.kind === 'stick') return dragStick(pointerId, grip, x, at);
+    const overJump = within(jumpButton.getBoundingClientRect(), x, y);
+    if (grip.kind === 'jump') {
+      if (!overJump) release(pointerId, at);
+      return;
+    }
+    if (overJump) pressJump(pointerId, at);
+    else if (!stickRegion.classList.contains('active') && within(stickRegion.getBoundingClientRect(), x, y)) {
+      startStick(pointerId, x, at);
     }
   }
 
   function onDown(event: PointerEvent): void {
     event.preventDefault();
     container.setPointerCapture(event.pointerId);
-    buttonUnderPointer.set(event.pointerId, null);
-    moveTo(event.pointerId, buttonAt(event.clientX, event.clientY), event.timeStamp);
+    grips.set(event.pointerId, NO_GRIP);
+    follow(event.pointerId, event.clientX, event.clientY, event.timeStamp);
   }
 
   function onLostCapture(event: PointerEvent): void {
@@ -111,18 +173,18 @@ export function createTouchControls(
   }
 
   function onMove(event: PointerEvent): void {
-    if (!buttonUnderPointer.has(event.pointerId)) return;
-    moveTo(event.pointerId, buttonAt(event.clientX, event.clientY), event.timeStamp);
+    if (!grips.has(event.pointerId)) return;
+    follow(event.pointerId, event.clientX, event.clientY, event.timeStamp);
   }
 
   function onEnd(event: PointerEvent): void {
-    moveTo(event.pointerId, null, event.timeStamp);
-    buttonUnderPointer.delete(event.pointerId);
+    release(event.pointerId, event.timeStamp);
+    grips.delete(event.pointerId);
   }
 
   function releaseEverything(at: number): void {
-    for (const pointerId of [...buttonUnderPointer.keys()]) moveTo(pointerId, null, at);
-    buttonUnderPointer.clear();
+    for (const pointerId of [...grips.keys()]) release(pointerId, at);
+    grips.clear();
     intents.releaseAll(at);
   }
 
