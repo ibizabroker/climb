@@ -1,3 +1,4 @@
+import type { ScriptedInput } from '../input/script';
 import type { ColumnViewport } from '../render/layout';
 import type { Tuning } from '../sim/tuning';
 import type { Body, Player } from '../sim/types';
@@ -23,6 +24,8 @@ export interface ClimbState {
 
 export interface ClimbDebug {
   getState: () => ClimbState;
+  /** Schedules input by simulation step and returns the tick that step 0 counts from. */
+  scriptInput: (events: readonly ScriptedInput[]) => number;
   perf: () => PerfSamples;
 }
 
@@ -41,11 +44,17 @@ function push(buffer: number[], value: number): void {
   if (buffer.length > MAX_SAMPLES) buffer.shift();
 }
 
-export function installDebugHook(getState: () => ClimbState): DebugRecorder {
+export interface DebugSources {
+  getState: () => ClimbState;
+  scriptInput: ClimbDebug['scriptInput'];
+}
+
+export function installDebugHook({ getState, scriptInput }: DebugSources): DebugRecorder {
   const samples: PerfSamples = { frameMs: [], workMs: [], stepMs: [], stepsPerFrame: [] };
 
   window.__climb = {
     getState: () => structuredClone(getState()),
+    scriptInput,
     perf: () => ({
       frameMs: [...samples.frameMs],
       workMs: [...samples.workMs],

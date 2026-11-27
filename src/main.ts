@@ -2,6 +2,7 @@ import { installDebugHook } from './debug/hook';
 import { createLoop, STEP_HZ } from './game/loop';
 import { createIntents } from './input/intents';
 import { bindKeyboard } from './input/keyboard';
+import { createInputScript } from './input/script';
 import { createGreybox } from './render/greybox';
 import { createStage } from './render/stage';
 import { PLAYER_BODY, spawnPlayer, stepPlayer } from './sim/player';
@@ -18,19 +19,26 @@ const stage = createStage(container);
 const greybox = createGreybox(stage.scene, world, PLAYER_BODY);
 const intents = createIntents();
 bindKeyboard(window, intents);
+const inputScript = createInputScript(intents);
 
 let tick = 0;
 let previous = spawnPlayer(world);
 let current = previous;
 
-const recorder = installDebugHook(() => ({
-  tick,
-  viewport: stage.getViewport(),
-  player: current,
-  body: PLAYER_BODY,
-  world,
-  tuning,
-}));
+const recorder = installDebugHook({
+  getState: () => ({
+    tick,
+    viewport: stage.getViewport(),
+    player: current,
+    body: PLAYER_BODY,
+    world,
+    tuning,
+  }),
+  scriptInput: (events) => {
+    inputScript.schedule(events, tick);
+    return tick;
+  },
+});
 
 let batchStart = 0;
 let batchEnd = 0;
@@ -40,6 +48,7 @@ const loop = createLoop({
   step: (stepTime) => {
     if (batchSteps === 0) batchStart = performance.now();
     previous = current;
+    inputScript.feed(tick, stepTime);
     current = stepPlayer(current, intents.sampleFrame(stepTime), world, tuning);
     tick++;
     batchSteps++;
