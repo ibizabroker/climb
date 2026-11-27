@@ -4,7 +4,7 @@ import { TEST_TOWER, TEST_TOWER_BANDS } from '../level/chunks/test-tower';
 import { script, simulate, TOWER } from './testkit';
 import { DEFAULT_TUNING as T, TUNING_RANGES } from './tuning';
 import { STEP_HZ, STEP_SECONDS as DT, type InputFrame, type Player, type Rect } from './types';
-import { FALL_LIMIT_TILES, type World } from './world';
+import { FALL_LIMIT_TILES, TEST_ROOM, type World } from './world';
 
 const FLOOR: Rect = { left: 0, bottom: 0, right: 40, top: 1 };
 const FLAT: World = {
@@ -474,19 +474,18 @@ describe('fall death', () => {
   });
 });
 
-describe('the test tower', () => {
-  it('spawns the player standing', () => {
-    expect(spawnPlayer(TOWER).mode.kind).toBe('grounded');
-  });
-
-  it('keeps the player out of solids under 30 seconds of random input', () => {
+describe('random input', () => {
+  it.each([
+    ['the test room', TEST_ROOM],
+    ['the test tower', TOWER],
+  ])('keeps the player out of solids in %s for 30 seconds', (_, world) => {
     let seed = 42;
     const random = () => {
       seed = (seed * 1664525 + 1013904223) % 4294967296;
       return seed / 4294967296;
     };
 
-    let player = spawnPlayer(TOWER);
+    let player = spawnPlayer(world);
     let frame: InputFrame = { move: 0, jumpHeld: false, jumpPressed: false };
     for (let step = 0; step < 30 * STEP_HZ; step++) {
       if (step % 6 === 0) {
@@ -496,10 +495,47 @@ describe('the test tower', () => {
       } else {
         frame = { ...frame, jumpPressed: false };
       }
-      player = stepPlayer(player, frame, TOWER, T);
-      if (isInsideSolid(player, TOWER)) throw new Error(`inside a solid at step ${step}`);
+      player = stepPlayer(player, frame, world, T);
+      if (isInsideSolid(player, world)) throw new Error(`inside a solid at step ${step}`);
     }
     expect(Number.isFinite(player.pos.x) && Number.isFinite(player.pos.y)).toBe(true);
+  });
+});
+
+describe('the test room', () => {
+  it('lets wall jumps alone climb the shaft to the top ledge', () => {
+    const shaftLeft = 13 + PLAYER_BODY.halfWidth;
+    const shaftRight = 17 - PLAYER_BODY.halfWidth;
+    const topLedge = 15;
+
+    let player = spawnPlayer(TEST_ROOM);
+    let reachedTop = false;
+    for (let step = 0; step < 20 * STEP_HZ && !reachedTop; step++) {
+      const { pos, mode } = player;
+      const inAir = mode.kind !== 'grounded';
+      let frame: InputFrame;
+      if (!inAir && pos.x < 15) {
+        frame = { move: 1, jumpHeld: false, jumpPressed: false };
+      } else if (!inAir) {
+        frame = { move: 1, jumpHeld: true, jumpPressed: true };
+      } else if (pos.x === shaftRight) {
+        frame = { move: -1, jumpHeld: true, jumpPressed: true };
+      } else if (pos.x === shaftLeft && pos.y < topLedge - 1) {
+        frame = { move: 1, jumpHeld: true, jumpPressed: true };
+      } else {
+        const heading = player.vel.x < 0 ? -1 : 1;
+        frame = { move: heading, jumpHeld: true, jumpPressed: false };
+      }
+      player = stepPlayer(player, frame, TEST_ROOM, T);
+      reachedTop = player.mode.kind === 'grounded' && player.pos.y === topLedge;
+    }
+    expect(reachedTop).toBe(true);
+  });
+});
+
+describe('the test tower', () => {
+  it('spawns the player standing', () => {
+    expect(spawnPlayer(TOWER).mode.kind).toBe('grounded');
   });
 
   const tallest = {
