@@ -13,9 +13,45 @@ const PRESETS = {
   'pixel-7': { engine: chromium, context: fullscreen(devices['Pixel 7']) },
 };
 
+export function HIDDEN_TAB_EMULATION() {
+  let hidden = false;
+  let held = [];
+  const raf = window.requestAnimationFrame.bind(window);
+  Object.defineProperty(Document.prototype, 'visibilityState', {
+    get: () => (hidden ? 'hidden' : 'visible'),
+    configurable: true,
+  });
+  Object.defineProperty(Document.prototype, 'hidden', { get: () => hidden, configurable: true });
+  window.requestAnimationFrame = (callback) => {
+    if (hidden) {
+      held.push(callback);
+      return 0;
+    }
+    return raf(callback);
+  };
+  window.__emu = {
+    hide() {
+      hidden = true;
+      document.dispatchEvent(new Event('visibilitychange'));
+    },
+    show() {
+      hidden = false;
+      document.dispatchEvent(new Event('visibilitychange'));
+      const pending = held;
+      held = [];
+      pending.forEach((callback) => raf(callback));
+    },
+  };
+}
+
 export const DEVICE_NAMES = Object.keys(PRESETS);
 
-export function parseArgs(argv) {
+function usageError(message) {
+  console.error(message);
+  process.exit(2);
+}
+
+export function parseArgs(argv, { valueFlags = [], boolFlags = [] } = {}) {
   const positional = [];
   const flags = {};
   for (let i = 0; i < argv.length; i++) {
@@ -25,18 +61,23 @@ export function parseArgs(argv) {
       continue;
     }
     const key = arg.slice(2);
-    const next = argv[i + 1];
-    if (next === undefined || next.startsWith('--')) {
-      flags[key] = true;
-    } else {
+    if (valueFlags.includes(key)) {
+      const next = argv[i + 1];
+      if (next === undefined || next.startsWith('--')) usageError(`--${key} needs a value`);
       flags[key] = next;
       i++;
+    } else if (boolFlags.includes(key)) {
+      flags[key] = true;
+    } else {
+      const known = [...valueFlags, ...boolFlags].map((flag) => `--${flag}`).join(', ');
+      const glued = /[\s=]/.test(key) ? ' (a flag and its value must be separate arguments)' : '';
+      usageError(`unknown flag "${arg}"${glued}, expected one of ${known}`);
     }
   }
   return { positional, flags };
 }
 
-export async function openPage({ device, port, video, outDir, cpuThrottle }) {
+export async function openPage({ device, port, video, outDir, cpuThrottle, initScript, html }) {
   const preset = PRESETS[device];
   if (!preset) {
     throw new Error(`unknown device "${device}", expected one of ${DEVICE_NAMES.join(', ')}`);
@@ -46,6 +87,7 @@ export async function openPage({ device, port, video, outDir, cpuThrottle }) {
 
   const browser = await preset.engine.launch();
   const ctx = await browser.newContext(context);
+  if (initScript) await ctx.addInitScript(initScript);
   const page = await ctx.newPage();
 
   const consoleErrors = [];
@@ -66,7 +108,11 @@ export async function openPage({ device, port, video, outDir, cpuThrottle }) {
     throw new Error('--cpu-throttle needs a Chromium device');
   }
 
-  const url = `http://localhost:${port}/`;
+  let url = `http://localhost:${port}/`;
+  if (html) {
+    url += '__control';
+    await ctx.route(url, (route) => route.fulfill({ contentType: 'text/html', body: html }));
+  }
   await page.goto(url);
   await page.waitForFunction(() => window.__climb !== undefined);
 

@@ -1,8 +1,9 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { DEVICE_NAMES, openPage, parseArgs } from './lib/browser.mjs';
+import { DEVICE_NAMES, HIDDEN_TAB_EMULATION, openPage, parseArgs } from './lib/browser.mjs';
 
-const STALL_MS = 10_000;
+const HIDDEN_MS = 10_000;
+const STEP_HZ = 120;
 const FILL_RGB = [0x1d, 0x1d, 0x22];
 const BACKGROUND_RGB = [0x0b, 0x0b, 0x0f];
 
@@ -143,6 +144,16 @@ const scenarios = {
       scale: window.visualViewport.scale,
       scrollY: window.scrollY,
     }));
+    if (!session.cdp) {
+      return {
+        screenshot: path,
+        method,
+        ...result,
+        result: 'inconclusive',
+        reason: 'WebKit has no CDP touch and synthetic gesture events never zoom the page, so only a real iOS device can show pinch blocking',
+        pass: false,
+      };
+    }
     return { screenshot: path, method, ...result, pass: result.scale === 1 && result.scrollY === 0 };
   },
 
@@ -168,41 +179,63 @@ const scenarios = {
     };
   },
 
-  async 'hide-resume'(session, { outDir }) {
+  async 'hide-resume'(session, { outDir, mode }) {
     const { page } = session;
-    await page.waitForTimeout(1000);
-    const before = await page.evaluate(() => window.__climb.perf().maxStepsPerFrame);
-    // A background tab stops requestAnimationFrame. A main-thread stall gives the loop
-    // the same gap on the next frame, on every engine.
-    await page.evaluate((ms) => {
-      const end = performance.now() + ms;
-      while (performance.now() < end);
-    }, STALL_MS);
     await page.waitForTimeout(1500);
-    const afterPerf = await page.evaluate(() => window.__climb.perf());
-    const t1 = (await page.evaluate(() => window.__climb.getState())).tick;
+    const readTick = async () => (await page.evaluate(() => window.__climb.getState())).tick;
+    let ticksWhileHidden = 0;
+    let method;
+    if (mode === 'hidden') {
+      method = 'emulated-visibility-and-held-raf';
+      await page.evaluate(() => window.__emu.hide());
+      await page.waitForTimeout(500);
+      const hiddenStart = await readTick();
+      await page.waitForTimeout(HIDDEN_MS - 500);
+      ticksWhileHidden = (await readTick()) - hiddenStart;
+      await page.evaluate(() => window.__emu.show());
+    } else {
+      method = 'main-thread-stall';
+      await page.evaluate((ms) => {
+        const end = performance.now() + ms;
+        while (performance.now() < end);
+      }, HIDDEN_MS);
+    }
+    const resumeTick = await readTick();
     await page.waitForTimeout(500);
-    const t2 = (await page.evaluate(() => window.__climb.getState())).tick;
+    const ticksAfter500ms = (await readTick()) - resumeTick;
+    await page.waitForTimeout(1000);
+    const perf = await page.evaluate(() => window.__climb.perf());
+    const longestFrameMs = Math.max(...perf.frameMs);
+    const resumeIndex = perf.frameMs.indexOf(longestFrameMs);
+    const maxStepsFromResume = Math.max(...perf.stepsPerFrame.slice(resumeIndex));
     const path = join(outDir, 'resume.png');
     await page.screenshot({ path });
+    const expected = 0.5 * STEP_HZ;
     return {
       screenshot: path,
-      maxStepsPerFrameBefore: before,
-      maxStepsPerFrame: afterPerf.maxStepsPerFrame,
-      longestFrameMs: Math.max(...afterPerf.frameMs),
-      tickAdvancedAfterResume: t2 > t1,
+      method,
+      ticksWhileHidden,
+      ticksAfter500ms,
+      maxStepsFromResume,
+      longestFrameMs,
       pass:
-        afterPerf.maxStepsPerFrame <= 8 && t2 > t1 && Math.max(...afterPerf.frameMs) >= STALL_MS * 0.9,
+        ticksWhileHidden === 0 &&
+        maxStepsFromResume <= 8 &&
+        Math.abs(ticksAfter500ms - expected) <= expected * 0.35 &&
+        longestFrameMs >= HIDDEN_MS * 0.9,
     };
   },
 };
 
-const { positional, flags } = parseArgs(process.argv.slice(2));
+const { positional, flags } = parseArgs(process.argv.slice(2), {
+  valueFlags: ['port', 'device', 'out', 'mode'],
+  boolFlags: ['video'],
+});
 const name = positional[0];
 
 if (!name || name === 'list' || !scenarios[name]) {
   const list = Object.keys(scenarios).join(', ');
-  const usage = `usage: node scripts/drive.mjs <scenario> [--port 5173] [--device ${DEVICE_NAMES.join('|')}] [--out dir] [--video]\nscenarios: ${list}`;
+  const usage = `usage: node scripts/drive.mjs <scenario> [--port 5173] [--device ${DEVICE_NAMES.join('|')}] [--out dir] [--video] [--mode hidden|stall]\nscenarios: ${list}`;
   if (name && name !== 'list') console.error(`unknown scenario "${name}"`);
   console.error(usage);
   process.exit(name === 'list' ? 0 : 2);
@@ -210,6 +243,7 @@ if (!name || name === 'list' || !scenarios[name]) {
 
 const device = flags.device ?? 'desktop';
 const port = flags.port ?? 5173;
+const mode = flags.mode ?? 'hidden';
 const outDir = flags.out ?? '/tmp/climb-drive';
 mkdirSync(outDir, { recursive: true });
 
@@ -220,9 +254,20 @@ if (name === 'ultrawide' || name === 'resize') {
   }
 }
 
-const session = await openPage({ device, port, video: Boolean(flags.video), outDir });
+if (mode !== 'hidden' && mode !== 'stall') {
+  console.error(`--mode must be hidden or stall, got "${mode}"`);
+  process.exit(2);
+}
+
+const session = await openPage({
+  device,
+  port,
+  video: Boolean(flags.video),
+  outDir,
+  initScript: name === 'hide-resume' && mode === 'hidden' ? HIDDEN_TAB_EMULATION : undefined,
+});
 try {
-  const result = await scenarios[name](session, { outDir, device });
+  const result = await scenarios[name](session, { outDir, device, mode });
   const errors = session.consoleErrors;
   const pass = result.pass && errors.length === 0;
   console.log(JSON.stringify({ scenario: name, device, ...result, consoleErrors: errors, pass }));

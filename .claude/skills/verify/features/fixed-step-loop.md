@@ -19,12 +19,12 @@ Preconditions:
 - `dev.sh doctor <port>` prints `ok`.
 
 - **Tick rate.** Run `node scripts/drive.mjs tick-rate --port <port> --device desktop`. The `rate` field is within 2 percent of 120 and `"pass":true`.
-- **Stall and resume.** Run `node scripts/drive.mjs hide-resume --port <port> --device desktop`. The line has `maxStepsPerFrame` at most 8, `longestFrameMs` near 10000, and `tickAdvancedAfterResume:true`.
+- **Stall and resume.** Run `node scripts/drive.mjs hide-resume --port <port> --device desktop`. The line has `ticksWhileHidden` 0, `maxStepsFromResume` at most 8, `longestFrameMs` near 10000, and `ticksAfter500ms` near 60. Add `--mode stall` for the main-thread stall variant.
 - **Frame time.** Run `npm run perf -- --port <port> --device pixel-7 --cpu-throttle 4`. The summary line prints p50, p95, and p99.
 
 ## Gotchas
 
 - Read the tick rate from timestamps taken inside the page. Wall-clock timing around two CDP calls reads about 4 percent low.
-- `maxStepsPerFrame` counts since page load, so a hitch at startup can already show 8.
+- `maxStepsFromResume` counts frames from the resume frame on, so a startup hitch cannot set it.
 - Headless Chromium paces frames by the host, so `frameMs` p95 rises with machine load even for an empty page. Compare against an empty `requestAnimationFrame` page and read `workMs` for the game's own cost.
 - `--cpu-throttle` works on Chromium devices only.

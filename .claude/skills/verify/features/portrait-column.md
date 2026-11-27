@@ -25,7 +25,7 @@ Preconditions:
 - **Fit on Pixel.** Run `node scripts/drive.mjs column --port <port> --device pixel-7`. The line has `"fullWidth":true`, `"capOk":true`, and `"pass":true`.
 - **Resize.** Run `node scripts/drive.mjs resize --port <port> --device desktop`. The line has `aspectOk:true` at 800x1200.
 - **Ultra-wide.** Run `node scripts/drive.mjs ultrawide --port <port> --device desktop`. The line has `centered:true` and `aspectOk:true`.
-- **No zoom.** Run `node scripts/drive.mjs no-zoom --port <port> --device pixel-7`, then `--device iphone-13`. Each line has `"scale":1` and `"scrollY":0`.
+- **No zoom.** Run `node scripts/drive.mjs no-zoom --port <port> --device pixel-7`. The pixel-7 line has `"scale":1` and `"scrollY":0`. The iphone-13 line reports `"result":"inconclusive"` and exits 1. Verify iOS pinch blocking on a real device.
 
 ## Gotchas
 
