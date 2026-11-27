@@ -2,13 +2,15 @@ import { copyText } from './debug/clipboard';
 import { installDebugHook } from './debug/hook';
 import { createPanel } from './debug/panel';
 import { parseReplay } from './debug/replay-json';
-import { loadTuning, saveTuning } from './debug/storage';
+import { loadTouch, loadTuning, saveTouch, saveTuning } from './debug/storage';
 import { cameraView, columnDrawHeight, followCamera, type CameraState } from './game/camera';
 import { createLoop, STEP_HZ } from './game/loop';
+import { createPressLatency } from './game/press-latency';
 import { CLEAR, fadeOpacity, stepFade } from './game/respawn';
 import { createIntents } from './input/intents';
 import { bindKeyboard } from './input/keyboard';
 import { createInputScript } from './input/script';
+import { createTouchControls } from './input/touch';
 import { TEST_TOWER } from './level/chunks/test-tower';
 import { createGreybox } from './render/greybox';
 import { createHud } from './render/hud';
@@ -34,6 +36,9 @@ const greybox = createGreybox(stage.scene, world, PLAYER_BODY);
 const intents = createIntents();
 bindKeyboard(window, intents);
 const inputScript = createInputScript(intents);
+const touchSettings = { ...loadTouch() };
+const pressLatency = createPressLatency();
+const touchControls = createTouchControls(container, intents, touchSettings, (at) => pressLatency.pressed(at, performance.now()));
 
 type Session =
   | { readonly kind: 'live' }
@@ -94,8 +99,16 @@ const panel = createPanel({
       else panel.setStatus('nothing recorded');
     },
   },
+  touch: {
+    settings: touchSettings,
+    onChange: () => {
+      saveTouch(touchSettings);
+      touchControls.setSettings(touchSettings);
+    },
+  },
   copyText: (text) => void copyText(text),
   startOpen: new URLSearchParams(location.search).has('debug'),
+  startCollapsed: window.matchMedia('(pointer: coarse)').matches,
 });
 
 window.addEventListener('keydown', (event) => {
@@ -145,6 +158,9 @@ const loop = createLoop({
     if (batchSteps === 0) batchStart = performance.now();
     inputScript.feed(tick, stepTime);
     const frame = intents.sampleFrame(stepTime);
+    for (const latency of pressLatency.stepped(stepTime, performance.now())) {
+      recorder.recordPressLatency(latency);
+    }
     previous = current;
     if (session.kind === 'playing') {
       const next = session.trace[session.index];

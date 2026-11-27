@@ -1,4 +1,9 @@
 import GUI from 'lil-gui';
+import {
+  TOUCH_OPACITY_RANGE,
+  TOUCH_SCALE_RANGE,
+  type TouchSettings,
+} from '../input/touch';
 import { deriveFeel } from '../sim/feel';
 import { DEFAULT_TUNING, TUNING_RANGES, type Tuning } from '../sim/tuning';
 
@@ -19,6 +24,11 @@ export interface PanelOptions {
   readonly replay: ReplayControls;
   readonly copyText: (text: string) => void;
   readonly startOpen: boolean;
+  readonly startCollapsed: boolean;
+  readonly touch: {
+    readonly settings: TouchSettings;
+    readonly onChange: () => void;
+  };
 }
 
 export interface Panel {
@@ -29,7 +39,7 @@ export interface Panel {
 }
 
 const PANEL_CSS = `
-.lil-gui.lil-root { max-height: 100dvh; z-index: 10; }
+.lil-gui.lil-root { max-height: calc(100dvh - var(--touch-zone-height, 0px)); z-index: 10; }
 `;
 
 export function createPanel(options: PanelOptions): Panel {
@@ -72,6 +82,14 @@ export function createPanel(options: PanelOptions): Panel {
       });
   }
 
+  const touchFolder = gui.addFolder('Touch buttons');
+  touchFolder
+    .add(options.touch.settings, 'scale', TOUCH_SCALE_RANGE.min, TOUCH_SCALE_RANGE.max, 0.05)
+    .onChange(options.touch.onChange);
+  touchFolder
+    .add(options.touch.settings, 'opacity', TOUCH_OPACITY_RANGE.min, TOUCH_OPACITY_RANGE.max, 0.05)
+    .onChange(options.touch.onChange);
+
   const status = { text: 'idle' };
   const replayFolder = gui.addFolder('Replay');
   const statusController = replayFolder.add(status, 'text').name('status').disable();
@@ -101,6 +119,7 @@ export function createPanel(options: PanelOptions): Panel {
     .name('Copy JSON');
 
   refreshDerived();
+  if (options.startCollapsed) gui.close();
   if (!options.startOpen) gui.hide();
 
   return {

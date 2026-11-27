@@ -36,7 +36,7 @@ export function waitFor(page, predicate, arg) {
   return page.waitForFunction(predicate, arg, { polling: 'raf', timeout: WAIT_MS });
 }
 
-const waitForMode = (page, kind) =>
+export const waitForMode = (page, kind) =>
   waitFor(page, (wanted) => window.__climb.getState().player.mode.kind === wanted, kind);
 
 export const waitForTick = (page, tick) =>
@@ -62,13 +62,13 @@ const isAirborneVia = (sample, via) =>
 
 const phaseStartTick = (sample) => sample.tick - sample.mode.steps;
 
-function rise(v, tuning) {
+export function rise(v, tuning) {
   const lostPerStep = tuning.gravity * STEP_SECONDS;
   const steps = Math.floor(v / lostPerStep);
   return STEP_SECONDS * (steps * v - (lostPerStep * steps * (steps + 1)) / 2);
 }
 
-function riseWhenHeldFor(heldSteps, tuning) {
+export function riseWhenHeldFor(heldSteps, tuning) {
   const lostPerStep = tuning.gravity * STEP_SECONDS;
   let height = 0;
   let v = tuning.jumpVelocity;
@@ -91,9 +91,9 @@ function stepsToLand(sample, floorTop, tuning) {
   throw new Error('the body never lands');
 }
 
-const apexOf = (samples, fromY) => Math.max(...samples.map((s) => s.pos.y)) - fromY;
+export const apexOf = (samples, fromY) => Math.max(...samples.map((s) => s.pos.y)) - fromY;
 
-function apexHiddenBetweenSamples(tuning) {
+export function apexHiddenBetweenSamples(tuning) {
   const stepsFromNearestSample = MAX_STEPS_PER_FRAME / 2;
   const fallGravity = tuning.gravity * tuning.fallGravityMultiplier;
   return (fallGravity / 2) * (stepsFromNearestSample * STEP_SECONDS) ** 2;

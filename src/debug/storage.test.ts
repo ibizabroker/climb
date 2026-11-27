@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { parseStoredTuning } from './storage';
+import { parseStoredTouch, parseStoredTuning } from './storage';
+import { DEFAULT_TOUCH_SETTINGS } from '../input/touch';
 import { DEFAULT_TUNING } from '../sim/tuning';
 
 describe('parseStoredTuning', () => {
@@ -44,6 +45,20 @@ describe('parseStoredTuning', () => {
       ...DEFAULT_TUNING,
       coyoteMs: 300,
       airControl: 0,
+    });
+  });
+});
+
+describe('parseStoredTouch', () => {
+  it('returns defaults when nothing is stored or the value is corrupt', () => {
+    expect(parseStoredTouch(null)).toEqual(DEFAULT_TOUCH_SETTINGS);
+    expect(parseStoredTouch('not json')).toEqual(DEFAULT_TOUCH_SETTINGS);
+  });
+
+  it('keeps a valid field and defaults an out-of-range one', () => {
+    expect(parseStoredTouch('{"scale":1.5,"opacity":7}')).toEqual({
+      scale: 1.5,
+      opacity: DEFAULT_TOUCH_SETTINGS.opacity,
     });
   });
 });
