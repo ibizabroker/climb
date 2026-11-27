@@ -8,7 +8,7 @@ export interface World {
   readonly solids: readonly Rect[];
   /** Where the player's feet start. */
   readonly spawn: Vec2;
-  /** Tiles the player may fall from the highest point since last standing before dying. */
+  /** Tiles the player may fall from the highest point since last standing or catching a wall before dying. */
   readonly fallLimit: number;
   readonly height: number;
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PLAYER_BODY, spawnPlayer, stepPlayer } from './player';
+import { PLAYER_BODY, spawnPlayer, stepPlayer, WALL_CATCH_MS } from './player';
 import { TEST_TOWER, TEST_TOWER_BANDS } from '../level/chunks/test-tower';
 import { script, simulate, TOWER } from './testkit';
 import { TALLEST_TUNING } from './feel';
@@ -463,6 +463,53 @@ describe('fall death', () => {
     it('measures the drop off the bottom of the wall from where the slide ended', () => {
       expect(slideOff(FLOOR.top + FALL_LIMIT_TILES - 1).some((p) => p.mode.kind === 'dead')).toBe(false);
       expect(slideOff(FLOOR.top + FALL_LIMIT_TILES + 1).at(-1)?.mode.kind).toBe('dead');
+    });
+  });
+
+  describe('beside a wall', () => {
+    const catchSteps = stepsIn(WALL_CATCH_MS);
+    const besideWall = (spawnY: number, wallBottom: number): World => {
+      const wall: Rect = { left: 10, bottom: wallBottom, right: 11, top: spawnY + 1 };
+      return { ...FLAT, solids: [FLOOR, wall], spawn: { x: wall.left - PLAYER_BODY.halfWidth, y: spawnY } };
+    };
+    const firstStop = (trace: readonly Player[]) =>
+      trace.find((p) => p.mode.kind === 'grounded' || p.mode.kind === 'dead')?.mode.kind;
+
+    it('kills a three-screen fall that brushes the wall for one step a second', () => {
+      const world = besideWall(FLOOR.top + 3 * FALL_LIMIT_TILES, FLOOR.top);
+      const brushEachSecond = Array.from({ length: 8 }, () => [
+        { steps: STEP_HZ - 1 },
+        { steps: 1, move: 1 as const },
+      ]).flat();
+      const trace = simulate(spawnPlayer(world), script(...brushEachSecond), world);
+      expect(trace.filter((p) => p.mode.kind === 'wallSlide').length).toBeGreaterThan(0);
+      expect(firstStop(trace)).toBe('dead');
+    });
+
+    const freeFallThenSlide = (slideSteps: number) => {
+      const world = besideWall(FLOOR.top + 50, FLOOR.top);
+      const frames = script({ steps: 137 }, { steps: slideSteps, move: 1 }, { steps: 6 * STEP_HZ });
+      const trace = simulate(spawnPlayer(world), frames, world);
+      const slideEnd = trace[137 + slideSteps - 1]!.pos.y;
+      return { trace, slideEnd, drop: world.spawn.y - FLOOR.top };
+    };
+
+    it('measures a drop after a slide held for the catch time from where the slide ended', () => {
+      const { trace, slideEnd, drop } = freeFallThenSlide(catchSteps);
+      expect(drop).toBeGreaterThan(FALL_LIMIT_TILES);
+      expect(slideEnd - FLOOR.top).toBeLessThan(FALL_LIMIT_TILES);
+      expect(firstStop(trace)).toBe('grounded');
+    });
+
+    it('keeps counting the fall through a slide one step shorter than the catch time', () => {
+      expect(firstStop(freeFallThenSlide(catchSteps - 1).trace)).toBe('dead');
+    });
+
+    it('spares a slide down a whole shaft-tall wall and an 8 tile drop off its bottom', () => {
+      const world = besideWall(FLOOR.top + 8 + 40, FLOOR.top + 8);
+      const trace = simulate(spawnPlayer(world), script({ steps: 20 * STEP_HZ, move: 1 }), world);
+      expect(trace.some((p) => p.mode.kind === 'wallSlide')).toBe(true);
+      expect(firstStop(trace)).toBe('grounded');
     });
   });
 

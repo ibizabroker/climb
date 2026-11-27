@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parseReplay } from '../debug/replay-json';
-import { PLAYER_BODY } from '../sim/player';
+import { PLAYER_BODY, stepPlayer } from '../sim/player';
 import { playReplay } from '../sim/replay';
 import { TOWER } from '../sim/testkit';
 import { STEP_HZ } from '../sim/types';
@@ -31,6 +31,20 @@ describe('the committed tower replays', () => {
       const last = playReplay(load(name), TOWER).at(-1)!;
       expect(last.mode).toMatchObject({ kind: 'airborne', fallFrom: top });
     }
+  });
+
+  it('kill the fall off the shaft top that brushes the shaft wall once, 20 tiles down', () => {
+    const edge = load('test-tower-shaft-edge');
+    let player = playReplay(edge, TOWER).at(-1)!;
+    const brushBelow = player.pos.y - 20;
+    let slideSteps = 0;
+    for (let step = 0; step < 10 * STEP_HZ && player.mode.kind !== 'grounded' && player.mode.kind !== 'dead'; step++) {
+      const move = slideSteps === 0 && player.pos.y < brushBelow ? -1 : 0;
+      player = stepPlayer(player, { move, jumpHeld: false, jumpPressed: false }, TOWER, edge.tuning);
+      if (player.mode.kind === 'wallSlide') slideSteps++;
+    }
+    expect(slideSteps).toBe(1);
+    expect(player.mode.kind).toBe('dead');
   });
 
   it('climb the corner band alone, from standing on the shaft top', () => {

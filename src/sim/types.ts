@@ -54,7 +54,14 @@ export type PlayerMode =
       readonly bufferedJump: number | null;
       readonly fallFrom: number;
     }
-  | { readonly kind: 'wallSlide'; readonly side: Side }
+  | {
+      readonly kind: 'wallSlide';
+      readonly side: Side;
+      /** Whole steps since this slide began, 0 on the step that began it. */
+      readonly steps: number;
+      /** Where the fall began. Once the slide has held for `WALL_CATCH_MS` it follows the slide down. */
+      readonly fallFrom: number;
+    }
   | { readonly kind: 'dead' };
 
 export interface Player {

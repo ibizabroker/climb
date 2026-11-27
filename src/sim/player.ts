@@ -15,6 +15,8 @@ import type { World } from './world';
 export const PLAYER_BODY: Body = { halfWidth: 0.375, height: 0.875 };
 
 const WALL_GRACE_MARGIN_TILES = 0.01;
+/** A slide held this long is a catch: the fall restarts where the player lets go. A shorter brush keeps the fall. */
+export const WALL_CATCH_MS = 200;
 
 export function spawnPlayer(world: World): Player {
   const standing = contactsAt(world.spawn, PLAYER_BODY, world.solids).below;
@@ -69,6 +71,18 @@ function isInLedgeGrace(mode: PlayerMode, coyoteSteps: number): boolean {
   return mode.kind === 'airborne' && mode.origin.via === 'ledge' && mode.steps <= coyoteSteps;
 }
 
+function fallStart(mode: PlayerMode, y: number): number {
+  switch (mode.kind) {
+    case 'airborne':
+      return mode.fallFrom;
+    case 'wallSlide':
+      return mode.steps + 1 >= msToSteps(WALL_CATCH_MS) ? y : mode.fallFrom;
+    case 'grounded':
+    case 'dead':
+      return y;
+  }
+}
+
 function keepFalling(
   previous: PlayerMode,
   jumpBuffer: number | null,
@@ -117,7 +131,10 @@ function classify(
   const falling = keepFalling(previous, jumpBuffer, highest);
   const pressingIntoWall = (move === -1 && contacts.left) || (move === 1 && contacts.right);
   const ledgeJumpStillOpen = isInLedgeGrace(falling, coyoteSteps);
-  if (pressingIntoWall && vy <= 0 && !ledgeJumpStillOpen) return { kind: 'wallSlide', side: move };
+  if (pressingIntoWall && vy <= 0 && !ledgeJumpStillOpen) {
+    const steps = previous.kind === 'wallSlide' && previous.side === move ? previous.steps + 1 : 0;
+    return { kind: 'wallSlide', side: move, steps, fallFrom: highest };
+  }
   return falling;
 }
 
@@ -206,7 +223,7 @@ export function stepPlayer(
   const jumpBuffer = input.jumpPressed ? 0 : hasBufferedJump ? bufferAge : null;
 
   const coyoteSteps = msToSteps(tuning.coyoteMs);
-  const highest = Math.max(previous.kind === 'airborne' ? previous.fallFrom : player.pos.y, pos.y);
+  const highest = Math.max(fallStart(previous, player.pos.y), pos.y);
   const mode = classify(previous, contacts, move, vy, jumpBuffer, coyoteSteps, highest);
   if (mode.kind === 'wallSlide') vy = Math.max(vy, -tuning.wallSlideSpeed);
 
