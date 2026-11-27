@@ -102,6 +102,10 @@ export function moveAndCollide(
   return { pos: next, contacts: contactsAt(next, body, solids) };
 }
 
+export function overlapsSolid(pos: Vec2, body: Body, solids: readonly Rect[]): boolean {
+  return solids.some((s) => inColumn(s, pos.x, body) && inRow(s, pos.y, body));
+}
+
 /** The faces the body rests against at `pos`. */
 export function contactsAt(pos: Vec2, body: Body, solids: readonly Rect[]): Contacts {
   let below = false;

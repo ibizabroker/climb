@@ -17,6 +17,7 @@
     "perf": "node scripts/perf.mjs"
   },
   "dependencies": {
+    "lil-gui": "^0.21.0",
     "three": "^0.187.0"
   },
   "devDependencies": {

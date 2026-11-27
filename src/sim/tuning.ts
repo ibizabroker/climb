@@ -43,6 +43,36 @@ export const DEFAULT_TUNING: Tuning = {
   cornerCorrection: 0.25,
 };
 
+interface TuningRange {
+  readonly min: number;
+  readonly max: number;
+  readonly step: number;
+}
+
+export const TUNING_RANGES: Readonly<Record<keyof Tuning, TuningRange>> = {
+  runAcceleration: { min: 10, max: 300, step: 1 },
+  runSpeed: { min: 2, max: 20, step: 0.1 },
+  airControl: { min: 0, max: 1.5, step: 0.01 },
+  gravity: { min: 10, max: 150, step: 0.5 },
+  fallGravityMultiplier: { min: 0.5, max: 4, step: 0.05 },
+  maxFallSpeed: { min: 5, max: 60, step: 0.5 },
+  jumpVelocity: { min: 5, max: 40, step: 0.1 },
+  jumpCutMultiplier: { min: 0, max: 1, step: 0.01 },
+  coyoteMs: { min: 0, max: 300, step: 1 },
+  jumpBufferMs: { min: 0, max: 300, step: 1 },
+  wallSlideSpeed: { min: 0.5, max: 15, step: 0.1 },
+  wallJumpVelocityX: { min: 0, max: 25, step: 0.1 },
+  wallJumpVelocityY: { min: 0, max: 40, step: 0.1 },
+  wallJumpLockMs: { min: 0, max: 500, step: 1 },
+  cornerCorrection: { min: 0, max: 0.5, step: 0.01 },
+};
+
+/** False for NaN and infinities too. */
+export function inTuningRange(key: keyof Tuning, value: unknown): value is number {
+  const { min, max } = TUNING_RANGES[key];
+  return typeof value === 'number' && value >= min && value <= max;
+}
+
 export function msToSteps(ms: number): number {
   return Math.round((ms * STEP_HZ) / 1000);
 }
