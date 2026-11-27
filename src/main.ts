@@ -2,13 +2,14 @@ import { copyText } from './debug/clipboard';
 import { installDebugHook } from './debug/hook';
 import { createPanel } from './debug/panel';
 import { parseReplay } from './debug/replay-json';
-import { loadTuning, saveTuning } from './debug/storage';
+import { loadTouch, loadTuning, saveTouch, saveTuning } from './debug/storage';
 import { cameraView, columnDrawHeight, followCamera, type CameraState } from './game/camera';
 import { createLoop, STEP_HZ } from './game/loop';
 import { CLEAR, fadeOpacity, stepFade } from './game/respawn';
 import { createIntents } from './input/intents';
 import { bindKeyboard } from './input/keyboard';
 import { createInputScript } from './input/script';
+import { createTouchControls } from './input/touch';
 import { TEST_TOWER } from './level/chunks/test-tower';
 import { createGreybox } from './render/greybox';
 import { createHud } from './render/hud';
@@ -34,6 +35,8 @@ const greybox = createGreybox(stage.scene, world, PLAYER_BODY);
 const intents = createIntents();
 bindKeyboard(window, intents);
 const inputScript = createInputScript(intents);
+const touchSettings = { ...loadTouch() };
+const touchControls = createTouchControls(container, intents, touchSettings);
 
 type Session =
   | { readonly kind: 'live' }
@@ -92,6 +95,13 @@ const panel = createPanel({
     playLast: () => {
       if (lastReplay) play(lastReplay);
       else panel.setStatus('nothing recorded');
+    },
+  },
+  touch: {
+    live: touchSettings,
+    onChange: () => {
+      saveTouch(touchSettings);
+      touchControls.setSettings(touchSettings);
     },
   },
   copyText: (text) => void copyText(text),

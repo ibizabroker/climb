@@ -1,4 +1,9 @@
 import GUI from 'lil-gui';
+import {
+  TOUCH_OPACITY_RANGE,
+  TOUCH_SIZE_RANGE,
+  type TouchSettings,
+} from '../input/touch';
 import { deriveFeel } from '../sim/feel';
 import { DEFAULT_TUNING, TUNING_RANGES, type Tuning } from '../sim/tuning';
 
@@ -19,6 +24,11 @@ export interface PanelOptions {
   readonly replay: ReplayControls;
   readonly copyText: (text: string) => void;
   readonly startOpen: boolean;
+  readonly touch: {
+    /** Mutated in place by the panel. */
+    readonly live: { -readonly [K in keyof TouchSettings]: TouchSettings[K] };
+    readonly onChange: () => void;
+  };
 }
 
 export interface Panel {
@@ -71,6 +81,14 @@ export function createPanel(options: PanelOptions): Panel {
         options.onTuningChange();
       });
   }
+
+  const touchFolder = gui.addFolder('Touch buttons');
+  touchFolder
+    .add(options.touch.live, 'size', TOUCH_SIZE_RANGE.min, TOUCH_SIZE_RANGE.max, 0.05)
+    .onChange(options.touch.onChange);
+  touchFolder
+    .add(options.touch.live, 'opacity', TOUCH_OPACITY_RANGE.min, TOUCH_OPACITY_RANGE.max, 0.05)
+    .onChange(options.touch.onChange);
 
   const status = { text: 'idle' };
   const replayFolder = gui.addFolder('Replay');
