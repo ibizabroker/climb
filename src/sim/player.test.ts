@@ -248,8 +248,11 @@ describe('wall slide and wall jump', () => {
     });
   });
 
-  describe('after steering away from the wall', () => {
-    const coyoteSteps = stepsIn(T.coyoteMs);
+  describe.each([
+    ['the default tuning', T],
+    ['full air control', { ...T, airControl: 1 }],
+  ])('after steering away from the wall with %s', (_, tuning) => {
+    const coyoteSteps = stepsIn(tuning.coyoteMs);
     const pressAfterLeaving = (steps: number) => {
       const pressAt = slideSteps + steps;
       const frames = script(
@@ -257,18 +260,18 @@ describe('wall slide and wall jump', () => {
         { steps, move: -1 },
         { steps: 1, move: -1, jump: true },
       );
-      return simulate(start, frames, world)[pressAt];
+      return simulate(start, frames, world, tuning)[pressAt];
     };
 
     it('still wall-jumps on the last step of the coyote window', () => {
       expect(pressAfterLeaving(coyoteSteps)?.vel).toEqual({
-        x: -T.wallJumpVelocityX,
-        y: T.wallJumpVelocityY,
+        x: -tuning.wallJumpVelocityX,
+        y: tuning.wallJumpVelocityY,
       });
     });
 
     it('wall-jumps when the press and the turn share a step', () => {
-      expect(pressAfterLeaving(0)?.vel.y).toBe(T.wallJumpVelocityY);
+      expect(pressAfterLeaving(0)?.vel.y).toBe(tuning.wallJumpVelocityY);
     });
 
     it('does not jump one step after the window', () => {
@@ -312,11 +315,21 @@ describe('wall slide and wall jump', () => {
       expect(pressed.mode).toMatchObject({ origin: { via: 'wallJump', from: 1 } });
     });
 
-    it('does not wall-jump from more than half a tile away', () => {
-      const near = stepPlayer(justLeft({ x: atWall - 0.4, y: 30 }), { ...press, move: -1 }, world, T);
-      expect(near.mode).toMatchObject({ origin: { via: 'wallJump', from: 1 } });
+    it.each([
+      ['the default tuning', T],
+      ['full air control', { ...T, airControl: 1 }],
+    ])('does not wall-jump from farther than steering can drift in the window with %s', (_, tuning) => {
+      const gainPerStep = tuning.runAcceleration * tuning.airControl * DT;
+      let farthestDrift = 0;
+      for (let step = 1; step <= stepsIn(tuning.coyoteMs) + 1; step++) {
+        farthestDrift += Math.min(step * gainPerStep, tuning.runSpeed) * DT;
+      }
+      const pressAt = (gap: number) =>
+        stepPlayer(justLeft({ x: atWall - gap, y: 30 }), { ...press, move: 0 }, world, tuning);
 
-      const far = stepPlayer(justLeft({ x: atWall - 0.6, y: 30 }), { ...press, move: -1 }, world, T);
+      expect(pressAt(farthestDrift).mode).toMatchObject({ origin: { via: 'wallJump', from: 1 } });
+
+      const far = pressAt(farthestDrift + 0.05);
       expect(far.vel.y).toBeLessThan(0);
       expect(far.mode).toMatchObject({ origin: { via: 'wall' }, bufferedJump: 0 });
     });

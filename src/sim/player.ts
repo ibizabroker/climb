@@ -14,7 +14,7 @@ import type { World } from './world';
 
 export const PLAYER_BODY: Body = { halfWidth: 0.375, height: 0.875 };
 
-const WALL_GRACE_REACH_TILES = 0.5;
+const WALL_GRACE_MARGIN_TILES = 0.01;
 
 export function spawnPlayer(world: World): Player {
   const standing = contactsAt(world.spawn, PLAYER_BODY, world.solids).below;
@@ -115,16 +115,30 @@ function touchedWall(
   return null;
 }
 
+/** The farthest the body can steer from a wall it stopped sliding on before the grace ends. */
+function wallGraceReach(tuning: Tuning, coyoteSteps: number): number {
+  const gainPerStep = tuning.runAcceleration * tuning.airControl * STEP_SECONDS;
+  let vx = 0;
+  let drift = 0;
+  for (let step = 0; step <= coyoteSteps; step++) {
+    vx = Math.min(vx + gainPerStep, tuning.runSpeed);
+    drift += vx * STEP_SECONDS;
+  }
+  return drift + WALL_GRACE_MARGIN_TILES;
+}
+
 function wallLeftInGrace(
   mode: PlayerMode,
   pos: Vec2,
   world: World,
+  tuning: Tuning,
   coyoteSteps: number,
 ): Side | null {
   if (mode.kind !== 'airborne' || mode.origin.via !== 'wall') return null;
   if (mode.steps > coyoteSteps) return null;
   const { from } = mode.origin;
-  return isBesideWall(pos, PLAYER_BODY, world.solids, from, WALL_GRACE_REACH_TILES) ? from : null;
+  const reach = wallGraceReach(tuning, coyoteSteps);
+  return isBesideWall(pos, PLAYER_BODY, world.solids, from, reach) ? from : null;
 }
 
 /**
@@ -185,7 +199,7 @@ export function stepPlayer(
     const before = contactsAt(player.pos, PLAYER_BODY, world.solids);
     const wall =
       touchedWall(mode, before, contacts, move) ??
-      wallLeftInGrace(mode, pos, world, coyoteSteps);
+      wallLeftInGrace(mode, pos, world, tuning, coyoteSteps);
     if (wall !== null) {
       return {
         pos,
