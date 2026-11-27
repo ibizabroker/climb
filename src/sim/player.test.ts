@@ -5,7 +5,7 @@ import { script, simulate, TOWER } from './testkit';
 import { TALLEST_TUNING } from './feel';
 import { DEFAULT_TUNING as T } from './tuning';
 import { STEP_HZ, STEP_SECONDS as DT, type InputFrame, type Player, type Rect } from './types';
-import { FALL_LIMIT_TILES, TEST_ROOM, type World } from './world';
+import { FALL_LIMIT_TILES, SKY_TILES, TEST_ROOM, type World } from './world';
 
 const FLOOR: Rect = { left: 0, bottom: 0, right: 40, top: 1 };
 const FLAT: World = {
@@ -601,6 +601,14 @@ describe('the test tower', () => {
       expect(widest.right + PLAYER_BODY.halfWidth).toBeLessThanOrEqual(TEST_TOWER.width - 1);
     });
   }
+
+  it('spares a drop from just under the ceiling onto the top row', () => {
+    const underCeiling = TOWER.height + SKY_TILES - PLAYER_BODY.height;
+    const world: World = { ...TOWER, spawn: { x: 15, y: underCeiling } };
+    const trace = simulate(spawnPlayer(world), script({ steps: 5 * STEP_HZ }), world);
+    expect(trace.some((p) => p.mode.kind === 'dead')).toBe(false);
+    expect([trace.at(-1)?.mode.kind, trace.at(-1)?.pos.y]).toEqual(['grounded', TOWER.height]);
+  });
 
   it('lets the player slide the whole shaft wall at the capped slide speed', () => {
     const shaft = TEST_TOWER_BANDS.find((b) => b.name === 'shaft')!.shaft!;

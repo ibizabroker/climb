@@ -2,7 +2,6 @@ import { parseChunk, type Chunk } from '../level/chunk';
 import type { Player, Rect, Vec2 } from './types';
 
 export const FALL_LIMIT_TILES = 32;
-/** Open sky between the top row and the ceiling. One fall limit, so a drop from the ceiling onto the top row is never fatal. */
 export const SKY_TILES = FALL_LIMIT_TILES;
 export const CEILING_TILES = 1;
 

@@ -190,7 +190,7 @@ describe('columnDrawHeight', () => {
       it(`draws the ${name} column past the top of a ${visibleHeight} tile view at any tuning`, () => {
         for (const tuning of [DEFAULT_TUNING, TALLEST_TUNING]) {
           const view = cameraView(visibleHeight, levelHeight, tuning);
-          expect(view.maxY + visibleHeight / 2).toBeLessThanOrEqual(columnDrawHeight(levelHeight));
+          expect(view.ceilingMaxY + visibleHeight / 2).toBeLessThanOrEqual(columnDrawHeight(levelHeight));
         }
       });
     }

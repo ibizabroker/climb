@@ -15,7 +15,6 @@ import type { World } from './world';
 export const PLAYER_BODY: Body = { halfWidth: 0.375, height: 0.875 };
 
 const WALL_GRACE_MARGIN_TILES = 0.01;
-/** A slide held this long is a catch: the fall restarts where the player lets go. A shorter brush keeps the fall. */
 export const WALL_CATCH_MS = 200;
 
 export function spawnPlayer(world: World): Player {
@@ -71,12 +70,17 @@ function isInLedgeGrace(mode: PlayerMode, coyoteSteps: number): boolean {
   return mode.kind === 'airborne' && mode.origin.via === 'ledge' && mode.steps <= coyoteSteps;
 }
 
+function isWallCatch(slide: Extract<PlayerMode, { kind: 'wallSlide' }>): boolean {
+  const heldSteps = slide.steps + 1;
+  return heldSteps >= msToSteps(WALL_CATCH_MS);
+}
+
 function fallStart(mode: PlayerMode, y: number): number {
   switch (mode.kind) {
     case 'airborne':
       return mode.fallFrom;
     case 'wallSlide':
-      return mode.steps + 1 >= msToSteps(WALL_CATCH_MS) ? y : mode.fallFrom;
+      return isWallCatch(mode) ? y : mode.fallFrom;
     case 'grounded':
     case 'dead':
       return y;

@@ -14,8 +14,7 @@ export interface CameraView {
   readonly visibleHeight: number;
   readonly minY: number;
   readonly restMaxY: number;
-  /** Highest centre at all, with the ceiling at the top of the view. Above `restMaxY` the camera only keeps the body in view. */
-  readonly maxY: number;
+  readonly ceilingMaxY: number;
 }
 
 export const DEAD_ZONE_FRACTION = 0.15;
@@ -40,17 +39,17 @@ export function followCamera(prev: CameraState, player: Player, view: CameraView
   const keepInView = Math.min(feet + half * 0.9, Math.max(feet - half * 0.9, eased));
   const resting = Math.min(view.restMaxY, Math.max(view.minY, keepInView));
   const showHead = feet + PLAYER_BODY.height + SKY_MARGIN_TILES - half;
-  return { y: Math.min(view.maxY, Math.max(resting, showHead)) };
+  return { y: Math.min(view.ceilingMaxY, Math.max(resting, showHead)) };
 }
 
 export function cameraView(visibleHeight: number, levelHeight: number, tuning: Tuning): CameraView {
   const half = visibleHeight / 2;
-  const maxY = Math.max(half, levelHeight + SKY_TILES + CEILING_TILES - half);
+  const ceilingMaxY = Math.max(half, levelHeight + SKY_TILES + CEILING_TILES - half);
   return {
     visibleHeight,
     minY: half,
-    restMaxY: Math.min(maxY, Math.max(half, levelHeight + skyAboveTop(tuning) - half)),
-    maxY,
+    restMaxY: Math.min(ceilingMaxY, Math.max(half, levelHeight + skyAboveTop(tuning) - half)),
+    ceilingMaxY,
   };
 }
 
