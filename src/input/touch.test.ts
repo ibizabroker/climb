@@ -85,6 +85,25 @@ describe('createTouchControls', () => {
     expect(sample().move).toBe(1);
   });
 
+  it('ignores a second thumb in the stick region while the first holds it, then lets it steer after the first lifts', () => {
+    const base = root.querySelector('.touch-stick-base') as HTMLElement;
+    send('pointerdown', 1, LAND);
+    send('pointermove', 1, at(150));
+    const baseLeft = base.style.left;
+    send('pointerdown', 2, at(40));
+    send('pointermove', 2, at(10));
+    expect(sample().move).toBe(1);
+    expect(base.style.left).toBe(baseLeft);
+    send('pointerup', 1);
+    expect(sample().move).toBe(0);
+    send('pointermove', 2, at(60));
+    expect(sample().move).toBe(0);
+    send('pointermove', 2, at(120));
+    expect(sample().move).toBe(1);
+    send('pointermove', 2, at(10));
+    expect(sample().move).toBe(-1);
+  });
+
   it('runs right when dragged right and left when dragged left', () => {
     send('pointerdown', 1, LAND);
     send('pointermove', 1, at(150));
