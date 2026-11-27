@@ -40,10 +40,13 @@ export function followCamera(prev: CameraState, player: Player, view: CameraView
   return { y: Math.min(view.maxY, Math.max(view.minY, keepInView)) };
 }
 
+/** Sky shown above the top row, so a player standing there is not cut off. */
+export const TOP_MARGIN = 3;
+
 export function cameraView(visibleHeight: number, levelHeight: number): CameraView {
   return {
     visibleHeight,
     minY: visibleHeight / 2,
-    maxY: Math.max(visibleHeight / 2, levelHeight - visibleHeight / 2),
+    maxY: Math.max(visibleHeight / 2, levelHeight + TOP_MARGIN - visibleHeight / 2),
   };
 }

@@ -3,7 +3,7 @@ import { spawnPlayer, stepPlayer } from './player';
 import { playReplay, recordReplay } from './replay';
 import { DEFAULT_TUNING } from './tuning';
 import type { InputFrame } from './types';
-import { TEST_ROOM } from './world';
+import { TOWER } from './testkit';
 
 const STEPS = 1200;
 
@@ -35,23 +35,23 @@ describe('replay', () => {
   const frames = fuzzFrames(42, STEPS);
 
   function liveRun(tuning = DEFAULT_TUNING) {
-    const recorder = recordReplay(TEST_ROOM, tuning);
-    let player = spawnPlayer(TEST_ROOM);
+    const recorder = recordReplay(TOWER, tuning);
+    let player = spawnPlayer(TOWER);
     for (const frame of frames) {
       recorder.push(frame);
-      player = stepPlayer(player, frame, TEST_ROOM, tuning);
+      player = stepPlayer(player, frame, TOWER, tuning);
     }
     return { player, replay: recorder.finish() };
   }
 
   it('moves in the fuzz run, so the comparison below is not trivial', () => {
     const { player } = liveRun();
-    expect(player.pos).not.toEqual(TEST_ROOM.spawn);
+    expect(player.pos).not.toEqual(TOWER.spawn);
   });
 
   it('ends a recorded 10-second run at the same position, to the bit', () => {
     const { player, replay } = liveRun();
-    const trace = playReplay(replay, TEST_ROOM);
+    const trace = playReplay(replay, TOWER);
     const last = trace[STEPS - 1];
     expect(trace).toHaveLength(STEPS);
     expect(Object.is(last?.pos.x, player.pos.x)).toBe(true);
@@ -62,18 +62,18 @@ describe('replay', () => {
   it('replays with the recorded tuning, not the current one', () => {
     const tuned = { ...DEFAULT_TUNING, gravity: 30, runSpeed: 11 };
     const { player, replay } = liveRun(tuned);
-    expect(playReplay(replay, TEST_ROOM).at(-1)).toEqual(player);
+    expect(playReplay(replay, TOWER).at(-1)).toEqual(player);
   });
 
   it('survives a JSON round trip', () => {
     const { player, replay } = liveRun();
     const revived = JSON.parse(JSON.stringify(replay)) as typeof replay;
-    expect(playReplay(revived, TEST_ROOM).at(-1)).toEqual(player);
+    expect(playReplay(revived, TOWER).at(-1)).toEqual(player);
   });
 
   it('keeps the tuning it started with when the live tuning is edited', () => {
     const edited = { ...DEFAULT_TUNING };
-    const recorder = recordReplay(TEST_ROOM, edited);
+    const recorder = recordReplay(TOWER, edited);
     (edited as { gravity: number }).gravity = 1;
     expect(recorder.finish().tuning.gravity).toBe(DEFAULT_TUNING.gravity);
   });

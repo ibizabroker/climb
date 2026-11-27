@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { PLAYER_BODY, spawnPlayer, stepPlayer } from './player';
-import { script, simulate } from './testkit';
+import { script, simulate, TOWER } from './testkit';
 import { DEFAULT_TUNING as T } from './tuning';
 import { STEP_HZ, STEP_SECONDS as DT, type InputFrame, type Player, type Rect } from './types';
-import { SCREEN_HEIGHT_TILES, TOWER, type World } from './world';
+import { SCREEN_HEIGHT_TILES, type World } from './world';
 
 const FLOOR: Rect = { left: 0, bottom: 0, right: 40, top: 1 };
 const FLAT: World = {

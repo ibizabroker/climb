@@ -23,6 +23,9 @@ export interface ClimbState {
   /** Tiles above the spawn: now, the best so far, and the top of the tower. */
   meter: { height: number; best: number; top: number };
   fade: Fade;
+  /** Milliseconds `worldOf` took at load. */
+  parseMs: number;
+  drawCalls: number;
   body: Body;
   world: World;
   tuning: Tuning;

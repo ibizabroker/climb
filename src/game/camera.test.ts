@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_TUNING } from '../sim/tuning';
 import { STEP_SECONDS } from '../sim/types';
 import type { Player } from '../sim/types';
-import { cameraView, followCamera } from './camera';
+import { cameraView, followCamera, TOP_MARGIN } from './camera';
 import type { CameraState } from './camera';
 
 const BODY_HEIGHT = 1;
@@ -70,9 +70,11 @@ describe('followCamera', () => {
     expect(next.y).toBeLessThan(100);
   });
 
-  it('never shows below the floor or above the top of the tower', () => {
+  it('never shows below the floor or more than the margin above the top of the tower', () => {
     const view = cameraView(32, 250);
     expect(followCamera({ y: 16 }, player(0, 0), view).y).toBeGreaterThanOrEqual(16);
-    expect(followCamera({ y: 234 }, player(249, 0), view).y).toBeLessThanOrEqual(234);
+    expect(followCamera({ y: 237 }, player(249, 0), view).y).toBeLessThanOrEqual(
+      250 + TOP_MARGIN - 16,
+    );
   });
 });

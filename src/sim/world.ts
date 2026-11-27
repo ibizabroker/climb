@@ -1,5 +1,4 @@
-import { parseChunk } from '../level/chunk';
-import { TEST_TOWER } from '../level/chunks/test-tower';
+import { parseChunk, type Chunk } from '../level/chunk';
 import type { Rect, Vec2 } from './types';
 
 /** Tiles of the shortest visible screen. A fall of more than this without landing kills. */
@@ -14,7 +13,7 @@ export interface World {
   readonly height: number;
 }
 
-export function worldOf(chunk: Parameters<typeof parseChunk>[0]): World {
+export function worldOf(chunk: Chunk): World {
   const level = parseChunk(chunk);
   return {
     solids: level.solids,
@@ -23,5 +22,3 @@ export function worldOf(chunk: Parameters<typeof parseChunk>[0]): World {
     height: level.height,
   };
 }
-
-export const TOWER: World = worldOf(TEST_TOWER);

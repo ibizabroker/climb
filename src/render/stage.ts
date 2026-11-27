@@ -27,6 +27,8 @@ export interface Stage {
   /** Height in tiles of the view's centre. */
   setCameraY: (y: number) => void;
   getViewport: () => ColumnViewport;
+  /** Draw calls of the last render. */
+  drawCalls: () => number;
 }
 
 function buildColumn(scene: Scene, columnHeight: number): void {
@@ -96,5 +98,6 @@ export function createStage(container: HTMLElement, columnHeight: number): Stage
       camera.position.y = y;
     },
     getViewport: () => viewport,
+    drawCalls: () => renderer.info.render.calls,
   };
 }
