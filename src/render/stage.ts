@@ -49,7 +49,7 @@ function buildColumn(scene: Scene): void {
 }
 
 export function createStage(container: HTMLElement): Stage {
-  const renderer = new WebGLRenderer({ antialias: true });
+  const renderer = new WebGLRenderer({ antialias: false });
   renderer.setClearColor(0x0b0b0f);
   const canvas = renderer.domElement;
   canvas.style.position = 'absolute';
