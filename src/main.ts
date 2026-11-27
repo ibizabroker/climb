@@ -17,13 +17,14 @@ import { PLAYER_BODY, spawnPlayer, stepPlayer } from './sim/player';
 import { playReplay, recordReplay, type Replay, type ReplayRecorder } from './sim/replay';
 import type { Tuning } from './sim/tuning';
 import type { Player } from './sim/types';
-import { worldOf } from './sim/world';
+import { TEST_ROOM, worldOf } from './sim/world';
 
 const container = document.getElementById('app');
 if (!container) throw new Error('missing #app');
 
 const parseStarted = performance.now();
-const world = worldOf(TEST_TOWER);
+const world =
+  new URLSearchParams(location.search).get('world') === 'test-room' ? TEST_ROOM : worldOf(TEST_TOWER);
 const parseMs = performance.now() - parseStarted;
 const tuning: { -readonly [K in keyof Tuning]: Tuning[K] } = { ...loadTuning() };
 

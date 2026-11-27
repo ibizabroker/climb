@@ -9,10 +9,10 @@ const msToSteps = (ms) => Math.round((ms * STEP_HZ) / 1000);
 
 export const getState = (page) => page.evaluate(() => window.__climb.getState());
 
-const scriptInput = (page, events) =>
+export const scriptInput = (page, events) =>
   page.evaluate((scripted) => window.__climb.scriptInput(scripted), events);
 
-function startTracking(page) {
+export function startTracking(page) {
   return page.evaluate(() => {
     const samples = [];
     let running = true;
@@ -30,16 +30,16 @@ function startTracking(page) {
   });
 }
 
-const stopTracking = (page) => page.evaluate(() => window.__climbTracking());
+export const stopTracking = (page) => page.evaluate(() => window.__climbTracking());
 
-function waitFor(page, predicate, arg) {
+export function waitFor(page, predicate, arg) {
   return page.waitForFunction(predicate, arg, { polling: 'raf', timeout: WAIT_MS });
 }
 
 const waitForMode = (page, kind) =>
   waitFor(page, (wanted) => window.__climb.getState().player.mode.kind === wanted, kind);
 
-const waitForTick = (page, tick) =>
+export const waitForTick = (page, tick) =>
   waitFor(page, (wanted) => window.__climb.getState().tick >= wanted, tick);
 
 const waitForLandingAfter = (page, tick) =>
@@ -101,7 +101,7 @@ function apexHiddenBetweenSamples(tuning) {
 
 const floorTopOf = (world) => Math.min(...world.solids.map((s) => s.top));
 
-function isInsideSolid(pos, body, solids) {
+export function isInsideSolid(pos, body, solids) {
   return solids.some(
     (s) =>
       pos.x + body.halfWidth > s.left &&
@@ -116,6 +116,20 @@ export async function shoot(page, outDir, name) {
   await page.screenshot({ path });
   return path;
 }
+
+async function openTestRoom(page) {
+  const url = new URL(page.url());
+  url.searchParams.set('world', 'test-room');
+  await page.goto(url.href);
+  await page.waitForFunction(() => window.__climb !== undefined);
+}
+
+const inTestRoom =
+  (scenario) =>
+  async (session, options) => {
+    await openTestRoom(session.page);
+    return scenario(session, options);
+  };
 
 async function reloadPage(page) {
   await page.reload();
@@ -611,7 +625,7 @@ async function tapTiming({ page, cdp }, { outDir }) {
   };
 }
 
-function mulberry32(seed) {
+export function mulberry32(seed) {
   let a = seed;
   return () => {
     a = (a + 0x6d2b79f5) | 0;
@@ -682,13 +696,13 @@ async function tour(session, options) {
 export const movementScenarios = {
   keyboard,
   'tap-timing': tapTiming,
-  run,
+  run: inTestRoom(run),
   'full-jump': fullJump,
   'short-jump': shortJump,
-  coyote,
-  buffer,
-  'wall-slide': wallSlide,
-  'wall-climb': wallClimb,
+  coyote: inTestRoom(coyote),
+  buffer: inTestRoom(buffer),
+  'wall-slide': inTestRoom(wallSlide),
+  'wall-climb': inTestRoom(wallClimb),
   fuzz,
-  tour,
+  tour: inTestRoom(tour),
 };
