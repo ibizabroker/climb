@@ -285,11 +285,12 @@ async function meter({ page }, { outDir }) {
 
 const FRAME_RGB = [0x8a, 0x8a, 0x94];
 const FILL_RGB = [0x1d, 0x1d, 0x22];
+const SOLID_RGB = [0x5a, 0x5a, 0x66];
 
 async function frameRows(page, letterbox) {
   const png = await page.screenshot({ scale: 'css' });
   return page.evaluate(
-    async ({ b64, frame, fill, letterbox }) => {
+    async ({ b64, frame, fill, solid, letterbox }) => {
       const image = new Image();
       image.src = `data:image/png;base64,${b64}`;
       await image.decode();
@@ -313,16 +314,27 @@ async function frameRows(page, letterbox) {
       };
       const clear = [0x0b, 0x0b, 0x0f];
       const floorEdge = image.height - letterbox.bottom;
+      const bars = { fill: 0, solid: 0 };
+      for (let y = 0; y < image.height; y++) {
+        if (y >= letterbox.top && y < floorEdge - 1) continue;
+        if (Math.abs(y - letterbox.top) <= 1 || Math.abs(y - floorEdge) <= 1) continue;
+        for (let x = 0; x < image.width; x++) {
+          const i = (y * image.width + x) * 4;
+          if (near(i, fill)) bars.fill++;
+          if (near(i, solid)) bars.solid++;
+        }
+      }
       return {
         width: image.width,
         height: image.height,
         frameLines,
         floorEdge,
         floorMarked: frameLines.some((line) => Math.abs(line - floorEdge) <= 2),
+        bars,
         belowFloorShowsScenery: barIsScenery(image.height - letterbox.bottom / 2),
       };
     },
-    { b64: png.toString('base64'), frame: FRAME_RGB, fill: FILL_RGB, letterbox },
+    { b64: png.toString('base64'), frame: FRAME_RGB, fill: FILL_RGB, solid: SOLID_RGB, letterbox },
   );
 }
 
@@ -340,12 +352,23 @@ async function columnFrame({ page }, { outDir }) {
     return { top, height };
   });
   const screenshot = await shoot(page, outDir, 'column-frame');
+
+  url.searchParams.delete('world');
+  await page.goto(url.href);
+  await page.waitForFunction(() => window.__climb !== undefined);
+  await playReplayToEnd(page, replayText('test-tower-clear'));
+  const topBars = (await frameRows(page, viewport.letterbox)).bars;
+  const topScreenshot = await shoot(page, outDir, 'column-frame-top');
+  const barsClean = [rows.bars, topBars].every((b) => b.fill === 0 && b.solid === 0);
   return {
     screenshot,
+    topScreenshot,
     letterbox: viewport.letterbox,
     canvasRect,
     ...rows,
+    topBars,
     pass:
+      barsClean &&
       viewport.letterbox.top > 0 &&
       canvasRect.top === 0 &&
       canvasRect.height === rows.height &&
