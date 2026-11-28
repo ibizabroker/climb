@@ -1,6 +1,6 @@
 # Movement
 
-A white box runs, jumps higher while jump is held, slides down walls, and wall-jumps in the grey-box test room. The keyboard drives it: arrows or A and D move, and Space, Z, W, or the up arrow jump.
+Umbo runs, jumps higher while jump is held, slides down walls, and wall-jumps in the grey-box test room. The keyboard drives it: arrows or A and D move, and Space, Z, W, or the up arrow jump.
 
 ## Sub-features
 
@@ -12,11 +12,11 @@ A white box runs, jumps higher while jump is held, slides down walls, and wall-j
 - `buffer` jumps on landing from a press made in the air, and not from a press one step before the buffer window.
 - `wall-slide` caps the fall against a wall.
 - `wall-climb` climbs the shaft with wall jumps only.
-- `fuzz` mashes keys and checks the box never ends up inside a solid.
+- `fuzz` mashes keys and checks the collision box never ends up inside a solid.
 
 ## How to get to it (user POV)
 
-- Load the page. The box stands on the ledge at the bottom-left of the column.
+- Load the page. Umbo stands on the ledge at the bottom-left of the column.
 - Hold Right to walk off the ledge. Walk under the tall inner wall to reach the shaft on the right.
 
 ## How the scenarios deliver input
@@ -31,12 +31,12 @@ A white box runs, jumps higher while jump is held, slides down walls, and wall-j
 Preconditions:
 
 - `dev.sh doctor <port>` prints `ok`.
-- Every scenario starts from a fresh page load, with the box at the spawn.
+- Every scenario starts from a fresh page load, with Umbo at the spawn.
 
 The values below are for the default tuning.
 
-- **Spawn.** Run `node scripts/drive.mjs player-spawn --port <port> --device desktop`. The line has `atSpawn:true`, `drawnAtSpawn:true`, and `columnOk:true`. `drawnBox` is the bounding box of the white pixels, `expectedBox` is the spawn body projected through the camera, and `drawnBoxOffset` is at most 1.5 CSS pixels.
-- **Keyboard.** Run `node scripts/drive.mjs keyboard --port <port>`. `jumped` is `true`. The scenario times out if ArrowRight or KeyA does not move the box.
+- **Spawn.** Run `node scripts/drive.mjs player-spawn --port <port> --device desktop`. The line has `atSpawn:true`, `umboAtSpawn:true`, `drawnAtSpawn:true`, and `columnOk:true`. See `umbo.md` for the fields.
+- **Keyboard.** Run `node scripts/drive.mjs keyboard --port <port>`. `jumped` is `true`. The scenario times out if ArrowRight or KeyA does not move Umbo.
 - **Run.** Run `node scripts/drive.mjs run --port <port>`. `speed` is `tiles` divided by the time of `steps` ticks, and it is within 0.5 percent of `runSpeed`, 8.
 - **Full jump.** Run `node scripts/drive.mjs full-jump --port <port>`. `apex` is within 0.05 tiles of `expectedApex`, 4.083. On `--device iphone-13` the screenshot is `webkit-jump.png`.
 - **Short jump.** Run `node scripts/drive.mjs short-jump --port <port>`. Jump is held for `heldSteps`, 4. `jumpStep` is 0, `apex` is within 0.05 tiles of `expectedApex`, 1.48, and under half of `fullApex`.
