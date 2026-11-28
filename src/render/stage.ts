@@ -21,6 +21,8 @@ import { createScenery } from './scenery';
 
 const FOV_DEGREES = 40;
 const MAX_PIXEL_RATIO = 2;
+/** The frame line straddles the column's edge, so the clip keeps the pixel row it can land in. */
+const FRAME_PAD_PX = 1;
 const COLUMN_CENTER_X = COLUMN_WIDTH / 2;
 
 export interface Stage {
@@ -57,19 +59,23 @@ function buildColumn(scene: Scene, columnHeight: number): void {
 export function createStage(container: HTMLElement, columnHeight: number): Stage {
   const renderer = new WebGLRenderer({ antialias: false });
   renderer.setClearColor(0x0b0b0f);
+  renderer.autoClear = false;
+  renderer.info.autoReset = false;
   const canvas = renderer.domElement;
   canvas.style.position = 'absolute';
   canvas.style.left = '0';
   canvas.style.top = '0';
   container.appendChild(canvas);
 
+  const scenery = new Scene();
+  scenery.add(createScenery(columnHeight));
   const scene = new Scene();
-  scene.add(createScenery(columnHeight));
   buildColumn(scene, columnHeight);
   const camera = new PerspectiveCamera(FOV_DEGREES, 1, 0.1, 200);
 
   let viewport = columnViewport({ width: 1, height: 1 });
   let cameraY = 0;
+  let columnRect = { x: 0, y: 0, width: 1, height: 1 };
 
   function resize(): void {
     const width = container.clientWidth;
@@ -82,6 +88,13 @@ export function createStage(container: HTMLElement, columnHeight: number): Stage
     // The camera keeps the column's distance and pixels per tile. Only the field of view grows to
     // show the letterbox bars, so the column stays where columnViewport puts it.
     const distance = viewport.visibleHeight / 2 / Math.tan((FOV_DEGREES * Math.PI) / 360);
+    const tilePx = width / viewport.visibleWidth;
+    columnRect = {
+      x: (width - COLUMN_WIDTH * tilePx) / 2 - FRAME_PAD_PX,
+      y: viewport.letterbox.bottom - FRAME_PAD_PX,
+      width: COLUMN_WIDTH * tilePx + 2 * FRAME_PAD_PX,
+      height: height - viewport.letterbox.top - viewport.letterbox.bottom + 2 * FRAME_PAD_PX,
+    };
     const view = canvasView({ width, height }, viewport);
     camera.fov = (2 * Math.atan(view.visibleHeight / 2 / distance) * 180) / Math.PI;
     camera.aspect = width / height;
@@ -94,7 +107,16 @@ export function createStage(container: HTMLElement, columnHeight: number): Stage
 
   return {
     scene,
-    render: () => renderer.render(scene, camera),
+    render() {
+      renderer.info.reset();
+      renderer.clear();
+      renderer.render(scenery, camera);
+      // The canvas shows more world than the column in the letterbox bars, so gameplay is clipped to the column.
+      renderer.setScissorTest(true);
+      renderer.setScissor(columnRect.x, columnRect.y, columnRect.width, columnRect.height);
+      renderer.render(scene, camera);
+      renderer.setScissorTest(false);
+    },
     setCameraY(y) {
       cameraY = y;
       camera.position.y = y;
