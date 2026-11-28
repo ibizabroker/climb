@@ -2,12 +2,18 @@ import {
   BufferGeometry,
   Line,
   LineBasicMaterial,
+  Mesh,
   PerspectiveCamera,
+  PlaneGeometry,
   Scene,
+  ShaderMaterial,
   Vector3,
+  Vector4,
   WebGLRenderer,
 } from 'three';
-import { sharedUniforms, type SharedUniforms } from './glsl';
+import { createGlow, type Glow } from './glow';
+import { rgb, sharedUniforms, type SharedUniforms } from './glsl';
+import { motes } from './motes';
 import type { QualityProfile } from './quality';
 import type { Umbo } from './umbo';
 import {
@@ -33,7 +39,7 @@ export interface Stage {
   /** Triangles of the last render. */
   triangles: () => number;
   readonly uniforms: SharedUniforms;
-  /** Makes Umbo the light source: its light follows it. */
+  /** Makes Umbo the light source: its light follows it, and its emissive parts bloom. */
   setUmbo: (umbo: Umbo) => void;
 }
 
@@ -57,6 +63,38 @@ function buildFrame(scene: Scene, columnHeight: number): void {
   scene.add(frame);
 }
 
+const VIGNETTE_VERTEX = `
+void main() {
+  gl_Position = vec4(position.xy * 2.0, 0.0, 1.0);
+}`;
+
+const VIGNETTE_FRAGMENT = `
+uniform vec4 column;
+uniform vec3 color;
+void main() {
+  float outside = max(max(column.x - gl_FragCoord.x, gl_FragCoord.x - column.x - column.z), 0.0);
+  float fade = smoothstep(0.0, column.z * 1.1, outside);
+  gl_FragColor = vec4(color, 0.22 + 0.6 * fade);
+}`;
+
+/** Darkens the scenery beside the column towards deep blue, more with distance, so the eye stays on the lit column. */
+function vignette(column: Vector4): Mesh {
+  const mesh = new Mesh(
+    new PlaneGeometry(1, 1),
+    new ShaderMaterial({
+      vertexShader: VIGNETTE_VERTEX,
+      fragmentShader: VIGNETTE_FRAGMENT,
+      uniforms: { column: { value: column }, color: { value: rgb(0x0a1a2e) } },
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+    }),
+  );
+  mesh.frustumCulled = false;
+  mesh.renderOrder = 1000;
+  return mesh;
+}
+
 export function createStage(
   container: HTMLElement,
   columnHeight: number,
@@ -75,12 +113,17 @@ export function createStage(
 
   const uniforms = sharedUniforms(lightColor);
   const pixelRatio = { value: 1 };
+  const columnPx = new Vector4();
   let umbo: Umbo | null = null;
+  let glow: Glow | null = null;
   const scenery = new Scene();
-  scenery.add(createScenery(columnHeight, uniforms, quality, pixelRatio));
+  scenery.add(createScenery(columnHeight, uniforms, quality, pixelRatio), vignette(columnPx));
   const frame = new Scene();
   buildFrame(frame, columnHeight);
   const scene = new Scene();
+  const frontMotes = motes({ count: quality.motesFront, near: 6, far: -4, seed: 6 }, uniforms, pixelRatio);
+  frontMotes.renderOrder = 20;
+  scene.add(frontMotes);
   const camera = new PerspectiveCamera(FOV_DEGREES, 1, 0.1, 400);
 
   let viewport = columnViewport({ width: 1, height: 1 });
@@ -106,6 +149,8 @@ export function createStage(
       width: COLUMN_WIDTH * tilePx,
       height: height - viewport.letterbox.top - viewport.letterbox.bottom,
     };
+    const { x, y, width: w, height: h } = columnRect;
+    columnPx.set(x, y, w, h).multiplyScalar(pixelRatio.value);
     const view = canvasView({ width, height }, viewport);
     camera.fov = (2 * Math.atan(view.visibleHeight / 2 / distance) * 180) / Math.PI;
     camera.aspect = width / height;
@@ -121,6 +166,11 @@ export function createStage(
     uniforms,
     setUmbo(next) {
       umbo = next;
+      glow = createGlow(next, uniforms, quality);
+      glow.pool.renderOrder = -10;
+      // Between the terrain and Umbo: the bloom glows over the rock but leaves Umbo's own pixels crisp.
+      glow.bloom.renderOrder = 0;
+      scene.add(glow.pool, glow.bloom);
     },
     render() {
       const time = performance.now() / 1000;
@@ -131,6 +181,7 @@ export function createStage(
         uniforms.light.value.set(x, y + LIGHT_LIFT, LIGHT_INTENSITY * (1 + LIGHT_BREATH * Math.sin(time * 2.1)));
       }
       renderer.info.reset();
+      glow?.render(renderer, scene);
       renderer.clear();
       renderer.render(scenery, camera);
       // The canvas shows more world than the column in the letterbox bars, so gameplay is clipped to the column and the frame line draws after it.

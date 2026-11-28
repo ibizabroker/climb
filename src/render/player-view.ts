@@ -25,9 +25,11 @@ function collisionBox({ halfWidth, height }: Body): LineLoop {
   ];
   const outline = new LineLoop(
     new BufferGeometry().setFromPoints(corners),
-    new LineBasicMaterial({ color: COLLISION_BOX_COLOR }),
+    new LineBasicMaterial({ color: COLLISION_BOX_COLOR, transparent: true, depthTest: false }),
   );
   outline.visible = false;
+  // Draws after Umbo's light and bloom, so its colour stays exact.
+  outline.renderOrder = 100;
   return outline;
 }
 
