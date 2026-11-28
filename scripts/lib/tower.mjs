@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   getState,
@@ -288,6 +288,15 @@ const FILL_RGB = [0x1d, 0x1d, 0x22];
 const SOLID_RGB = [0x5a, 0x5a, 0x66];
 const PLAYER_RGB = [0xff, 0xff, 0xff];
 const MAX_PIXEL_RATIO = 2;
+const UMBO_SPEC = new URL('../../src/art/umbo/spec.ts', import.meta.url);
+
+/** Every palette colour of Umbo except the ink, which is too close to the dark scenery to tell apart. Read from the rig spec when the branch has it. */
+function umboColours() {
+  if (!existsSync(UMBO_SPEC)) return [];
+  const palettes = readFileSync(UMBO_SPEC, 'utf8').split('palettes:')[1].split('motion:')[0];
+  const hex = [...new Set(palettes.replace(/"ink":"#[0-9a-f]{6}"/gi, '').match(/#[0-9a-f]{6}/gi))];
+  return hex.map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
+}
 
 async function frameRows(page, viewport) {
   const png = await page.screenshot({ scale: 'device' });
@@ -302,8 +311,8 @@ async function frameRows(page, viewport) {
       const ctx = canvas.getContext('2d');
       ctx.drawImage(image, 0, 0);
       const { data } = ctx.getImageData(0, 0, image.width, image.height);
-      const near = (i, rgb) =>
-        Math.abs(data[i] - rgb[0]) + Math.abs(data[i + 1] - rgb[1]) + Math.abs(data[i + 2] - rgb[2]) < 16;
+      const near = (i, rgb, tolerance = 16) =>
+        Math.abs(data[i] - rgb[0]) + Math.abs(data[i + 1] - rgb[1]) + Math.abs(data[i + 2] - rgb[2]) < tolerance;
 
       const dpr = image.width / innerWidth;
       const ratio = Math.min(dpr, maxRatio);
@@ -323,15 +332,23 @@ async function frameRows(page, viewport) {
         bottom: Math.ceil((image.height / scale - bottom) * scale),
       };
 
-      const outside = { fill: 0, solid: 0, player: 0 };
+      // An upscaled canvas (DPR above the pixel-ratio cap) blends the edge line into its neighbours.
+      const nearFrame = (i) => near(i, colors.frame, scale > 1 ? 32 : 16);
+      const slack = Math.ceil(scale);
+      const grown = { left: rect.left - slack, right: rect.right + slack, top: rect.top - slack, bottom: rect.bottom + slack };
+      const outside = { fill: 0, solid: 0, player: 0, frame: 0, umbo: 0 };
       const frameRowsAt = [];
       const frameColumnsAt = [];
       for (let y = 0; y < image.height; y++) {
         let frameCount = 0;
         for (let x = 0; x < image.width; x++) {
           const i = (y * image.width + x) * 4;
-          if (near(i, colors.frame)) frameCount++;
+          if (nearFrame(i)) frameCount++;
           if (x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom) continue;
+          const nearEdge = x >= grown.left && x < grown.right && y >= grown.top && y < grown.bottom;
+          if (nearFrame(i) && !nearEdge) outside.frame++;
+          if (nearEdge && scale > 1) continue;
+          if (colors.umbo.some((rgb) => near(i, rgb))) outside.umbo++;
           if (near(i, colors.fill)) outside.fill++;
           if (near(i, colors.solid)) outside.solid++;
           if (near(i, colors.player)) outside.player++;
@@ -340,7 +357,7 @@ async function frameRows(page, viewport) {
       }
       for (let x = 0; x < image.width; x++) {
         let count = 0;
-        for (let y = rect.top; y < rect.bottom; y++) if (near((y * image.width + x) * 4, colors.frame)) count++;
+        for (let y = rect.top; y < rect.bottom; y++) if (nearFrame((y * image.width + x) * 4)) count++;
         if (count > (rect.bottom - rect.top) / 2) frameColumnsAt.push(x);
       }
       const within = (lines, edge) => lines.some((line) => Math.abs(line - edge) <= 2 * scale);
@@ -357,7 +374,7 @@ async function frameRows(page, viewport) {
     },
     {
       b64: png.toString('base64'),
-      colors: { frame: FRAME_RGB, fill: FILL_RGB, solid: SOLID_RGB, player: PLAYER_RGB },
+      colors: { frame: FRAME_RGB, fill: FILL_RGB, solid: SOLID_RGB, player: PLAYER_RGB, umbo: umboColours() },
       viewport,
       maxRatio: MAX_PIXEL_RATIO,
     },
@@ -367,6 +384,7 @@ async function frameRows(page, viewport) {
 const COLUMN_FRAME_SIZES = [
   { width: 360, height: 900, dpr: 1 },
   { width: 360, height: 900, dpr: 2 },
+  { width: 360, height: 900, dpr: 3 },
   { width: 375, height: 1000, dpr: 1 },
   { width: 375, height: 1000, dpr: 2 },
 ];
@@ -390,7 +408,7 @@ async function columnFrameAt(page, outDir, label) {
   await playReplayToEnd(page, replayText('test-tower-clear'));
   const top = await frameRows(page, state.viewport);
   const topShot = await shoot(page, outDir, `column-frame-top-${label}`);
-  const clean = [spawn, top].every((r) => r.outside.fill + r.outside.solid + r.outside.player === 0);
+  const clean = [spawn, top].every((r) => r.outside.fill + r.outside.solid + r.outside.player + r.outside.frame + r.outside.umbo === 0);
   const marked = spawn.floorMarked && spawn.sideMarked && top.sideMarked;
   return {
     label,
