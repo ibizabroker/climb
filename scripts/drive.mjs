@@ -5,6 +5,7 @@ import { movementScenarios } from './lib/movement.mjs';
 import { panelScenarios } from './lib/panel.mjs';
 import { touchScenarios } from './lib/touch.mjs';
 import { towerScenarios } from './lib/tower.mjs';
+import { bodyScreenRectPx, pixelBox, showCollisionBox } from './lib/umbo.mjs';
 
 const HIDDEN_MS = 10_000;
 const STEP_HZ = 120;
@@ -231,63 +232,36 @@ const scenarios = {
   },
 };
 
-const COLUMN_WIDTH = 18;
 const DRAWN_BOX_TOLERANCE_PX = 1.5;
 
-function bodyScreenRectPx(pos, body, viewport, screen) {
-  const contentHeight = screen.height - viewport.letterbox.top - viewport.letterbox.bottom;
-  const pixelsPerTile = contentHeight / viewport.visibleHeight;
-  const leftEdge = COLUMN_WIDTH / 2 - viewport.visibleWidth / 2;
-  const toX = (x) => (x - leftEdge) * pixelsPerTile;
-  const toY = (y) => viewport.letterbox.top + (viewport.visibleHeight - y) * pixelsPerTile;
-  return {
-    left: toX(pos.x - body.halfWidth),
-    right: toX(pos.x + body.halfWidth),
-    top: toY(pos.y + body.height),
-    bottom: toY(pos.y),
-  };
-}
-
-function whiteBox(page, png) {
-  return page.evaluate(async (b64) => {
-    const image = new Image();
-    image.src = `data:image/png;base64,${b64}`;
-    await image.decode();
-    const canvas = document.createElement('canvas');
-    canvas.width = image.width;
-    canvas.height = image.height;
-    const ctx = canvas.getContext('2d');
-    ctx.drawImage(image, 0, 0);
-    const { data } = ctx.getImageData(0, 0, image.width, image.height);
-    const box = { left: image.width, right: 0, top: image.height, bottom: 0 };
-    let pixels = 0;
-    for (let i = 0; i < data.length; i += 4) {
-      if (data[i] <= 240 || data[i + 1] <= 240 || data[i + 2] <= 240) continue;
-      const x = (i / 4) % image.width;
-      const y = Math.floor(i / 4 / image.width);
-      box.left = Math.min(box.left, x);
-      box.right = Math.max(box.right, x + 1);
-      box.top = Math.min(box.top, y);
-      box.bottom = Math.max(box.bottom, y + 1);
-      pixels++;
-    }
-    return { pixels, box: pixels > 0 ? box : null, screen: { width: image.width, height: image.height } };
-  }, png.toString('base64'));
-}
-
 scenarios['player-spawn'] = async (session, { outDir, device }) => {
-  await session.page.waitForTimeout(300);
+  const { page } = session;
+  await page.waitForTimeout(300);
   const m = await measureColumn(session, outDir, 'player-spawn');
-  const { player, world, body, viewport } = await session.page.evaluate(() =>
-    window.__climb.getState(),
-  );
-  const drawn = await whiteBox(session.page, await session.page.screenshot({ scale: 'css' }));
-  const expectedBox = bodyScreenRectPx(world.spawn, body, viewport, drawn.screen);
-  const drawnBoxOffset = drawn.box
+  const { player, world, body, viewport, camera } = await page.evaluate(() => window.__climb.getState());
+  const plain = await page.screenshot({ scale: 'css' });
+  const [umbo, boxByDefault] = await Promise.all([
+    pixelBox(page, plain, 'umboBody'),
+    pixelBox(page, plain, 'collisionBox'),
+  ]);
+  const expectedBox = bodyScreenRectPx(world.spawn, body, viewport, umbo.screen).at(camera.y);
+  const umboAtSpawn =
+    umbo.box !== null &&
+    umbo.box.left >= expectedBox.left - 1 &&
+    umbo.box.right <= expectedBox.right + 1 &&
+    umbo.box.top >= expectedBox.top - 1 &&
+    umbo.box.bottom <= expectedBox.bottom + 1;
+
+  await showCollisionBox(page);
+  const outlinePath = join(outDir, 'player-spawn-collision-box.png');
+  const drawn = await pixelBox(page, await page.screenshot({ path: outlinePath }), 'collisionBox');
+  const devicePixels = drawn.screen.width / umbo.screen.width;
+  const drawnBox = drawn.box
+    ? Object.fromEntries(Object.entries(drawn.box).map(([edge, px]) => [edge, px / devicePixels]))
+    : null;
+  const drawnBoxOffset = drawnBox
     ? Math.max(
-        ...['left', 'right', 'top', 'bottom'].map((edge) =>
-          Math.abs(drawn.box[edge] - expectedBox[edge]),
-        ),
+        ...['left', 'right', 'top', 'bottom'].map((edge) => Math.abs(drawnBox[edge] - expectedBox[edge])),
       )
     : null;
   const atSpawn = player.pos.x === world.spawn.x && player.pos.y === world.spawn.y;
@@ -300,15 +274,25 @@ scenarios['player-spawn'] = async (session, { outDir, device }) => {
   return {
     screenshot: m.path,
     player,
-    whitePixels: drawn.pixels,
-    drawnBox: drawn.box,
+    umboPixels: umbo.pixels,
+    umboBox: umbo.box,
+    boxPixelsByDefault: boxByDefault.pixels,
+    collisionBoxScreenshot: outlinePath,
+    drawnBox,
     expectedBox,
     drawnBoxOffset,
     measured: m,
     atSpawn,
+    umboAtSpawn,
     drawnAtSpawn,
     columnOk,
-    pass: atSpawn && player.mode.kind === 'grounded' && drawnAtSpawn && columnOk,
+    pass:
+      atSpawn &&
+      player.mode.kind === 'grounded' &&
+      umboAtSpawn &&
+      boxByDefault.pixels === 0 &&
+      drawnAtSpawn &&
+      columnOk,
   };
 };
 Object.assign(scenarios, movementScenarios, panelScenarios, towerScenarios, touchScenarios);
