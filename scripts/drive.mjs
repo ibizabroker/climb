@@ -5,7 +5,7 @@ import { movementScenarios } from './lib/movement.mjs';
 import { panelScenarios } from './lib/panel.mjs';
 import { touchScenarios } from './lib/touch.mjs';
 import { towerScenarios } from './lib/tower.mjs';
-import { bodyScreenRectPx, whiteBox } from './lib/umbo.mjs';
+import { bodyScreenRectPx, pixelBox, showCollisionBox } from './lib/umbo.mjs';
 
 const HIDDEN_MS = 10_000;
 const STEP_HZ = 120;
@@ -235,18 +235,33 @@ const scenarios = {
 const DRAWN_BOX_TOLERANCE_PX = 1.5;
 
 scenarios['player-spawn'] = async (session, { outDir, device }) => {
-  await session.page.waitForTimeout(300);
+  const { page } = session;
+  await page.waitForTimeout(300);
   const m = await measureColumn(session, outDir, 'player-spawn');
-  const { player, world, body, viewport } = await session.page.evaluate(() =>
-    window.__climb.getState(),
-  );
-  const drawn = await whiteBox(session.page, await session.page.screenshot({ scale: 'css' }));
-  const expectedBox = bodyScreenRectPx(world.spawn, body, viewport, drawn.screen);
-  const drawnBoxOffset = drawn.box
+  const { player, world, body, viewport, camera } = await page.evaluate(() => window.__climb.getState());
+  const plain = await page.screenshot({ scale: 'css' });
+  const [umbo, boxByDefault] = await Promise.all([
+    pixelBox(page, plain, 'umboBody'),
+    pixelBox(page, plain, 'collisionBox'),
+  ]);
+  const expectedBox = bodyScreenRectPx(world.spawn, body, viewport, umbo.screen).at(camera.y);
+  const umboAtSpawn =
+    umbo.box !== null &&
+    umbo.box.left >= expectedBox.left - 1 &&
+    umbo.box.right <= expectedBox.right + 1 &&
+    umbo.box.top >= expectedBox.top - 1 &&
+    umbo.box.bottom <= expectedBox.bottom + 1;
+
+  await showCollisionBox(page);
+  const outlinePath = join(outDir, 'player-spawn-collision-box.png');
+  const drawn = await pixelBox(page, await page.screenshot({ path: outlinePath }), 'collisionBox');
+  const devicePixels = drawn.screen.width / umbo.screen.width;
+  const drawnBox = drawn.box
+    ? Object.fromEntries(Object.entries(drawn.box).map(([edge, px]) => [edge, px / devicePixels]))
+    : null;
+  const drawnBoxOffset = drawnBox
     ? Math.max(
-        ...['left', 'right', 'top', 'bottom'].map((edge) =>
-          Math.abs(drawn.box[edge] - expectedBox[edge]),
-        ),
+        ...['left', 'right', 'top', 'bottom'].map((edge) => Math.abs(drawnBox[edge] - expectedBox[edge])),
       )
     : null;
   const atSpawn = player.pos.x === world.spawn.x && player.pos.y === world.spawn.y;
@@ -259,15 +274,25 @@ scenarios['player-spawn'] = async (session, { outDir, device }) => {
   return {
     screenshot: m.path,
     player,
-    whitePixels: drawn.pixels,
-    drawnBox: drawn.box,
+    umboPixels: umbo.pixels,
+    umboBox: umbo.box,
+    boxPixelsByDefault: boxByDefault.pixels,
+    collisionBoxScreenshot: outlinePath,
+    drawnBox,
     expectedBox,
     drawnBoxOffset,
     measured: m,
     atSpawn,
+    umboAtSpawn,
     drawnAtSpawn,
     columnOk,
-    pass: atSpawn && player.mode.kind === 'grounded' && drawnAtSpawn && columnOk,
+    pass:
+      atSpawn &&
+      player.mode.kind === 'grounded' &&
+      umboAtSpawn &&
+      boxByDefault.pixels === 0 &&
+      drawnAtSpawn &&
+      columnOk,
   };
 };
 Object.assign(scenarios, movementScenarios, panelScenarios, towerScenarios, touchScenarios);
