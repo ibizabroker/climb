@@ -4,5 +4,5 @@
     "lib": ["ES2022"],
     "types": []
   },
-  "include": ["src/sim", "src/level"]
+  "include": ["src/sim", "src/level", "src/rig", "src/art"]
 }

@@ -3,7 +3,24 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
 const pureLayerMessage =
-  'src/sim and src/level are pure: no three, DOM, render, or input imports.';
+  'src/sim, src/level, src/rig, and src/art are pure: no three, DOM, render, or input imports.';
+
+const pureLayerPatterns = [
+  { group: ['three', 'three/*'], message: pureLayerMessage },
+  {
+    group: [
+      '../main',
+      '**/main',
+      '**/render',
+      '**/render/**',
+      '**/input',
+      '**/input/**',
+      '**/debug',
+      '**/debug/**',
+    ],
+    message: pureLayerMessage,
+  },
+];
 
 export default tseslint.config(
   { ignores: ['dist/', 'node_modules/', 'test-results/', 'playwright-report/'] },
@@ -18,7 +35,7 @@ export default tseslint.config(
     languageOptions: { globals: { ...globals.node, ...globals.browser } },
   },
   {
-    files: ['src/{sim,level}/**/*.{ts,mts,cts,js,mjs}'],
+    files: ['src/{sim,level,rig,art}/**/*.{ts,mts,cts,js,mjs}'],
     rules: {
       'no-restricted-syntax': [
         'error',
@@ -27,27 +44,7 @@ export default tseslint.config(
           message: `${pureLayerMessage} Dynamic import() is banned here.`,
         },
       ],
-      'no-restricted-imports': [
-        'error',
-        {
-          patterns: [
-            { group: ['three', 'three/*'], message: pureLayerMessage },
-            {
-              group: [
-                '../main',
-                '**/main',
-                '**/render',
-                '**/render/**',
-                '**/input',
-                '**/input/**',
-                '**/debug',
-                '**/debug/**',
-              ],
-              message: pureLayerMessage,
-            },
-          ],
-        },
-      ],
+      'no-restricted-imports': ['error', { patterns: pureLayerPatterns }],
       'no-restricted-globals': [
         'error',
         ...[
@@ -58,6 +55,23 @@ export default tseslint.config(
           'requestAnimationFrame',
           'performance',
         ].map((name) => ({ name, message: pureLayerMessage })),
+      ],
+    },
+  },
+  {
+    files: ['src/{sim,level}/**/*.{ts,mts,cts,js,mjs}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            ...pureLayerPatterns,
+            {
+              group: ['**/rig', '**/rig/**', '**/art', '**/art/**'],
+              message: 'The simulation never reads the rig or the art: the rig reads the simulation.',
+            },
+          ],
+        },
       ],
     },
   },
