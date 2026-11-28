@@ -1,4 +1,14 @@
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 const COLUMN_WIDTH = 18;
+const FRAME_MS = 1000 / 60;
+const CROP_TILES = 2;
+const ZOOM_TARGET_PX = 640;
+
+const getState = (page) => page.evaluate(() => window.__climb.getState());
+const press = (page, button, down) =>
+  page.evaluate((event) => window.__climb.scriptInput([event]), { step: 0, button, down });
 
 export function bodyScreenRectPx(pos, body, viewport, screen) {
   const contentHeight = screen.height - viewport.letterbox.top - viewport.letterbox.bottom;
@@ -68,3 +78,113 @@ export async function showCollisionBox(page) {
     .check();
   await page.waitForTimeout(100);
 }
+
+async function playerClip(page) {
+  const { player, body, viewport, camera } = await getState(page);
+  const screen = page.viewportSize();
+  const rect = bodyScreenRectPx(player.pos, body, viewport, screen);
+  const box = rect.at(camera.y);
+  const half = CROP_TILES * rect.pixelsPerTile;
+  const cx = (box.left + box.right) / 2;
+  const cy = (box.top + box.bottom) / 2;
+  const x = Math.max(0, Math.min(screen.width - 2 * half, cx - half));
+  const y = Math.max(0, Math.min(screen.height - 2 * half, cy - half));
+  return { x, y, width: 2 * half, height: 2 * half };
+}
+
+/** Saves the device pixels around the player, enlarged without smoothing so each one stays visible. */
+async function shootPlayer(page, path) {
+  const png = await page.screenshot({ clip: await playerClip(page) });
+  const zoomed = await page.evaluate(
+    async ({ b64, target }) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${b64}`;
+      await image.decode();
+      const scale = Math.max(1, Math.round(target / image.width));
+      const canvas = document.createElement('canvas');
+      canvas.width = image.width * scale;
+      canvas.height = image.height * scale;
+      const ctx = canvas.getContext('2d');
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+      return canvas.toDataURL('image/png').split(',')[1];
+    },
+    { b64: png.toString('base64'), target: ZOOM_TARGET_PX },
+  );
+  writeFileSync(path, Buffer.from(zoomed, 'base64'));
+  return png;
+}
+
+/** Far enough ahead that a slow host cannot pass it first. The loop drops the jump like any long frame. */
+const PAUSE_LEAD_MS = 5000;
+
+async function freezeClock(page) {
+  await page.waitForTimeout(400);
+  const now = await page.evaluate(() => Date.now());
+  await page.clock.pauseAt(now + PAUSE_LEAD_MS);
+}
+
+async function frame(page) {
+  await page.clock.runFor(FRAME_MS);
+  return getState(page);
+}
+
+async function until(page, predicate, label, maxFrames = 900) {
+  for (let i = 0; i < maxFrames; i++) {
+    const state = await frame(page);
+    if (predicate(state.player, state)) return state;
+  }
+  throw new Error(`umbo-poses: never reached "${label}"`);
+}
+
+/**
+ * Walks Umbo through every pose in the test room on a clock the harness owns, so each
+ * screenshot shows a known simulation step whatever the host load.
+ */
+async function umboPoses({ page }, { outDir, device }) {
+  const url = new URL(page.url());
+  url.searchParams.set('world', 'test-room');
+  await page.goto(url.href);
+  await page.waitForFunction(() => window.__climb !== undefined);
+  await freezeClock(page);
+
+  const { tuning } = await getState(page);
+  const shots = {};
+  const checks = {};
+  const capture = async (pose, state, ok) => {
+    const path = join(outDir, `${device}-${pose}.png`);
+    const png = await shootPlayer(page, path);
+    const [umbo, box] = await Promise.all([
+      pixelBox(page, png, 'umboBody'),
+      pixelBox(page, png, 'collisionBox'),
+    ]);
+    shots[pose] = { path, tick: state.tick, mode: state.player.mode.kind, vel: state.player.vel, umboPixels: umbo.pixels };
+    checks[pose] = ok && umbo.pixels > 0 && box.pixels === 0;
+  };
+
+  const idle = await until(page, (_, s) => s.tick >= 90, 'idle');
+  await capture('idle', idle, idle.player.mode.kind === 'grounded' && idle.player.vel.x === 0);
+
+  await press(page, 'left', true);
+  await until(page, (p) => p.vel.x === 0 && p.pos.x < 2, 'against the left wall');
+  await press(page, 'jump', true);
+  const slide = await until(page, (p) => p.mode.kind === 'wallSlide' && p.mode.steps >= 45, 'wall slide');
+  await capture('wall-slide', slide, slide.player.vel.y === -tuning.wallSlideSpeed);
+  await press(page, 'jump', false);
+  await press(page, 'left', false);
+
+  await press(page, 'right', true);
+  const run = await until(
+    page,
+    (p) => p.mode.kind === 'grounded' && p.vel.x === tuning.runSpeed && p.pos.x > 7.5,
+    'run',
+  );
+  await capture('run', run, true);
+
+  const full = join(outDir, `${device}-umbo.png`);
+  await page.screenshot({ path: full });
+  return { screenshot: full, shots, checks, pass: Object.values(checks).every(Boolean) };
+}
+umboPoses.clock = true;
+
+export const umboScenarios = { 'umbo-poses': umboPoses };

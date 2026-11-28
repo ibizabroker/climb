@@ -81,7 +81,7 @@ export function parseArgs(argv, { valueFlags = [], boolFlags = [] } = {}) {
   return { positional, flags };
 }
 
-export async function openPage({ device, port, video, outDir, cpuThrottle, initScript, html }) {
+export async function openPage({ device, port, video, outDir, cpuThrottle, initScript, html, clock }) {
   const preset = PRESETS[device];
   if (!preset) {
     throw new Error(`unknown device "${device}", expected one of ${DEVICE_NAMES.join(', ')}`);
@@ -93,6 +93,7 @@ export async function openPage({ device, port, video, outDir, cpuThrottle, initS
   const ctx = await browser.newContext(context);
   if (initScript) await ctx.addInitScript(initScript);
   const page = await ctx.newPage();
+  if (clock) await page.clock.install();
 
   const consoleErrors = [];
   const consoleLog = [];
