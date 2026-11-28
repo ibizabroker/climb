@@ -9,7 +9,7 @@ import { partTransforms, type PartId } from './transforms';
 /** The sheet's 80 ms look follow has faded below the tolerance this long after a scripted look ends. */
 const LOOK_FADE_STEPS = 120;
 const TOLERANCE = 1e-3;
-/** Near a wall the game keeps these out of it, which the sheet does not. wall-clearance.test.ts checks them there. */
+/** Near a wall the game moves the cap sideways and floors the front tassel, which the sheet does not. wall-clearance.test.ts checks them there. */
 const CAP_PARTS: ReadonlySet<PartId> = new Set(['tassel_back', 'cap_under', 'cap', 'cap_spots', 'tassel_front']);
 
 type Input = [mode: 'ground' | 'air' | 'wall', vx: number, vy: number, event: 'takeoff' | 'land' | null, impact: number, look: 0 | 1];
@@ -55,6 +55,13 @@ describe("the rig against the design sheet's own model", () => {
       // The sheet scripts its blinks and some looks. The game blinks from a seed and looks where Umbo moves.
       const eye = scriptedLook ? sheet.eye : { ...pose.eye, open: sheet.eye.open };
       expectSameParts(partTransforms({ ...pose, eye }), parts, `${name} step ${step}`, pose.x > 0 ? CAP_PARTS : undefined);
+      if (pose.x > 0) {
+        // Clearance leaves the cap's lift and tilt and the back tassel alone, so they still match the sheet.
+        const where = `${name} step ${step}`;
+        expect(pose.cap.lift, `${where} cap lift`).toBeCloseTo(sheet.cap.lift, 3);
+        expect(pose.cap.tilt, `${where} cap tilt`).toBeCloseTo(sheet.cap.tilt, 3);
+        expect(pose.tasselBack, `${where} back tassel`).toBeCloseTo(sheet.tasselBack, 3);
+      }
     }
   });
 
