@@ -12,11 +12,11 @@ import { bindKeyboard } from './input/keyboard';
 import { createInputScript } from './input/script';
 import { createTouchControls } from './input/touch';
 import { TEST_TOWER } from './level/chunks/test-tower';
-import { addGreybox } from './render/greybox';
 import { createHud } from './render/hud';
 import { createPlayerView } from './render/player-view';
 import { paletteNamed } from './render/umbo-atlas';
 import { createStage } from './render/stage';
+import { addTerrain } from './render/terrain';
 import { createAnimator } from './rig/animator';
 import { PLAYER_BODY, spawnPlayer, stepPlayer } from './sim/player';
 import { playReplay, recordReplay, type Replay, type ReplayRecorder } from './sim/replay';
@@ -35,7 +35,7 @@ const tuning: { -readonly [K in keyof Tuning]: Tuning[K] } = { ...loadTuning() }
 
 const stage = createStage(container, columnDrawHeight(world.height));
 const hud = createHud(container);
-addGreybox(stage.scene, world.solids);
+addTerrain(stage.scene, world.solids, stage.glow);
 const playerView = createPlayerView(
   stage.scene,
   PLAYER_BODY,
