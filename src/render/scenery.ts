@@ -215,9 +215,47 @@ function dabLayer(context: PaintContext, layer: Layer, seed: number): Mesh {
   return mesh;
 }
 
+/** Soft mist drifting between the layers, warm low in the tower and cool high up. */
+function fogBand(context: PaintContext, z: number, seed: number): Mesh {
+  const { halfWidth, halfHeight } = reach(z);
+  const geometry = new PlaneGeometry(2 * halfWidth, context.columnHeight + 2 * halfHeight);
+  const material = new ShaderMaterial({
+    defines: context.defines,
+    uniforms: {
+      ...context.uniforms,
+      uColumnHeight: { value: context.columnHeight },
+      uCool: { value: new Color(PAINT.fog) },
+      uWarm: { value: new Color(PAINT.fogWarm) },
+      uSeed: { value: seed * 13.7 },
+    },
+    vertexShader: WORLD_VERTEX,
+    fragmentShader: `
+${NOISE_GLSL}
+uniform float uColumnHeight;
+uniform vec3 uCool;
+uniform vec3 uWarm;
+uniform float uSeed;
+varying vec3 vWorld;
+void main() {
+  vec2 p = vWorld.xy * vec2(0.04, 0.16) + vec2(uTime * 0.012 + uSeed, uSeed);
+  float mist = smoothstep(0.45, 0.85, fbm(p)) * 0.3;
+  vec3 colour = mix(uWarm, uCool, smoothstep(0.0, 0.6, vWorld.y / uColumnHeight));
+  gl_FragColor = vec4(colour, mist);
+  #include <colorspace_fragment>
+}`,
+    transparent: true,
+    depthWrite: false,
+  });
+  const mesh = new Mesh(geometry, material);
+  mesh.position.set(CX, context.columnHeight / 2, z);
+  return mesh;
+}
+
+const FOG_DEPTHS = [-40, -22, -60, -11, -82];
+
 /**
  * The painted world around the tower: a sky graded by height, layers of trunks and leaf clumps
- * that fade into it with depth. Parallax comes from the perspective
+ * that fade into it with depth, and mist between them. Parallax comes from the perspective
  * camera: a layer at a greater depth moves less on screen as the camera climbs.
  */
 export function createScenery(context: PaintContext): Object3D {
@@ -225,9 +263,11 @@ export function createScenery(context: PaintContext): Object3D {
   scenery.name = 'painted-scenery';
   scenery.add(sky(context));
   const layers = context.quality.sceneryLayers >= LAYERS.length ? LAYERS.map((_, i) => i) : LOW_LAYERS;
+  const fogs = FOG_DEPTHS.slice(0, context.quality.fogBands);
   for (const index of layers) {
     const layer = LAYERS[index];
     if (layer) scenery.add(dabLayer(context, layer, index + 1));
   }
+  fogs.forEach((z, i) => scenery.add(fogBand(context, z, i)));
   return scenery;
 }
