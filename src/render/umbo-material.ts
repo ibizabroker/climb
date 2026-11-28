@@ -23,6 +23,7 @@ void main() {
 export interface UmboMaterial {
   readonly material: ShaderMaterial;
   readonly setAtlas: (atlas: Texture) => void;
+  readonly setEmissiveOnly: (on: boolean) => void;
 }
 
 /**
@@ -31,10 +32,11 @@ export interface UmboMaterial {
  */
 export function createUmboMaterial(): UmboMaterial {
   const atlas: { value: Texture | null } = { value: null };
+  const emissiveOnly = { value: 0 };
   const material = new ShaderMaterial({
     vertexShader: VERTEX,
     fragmentShader: FRAGMENT,
-    uniforms: { atlas, emissiveOnly: { value: 0 } },
+    uniforms: { atlas, emissiveOnly },
     transparent: true,
     premultipliedAlpha: true,
     depthWrite: false,
@@ -44,6 +46,9 @@ export function createUmboMaterial(): UmboMaterial {
     material,
     setAtlas(texture) {
       atlas.value = texture;
+    },
+    setEmissiveOnly(on) {
+      emissiveOnly.value = on ? 1 : 0;
     },
   };
 }

@@ -45,6 +45,7 @@ const playerView = createPlayerView(
   PLAYER_BODY,
   paletteNamed(params.get('palette')),
 );
+stage.addGlow(playerView.glow);
 const intents = createIntents();
 bindKeyboard(window, intents);
 const inputScript = createInputScript(intents);

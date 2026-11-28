@@ -3,6 +3,7 @@ import { UMBO } from '../art/umbo/spec';
 import type { Pose } from '../rig/pose';
 import { apply, partTransforms, type PartId } from '../rig/transforms';
 import { ATLAS_SIZE, atlasSvg, packAtlas, rasteriseAtlas, type UmboPalette } from './umbo-atlas';
+import type { GlowSource } from './bloom';
 import { createUmboMaterial } from './umbo-material';
 
 /** Parts that add their light to what is behind them. */
@@ -35,7 +36,7 @@ function drawingsById(): Record<PartId, string> {
 
 const CORNERS = [[0, 1], [2, 1], [2, 3], [0, 3]] as const;
 
-export interface Umbo {
+export interface Umbo extends GlowSource {
   readonly object: Object3D;
   /** Poses the parts. The object's own position is the feet, in tiles. */
   readonly setPose: (pose: Pose) => void;
@@ -73,7 +74,7 @@ export function createUmbo(palette: UmboPalette): Umbo {
   geometry.setAttribute('light', new BufferAttribute(light, 2));
   geometry.setIndex(indices);
 
-  const { material, setAtlas } = createUmboMaterial();
+  const { material, setAtlas, setEmissiveOnly } = createUmboMaterial();
   const mesh = new Mesh(geometry, material);
   mesh.frustumCulled = false;
   mesh.visible = false;
@@ -86,6 +87,7 @@ export function createUmbo(palette: UmboPalette): Umbo {
   return {
     object: mesh,
     ready,
+    emissiveOnly: setEmissiveOnly,
     setPose(pose) {
       const maps = partTransforms(pose);
       const toTilesX = pose.facing / UMBO.unitsPerTile;

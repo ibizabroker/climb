@@ -1,6 +1,7 @@
 import { BufferGeometry, LineBasicMaterial, LineLoop, Vector3, type Scene } from 'three';
 import type { Pose } from '../rig/pose';
 import type { Body, Player } from '../sim/types';
+import type { GlowSource } from './bloom';
 import { createUmbo } from './umbo';
 import type { UmboPalette } from './umbo-atlas';
 
@@ -13,6 +14,7 @@ export interface PlayerView {
   /** Draws the player between the last two simulation steps, at `alpha` from 0 to 1, in the latest pose. */
   readonly draw: (previous: Player, current: Player, alpha: number, pose: Pose) => void;
   readonly showCollisionBox: (visible: boolean) => void;
+  readonly glow: GlowSource;
 }
 
 function collisionBox({ halfWidth, height }: Body): LineLoop {
@@ -50,6 +52,7 @@ export function createPlayerView(scene: Scene, body: Body, palette: UmboPalette)
       outline.position.set(x, y, OUTLINE_Z);
       umbo.setPose(pose);
     },
+    glow: umbo,
     showCollisionBox(visible) {
       outline.visible = visible || umboFailed;
     },

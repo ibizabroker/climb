@@ -1,5 +1,6 @@
 import { BufferGeometry, Line, LineBasicMaterial, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
 import { addBackwall } from './backwall';
+import { createBloom, type GlowSource } from './bloom';
 import {
   canvasView,
   COLUMN_WIDTH,
@@ -22,6 +23,8 @@ export interface Stage {
   getViewport: () => ColumnViewport;
   /** Draw calls of the last render. */
   drawCalls: () => number;
+  /** Adds an object whose emissive parts bloom. */
+  addGlow: (source: GlowSource) => void;
 }
 
 /** The frame straddles the column's edge, so it draws last, over the gameplay that covers its inner half. */
@@ -62,6 +65,8 @@ export function createStage(container: HTMLElement, paint: PaintContext): Stage 
   addBackwall(scene, columnHeight, paint);
   const frontDrift = createDrift(paint, { depth: [0.5, 6], halfWidth: 9, count: particles.front, size: 0.3, seed: 12 });
   scene.add(frontDrift);
+  const bloom = createBloom(renderer, paint.quality);
+  const glows: GlowSource[] = [];
   const camera = new PerspectiveCamera(FOV_DEGREES, 1, 0.1, 200);
 
   let viewport = columnViewport({ width: 1, height: 1 });
@@ -91,6 +96,7 @@ export function createStage(container: HTMLElement, paint: PaintContext): Stage 
     camera.aspect = width / height;
     camera.position.set(COLUMN_CENTER_X, cameraY, distance);
     camera.updateProjectionMatrix();
+    bloom.resize(width, height);
     const focalPx = (height * renderer.getPixelRatio()) / 2 / Math.tan((camera.fov * Math.PI) / 360);
     setDriftScale(backDrift, focalPx);
     setDriftScale(frontDrift, focalPx);
@@ -105,12 +111,14 @@ export function createStage(container: HTMLElement, paint: PaintContext): Stage 
       renderer.info.reset();
       paint.uniforms.uTime.value = performance.now() / 1000;
       paint.uniforms.uCameraY.value = cameraY;
+      bloom.prepare(glows, camera);
       renderer.clear();
       renderer.render(scenery, camera);
       // The canvas shows more world than the column in the letterbox bars, so gameplay is clipped to the column and the frame line draws after it.
       renderer.setScissorTest(true);
       renderer.setScissor(columnRect.x, columnRect.y, columnRect.width, columnRect.height);
       renderer.render(scene, camera);
+      bloom.composite();
       // The frame draws over its own 1 px halo only, so it cannot show in the bars past the column's edge.
       const halo = 1 / renderer.getPixelRatio();
       renderer.setScissor(columnRect.x - halo, columnRect.y - halo, columnRect.width + 2 * halo, columnRect.height + 2 * halo);
@@ -123,5 +131,6 @@ export function createStage(container: HTMLElement, paint: PaintContext): Stage 
     },
     getViewport: () => viewport,
     drawCalls: () => renderer.info.render.calls,
+    addGlow: (source) => glows.push(source),
   };
 }
