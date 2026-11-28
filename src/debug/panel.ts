@@ -22,6 +22,7 @@ export interface PanelOptions {
   readonly live: MutableTuning;
   readonly onTuningChange: () => void;
   readonly replay: ReplayControls;
+  readonly onCollisionBoxToggle: (visible: boolean) => void;
   readonly copyText: (text: string) => void;
   readonly startOpen: boolean;
   readonly startCollapsed: boolean;
@@ -89,6 +90,8 @@ export function createPanel(options: PanelOptions): Panel {
   touchFolder
     .add(options.touch.settings, 'opacity', TOUCH_OPACITY_RANGE.min, TOUCH_OPACITY_RANGE.max, 0.05)
     .onChange(options.touch.onChange);
+
+  gui.add({ collisionBox: false }, 'collisionBox').name('collision box').onChange(options.onCollisionBoxToggle);
 
   const status = { text: 'idle' };
   const replayFolder = gui.addFolder('Replay');
