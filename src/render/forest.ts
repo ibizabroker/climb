@@ -58,6 +58,35 @@ function clump(out: Tris, random: () => number, cx: number, cy: number, rx: numb
   }
 }
 
+/** A drooping fern frond: a curved spine with leaflets that shrink towards the tip. */
+function frond(out: Tris, random: () => number, x: number, y: number, angle: number, length: number): void {
+  const steps = 9;
+  const droop = 0.35 + random() * 0.4;
+  const at = (t: number): [number, number] => [
+    x + Math.cos(angle) * t * length,
+    y + Math.sin(angle) * t * length - droop * t * t * length,
+  ];
+  for (let i = 0; i < steps; i++) {
+    const t0 = i / steps;
+    const t1 = (i + 1) / steps;
+    const [x0, y0] = at(t0);
+    const [x1, y1] = at(t1);
+    const dx = x1 - x0;
+    const dy = y1 - y0;
+    const norm = Math.hypot(dx, dy) || 1;
+    const px = -dy / norm;
+    const py = dx / norm;
+    const spine = length * 0.012 * (1 - t0) + 0.02;
+    quad(out, [x0 - px * spine, y0 - py * spine], [x0 + px * spine, y0 + py * spine], [x1 + px * spine, y1 + py * spine], [x1 - px * spine, y1 - py * spine]);
+    const leaf = length * 0.2 * Math.sin(Math.PI * (0.15 + 0.85 * t0)) * (1 - 0.5 * t0);
+    for (const side of [-1, 1]) {
+      const tipX = x0 + px * side * leaf + dx * 1.6;
+      const tipY = y0 + py * side * leaf + dy * 1.6 - leaf * 0.25;
+      out.push(x0, y0, x1, y1, tipX, tipY);
+    }
+  }
+}
+
 /** A vine hanging from a point: a thin wavering strip with small leaves along it. */
 function vine(out: Tris, random: () => number, x: number, y: number, length: number, width: number): void {
   const steps = Math.round(length / 0.8);
@@ -72,7 +101,7 @@ function vine(out: Tris, random: () => number, x: number, y: number, length: num
 }
 
 /** A giant tree trunk climbing the whole tower, with branches, clumps, and vines. */
-function tree(out: Tris, random: () => number, x: number, bottom: number, top: number, width: number): void {
+function tree(out: Tris, random: () => number, x: number, bottom: number, top: number, width: number, fronds: number): void {
   const step = 3;
   const phase = random() * 10;
   const at = (y: number) => x + Math.sin(phase + y * 0.03) * width * 1.5 + Math.sin(phase * 2 + y * 0.11) * width * 0.25;
@@ -85,7 +114,11 @@ function tree(out: Tris, random: () => number, x: number, bottom: number, top: n
     const side = random() < 0.5 ? -1 : 1;
     const angle = side > 0 ? 0.25 + random() * 0.6 : Math.PI - 0.25 - random() * 0.6;
     const end = limb(out, random, [at(y), y], angle, width * (4 + random() * 6), width * 0.35);
-    clump(out, random, end[0], end[1], width * (1.6 + random() * 1.6), width * (1 + random() * 0.8));
+    if (fronds > 0) {
+      for (let f = 0; f < fronds; f++) frond(out, random, end[0], end[1], angle + (random() - 0.5) * 1.6, width * (3 + random() * 3));
+    } else {
+      clump(out, random, end[0], end[1], width * (1.6 + random() * 1.6), width * (1 + random() * 0.8));
+    }
     if (random() < 0.6) vine(out, random, end[0], end[1], 4 + random() * 14, Math.max(0.12, width * 0.08));
   }
 }
@@ -105,6 +138,8 @@ export interface ForestLayer {
   readonly mistAmount: number;
   /** Nothing of this layer draws within this many tiles of the column's centre, where it would project inside the column. */
   readonly keepOut: number;
+  /** Branch ends carry drooping fern fronds instead of rounded canopy. */
+  readonly fronds: boolean;
 }
 
 const VERTEX = `
@@ -131,7 +166,7 @@ void main() {
 }`;
 
 /** One depth of giant trees as a single mesh, flat-coloured with drifting mist bands. */
-export function forestLayer(layer: ForestLayer, bottom: number, top: number, time: { value: number }): Mesh {
+export function forestLayer(layer: ForestLayer, bottom: number, top: number, time: { value: number }, frondsPerBranch: number): Mesh {
   const random = seeded(layer.seed);
   const out: Tris = [];
   const cx = COLUMN_WIDTH / 2;
@@ -139,7 +174,7 @@ export function forestLayer(layer: ForestLayer, bottom: number, top: number, tim
     const span = layer.halfWidth - layer.clear;
     const offset = layer.clear + ((i + random() * 0.8) / layer.trees) * span;
     const x = cx + (i % 2 === 0 ? -offset : offset);
-    tree(out, random, x, bottom, top, layer.width * (0.7 + random() * 0.6));
+    tree(out, random, x, bottom, top, layer.width * (0.7 + random() * 0.6), layer.fronds ? frondsPerBranch : 0);
   }
   const positions: number[] = [];
   for (let i = 0; i < out.length; i += 2) positions.push(out[i] ?? 0, out[i + 1] ?? 0, layer.z);
