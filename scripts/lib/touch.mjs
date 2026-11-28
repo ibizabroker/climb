@@ -760,7 +760,7 @@ async function settings(session, { outDir, port }) {
 
 /** A Jump hold stuck from the fuzz keeps a later tap at full height, so a clean tap is a short hop. */
 const TAP_JUMP_MS = 30;
-const TAP_LEAD_MS = 150;
+const TAP_LEAD_MS = 300;
 const TAP_APEX_RATIO = 0.75;
 
 async function fuzz(session, { outDir }) {
@@ -816,6 +816,18 @@ async function fuzz(session, { outDir }) {
   const idle = await page.evaluate(() => window.__climb.getState().tick);
   await page.waitForTimeout(500);
   const idleAfter = await page.evaluate(() => window.__climb.getState().tick);
+  const late = taps.ok && taps.lateByMs > 0;
+  const independentOk =
+    result.scale === 1 &&
+    result.scrollX === 0 &&
+    result.scrollY === 0 &&
+    idleAfter > idle &&
+    stopped &&
+    !activeAfter.stick &&
+    !activeAfter.jump &&
+    settled.player.vel.x === 0 &&
+    settled.player.pos.x === spawned.player.pos.x &&
+    settled.player.mode.kind === 'grounded';
   return {
     screenshot,
     events,
@@ -825,24 +837,11 @@ async function fuzz(session, { outDir }) {
     activeAfterLift: activeAfter,
     vxAfter60Steps: settled.player.vel.x,
     modeAfter60Steps: settled.player.mode.kind,
+    ...(taps.ok && { tapLagMs: taps.lagMs }),
     shortTapApex: tapApex,
     fullJumpApex: fullApex,
-    ...(taps.ok && taps.lateByMs > 0 && { inconclusive: true, lateByMs: taps.lateByMs, leadMs: TAP_LEAD_MS }),
-    pass:
-      taps.ok &&
-      taps.lateByMs <= 0 &&
-      result.scale === 1 &&
-      result.scrollX === 0 &&
-      result.scrollY === 0 &&
-      idleAfter > idle &&
-      stopped &&
-      !activeAfter.stick &&
-      !activeAfter.jump &&
-      settled.player.vel.x === 0 &&
-      settled.player.pos.x === spawned.player.pos.x &&
-      settled.player.mode.kind === 'grounded' &&
-      tapApex > 0 &&
-      tapApex < fullApex * TAP_APEX_RATIO,
+    ...(late && independentOk && { inconclusive: true, lateByMs: taps.lateByMs, leadMs: TAP_LEAD_MS }),
+    pass: independentOk && taps.ok && !late && tapApex > 0 && tapApex < fullApex * TAP_APEX_RATIO,
   };
 }
 

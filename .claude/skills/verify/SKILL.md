@@ -43,7 +43,7 @@ It requires a live pid that this skill started, a page titled `Climb` on the por
 
 ## Drive
 
-Every scenario prints one JSON line with a `pass` field and exits 1 when it fails. List the scenarios with `node scripts/drive.mjs list`.
+Every scenario prints one JSON line with a `pass` field and a `status`. Exit 0 is pass, exit 1 is fail, and exit 3 is inconclusive. Inconclusive means the harness could not judge, for example a tap the page heard late on a loaded machine. Rerun it on an idle machine and never count it as a pass. List the scenarios with `node scripts/drive.mjs list`.
 
 ```
 node scripts/drive.mjs <scenario> --port 5180 --device <desktop|iphone-13|pixel-7> --out /tmp/swarm-<pr>/worker-<n>
