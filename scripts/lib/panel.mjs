@@ -4,12 +4,16 @@ import { movementScenarios } from './movement.mjs';
 const getState = (page) => page.evaluate(() => window.__climb.getState());
 
 async function openFresh(page, query, storage) {
-  const { origin } = new URL(page.url());
+  const current = new URL(page.url());
   await page.evaluate((value) => {
     localStorage.clear();
     if (value !== null) localStorage.setItem('climb.tuning.v1', value);
   }, storage);
-  await page.goto(`${origin}/${query}`);
+  // A --query quality survives the reload, so the scenario runs at the quality it was asked for.
+  const quality = current.searchParams.get('quality');
+  const url = new URL(`${current.origin}/${query}`);
+  if (quality !== null) url.searchParams.set('quality', quality);
+  await page.goto(url.href);
   await page.waitForFunction(() => window.__climb !== undefined);
 }
 
