@@ -21,6 +21,7 @@ import {
 import { NEON } from './palette';
 import type { QualityProfile } from './quality';
 import { createScenery } from './scenery';
+import { createSparks } from './sparks';
 import { createUmboLight } from './umbo-light';
 
 const FOV_DEGREES = 40;
@@ -43,13 +44,13 @@ export interface Stage {
 }
 
 /** The scenery shows through the column, dimmed, so gameplay reads over it. */
-function buildColumn(scene: Scene, columnHeight: number, glow: Glow): void {
+function buildColumn(scene: Scene, columnHeight: number, quality: QualityProfile, glow: Glow): void {
   const tint = new Mesh(
     new PlaneGeometry(COLUMN_WIDTH, columnHeight),
     new MeshBasicMaterial({ color: new Color(NEON.columnTint), transparent: true, opacity: COLUMN_TINT_OPACITY }),
   );
   tint.position.set(COLUMN_CENTER_X, columnHeight / 2, -0.05);
-  scene.add(tint, createUmboLight(glow));
+  scene.add(tint, createUmboLight(glow), createSparks(quality.sparks, glow));
 }
 
 /**
@@ -94,7 +95,7 @@ export function createStage(container: HTMLElement, columnHeight: number, qualit
   const frame = new Scene();
   buildFrame(frame, columnHeight);
   const scene = new Scene();
-  buildColumn(scene, columnHeight, glow);
+  buildColumn(scene, columnHeight, quality, glow);
   const camera = new PerspectiveCamera(FOV_DEGREES, 1, 0.1, 400);
 
   let viewport = columnViewport({ width: 1, height: 1 });
@@ -108,6 +109,7 @@ export function createStage(container: HTMLElement, columnHeight: number, qualit
 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO));
     renderer.setSize(width, height);
+    glow.pointScale.value = (height * renderer.getPixelRatio()) / 2;
 
     // The camera keeps the column's distance and pixels per tile. Only the field of view grows to
     // show the letterbox bars, so the column stays where columnViewport puts it.

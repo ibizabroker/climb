@@ -15,6 +15,7 @@ import { COLUMN_WIDTH } from './layout';
 import { NEON } from './palette';
 import type { QualityProfile } from './quality';
 import { seeded } from './seeded';
+import { createMotes } from './sparks';
 
 /**
  * Crystal shards on three depths behind the column, edged with neon, over a deep gradient sky. Parallax comes
@@ -30,6 +31,7 @@ export function createScenery(columnHeight: number, quality: QualityProfile, glo
   addRings(columnHeight, lines);
   scenery.add(shards.mesh(), lines.mesh(glow));
   if (quality.fogBands) scenery.add(fogBands(columnHeight));
+  scenery.add(createMotes(quality.motes, glow));
   return scenery;
 }
 

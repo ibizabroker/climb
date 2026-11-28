@@ -10,6 +10,8 @@ export interface Glow {
   readonly cameraY: IUniform<number>;
   /** 1 while the bloom pass draws, so materials output only what glows. */
   readonly bloomPass: IUniform<number>;
+  /** Half the drawing buffer's height in pixels, to size points in tiles. */
+  readonly pointScale: IUniform<number>;
 }
 
 export function createGlow(): Glow {
@@ -18,6 +20,7 @@ export function createGlow(): Glow {
     umbo: { value: new Vector3() },
     cameraY: { value: 0 },
     bloomPass: { value: 0 },
+    pointScale: { value: 1 },
   };
 }
 
