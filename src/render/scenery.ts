@@ -13,13 +13,14 @@ import {
 import type { Glow } from './glow';
 import { COLUMN_WIDTH } from './layout';
 import { NEON } from './palette';
+import type { QualityProfile } from './quality';
 import { seeded } from './seeded';
 
 /**
  * Crystal shards on three depths behind the column, edged with neon, over a deep gradient sky. Parallax comes
  * from the perspective camera: a layer at a greater depth moves less on screen as the camera climbs.
  */
-export function createScenery(columnHeight: number, glow: Glow): Object3D {
+export function createScenery(columnHeight: number, quality: QualityProfile, glow: Glow): Object3D {
   const scenery = new Group();
   scenery.name = 'scenery';
   scenery.add(skyGradient(columnHeight));
@@ -28,6 +29,7 @@ export function createScenery(columnHeight: number, glow: Glow): Object3D {
   for (const layer of LAYERS) addLayer(layer, columnHeight, shards, lines);
   addRings(columnHeight, lines);
   scenery.add(shards.mesh(), lines.mesh(glow));
+  if (quality.fogBands) scenery.add(fogBands(columnHeight));
   return scenery;
 }
 
@@ -234,4 +236,60 @@ class LineBuilder {
     });
     return new Mesh(geometry, material);
   }
+}
+
+const FOG_VERTEX = `
+attribute float band;
+varying float vBand;
+void main() {
+  vBand = band;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}`;
+
+const FOG_RGB = new Color(NEON.fog)
+  .toArray()
+  .map((c) => c.toFixed(4))
+  .join(', ');
+
+const FOG_FRAGMENT = `
+varying float vBand;
+void main() {
+  float d = 1.0 - abs(vBand);
+  gl_FragColor = vec4(vec3(${FOG_RGB}) * d * d * 0.22, 1.0);
+}`;
+
+/** Horizontal haze between the shard layers, thickest at its middle. */
+function fogBands(columnHeight: number): Mesh {
+  const random = seeded(9);
+  const positions: number[] = [];
+  const bands: number[] = [];
+  for (const z of [-30, -60]) {
+    for (let y = -40; y < columnHeight + 40; y += 22 + random() * 26) {
+      const half = 3 + random() * 5;
+      const [left, right] = [-200, 220];
+      const rows = [
+        [y - half, -1],
+        [y, 0],
+        [y + half, 1],
+      ] as const;
+      for (let r = 0; r < 2; r++) {
+        const [y0, b0] = rows[r]!;
+        const [y1, b1] = rows[r + 1]!;
+        positions.push(left, y0, z, right, y0, z, right, y1, z, left, y0, z, right, y1, z, left, y1, z);
+        bands.push(b0, b0, b1, b0, b1, b1);
+      }
+    }
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('band', new Float32BufferAttribute(bands, 1));
+  const material = new ShaderMaterial({
+    vertexShader: FOG_VERTEX,
+    fragmentShader: FOG_FRAGMENT,
+    blending: AdditiveBlending,
+    transparent: true,
+    depthWrite: false,
+    side: DoubleSide,
+  });
+  return new Mesh(geometry, material);
 }

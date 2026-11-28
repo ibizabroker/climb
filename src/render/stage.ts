@@ -18,6 +18,7 @@ import {
   type ColumnViewport,
 } from './layout';
 import { createGlow, type Glow } from './glow';
+import type { QualityProfile } from './quality';
 import { createScenery } from './scenery';
 
 const FOV_DEGREES = 40;
@@ -60,7 +61,7 @@ function buildFrame(scene: Scene, columnHeight: number): void {
   scene.add(frame);
 }
 
-export function createStage(container: HTMLElement, columnHeight: number): Stage {
+export function createStage(container: HTMLElement, columnHeight: number, quality: QualityProfile): Stage {
   const renderer = new WebGLRenderer({ antialias: false });
   renderer.setClearColor(0x0b0b0f);
   renderer.autoClear = false;
@@ -74,7 +75,7 @@ export function createStage(container: HTMLElement, columnHeight: number): Stage
   const glow = createGlow();
   const started = performance.now();
   const scenery = new Scene();
-  scenery.add(createScenery(columnHeight, glow));
+  scenery.add(createScenery(columnHeight, quality, glow));
   const frame = new Scene();
   buildFrame(frame, columnHeight);
   const scene = new Scene();

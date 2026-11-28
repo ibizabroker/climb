@@ -14,6 +14,7 @@ import { createTouchControls } from './input/touch';
 import { TEST_TOWER } from './level/chunks/test-tower';
 import { createHud } from './render/hud';
 import { createPlayerView } from './render/player-view';
+import { qualityNamed } from './render/quality';
 import { paletteNamed } from './render/umbo-atlas';
 import { createStage } from './render/stage';
 import { addTerrain } from './render/terrain';
@@ -33,7 +34,11 @@ const world =
 const parseMs = performance.now() - parseStarted;
 const tuning: { -readonly [K in keyof Tuning]: Tuning[K] } = { ...loadTuning() };
 
-const stage = createStage(container, columnDrawHeight(world.height));
+const stage = createStage(
+  container,
+  columnDrawHeight(world.height),
+  qualityNamed(new URLSearchParams(location.search).get('quality')),
+);
 const hud = createHud(container);
 addTerrain(stage.scene, world.solids, stage.glow);
 const playerView = createPlayerView(
