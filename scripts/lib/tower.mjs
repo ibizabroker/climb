@@ -332,8 +332,9 @@ async function frameRows(page, viewport) {
         bottom: Math.ceil((image.height / scale - bottom) * scale),
       };
 
-      // An upscaled canvas (DPR above the pixel-ratio cap) blends the edge line into its neighbours.
-      const nearFrame = (i) => near(i, colors.frame, scale > 1 ? 32 : 16);
+      // An upscaled canvas (DPR above the pixel-ratio cap) blends the edge line into its neighbours, and the
+      // near-black terrain beside the floor line pulls the blend about 50 away from the frame grey.
+      const nearFrame = (i) => near(i, colors.frame, scale > 1 ? 60 : 16);
       const slack = Math.ceil(scale);
       const grown = { left: rect.left - slack, right: rect.right + slack, top: rect.top - slack, bottom: rect.bottom + slack };
       const outside = { solid: 0, player: 0, frame: 0, umbo: 0 };
