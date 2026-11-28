@@ -1,0 +1,146 @@
+import {
+  DataTexture,
+  LinearFilter,
+  Mesh,
+  PlaneGeometry,
+  RedFormat,
+  RepeatWrapping,
+  ShaderMaterial,
+  UnsignedByteType,
+} from 'three';
+import { seeded } from './forest';
+import { NOISE, rgb, type SharedUniforms } from './glsl';
+import { COLUMN_WIDTH } from './layout';
+
+const WORLD_VERTEX = `
+varying vec2 vWorld;
+varying vec2 vUv;
+void main() {
+  vUv = uv;
+  vec4 world = modelMatrix * vec4(position, 1.0);
+  vWorld = world.xy;
+  gl_Position = projectionMatrix * viewMatrix * world;
+}`;
+
+const backdrop = { transparent: true, depthTest: false, depthWrite: false } as const;
+
+export const SKY_Z = -150;
+/** Light wells in the sky repeat this often, in sky-plane tiles. */
+const WELL_PERIOD = 110;
+
+const SKY_FRAGMENT = `
+uniform float span;
+uniform vec3 floorTeal;
+uniform vec3 deepBlue;
+uniform vec3 crownIndigo;
+uniform vec3 haze;
+uniform vec3 core;
+varying vec2 vWorld;
+${NOISE}
+float well(float k) {
+  vec2 c = vec2(${(COLUMN_WIDTH / 2).toFixed(1)} + sin(k * 2.39) * 70.0, k * ${WELL_PERIOD.toFixed(1)} + 20.0);
+  vec2 q = (vWorld - c) / vec2(95.0, 75.0);
+  return exp(-dot(q, q) * 2.2);
+}
+void main() {
+  float h = clamp(vWorld.y / span, 0.0, 1.0);
+  vec3 color = mix(floorTeal, deepBlue, smoothstep(0.0, 0.45, h));
+  color = mix(color, crownIndigo, smoothstep(0.55, 1.0, h));
+  float k = floor(vWorld.y / ${WELL_PERIOD.toFixed(1)});
+  float g = max(max(well(k - 1.0), well(k)), well(k + 1.0));
+  g *= 0.85 + 0.3 * vnoise(vWorld * 0.03);
+  color = mix(color, haze, g * 0.72) + core * pow(g, 4.0) * 0.38;
+  gl_FragColor = vec4(color, 1.0);
+}`;
+
+/** The far sky: teal at the forest floor, deep blue up the trunks, indigo at the crown, with glowing wells of haze. */
+export function sky(columnHeight: number): Mesh {
+  const material = new ShaderMaterial({
+    vertexShader: WORLD_VERTEX,
+    fragmentShader: SKY_FRAGMENT,
+    uniforms: {
+      span: { value: columnHeight },
+      floorTeal: { value: rgb(0x0f3a48) },
+      deepBlue: { value: rgb(0x0b2147) },
+      crownIndigo: { value: rgb(0x16153f) },
+      haze: { value: rgb(0x2a7d8f) },
+      core: { value: rgb(0x6fc4cc) },
+    },
+    ...backdrop,
+  });
+  const mesh = new Mesh(new PlaneGeometry(1200, columnHeight + 700), material);
+  mesh.position.set(COLUMN_WIDTH / 2, columnHeight / 2, SKY_Z);
+  mesh.frustumCulled = false;
+  return mesh;
+}
+
+/** A tileable noise texture for mist, made once. */
+function mistTexture(): DataTexture {
+  const size = 128;
+  const random = seeded(9);
+  const lattice = (cells: number) => Array.from({ length: cells * cells }, random);
+  const octaves = [4, 8, 16, 32].map((cells) => ({ cells, values: lattice(cells) }));
+  const data = new Uint8Array(size * size);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      let sum = 0;
+      let weight = 0.5;
+      for (const { cells, values } of octaves) {
+        const fx = (x / size) * cells;
+        const fy = (y / size) * cells;
+        const ix = Math.floor(fx);
+        const iy = Math.floor(fy);
+        const sx = (fx - ix) ** 2 * (3 - 2 * (fx - ix));
+        const sy = (fy - iy) ** 2 * (3 - 2 * (fy - iy));
+        const at = (i: number, j: number) => values[((j % cells) * cells + (i % cells)) % values.length] ?? 0;
+        const top = at(ix, iy) + (at(ix + 1, iy) - at(ix, iy)) * sx;
+        const bottom = at(ix, iy + 1) + (at(ix + 1, iy + 1) - at(ix, iy + 1)) * sx;
+        sum += (top + (bottom - top) * sy) * weight;
+        weight /= 2;
+      }
+      data[y * size + x] = Math.round(Math.min(1, sum / 0.9375) * 255);
+    }
+  }
+  const texture = new DataTexture(data, size, size, RedFormat, UnsignedByteType);
+  texture.wrapS = texture.wrapT = RepeatWrapping;
+  texture.minFilter = texture.magFilter = LinearFilter;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+const MIST_FRAGMENT = `
+uniform sampler2D noise;
+uniform float time;
+uniform float strength;
+uniform float drift;
+uniform vec3 color;
+varying vec2 vWorld;
+void main() {
+  vec2 uv = vec2(vWorld.x / 60.0 + time * drift, vWorld.y / 28.0);
+  float n = texture2D(noise, uv).r * 0.65 + texture2D(noise, uv * 2.3 + vec2(-time * drift * 1.7, 0.3)).r * 0.35;
+  float band = 0.55 + 0.45 * sin(vWorld.y * 0.09 + n * 2.0);
+  gl_FragColor = vec4(color, smoothstep(0.38, 0.85, n) * band * strength);
+}`;
+
+/** Drifting sheets of mist at the given depths, thicker far away. */
+export function mistSheets(depths: readonly number[], columnHeight: number, uniforms: SharedUniforms): Mesh[] {
+  const noise = mistTexture();
+  return depths.map((z, i) => {
+    const material = new ShaderMaterial({
+      vertexShader: WORLD_VERTEX,
+      fragmentShader: MIST_FRAGMENT,
+      uniforms: {
+        noise: { value: noise },
+        time: uniforms.time,
+        strength: { value: z < -50 ? 0.42 : z < -20 ? 0.3 : 0.16 },
+        drift: { value: 0.004 + i * 0.003 },
+        color: { value: rgb(0x3b8d9e) },
+      },
+      ...backdrop,
+    });
+    const mesh = new Mesh(new PlaneGeometry(600, columnHeight + 300), material);
+    mesh.position.set(COLUMN_WIDTH / 2, columnHeight / 2, z);
+    mesh.frustumCulled = false;
+    return mesh;
+  });
+}
