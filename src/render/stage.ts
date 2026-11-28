@@ -42,7 +42,7 @@ function buildColumn(scene: Scene, columnHeight: number): void {
   scene.add(fill);
 }
 
-/** The frame straddles the column's edge, so it draws last and unclipped, over the gameplay that covers its inner half. */
+/** The frame straddles the column's edge, so it draws last, over the gameplay that covers its inner half. */
 function buildFrame(scene: Scene, columnHeight: number): void {
   const frame = new Line(
     new BufferGeometry().setFromPoints([
@@ -118,8 +118,11 @@ export function createStage(container: HTMLElement, columnHeight: number): Stage
       renderer.setScissorTest(true);
       renderer.setScissor(columnRect.x, columnRect.y, columnRect.width, columnRect.height);
       renderer.render(scene, camera);
-      renderer.setScissorTest(false);
+      // The frame draws over its own 1 px halo only, so it cannot show in the bars past the column's edge.
+      const halo = 1 / renderer.getPixelRatio();
+      renderer.setScissor(columnRect.x - halo, columnRect.y - halo, columnRect.width + 2 * halo, columnRect.height + 2 * halo);
       renderer.render(frame, camera);
+      renderer.setScissorTest(false);
     },
     setCameraY(y) {
       cameraY = y;
