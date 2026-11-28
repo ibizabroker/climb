@@ -82,7 +82,7 @@ void main() {
   } else {
     float r = length(uv);
     a = (1.0 - smoothstep(0.0, 1.0, r)) * 0.8;
-    colour = uPollen * (1.0 + (1.0 - r) * 0.2);
+    colour = uPollen;
   }
   if (a <= 0.01) discard;
   gl_FragColor = vec4(colour * a, a);

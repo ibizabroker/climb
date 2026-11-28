@@ -64,7 +64,7 @@ function sky(context: PaintContext): Mesh {
   const geometry = new PlaneGeometry(2 * halfWidth, height);
   const material = new ShaderMaterial({
     defines: context.defines,
-    uniforms: { ...context.uniforms, ...skyUniforms(context), uGlow: { value: new Color(PAINT.fogWarm) } },
+    uniforms: { ...context.uniforms, ...skyUniforms(context), uGlow: { value: new Color(PAINT.glow) } },
     vertexShader: WORLD_VERTEX,
     fragmentShader: `
 ${NOISE_GLSL}

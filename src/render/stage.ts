@@ -40,7 +40,7 @@ function buildFrame(scene: Scene, columnHeight: number): void {
       new Vector3(COLUMN_WIDTH, columnHeight, 0),
       new Vector3(0, columnHeight, 0),
     ]),
-    new LineBasicMaterial({ color: 0x8a8a94, depthTest: false }),
+    new LineBasicMaterial({ color: 0x8a5a80, depthTest: false }),
   );
   scene.add(frame);
 }

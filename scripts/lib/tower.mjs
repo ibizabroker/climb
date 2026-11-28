@@ -283,9 +283,10 @@ async function meter({ page }, { outDir }) {
   return { screenshot, screen, meter: rect, play, tilePx, offPlay, onScreen, pass: offPlay && onScreen && rect.right > rect.left };
 }
 
-const FRAME_RGB = [0x8a, 0x8a, 0x94];
-const FILL_RGB = [0x1d, 0x1d, 0x22];
-const SOLID_RGB = [0x5a, 0x5a, 0x66];
+const FRAME_RGB = [0x8a, 0x5a, 0x80];
+/** Style B paints the column: deep and mid umber stone stand in for the old flat fill and solid greys. */
+const FILL_RGB = [0x54, 0x42, 0x4a];
+const SOLID_RGB = [0x85, 0x6a, 0x58];
 const PLAYER_RGB = [0xff, 0xff, 0xff];
 const MAX_PIXEL_RATIO = 2;
 const UMBO_SPEC = new URL('../../src/art/umbo/spec.ts', import.meta.url);
