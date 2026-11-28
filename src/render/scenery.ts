@@ -190,10 +190,13 @@ void main() {
   float core = 1.0 - smoothstep(0.18, 0.3, across);
   float halo = pow(1.0 - across, 2.5) * 0.35;
   float pulse = 0.55 + 0.35 * sin(time * 0.9 + vLine.y * 6.2831);
-  gl_FragColor = vec4(vColor * (core * 0.8 + halo) * pulse, 1.0);
+  gl_FragColor = vec4(vColor, min((core * 0.8 + halo) * pulse, 1.0));
 }`;
 
-/** Glow strokes: a crisp core with a halo baked into the quad, so the scenery needs no bloom pass. */
+/**
+ * Glow strokes: a crisp core with a halo baked into the quad, so the scenery needs no bloom pass. They blend over
+ * what is behind them rather than adding to it, so crossing strokes never sum to a colour outside the palette.
+ */
 class LineBuilder {
   private readonly positions: number[] = [];
   private readonly colors: number[] = [];
@@ -231,7 +234,6 @@ class LineBuilder {
       vertexShader: LINE_VERTEX,
       fragmentShader: LINE_FRAGMENT,
       uniforms: { time: glow.time },
-      blending: AdditiveBlending,
       transparent: true,
       depthWrite: false,
       side: DoubleSide,
