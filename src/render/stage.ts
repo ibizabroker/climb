@@ -7,6 +7,7 @@ import {
   type ColumnViewport,
 } from './layout';
 import type { PaintContext } from './paint/context';
+import { createDrift, setDriftScale } from './particles';
 import { createScenery } from './scenery';
 
 const FOV_DEGREES = 40;
@@ -52,10 +53,15 @@ export function createStage(container: HTMLElement, paint: PaintContext): Stage 
 
   const scenery = new Scene();
   scenery.add(createScenery(paint));
+  const { particles } = paint.quality;
+  const backDrift = createDrift(paint, { depth: [-2, -34], halfWidth: 60, count: particles.back, size: 0.35, seed: 11 });
+  scenery.add(backDrift);
   const frame = new Scene();
   buildFrame(frame, columnHeight);
   const scene = new Scene();
   addBackwall(scene, columnHeight, paint);
+  const frontDrift = createDrift(paint, { depth: [0.5, 6], halfWidth: 9, count: particles.front, size: 0.3, seed: 12 });
+  scene.add(frontDrift);
   const camera = new PerspectiveCamera(FOV_DEGREES, 1, 0.1, 200);
 
   let viewport = columnViewport({ width: 1, height: 1 });
@@ -85,6 +91,9 @@ export function createStage(container: HTMLElement, paint: PaintContext): Stage 
     camera.aspect = width / height;
     camera.position.set(COLUMN_CENTER_X, cameraY, distance);
     camera.updateProjectionMatrix();
+    const focalPx = (height * renderer.getPixelRatio()) / 2 / Math.tan((camera.fov * Math.PI) / 360);
+    setDriftScale(backDrift, focalPx);
+    setDriftScale(frontDrift, focalPx);
   }
 
   resize();
