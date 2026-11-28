@@ -180,6 +180,21 @@ async function umboPoses({ page }, { outDir, device }) {
     'run',
   );
   await capture('run', run, true);
+  await until(page, (p) => p.pos.x >= 10.2, 'clear floor');
+  await press(page, 'right', false);
+  await until(page, (p) => p.vel.x === 0, 'stopped');
+
+  await press(page, 'jump', true);
+  const rise = await until(page, (p) => p.mode.kind === 'airborne' && p.mode.steps >= 10, 'rise');
+  await capture('rise', rise, rise.player.vel.y > tuning.jumpVelocity / 2);
+  const apex = await until(page, (p) => p.vel.y <= 0.5, 'apex');
+  await capture('apex', apex, apex.player.mode.kind === 'airborne' && Math.abs(apex.player.vel.y) <= 1.5);
+  const fall = await until(page, (p) => p.vel.y <= -14, 'fall');
+  await capture('fall', fall, fall.player.mode.kind === 'airborne');
+  const landed = await until(page, (p) => p.mode.kind === 'grounded', 'landing');
+  const squashed = await until(page, (_, s) => s.tick >= landed.tick + 4, 'landing squash');
+  await capture('landing', squashed, squashed.player.mode.kind === 'grounded');
+  await press(page, 'jump', false);
 
   const full = join(outDir, `${device}-umbo.png`);
   await page.screenshot({ path: full });
