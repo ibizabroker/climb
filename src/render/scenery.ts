@@ -1,5 +1,7 @@
 import {
+  BufferGeometry,
   Color,
+  Float32BufferAttribute,
   Group,
   Mesh,
   PlaneGeometry,
@@ -10,6 +12,7 @@ import { COLUMN_WIDTH } from './layout';
 import type { PaintContext } from './paint/context';
 import { NOISE_GLSL } from './paint/noise';
 import { PAINT } from './paint/palette';
+import { seeded } from './paint/seeded';
 
 /** Camera distance for the shortest column view. Taller views sit further back and see less of each layer's sides. */
 const NEAR_DISTANCE = 44;
@@ -84,14 +87,147 @@ void main() {
   return mesh;
 }
 
+interface Layer {
+  readonly z: number;
+  readonly color: number;
+  /** 0 keeps the layer's own colour, 1 fades it fully into the sky behind. */
+  readonly haze: number;
+  /** Trunk and spire widths, min and max, in tiles. */
+  readonly trunk: readonly [number, number];
+  /** Sideways spacing between trunks in tiles. */
+  readonly spacing: number;
+  /** Leaf clump radius, min and max, in tiles. */
+  readonly clump: readonly [number, number];
+  /** Keep this layer out from behind the column, so it never sits behind gameplay. */
+  readonly sidesOnly: boolean;
+}
+
+const LAYERS: readonly Layer[] = [
+  { z: -70, color: PAINT.layers[0], haze: 0.45, trunk: [6, 14], spacing: 22, clump: [6, 11], sidesOnly: false },
+  { z: -48, color: PAINT.layers[1], haze: 0.32, trunk: [4, 9], spacing: 17, clump: [4, 8], sidesOnly: false },
+  { z: -30, color: PAINT.layers[2], haze: 0.2, trunk: [3, 6], spacing: 14, clump: [3, 6], sidesOnly: false },
+  { z: -16, color: PAINT.layers[3], haze: 0.1, trunk: [2.5, 5], spacing: 12, clump: [2.5, 5], sidesOnly: true },
+  { z: -6, color: PAINT.layers[4], haze: 0.03, trunk: [2, 4], spacing: 10, clump: [2, 4], sidesOnly: true },
+];
+
+/** Low quality keeps the farthest, middle and nearest layers, so depth still reads. */
+const LOW_LAYERS = [0, 2, 4];
+
+/** One painted dab per quad: `aUv` runs -1 to 1 across it, `aShape` is kind (0 clump, 1 trunk), seed, softness and shade. */
+function dabMaterial(context: PaintContext, layer: Layer): ShaderMaterial {
+  return new ShaderMaterial({
+    defines: context.defines,
+    uniforms: {
+      ...context.uniforms,
+      ...skyUniforms(context),
+      uColor: { value: new Color(layer.color) },
+      uRim: { value: new Color(PAINT.rim) },
+      uHaze: { value: layer.haze },
+    },
+    vertexShader: `
+attribute vec2 aUv;
+attribute vec4 aShape;
+varying vec2 vUv;
+varying vec4 vShape;
+varying vec3 vWorld;
+void main() {
+  vUv = aUv;
+  vShape = aShape;
+  vec4 world = modelMatrix * vec4(position, 1.0);
+  vWorld = world.xyz;
+  gl_Position = projectionMatrix * viewMatrix * world;
+}`,
+    fragmentShader: `
+${NOISE_GLSL}
+${SKY_GLSL}
+uniform vec3 uColor;
+uniform vec3 uRim;
+uniform float uHaze;
+varying vec2 vUv;
+varying vec4 vShape;
+varying vec3 vWorld;
+void main() {
+  float seed = vShape.y * 37.0;
+  float wobble = fbm(vWorld.xy * 0.35 + seed);
+  // The wobble only ever shrinks the shape, so it never reaches the quad's straight edges.
+  float r = vShape.x > 0.5 ? abs(vUv.x) / (0.8 + 0.2 * wobble) : length(vUv) / (0.68 + 0.32 * wobble);
+  float alpha = 1.0 - smoothstep(1.0 - vShape.z, 1.0, r);
+  if (alpha <= 0.0) discard;
+  // Clumps are lit from above, trunks from the left, like a round form under a high warm sky.
+  float form = vShape.x > 0.5 ? 0.5 - vUv.x * 0.5 : 0.5 + vUv.y * 0.5;
+  vec3 colour = uColor * (0.7 + form * 0.45 + vShape.w * 0.15 + (fbm(vWorld.xy * 0.6 + seed) - 0.5) * 0.3);
+  float lit = clamp(dot(normalize(vUv + vec2(0.0001)), vec2(-0.6, 0.8)), 0.0, 1.0) * smoothstep(0.45, 0.95, r);
+  colour *= 0.92 + noise1(vWorld.xy * 1.4 + seed) * 0.16;
+  colour = mix(colour, uRim, lit * 0.35 * (1.0 - uHaze));
+  colour = mix(colour, skyAt(vWorld.y), uHaze);
+  colour += (grain(gl_FragCoord.xy) - 0.5) * 0.03;
+  gl_FragColor = vec4(colour, alpha);
+  #include <colorspace_fragment>
+}`,
+    transparent: true,
+    depthWrite: false,
+  });
+}
+
+function dabLayer(context: PaintContext, layer: Layer, seed: number): Mesh {
+  const random = seeded(seed);
+  const between = (min: number, max: number) => min + random() * (max - min);
+  const { halfWidth, halfHeight } = reach(layer.z);
+  const columnHalf = (COLUMN_WIDTH / 2) * ((NEAR_DISTANCE - layer.z) / NEAR_DISTANCE);
+  const top = context.columnHeight + halfHeight;
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const shapes: number[] = [];
+  const quad = (x: number, y: number, halfW: number, halfH: number, kind: number, softness: number) => {
+    const shade = random();
+    const s = random();
+    positions.push(x - halfW, y - halfH, 0, x + halfW, y - halfH, 0, x + halfW, y + halfH, 0);
+    positions.push(x - halfW, y - halfH, 0, x + halfW, y + halfH, 0, x - halfW, y + halfH, 0);
+    uvs.push(-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1);
+    for (let i = 0; i < 6; i++) shapes.push(kind, s, softness, shade);
+  };
+
+  for (let x = -halfWidth; x < halfWidth; x += layer.spacing * between(0.7, 1.3)) {
+    const width = between(layer.trunk[0], layer.trunk[1]);
+    if (layer.sidesOnly && Math.abs(x) < columnHalf + width) continue;
+    quad(CX + x, context.columnHeight / 2, width / 2, context.columnHeight / 2 + halfHeight, 1, 0.12);
+    for (let y = -halfHeight; y < top; y += between(6, 14)) {
+      const radius = between(layer.clump[0], layer.clump[1]);
+      const side = random() < 0.5 ? -1 : 1;
+      const cx = x + side * (width / 2 + radius * between(0.1, 0.7));
+      if (layer.sidesOnly && Math.abs(cx) < columnHalf + radius * 0.6) continue;
+      quad(CX + cx, y, radius * 1.2, radius, 0, 0.3);
+      for (let leaf = 0; leaf < 4; leaf++) {
+        const angle = between(-0.3, Math.PI + 0.3);
+        const size = radius * between(0.45, 0.75);
+        quad(CX + cx + Math.cos(angle) * radius, y + Math.sin(angle) * radius * 0.7, size * 1.15, size, 0, 0.35);
+      }
+    }
+  }
+
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('aUv', new Float32BufferAttribute(uvs, 2));
+  geometry.setAttribute('aShape', new Float32BufferAttribute(shapes, 4));
+  const mesh = new Mesh(geometry, dabMaterial(context, layer));
+  mesh.position.z = layer.z;
+  mesh.frustumCulled = false;
+  return mesh;
+}
+
 /**
- * The painted world around the tower, for now a sky graded by height with slow clouds and a low
- * warm glow. Parallax comes from the perspective camera: a layer at a greater depth moves less on
- * screen as the camera climbs.
+ * The painted world around the tower: a sky graded by height, layers of trunks and leaf clumps
+ * that fade into it with depth. Parallax comes from the perspective
+ * camera: a layer at a greater depth moves less on screen as the camera climbs.
  */
 export function createScenery(context: PaintContext): Object3D {
   const scenery = new Group();
   scenery.name = 'painted-scenery';
   scenery.add(sky(context));
+  const layers = context.quality.sceneryLayers >= LAYERS.length ? LAYERS.map((_, i) => i) : LOW_LAYERS;
+  for (const index of layers) {
+    const layer = LAYERS[index];
+    if (layer) scenery.add(dabLayer(context, layer, index + 1));
+  }
   return scenery;
 }
