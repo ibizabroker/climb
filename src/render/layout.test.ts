@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COLUMN_MAX_HEIGHT, COLUMN_WIDTH, columnViewport, meterBox } from './layout';
+import { canvasView, COLUMN_MAX_HEIGHT, COLUMN_WIDTH, columnViewport, meterBox } from './layout';
 
 describe('columnViewport', () => {
   it('shows world beside the column on a 1440x900 laptop', () => {
@@ -87,4 +87,38 @@ describe('meterBox', () => {
       expect(box.fontPx).toBeGreaterThanOrEqual(9);
     });
   }
+});
+
+describe('canvasView', () => {
+  const screens = [
+    { width: 1440, height: 900 },
+    { width: 1920, height: 1080 },
+    { width: 3440, height: 1440 },
+    { width: 390, height: 844 },
+    { width: 412, height: 915 },
+    { width: 360, height: 900 },
+    { width: 360, height: 1400 },
+    { width: 844, height: 390 },
+  ];
+
+  it.each(screens)('keeps the column pixel size on $width x $height', (screen) => {
+    const viewport = columnViewport(screen);
+    const view = canvasView(screen, viewport);
+    const columnTilePx = screen.width / viewport.visibleWidth;
+    expect(view.visibleWidth).toBe(viewport.visibleWidth);
+    expect(screen.height / view.visibleHeight).toBeCloseTo(columnTilePx, 9);
+  });
+
+  it('matches the column view when nothing is letterboxed', () => {
+    const viewport = columnViewport({ width: 1920, height: 1080 });
+    expect(canvasView({ width: 1920, height: 1080 }, viewport).visibleHeight).toBeCloseTo(viewport.visibleHeight, 9);
+  });
+
+  it('shows the bars as extra tiles above and below a letterboxed column', () => {
+    const screen = { width: 360, height: 900 };
+    const viewport = columnViewport(screen);
+    const view = canvasView(screen, viewport);
+    const barTiles = viewport.letterbox.top / (screen.width / COLUMN_WIDTH);
+    expect(view.visibleHeight).toBeCloseTo(COLUMN_MAX_HEIGHT + 2 * barTiles, 9);
+  });
 });
