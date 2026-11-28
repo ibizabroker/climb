@@ -12,6 +12,7 @@ import {
   WebGLRenderer,
 } from 'three';
 import {
+  canvasView,
   COLUMN_WIDTH,
   columnViewport,
   type ColumnViewport,
@@ -57,6 +58,7 @@ export function createStage(container: HTMLElement, columnHeight: number): Stage
   const canvas = renderer.domElement;
   canvas.style.position = 'absolute';
   canvas.style.left = '0';
+  canvas.style.top = '0';
   container.appendChild(canvas);
 
   const scene = new Scene();
@@ -71,18 +73,16 @@ export function createStage(container: HTMLElement, columnHeight: number): Stage
     const height = container.clientHeight;
     viewport = columnViewport({ width, height });
 
-    const contentHeight = height - viewport.letterbox.top - viewport.letterbox.bottom;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO));
-    renderer.setSize(width, contentHeight);
-    canvas.style.top = `${viewport.letterbox.top}px`;
+    renderer.setSize(width, height);
 
-    const halfHeight = viewport.visibleHeight / 2;
-    camera.aspect = viewport.visibleWidth / viewport.visibleHeight;
-    camera.position.set(
-      COLUMN_CENTER_X,
-      cameraY,
-      halfHeight / Math.tan((FOV_DEGREES * Math.PI) / 360),
-    );
+    // The camera keeps the column's distance and pixels per tile. Only the field of view grows to
+    // show the letterbox bars, so the column stays where columnViewport puts it.
+    const distance = viewport.visibleHeight / 2 / Math.tan((FOV_DEGREES * Math.PI) / 360);
+    const view = canvasView({ width, height }, viewport);
+    camera.fov = (2 * Math.atan(view.visibleHeight / 2 / distance) * 180) / Math.PI;
+    camera.aspect = width / height;
+    camera.position.set(COLUMN_CENTER_X, cameraY, distance);
     camera.updateProjectionMatrix();
   }
 
