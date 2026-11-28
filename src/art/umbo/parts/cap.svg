@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-70 -100 140 140" width="560" height="560">
+  <!-- Umbo part "cap". Origin at the feet centre, collision box x -30..30, y -70..0. Pivot 0, -50. Draw order 14. -->
+  <defs><linearGradient id="gc-violet" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7a6cf0"/><stop offset="1" stop-color="#3b2f9e"/></linearGradient></defs>
+  <path d="M-36,-50 C-36,-65 -21,-74 0,-74 C21,-74 36,-65 36,-50 C36,-45 29,-44 23,-47 C16,-44 8,-44.5 0,-47.5 C-8,-44.5 -16,-44 -23,-47 C-29,-44 -36,-45 -36,-50Z" fill="url(#gc-violet)"/>
+</svg>

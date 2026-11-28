@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-70 -100 140 140" width="560" height="560">
+  <!-- Umbo part "tassel_front". Origin at the feet centre, collision box x -30..30, y -70..0. Pivot 30, -46. Draw order 16. -->
+  <defs><radialGradient id="gk-violet"><stop offset="0" stop-color="#8fd6ff" stop-opacity=".95"/><stop offset=".45" stop-color="#8fd6ff" stop-opacity=".35"/><stop offset="1" stop-color="#8fd6ff" stop-opacity="0"/></radialGradient></defs>
+  <path d="M30,-47 L30,-36" fill="none" stroke="#a8c2f0" stroke-width="2.2" stroke-linecap="round"/><circle cx="30" cy="-32.5" r="3.8" fill="#fff"/><circle cx="30" cy="-32.5" r="8.5" fill="url(#gk-violet)"/>
+</svg>
