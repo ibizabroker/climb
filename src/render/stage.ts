@@ -17,6 +17,7 @@ import {
   columnViewport,
   type ColumnViewport,
 } from './layout';
+import type { PaintContext } from './paint/context';
 import { createScenery } from './scenery';
 
 const FOV_DEGREES = 40;
@@ -57,7 +58,8 @@ function buildFrame(scene: Scene, columnHeight: number): void {
   scene.add(frame);
 }
 
-export function createStage(container: HTMLElement, columnHeight: number): Stage {
+export function createStage(container: HTMLElement, paint: PaintContext): Stage {
+  const { columnHeight } = paint;
   const renderer = new WebGLRenderer({ antialias: false });
   renderer.setClearColor(0x0b0b0f);
   renderer.autoClear = false;
@@ -69,7 +71,7 @@ export function createStage(container: HTMLElement, columnHeight: number): Stage
   container.appendChild(canvas);
 
   const scenery = new Scene();
-  scenery.add(createScenery(columnHeight));
+  scenery.add(createScenery(paint));
   const frame = new Scene();
   buildFrame(frame, columnHeight);
   const scene = new Scene();
@@ -112,6 +114,8 @@ export function createStage(container: HTMLElement, columnHeight: number): Stage
     scene,
     render() {
       renderer.info.reset();
+      paint.uniforms.uTime.value = performance.now() / 1000;
+      paint.uniforms.uCameraY.value = cameraY;
       renderer.clear();
       renderer.render(scenery, camera);
       // The canvas shows more world than the column in the letterbox bars, so gameplay is clipped to the column and the frame line draws after it.

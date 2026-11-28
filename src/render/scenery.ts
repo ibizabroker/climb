@@ -1,109 +1,97 @@
 import {
-  BufferGeometry,
   Color,
-  DoubleSide,
-  Float32BufferAttribute,
   Group,
   Mesh,
-  MeshBasicMaterial,
+  PlaneGeometry,
+  ShaderMaterial,
   type Object3D,
 } from 'three';
 import { COLUMN_WIDTH } from './layout';
+import type { PaintContext } from './paint/context';
+import { NOISE_GLSL } from './paint/noise';
+import { PAINT } from './paint/palette';
+
+/** Camera distance for the shortest column view. Taller views sit further back and see less of each layer's sides. */
+const NEAR_DISTANCE = 44;
+/** Half the widest view at the column's depth, ultrawide 3440x1440, with room to spare. */
+const HALF_VIEW = 44;
+const HALF_HEIGHT = 24;
+const CX = COLUMN_WIDTH / 2;
+
+/** How far a layer at depth `z` must reach sideways and vertically to fill every screen. */
+function reach(z: number): { halfWidth: number; halfHeight: number } {
+  const grow = (NEAR_DISTANCE - z) / NEAR_DISTANCE;
+  return { halfWidth: HALF_VIEW * grow, halfHeight: HALF_HEIGHT * grow };
+}
+
+/** Sky colour by tower height, shared so far layers can fade into the sky behind them. */
+const SKY_GLSL = `
+uniform vec3 uSky[4];
+uniform float uColumnHeight;
+vec3 skyAt(float y) {
+  float t = clamp(y / uColumnHeight, 0.0, 1.0) * 3.0;
+  vec3 a = mix(uSky[0], uSky[1], smoothstep(0.0, 1.0, t));
+  vec3 b = mix(a, uSky[2], smoothstep(1.0, 2.0, t));
+  return mix(b, uSky[3], smoothstep(2.0, 3.0, t));
+}
+`;
+
+const WORLD_VERTEX = `
+varying vec3 vWorld;
+void main() {
+  vec4 world = modelMatrix * vec4(position, 1.0);
+  vWorld = world.xyz;
+  gl_Position = projectionMatrix * viewMatrix * world;
+}`;
+
+function skyUniforms(context: PaintContext) {
+  return {
+    uSky: { value: PAINT.sky.map((hex) => new Color(hex)) },
+    uColumnHeight: { value: context.columnHeight },
+  };
+}
+
+const SKY_Z = -95;
+
+function sky(context: PaintContext): Mesh {
+  const { halfWidth, halfHeight } = reach(SKY_Z);
+  const height = context.columnHeight + 2 * halfHeight;
+  const geometry = new PlaneGeometry(2 * halfWidth, height);
+  const material = new ShaderMaterial({
+    defines: context.defines,
+    uniforms: { ...context.uniforms, ...skyUniforms(context), uGlow: { value: new Color(PAINT.fogWarm) } },
+    vertexShader: WORLD_VERTEX,
+    fragmentShader: `
+${NOISE_GLSL}
+${SKY_GLSL}
+uniform vec3 uGlow;
+varying vec3 vWorld;
+void main() {
+  vec3 colour = skyAt(vWorld.y);
+  vec2 p = vWorld.xy * vec2(0.025, 0.09) + vec2(uTime * 0.004, 0.0);
+  float cloud = smoothstep(0.45, 0.8, fbm(p));
+  colour = mix(colour, mix(colour, uGlow, 0.55), cloud * 0.5);
+  float sun = 1.0 - smoothstep(0.0, 60.0, length(vWorld.xy - vec2(${CX + 40}.0, uColumnHeight * 0.12)));
+  colour += uGlow * sun * sun * 0.35;
+  colour += (grain(gl_FragCoord.xy) - 0.5) * 0.025;
+  gl_FragColor = vec4(colour, 1.0);
+  #include <colorspace_fragment>
+}`,
+    depthWrite: false,
+  });
+  const mesh = new Mesh(geometry, material);
+  mesh.position.set(CX, context.columnHeight / 2, SKY_Z);
+  return mesh;
+}
 
 /**
- * PLACEHOLDER SCENERY. Not art. It fills the screen outside the gameplay column until the style
- * round (M2-3) replaces it.
- *
- * To replace it, swap this file's `createScenery` and keep the contract: return an Object3D that
- * sits behind the column (z below 0), reaches far enough sideways and vertically to cover the
- * widest and tallest screen, and does no per-frame work. Parallax comes from the perspective
- * camera: a layer at a greater depth moves less on screen as the camera climbs.
+ * The painted world around the tower, for now a sky graded by height with slow clouds and a low
+ * warm glow. Parallax comes from the perspective camera: a layer at a greater depth moves less on
+ * screen as the camera climbs.
  */
-export function createScenery(columnHeight: number): Object3D {
+export function createScenery(context: PaintContext): Object3D {
   const scenery = new Group();
-  scenery.name = 'placeholder-scenery';
-  scenery.add(skyGradient(columnHeight));
-  scenery.add(leafLayer({ z: -40, cell: [14, 28], size: [3, 8, 20, 45], color: 0x1c5560, seed: 1 }, columnHeight));
-  scenery.add(leafLayer({ z: -15, cell: [18, 24], size: [2, 5, 12, 30], color: 0x0b262c, seed: 2 }, columnHeight));
+  scenery.name = 'painted-scenery';
+  scenery.add(sky(context));
   return scenery;
-}
-
-const SKY_Z = -90;
-const SKY_HALF_WIDTH = 240;
-const SKY_MARGIN = 150;
-const SKY_STOPS = [
-  { at: 0, color: 0x0e3a42 },
-  { at: 0.5, color: 0x16264f },
-  { at: 1, color: 0x2d1d5c },
-] as const;
-
-function skyGradient(columnHeight: number): Mesh {
-  const cx = COLUMN_WIDTH / 2;
-  const bottom = -SKY_MARGIN;
-  const span = columnHeight + 2 * SKY_MARGIN;
-  const positions: number[] = [];
-  const colors: number[] = [];
-  const scratch = new Color();
-  for (const { at, color } of SKY_STOPS) {
-    scratch.set(color);
-    for (const x of [cx - SKY_HALF_WIDTH, cx + SKY_HALF_WIDTH]) {
-      positions.push(x, bottom + at * span, SKY_Z);
-      colors.push(scratch.r, scratch.g, scratch.b);
-    }
-  }
-  const indices: number[] = [];
-  for (let row = 0; row < SKY_STOPS.length - 1; row++) {
-    const a = row * 2;
-    indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
-  }
-  const geometry = new BufferGeometry();
-  geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
-  geometry.setAttribute('color', new Float32BufferAttribute(colors, 3));
-  geometry.setIndex(indices);
-  return new Mesh(geometry, new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }));
-}
-
-interface LeafLayer {
-  readonly z: number;
-  /** Grid cell width and height in tiles. */
-  readonly cell: readonly [number, number];
-  /** Leaf width min and max, then height min and max. */
-  readonly size: readonly [number, number, number, number];
-  readonly color: number;
-  readonly seed: number;
-}
-
-const LEAF_HALF_WIDTH = 160;
-const LEAF_MARGIN = 100;
-
-function leafLayer(layer: LeafLayer, columnHeight: number): Mesh {
-  const random = seeded(layer.seed);
-  const [cellW, cellH] = layer.cell;
-  const [minW, maxW, minH, maxH] = layer.size;
-  const cx = COLUMN_WIDTH / 2;
-  const positions: number[] = [];
-  for (let x = cx - LEAF_HALF_WIDTH; x < cx + LEAF_HALF_WIDTH; x += cellW) {
-    for (let y = -LEAF_MARGIN; y < columnHeight + LEAF_MARGIN; y += cellH) {
-      const px = x + random() * cellW;
-      const py = y + random() * cellH;
-      const halfW = (minW + random() * (maxW - minW)) / 2;
-      const halfH = (minH + random() * (maxH - minH)) / 2;
-      positions.push(px, py - halfH, layer.z, px + halfW, py, layer.z, px, py + halfH, layer.z);
-      positions.push(px, py - halfH, layer.z, px, py + halfH, layer.z, px - halfW, py, layer.z);
-    }
-  }
-  const geometry = new BufferGeometry();
-  geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
-  return new Mesh(geometry, new MeshBasicMaterial({ color: layer.color, side: DoubleSide }));
-}
-
-function seeded(seed: number): () => number {
-  let state = seed >>> 0;
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let t = state;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
 }

@@ -14,6 +14,8 @@ import { createTouchControls } from './input/touch';
 import { TEST_TOWER } from './level/chunks/test-tower';
 import { addGreybox } from './render/greybox';
 import { createHud } from './render/hud';
+import { createPaintContext } from './render/paint/context';
+import { qualityNamed } from './render/quality';
 import { createPlayerView } from './render/player-view';
 import { paletteNamed } from './render/umbo-atlas';
 import { createStage } from './render/stage';
@@ -33,13 +35,15 @@ const world =
 const parseMs = performance.now() - parseStarted;
 const tuning: { -readonly [K in keyof Tuning]: Tuning[K] } = { ...loadTuning() };
 
-const stage = createStage(container, columnDrawHeight(world.height));
+const params = new URLSearchParams(location.search);
+const paint = createPaintContext(qualityNamed(params.get('quality')), columnDrawHeight(world.height));
+const stage = createStage(container, paint);
 const hud = createHud(container);
 addGreybox(stage.scene, world.solids);
 const playerView = createPlayerView(
   stage.scene,
   PLAYER_BODY,
-  paletteNamed(new URLSearchParams(location.search).get('palette')),
+  paletteNamed(params.get('palette')),
 );
 const intents = createIntents();
 bindKeyboard(window, intents);
