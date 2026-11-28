@@ -3,6 +3,7 @@ import type { PressLatencies } from '../game/press-latency';
 import type { Fade } from '../game/respawn';
 import type { ScriptedInput } from '../input/script';
 import type { ColumnViewport } from '../render/layout';
+import type { Pose } from '../rig/pose';
 import type { Tuning } from '../sim/tuning';
 import type { Body, Player } from '../sim/types';
 import type { World } from '../sim/world';
@@ -32,6 +33,8 @@ export interface ClimbState {
   body: Body;
   world: World;
   tuning: Tuning;
+  /** Umbo's pose for the latest step. */
+  pose: Pose;
   replay: { mode: 'live' | 'recording' | 'playing'; step: number };
 }
 

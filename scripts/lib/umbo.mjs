@@ -5,6 +5,10 @@ const COLUMN_WIDTH = 18;
 const FRAME_MS = 1000 / 60;
 const CROP_TILES = 2;
 const ZOOM_TARGET_PX = 640;
+/** UMBO.unitsPerTile in src/art/umbo/spec.ts. */
+const UNITS_PER_TILE = 80;
+/** The rig's 25 ms blend moves the drawn root at most 0.05 tiles past the body in one simulation step. */
+const DRIFT_TILES_PER_STEP = 0.05;
 
 const getState = (page) => page.evaluate(() => window.__climb.getState());
 const press = (page, button, down) =>
@@ -170,6 +174,25 @@ async function umboPoses({ page }, { outDir, device }) {
   await press(page, 'jump', true);
   const slide = await until(page, (p) => p.mode.kind === 'wallSlide' && p.mode.steps >= 45, 'wall slide');
   await capture('wall-slide', slide, slide.player.vel.y === -tuning.wallSlideSpeed);
+
+  await press(page, 'jump', false);
+  const trail = [await frame(page)];
+  await press(page, 'jump', true);
+  const wallJump = await until(page, (p, s) => {
+    trail.push(s);
+    return p.mode.kind === 'airborne' && p.mode.origin.via === 'wallJump' && p.mode.steps >= 4;
+  }, 'wall jump');
+  const drawnX = (s) => s.player.pos.x + (s.pose.facing * s.pose.x) / UNITS_PER_TILE;
+  const driftPerStep = Math.max(
+    ...trail.slice(1).map((s, i) => {
+      const before = trail[i];
+      const drift = Math.abs(drawnX(s) - drawnX(before) - (s.player.pos.x - before.player.pos.x));
+      return drift / Math.max(1, s.tick - before.tick);
+    }),
+  );
+  const fromSlide = trail[0].player.mode.kind === 'wallSlide';
+  await capture('wall-jump', wallJump, fromSlide && driftPerStep <= DRIFT_TILES_PER_STEP);
+  shots['wall-jump'].drawnDriftTilesPerStep = driftPerStep;
   await press(page, 'jump', false);
   await press(page, 'left', false);
 

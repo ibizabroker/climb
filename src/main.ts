@@ -141,6 +141,7 @@ const recorder = installDebugHook({
     body: PLAYER_BODY,
     world,
     tuning,
+    pose: animator.pose(),
     replay: {
       mode: session.kind,
       step:
