@@ -10,7 +10,7 @@ import { bodyScreenRectPx, pixelBox, showCollisionBox, umboScenarios } from './l
 const HIDDEN_MS = 10_000;
 const STEP_HZ = 120;
 const FILL_RGB = [0x1d, 0x1d, 0x22];
-const COLUMN_COLORS = [FILL_RGB, [0x5a, 0x5a, 0x66], [0x8a, 0x8a, 0x94], [0xff, 0xff, 0xff]];
+const COLUMN_COLORS = [FILL_RGB, [0x5a, 0x5a, 0x66], [0x6f, 0x7c, 0xff], [0xff, 0xff, 0xff]];
 
 async function measureColumn(session, outDir, name) {
   const { page } = session;

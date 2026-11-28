@@ -11,19 +11,24 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three';
+import { createGlow, type Glow } from './glow';
 import {
   canvasView,
   COLUMN_WIDTH,
   columnViewport,
   type ColumnViewport,
 } from './layout';
-import { createGlow, type Glow } from './glow';
+import { NEON } from './palette';
 import type { QualityProfile } from './quality';
 import { createScenery } from './scenery';
+import { createUmboLight } from './umbo-light';
 
 const FOV_DEGREES = 40;
 const MAX_PIXEL_RATIO = 2;
 const COLUMN_CENTER_X = COLUMN_WIDTH / 2;
+/** How much of the scenery the column's tint covers. */
+const COLUMN_TINT_OPACITY = 0.8;
+const RAIL_WIDTH = 0.1;
 
 export interface Stage {
   scene: Scene;
@@ -37,16 +42,20 @@ export interface Stage {
   drawCalls: () => number;
 }
 
-function buildColumn(scene: Scene, columnHeight: number): void {
-  const fill = new Mesh(
+/** The scenery shows through the column, dimmed, so gameplay reads over it. */
+function buildColumn(scene: Scene, columnHeight: number, glow: Glow): void {
+  const tint = new Mesh(
     new PlaneGeometry(COLUMN_WIDTH, columnHeight),
-    new MeshBasicMaterial({ color: new Color(0x1d1d22) }),
+    new MeshBasicMaterial({ color: new Color(NEON.columnTint), transparent: true, opacity: COLUMN_TINT_OPACITY }),
   );
-  fill.position.set(COLUMN_CENTER_X, columnHeight / 2, -0.01);
-  scene.add(fill);
+  tint.position.set(COLUMN_CENTER_X, columnHeight / 2, -0.05);
+  scene.add(tint, createUmboLight(glow));
 }
 
-/** The frame straddles the column's edge, so it draws last, over the gameplay that covers its inner half. */
+/**
+ * The frame straddles the column's edge, so it draws last, over the gameplay. Rails of the same
+ * colour run down the inside of each side, so the edges read even where the column fills the screen.
+ */
 function buildFrame(scene: Scene, columnHeight: number): void {
   const frame = new Line(
     new BufferGeometry().setFromPoints([
@@ -56,14 +65,20 @@ function buildFrame(scene: Scene, columnHeight: number): void {
       new Vector3(COLUMN_WIDTH, columnHeight, 0),
       new Vector3(0, columnHeight, 0),
     ]),
-    new LineBasicMaterial({ color: 0x8a8a94, depthTest: false }),
+    new LineBasicMaterial({ color: NEON.frame, depthTest: false }),
   );
+  const railMaterial = new MeshBasicMaterial({ color: NEON.frame, depthTest: false });
+  for (const x of [RAIL_WIDTH / 2, COLUMN_WIDTH - RAIL_WIDTH / 2]) {
+    const rail = new Mesh(new PlaneGeometry(RAIL_WIDTH, columnHeight), railMaterial);
+    rail.position.set(x, columnHeight / 2, 0);
+    scene.add(rail);
+  }
   scene.add(frame);
 }
 
 export function createStage(container: HTMLElement, columnHeight: number, quality: QualityProfile): Stage {
   const renderer = new WebGLRenderer({ antialias: false });
-  renderer.setClearColor(0x0b0b0f);
+  renderer.setClearColor(NEON.skyLow);
   renderer.autoClear = false;
   renderer.info.autoReset = false;
   const canvas = renderer.domElement;
@@ -79,8 +94,8 @@ export function createStage(container: HTMLElement, columnHeight: number, qualit
   const frame = new Scene();
   buildFrame(frame, columnHeight);
   const scene = new Scene();
-  buildColumn(scene, columnHeight);
-  const camera = new PerspectiveCamera(FOV_DEGREES, 1, 0.1, 200);
+  buildColumn(scene, columnHeight, glow);
+  const camera = new PerspectiveCamera(FOV_DEGREES, 1, 0.1, 400);
 
   let viewport = columnViewport({ width: 1, height: 1 });
   let cameraY = 0;
@@ -122,7 +137,8 @@ export function createStage(container: HTMLElement, columnHeight: number, qualit
       renderer.info.reset();
       renderer.clear();
       renderer.render(scenery, camera);
-      // The canvas shows more world than the column in the letterbox bars, so gameplay is clipped to the column and the frame line draws after it.
+      // The canvas shows more world than the column in the letterbox bars, so gameplay is clipped to the
+      // column and the frame line draws after them.
       renderer.setScissorTest(true);
       renderer.setScissor(columnRect.x, columnRect.y, columnRect.width, columnRect.height);
       renderer.render(scene, camera);
