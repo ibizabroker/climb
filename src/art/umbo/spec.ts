@@ -30,6 +30,7 @@ export const UMBO = {
     violet: {"name":"Night violet","body":"#f2f7ff","shade":"#a8c2f0","shade2":"#86a2d8","ink":"#101a3a","capTop":"#7a6cf0","capBot":"#3b2f9e","under":"#c3bdf7","spot":"#9fdcff","light":"#8fd6ff"},
     ember: {"name":"Ember","body":"#fff6e8","shade":"#f0c79c","shade2":"#d9a57a","ink":"#3a1a10","capTop":"#ffa262","capBot":"#c9413f","under":"#ffdcbc","spot":"#ffe9a0","light":"#ffd27a"},
     foxglove: {"name":"Foxglove","body":"#fff4fb","shade":"#e3b9e0","shade2":"#c596c8","ink":"#2c1338","capTop":"#ff82c4","capBot":"#a23aa6","under":"#ffd3ec","spot":"#d2fff1","light":"#9dffe3"},
+    lantern: {"name":"Lantern","body":"#f4f8ff","shade":"#cdd4ea","shade2":"#a9b1d2","ink":"#2b2238","capTop":"#f2925f","capBot":"#b0474f","under":"#fbd9c0","spot":"#fff0b0","light":"#ffcf86"},
   },
   motion: {
     blendMs: 25,

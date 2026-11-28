@@ -40,11 +40,7 @@ const paint = createPaintContext(qualityNamed(params.get('quality')), columnDraw
 const stage = createStage(container, paint);
 const hud = createHud(container);
 addTerrain(stage.scene, world.solids, paint);
-const playerView = createPlayerView(
-  stage.scene,
-  PLAYER_BODY,
-  paletteNamed(params.get('palette')),
-);
+const playerView = createPlayerView(stage.scene, PLAYER_BODY, paletteNamed(params.get('palette') ?? 'lantern'));
 stage.addGlow(playerView.glow);
 const intents = createIntents();
 bindKeyboard(window, intents);
@@ -59,6 +55,8 @@ type Session =
   | { readonly kind: 'playing'; readonly replay: Replay; readonly trace: readonly Player[]; index: number };
 
 const BLINK_SEED = 1;
+/** Umbo's light sits at its chest core, in tiles above the feet. */
+const UMBO_LIGHT_HEIGHT = 0.3;
 
 let tick = 0;
 let previous = spawnPlayer(world);
@@ -214,6 +212,8 @@ const loop = createLoop({
   },
   render: (alpha) => {
     playerView.draw(previous, current, alpha, animator.pose());
+    const feet = playerView.feet();
+    paint.uniforms.uLight.value.set(feet.x, feet.y + UMBO_LIGHT_HEIGHT, 1 - fadeOpacity(fade) * 0.6);
     stage.setCameraY(camera.y);
     hud.update({
       height: meterHeight(current, world),

@@ -14,6 +14,8 @@ export interface PlayerView {
   /** Draws the player between the last two simulation steps, at `alpha` from 0 to 1, in the latest pose. */
   readonly draw: (previous: Player, current: Player, alpha: number, pose: Pose) => void;
   readonly showCollisionBox: (visible: boolean) => void;
+  /** Umbo's drawn position, the feet, in tiles. */
+  readonly feet: () => { readonly x: number; readonly y: number };
   readonly glow: GlowSource;
 }
 
@@ -52,6 +54,7 @@ export function createPlayerView(scene: Scene, body: Body, palette: UmboPalette)
       outline.position.set(x, y, OUTLINE_Z);
       umbo.setPose(pose);
     },
+    feet: () => umbo.object.position,
     glow: umbo,
     showCollisionBox(visible) {
       outline.visible = visible || umboFailed;
