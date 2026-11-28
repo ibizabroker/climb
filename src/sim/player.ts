@@ -40,7 +40,7 @@ function approach(value: number, target: number, maxChange: number): number {
     : Math.max(value - maxChange, target);
 }
 
-function isInputLocked(mode: PlayerMode, tuning: Tuning): boolean {
+export function isInputLocked(mode: PlayerMode, tuning: Tuning): boolean {
   return (
     mode.kind === 'airborne' &&
     mode.origin.via === 'wallJump' &&
