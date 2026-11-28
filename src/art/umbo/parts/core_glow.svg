@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-70 -100 140 140" width="560" height="560">
+  <!-- Umbo part "core_glow". Origin at the feet centre, collision box x -30..30, y -70..0. Pivot 3, -17. Draw order 7. -->
+  <defs><radialGradient id="gk-violet"><stop offset="0" stop-color="#8fd6ff" stop-opacity=".95"/><stop offset=".45" stop-color="#8fd6ff" stop-opacity=".35"/><stop offset="1" stop-color="#8fd6ff" stop-opacity="0"/></radialGradient></defs>
+  <circle cx="3" cy="-17" r="11" fill="url(#gk-violet)"/>
+</svg>

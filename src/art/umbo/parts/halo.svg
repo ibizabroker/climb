@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-70 -100 140 140" width="560" height="560">
+  <!-- Umbo part "halo". Origin at the feet centre, collision box x -30..30, y -70..0. Pivot 0, -34. Draw order 0. -->
+  <defs><radialGradient id="gh-violet"><stop offset="0" stop-color="#8fd6ff" stop-opacity=".28"/><stop offset=".5" stop-color="#8fd6ff" stop-opacity=".09"/><stop offset="1" stop-color="#8fd6ff" stop-opacity="0"/></radialGradient></defs>
+  <circle cx="0" cy="-34" r="62" fill="url(#gh-violet)"/>
+</svg>
