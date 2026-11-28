@@ -1,10 +1,12 @@
-// Copies Umbo's approved design into src/art/umbo: the part drawings and the rig numbers (spec.ts).
+// Copies Umbo's approved design into src/art/umbo: the part drawings, the rig numbers (spec.ts), and
+// what the sheet's own model draws on its timelines (parity.json), which the rig's parity test replays.
 // Usage: node scripts/sync-umbo.mjs <path to docs/art/character/umbo>
 // The design sheet stays the source. Edit it, run its export.mjs, then run this.
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
+import { formatFixture, parityFixture } from './lib/umbo-parity.mjs';
 
 const BOUNDS_PAD_UNITS = 2;
 
@@ -82,4 +84,5 @@ ${section('motion', withoutNotes(rig.motion))}
 } as const;
 `;
 writeFileSync(join(target, 'spec.ts'), output);
-console.log(`wrote ${rig.parts.length} parts and spec.ts to ${target}`);
+writeFileSync(join(target, 'parity.json'), formatFixture(parityFixture(source)));
+console.log(`wrote ${rig.parts.length} parts, spec.ts and parity.json to ${target}`);
