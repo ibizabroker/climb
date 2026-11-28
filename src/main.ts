@@ -12,11 +12,12 @@ import { bindKeyboard } from './input/keyboard';
 import { createInputScript } from './input/script';
 import { createTouchControls } from './input/touch';
 import { TEST_TOWER } from './level/chunks/test-tower';
-import { addGreybox } from './render/greybox';
 import { createHud } from './render/hud';
 import { createPlayerView } from './render/player-view';
 import { paletteNamed } from './render/umbo-atlas';
 import { createStage } from './render/stage';
+import { qualityNamed } from './render/quality';
+import { createTerrain } from './render/terrain';
 import { createAnimator } from './rig/animator';
 import { PLAYER_BODY, spawnPlayer, stepPlayer } from './sim/player';
 import { playReplay, recordReplay, type Replay, type ReplayRecorder } from './sim/replay';
@@ -33,14 +34,14 @@ const world =
 const parseMs = performance.now() - parseStarted;
 const tuning: { -readonly [K in keyof Tuning]: Tuning[K] } = { ...loadTuning() };
 
-const stage = createStage(container, columnDrawHeight(world.height));
+const query = new URLSearchParams(location.search);
+const quality = qualityNamed(query.get('quality'));
+const palette = paletteNamed(query.get('palette'));
+const stage = createStage(container, columnDrawHeight(world.height), palette.light, quality);
 const hud = createHud(container);
-addGreybox(stage.scene, world.solids);
-const playerView = createPlayerView(
-  stage.scene,
-  PLAYER_BODY,
-  paletteNamed(new URLSearchParams(location.search).get('palette')),
-);
+stage.scene.add(createTerrain(world.solids, world.height, columnDrawHeight(world.height), stage.uniforms, quality));
+const playerView = createPlayerView(stage.scene, PLAYER_BODY, palette);
+stage.setUmbo(playerView.umbo);
 const intents = createIntents();
 bindKeyboard(window, intents);
 const inputScript = createInputScript(intents);
@@ -138,6 +139,8 @@ const recorder = installDebugHook({
     fade,
     parseMs,
     drawCalls: stage.drawCalls(),
+    triangles: stage.triangles(),
+    quality: quality.quality,
     body: PLAYER_BODY,
     world,
     tuning,

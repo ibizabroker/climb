@@ -1,16 +1,15 @@
 import {
   BufferGeometry,
-  Color,
   Line,
   LineBasicMaterial,
-  Mesh,
-  MeshBasicMaterial,
   PerspectiveCamera,
-  PlaneGeometry,
   Scene,
   Vector3,
   WebGLRenderer,
 } from 'three';
+import { sharedUniforms, type SharedUniforms } from './glsl';
+import type { QualityProfile } from './quality';
+import type { Umbo } from './umbo';
 import {
   canvasView,
   COLUMN_WIDTH,
@@ -31,16 +30,17 @@ export interface Stage {
   getViewport: () => ColumnViewport;
   /** Draw calls of the last render. */
   drawCalls: () => number;
+  /** Triangles of the last render. */
+  triangles: () => number;
+  readonly uniforms: SharedUniforms;
+  /** Makes Umbo the light source: its light follows it. */
+  setUmbo: (umbo: Umbo) => void;
 }
 
-function buildColumn(scene: Scene, columnHeight: number): void {
-  const fill = new Mesh(
-    new PlaneGeometry(COLUMN_WIDTH, columnHeight),
-    new MeshBasicMaterial({ color: new Color(0x1d1d22) }),
-  );
-  fill.position.set(COLUMN_CENTER_X, columnHeight / 2, -0.01);
-  scene.add(fill);
-}
+/** Umbo's light sits at its chest, this far above the feet in tiles, and breathes this much. */
+const LIGHT_LIFT = 0.45;
+const LIGHT_INTENSITY = 1.15;
+const LIGHT_BREATH = 0.08;
 
 /** The frame straddles the column's edge, so it draws last, over the gameplay that covers its inner half. */
 function buildFrame(scene: Scene, columnHeight: number): void {
@@ -57,9 +57,14 @@ function buildFrame(scene: Scene, columnHeight: number): void {
   scene.add(frame);
 }
 
-export function createStage(container: HTMLElement, columnHeight: number): Stage {
+export function createStage(
+  container: HTMLElement,
+  columnHeight: number,
+  lightColor: string,
+  quality: QualityProfile,
+): Stage {
   const renderer = new WebGLRenderer({ antialias: false });
-  renderer.setClearColor(0x0b0b0f);
+  renderer.setClearColor(0x000000);
   renderer.autoClear = false;
   renderer.info.autoReset = false;
   const canvas = renderer.domElement;
@@ -68,13 +73,15 @@ export function createStage(container: HTMLElement, columnHeight: number): Stage
   canvas.style.top = '0';
   container.appendChild(canvas);
 
+  const uniforms = sharedUniforms(lightColor);
+  const pixelRatio = { value: 1 };
+  let umbo: Umbo | null = null;
   const scenery = new Scene();
-  scenery.add(createScenery(columnHeight));
+  scenery.add(createScenery(columnHeight, uniforms, quality, pixelRatio));
   const frame = new Scene();
   buildFrame(frame, columnHeight);
   const scene = new Scene();
-  buildColumn(scene, columnHeight);
-  const camera = new PerspectiveCamera(FOV_DEGREES, 1, 0.1, 200);
+  const camera = new PerspectiveCamera(FOV_DEGREES, 1, 0.1, 400);
 
   let viewport = columnViewport({ width: 1, height: 1 });
   let cameraY = 0;
@@ -87,6 +94,7 @@ export function createStage(container: HTMLElement, columnHeight: number): Stage
 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO));
     renderer.setSize(width, height);
+    pixelRatio.value = renderer.getPixelRatio();
 
     // The camera keeps the column's distance and pixels per tile. Only the field of view grows to
     // show the letterbox bars, so the column stays where columnViewport puts it.
@@ -110,7 +118,18 @@ export function createStage(container: HTMLElement, columnHeight: number): Stage
 
   return {
     scene,
+    uniforms,
+    setUmbo(next) {
+      umbo = next;
+    },
     render() {
+      const time = performance.now() / 1000;
+      uniforms.time.value = time;
+      uniforms.camera.value = cameraY;
+      if (umbo) {
+        const { x, y } = umbo.object.position;
+        uniforms.light.value.set(x, y + LIGHT_LIFT, LIGHT_INTENSITY * (1 + LIGHT_BREATH * Math.sin(time * 2.1)));
+      }
       renderer.info.reset();
       renderer.clear();
       renderer.render(scenery, camera);
@@ -130,5 +149,6 @@ export function createStage(container: HTMLElement, columnHeight: number): Stage
     },
     getViewport: () => viewport,
     drawCalls: () => renderer.info.render.calls,
+    triangles: () => renderer.info.render.triangles,
   };
 }

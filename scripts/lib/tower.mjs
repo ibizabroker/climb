@@ -284,8 +284,8 @@ async function meter({ page }, { outDir }) {
 }
 
 const FRAME_RGB = [0x8a, 0x8a, 0x94];
-const FILL_RGB = [0x1d, 0x1d, 0x22];
-const SOLID_RGB = [0x5a, 0x5a, 0x66];
+/** TERRAIN_COLOR in src/render/terrain.ts. The column has no fill of its own: the scenery shows through it. */
+const SOLID_RGB = [0x05, 0x06, 0x0a];
 const PLAYER_RGB = [0xff, 0xff, 0xff];
 const MAX_PIXEL_RATIO = 2;
 const UMBO_SPEC = new URL('../../src/art/umbo/spec.ts', import.meta.url);
@@ -336,7 +336,7 @@ async function frameRows(page, viewport) {
       const nearFrame = (i) => near(i, colors.frame, scale > 1 ? 32 : 16);
       const slack = Math.ceil(scale);
       const grown = { left: rect.left - slack, right: rect.right + slack, top: rect.top - slack, bottom: rect.bottom + slack };
-      const outside = { fill: 0, solid: 0, player: 0, frame: 0, umbo: 0 };
+      const outside = { solid: 0, player: 0, frame: 0, umbo: 0 };
       const frameRowsAt = [];
       const frameColumnsAt = [];
       for (let y = 0; y < image.height; y++) {
@@ -349,7 +349,6 @@ async function frameRows(page, viewport) {
           if (nearFrame(i) && !nearEdge) outside.frame++;
           if (nearEdge && scale > 1) continue;
           if (colors.umbo.some((rgb) => near(i, rgb))) outside.umbo++;
-          if (near(i, colors.fill)) outside.fill++;
           if (near(i, colors.solid)) outside.solid++;
           if (near(i, colors.player)) outside.player++;
         }
@@ -374,7 +373,7 @@ async function frameRows(page, viewport) {
     },
     {
       b64: png.toString('base64'),
-      colors: { frame: FRAME_RGB, fill: FILL_RGB, solid: SOLID_RGB, player: PLAYER_RGB, umbo: umboColours() },
+      colors: { frame: FRAME_RGB, solid: SOLID_RGB, player: PLAYER_RGB, umbo: umboColours() },
       viewport,
       maxRatio: MAX_PIXEL_RATIO,
     },
@@ -408,7 +407,7 @@ async function columnFrameAt(page, outDir, label) {
   await playReplayToEnd(page, replayText('test-tower-clear'));
   const top = await frameRows(page, state.viewport);
   const topShot = await shoot(page, outDir, `column-frame-top-${label}`);
-  const clean = [spawn, top].every((r) => r.outside.fill + r.outside.solid + r.outside.player + r.outside.frame + r.outside.umbo === 0);
+  const clean = [spawn, top].every((r) => r.outside.solid + r.outside.player + r.outside.frame + r.outside.umbo === 0);
   const marked = spawn.floorMarked && spawn.sideMarked && top.sideMarked;
   return {
     label,
