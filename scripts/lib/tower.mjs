@@ -286,10 +286,10 @@ async function meter({ page }, { outDir }) {
 const FRAME_RGB = [0x8a, 0x8a, 0x94];
 const FILL_RGB = [0x1d, 0x1d, 0x22];
 
-async function frameRows(page) {
+async function frameRows(page, letterbox) {
   const png = await page.screenshot({ scale: 'css' });
   return page.evaluate(
-    async ({ b64, frame, fill }) => {
+    async ({ b64, frame, fill, letterbox }) => {
       const image = new Image();
       image.src = `data:image/png;base64,${b64}`;
       await image.decode();
@@ -301,18 +301,28 @@ async function frameRows(page) {
       const { data } = ctx.getImageData(0, 0, image.width, image.height);
       const near = (i, rgb) =>
         Math.abs(data[i] - rgb[0]) + Math.abs(data[i + 1] - rgb[1]) + Math.abs(data[i + 2] - rgb[2]) < 16;
-      const canvasTop = Math.round(document.querySelector('canvas').getBoundingClientRect().top);
       const frameLines = [];
       for (let y = 0; y < image.height; y++) {
         let count = 0;
         for (let x = 0; x < image.width; x++) if (near((y * image.width + x) * 4, frame)) count++;
         if (count > image.width / 2) frameLines.push(y);
       }
-      let fillAtTop = 0;
-      for (let x = 0; x < image.width; x++) if (near((canvasTop * image.width + x) * 4, fill)) fillAtTop++;
-      return { width: image.width, height: image.height, canvasTop, frameLines, fillAtTop };
+      const barIsScenery = (y) => {
+        const i = (Math.floor(y) * image.width + Math.floor(image.width / 2)) * 4;
+        return !near(i, fill) && !near(i, clear);
+      };
+      const clear = [0x0b, 0x0b, 0x0f];
+      const floorEdge = image.height - letterbox.bottom;
+      return {
+        width: image.width,
+        height: image.height,
+        frameLines,
+        floorEdge,
+        floorMarked: frameLines.some((line) => Math.abs(line - floorEdge) <= 2),
+        belowFloorShowsScenery: barIsScenery(image.height - letterbox.bottom / 2),
+      };
     },
-    { b64: png.toString('base64'), frame: FRAME_RGB, fill: FILL_RGB },
+    { b64: png.toString('base64'), frame: FRAME_RGB, fill: FILL_RGB, letterbox },
   );
 }
 
@@ -323,15 +333,24 @@ async function columnFrame({ page }, { outDir }) {
   await page.goto(url.href);
   await page.waitForFunction(() => window.__climb !== undefined);
   await page.waitForTimeout(400);
-  const { viewport, world } = await getState(page);
-  const rows = await frameRows(page);
+  const { viewport } = await getState(page);
+  const rows = await frameRows(page, viewport.letterbox);
+  const canvasRect = await page.evaluate(() => {
+    const { top, height } = document.querySelector('canvas').getBoundingClientRect();
+    return { top, height };
+  });
   const screenshot = await shoot(page, outDir, 'column-frame');
   return {
     screenshot,
-    visibleHeight: viewport.visibleHeight,
-    worldHeight: world.height,
+    letterbox: viewport.letterbox,
+    canvasRect,
     ...rows,
-    pass: viewport.visibleHeight > world.height && rows.frameLines.length === 0 && rows.fillAtTop > rows.width / 2,
+    pass:
+      viewport.letterbox.top > 0 &&
+      canvasRect.top === 0 &&
+      canvasRect.height === rows.height &&
+      rows.floorMarked &&
+      rows.belowFloorShowsScenery,
   };
 }
 
