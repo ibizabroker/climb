@@ -1,15 +1,18 @@
 import {
+  AdditiveBlending,
   BufferGeometry,
   Color,
+  DoubleSide,
   Float32BufferAttribute,
   Mesh,
   ShaderMaterial,
   type Scene,
 } from 'three';
 import type { Rect } from '../sim/types';
-import type { Glow } from './glow';
+import { BLOOM_LAYER, type Glow } from './glow';
+import { COLUMN_WIDTH } from './layout';
 import { NEON } from './palette';
-import { facets } from './terrain-shape';
+import { edges, facets, type EdgeSide } from './terrain-shape';
 
 const glsl = (hex: number) => {
   const c = new Color(hex);
@@ -60,6 +63,42 @@ void main() {
   gl_FragColor = vec4(colour, 1.0);
 }`;
 
+/** Each rim vertex carries its side and how far across the strip it sits, 0 at the edge. */
+const RIM_VERTEX = `
+attribute vec2 rim;
+varying vec2 vRim;
+varying vec3 vWorld;
+void main() {
+  vRim = rim;
+  vWorld = (modelMatrix * vec4(position, 1.0)).xyz;
+  gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
+}`;
+
+const RIM_FRAGMENT = `
+uniform vec3 umbo;
+uniform float time;
+varying vec2 vRim;
+varying vec3 vWorld;
+void main() {
+  vec3 colour = vRim.x < 0.5 ? ${glsl(NEON.rimTop)} : vRim.x < 1.5 ? ${glsl(NEON.rimSide)} : ${glsl(NEON.rimBottom)};
+  float core = 1.0 - step(0.16, vRim.y);
+  float glow = pow(1.0 - vRim.y, 3.0) * 0.45;
+  float near = clamp(1.0 - length(vWorld.xy - umbo.xy) / 6.0, 0.0, 1.0);
+  float pulse = 0.85 + 0.15 * sin(time * 1.7 + vWorld.y * 0.35 + vWorld.x * 0.2);
+  gl_FragColor = vec4(colour * (core + glow) * (pulse + near * 0.8), 1.0);
+}`;
+
+const RIM_KIND: Readonly<Record<EdgeSide, number>> = { top: 0, left: 1, right: 1, bottom: 2 };
+const RIM_DEPTH: Readonly<Record<EdgeSide, number>> = { top: 0.42, left: 0.22, right: 0.22, bottom: 0.18 };
+const OUTWARD: Readonly<Record<EdgeSide, readonly [number, number]>> = {
+  top: [0, 1],
+  bottom: [0, -1],
+  left: [-1, 0],
+  right: [1, 0],
+};
+/** Rims overhang their edge by this much, never into a solid's collision. */
+const OVERHANG = 0.03;
+
 function faceGeometry(solids: readonly Rect[]): BufferGeometry {
   const { positions, normals, shades } = facets(solids);
   const bary = new Float32Array(positions.length);
@@ -72,11 +111,43 @@ function faceGeometry(solids: readonly Rect[]): BufferGeometry {
   return geometry;
 }
 
-/** Faceted low-poly rock over the collision solids, lit by Umbo. */
+function rimGeometry(solids: readonly Rect[]): BufferGeometry {
+  const positions: number[] = [];
+  const rims: number[] = [];
+  for (const { side, from, to } of edges(solids, COLUMN_WIDTH)) {
+    const depth = RIM_DEPTH[side];
+    const [ox, oy] = OUTWARD[side];
+    const outer = (p: readonly [number, number]) => [p[0] + ox * OVERHANG, p[1] + oy * OVERHANG, 0.005];
+    const inner = (p: readonly [number, number]) => [p[0] - ox * depth, p[1] - oy * depth, 0.005];
+    const [a, b, c, d] = [outer(from), outer(to), inner(to), inner(from)];
+    positions.push(...a, ...b, ...c, ...a, ...c, ...d);
+    const k = RIM_KIND[side];
+    rims.push(k, 0, k, 0, k, 1, k, 0, k, 1, k, 1);
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('rim', new Float32BufferAttribute(rims, 2));
+  return geometry;
+}
+
+/** Faceted low-poly rock over the collision solids, lit by Umbo, with neon rims along every open edge. */
 export function addTerrain(scene: Scene, solids: readonly Rect[], glow: Glow): void {
   const faces = new Mesh(
     faceGeometry(solids),
     new ShaderMaterial({ vertexShader: FACE_VERTEX, fragmentShader: FACE_FRAGMENT, uniforms: { umbo: glow.umbo } }),
   );
-  scene.add(faces);
+  const rims = new Mesh(
+    rimGeometry(solids),
+    new ShaderMaterial({
+      vertexShader: RIM_VERTEX,
+      fragmentShader: RIM_FRAGMENT,
+      uniforms: { umbo: glow.umbo, time: glow.time },
+      blending: AdditiveBlending,
+      side: DoubleSide,
+      depthWrite: false,
+      transparent: true,
+    }),
+  );
+  rims.layers.enable(BLOOM_LAYER);
+  scene.add(faces, rims);
 }
