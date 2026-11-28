@@ -74,7 +74,7 @@ export function createStage(container: HTMLElement, columnHeight: number): Stage
   const glow = createGlow();
   const started = performance.now();
   const scenery = new Scene();
-  scenery.add(createScenery(columnHeight));
+  scenery.add(createScenery(columnHeight, glow));
   const frame = new Scene();
   buildFrame(frame, columnHeight);
   const scene = new Scene();
