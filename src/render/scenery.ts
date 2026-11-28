@@ -9,32 +9,30 @@ import {
   type Object3D,
 } from 'three';
 import { COLUMN_WIDTH } from './layout';
+import { NEON } from './palette';
+import { seeded } from './seeded';
 
 /**
- * PLACEHOLDER SCENERY. Not art. It fills the screen outside the gameplay column until the style
- * round (M2-3) replaces it.
- *
- * To replace it, swap this file's `createScenery` and keep the contract: return an Object3D that
- * sits behind the column (z below 0), reaches far enough sideways and vertically to cover the
- * widest and tallest screen, and does no per-frame work. Parallax comes from the perspective
- * camera: a layer at a greater depth moves less on screen as the camera climbs.
+ * Crystal shards on three depths behind the column, over a deep gradient sky. Parallax comes
+ * from the perspective camera: a layer at a greater depth moves less on screen as the camera climbs.
  */
 export function createScenery(columnHeight: number): Object3D {
   const scenery = new Group();
-  scenery.name = 'placeholder-scenery';
+  scenery.name = 'scenery';
   scenery.add(skyGradient(columnHeight));
-  scenery.add(leafLayer({ z: -40, cell: [14, 28], size: [3, 8, 20, 45], color: 0x1c5560, seed: 1 }, columnHeight));
-  scenery.add(leafLayer({ z: -15, cell: [18, 24], size: [2, 5, 12, 30], color: 0x0b262c, seed: 2 }, columnHeight));
+  const shards = new ShardBuilder();
+  for (const layer of LAYERS) addLayer(layer, columnHeight, shards);
+  scenery.add(shards.mesh());
   return scenery;
 }
 
-const SKY_Z = -90;
-const SKY_HALF_WIDTH = 240;
-const SKY_MARGIN = 150;
+const SKY_Z = -120;
+const SKY_HALF_WIDTH = 320;
+const SKY_MARGIN = 160;
 const SKY_STOPS = [
-  { at: 0, color: 0x0e3a42 },
-  { at: 0.5, color: 0x16264f },
-  { at: 1, color: 0x2d1d5c },
+  { at: 0, color: NEON.skyLow },
+  { at: 0.45, color: NEON.skyMid },
+  { at: 1, color: NEON.skyHigh },
 ] as const;
 
 function skyGradient(columnHeight: number): Mesh {
@@ -60,50 +58,76 @@ function skyGradient(columnHeight: number): Mesh {
   geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
   geometry.setAttribute('color', new Float32BufferAttribute(colors, 3));
   geometry.setIndex(indices);
-  return new Mesh(geometry, new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }));
+  return new Mesh(geometry, new MeshBasicMaterial({ vertexColors: true, side: DoubleSide, depthWrite: false }));
 }
 
-interface LeafLayer {
+interface Layer {
   readonly z: number;
-  /** Grid cell width and height in tiles. */
+  /** Grid cell width and height in tiles. One shard per cell. */
   readonly cell: readonly [number, number];
-  /** Leaf width min and max, then height min and max. */
+  /** Shard width min and max, then height min and max. */
   readonly size: readonly [number, number, number, number];
-  readonly color: number;
+  readonly dark: number;
+  readonly lit: number;
+  /** 0 keeps the shard colours, 1 turns them to fog. */
+  readonly fog: number;
   readonly seed: number;
 }
 
-const LEAF_HALF_WIDTH = 160;
-const LEAF_MARGIN = 100;
+const LAYERS: readonly Layer[] = [
+  { z: -80, cell: [24, 40], size: [6, 14, 30, 70], dark: NEON.shardFar, lit: NEON.shardFarLit, fog: 0.55, seed: 1 },
+  { z: -42, cell: [20, 34], size: [3, 8, 14, 36], dark: NEON.shardFar, lit: NEON.shardFarLit, fog: 0.15, seed: 2 },
+  { z: -16, cell: [30, 44], size: [2, 6, 10, 26], dark: NEON.shardNear, lit: NEON.shardNearLit, fog: 0, seed: 3 },
+];
 
-function leafLayer(layer: LeafLayer, columnHeight: number): Mesh {
+const LAYER_MARGIN = 120;
+
+type P = readonly [number, number];
+
+/** Each shard is a six-sided crystal split down its ridge, the left face lit from the top left. */
+function addLayer(layer: Layer, columnHeight: number, shards: ShardBuilder): void {
   const random = seeded(layer.seed);
   const [cellW, cellH] = layer.cell;
   const [minW, maxW, minH, maxH] = layer.size;
+  const halfSpan = 30 + Math.abs(layer.z) * 1.6;
   const cx = COLUMN_WIDTH / 2;
-  const positions: number[] = [];
-  for (let x = cx - LEAF_HALF_WIDTH; x < cx + LEAF_HALF_WIDTH; x += cellW) {
-    for (let y = -LEAF_MARGIN; y < columnHeight + LEAF_MARGIN; y += cellH) {
+  const fog = new Color(NEON.haze);
+  const dark = new Color(layer.dark).lerp(fog, layer.fog);
+  const lit = new Color(layer.lit).lerp(fog, layer.fog);
+  for (let x = cx - halfSpan; x < cx + halfSpan; x += cellW) {
+    for (let y = -LAYER_MARGIN; y < columnHeight + LAYER_MARGIN; y += cellH) {
       const px = x + random() * cellW;
-      const py = y + random() * cellH;
-      const halfW = (minW + random() * (maxW - minW)) / 2;
-      const halfH = (minH + random() * (maxH - minH)) / 2;
-      positions.push(px, py - halfH, layer.z, px + halfW, py, layer.z, px, py + halfH, layer.z);
-      positions.push(px, py - halfH, layer.z, px, py + halfH, layer.z, px - halfW, py, layer.z);
+      const hw = (minW + random() * (maxW - minW)) / 2;
+      const h = minH + random() * (maxH - minH);
+      const bottom = y + random() * cellH - h / 2;
+      const z = layer.z + random() * 0.5;
+      const top: P = [px + (random() - 0.5) * hw, bottom + h];
+      const base: P = [px + (random() - 0.5) * hw * 0.6, bottom];
+      const l1: P = [px - hw, bottom + h * (0.62 + random() * 0.2)];
+      const l2: P = [px - hw * 0.85, bottom + h * (0.08 + random() * 0.15)];
+      const r1: P = [px + hw, bottom + h * (0.55 + random() * 0.25)];
+      const r2: P = [px + hw * 0.8, bottom + h * (0.1 + random() * 0.15)];
+      shards.quad([top, l1, l2, base], z, lit);
+      shards.quad([top, base, r2, r1], z, dark);
     }
   }
-  const geometry = new BufferGeometry();
-  geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
-  return new Mesh(geometry, new MeshBasicMaterial({ color: layer.color, side: DoubleSide }));
 }
 
-function seeded(seed: number): () => number {
-  let state = seed >>> 0;
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let t = state;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
+class ShardBuilder {
+  private readonly positions: number[] = [];
+  private readonly colors: number[] = [];
+
+  quad([a, b, c, d]: readonly [P, P, P, P], z: number, colour: Color): void {
+    for (const [x, y] of [a, b, c, a, c, d]) {
+      this.positions.push(x, y, z);
+      this.colors.push(colour.r, colour.g, colour.b);
+    }
+  }
+
+  mesh(): Mesh {
+    const geometry = new BufferGeometry();
+    geometry.setAttribute('position', new Float32BufferAttribute(this.positions, 3));
+    geometry.setAttribute('color', new Float32BufferAttribute(this.colors, 3));
+    return new Mesh(geometry, new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }));
+  }
 }
