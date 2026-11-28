@@ -1,5 +1,8 @@
 import {
+  AdditiveBlending,
+  BufferGeometry,
   DataTexture,
+  Float32BufferAttribute,
   LinearFilter,
   Mesh,
   PlaneGeometry,
@@ -143,4 +146,73 @@ export function mistSheets(depths: readonly number[], columnHeight: number, unif
     mesh.frustumCulled = false;
     return mesh;
   });
+}
+
+const RAY_VERTEX = `
+attribute vec3 ray;
+varying vec2 vUv;
+varying vec3 vRay;
+void main() {
+  vUv = uv;
+  vRay = ray;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}`;
+
+const RAY_FRAGMENT = `
+uniform float time;
+uniform vec3 color;
+varying vec2 vUv;
+varying vec3 vRay;
+void main() {
+  float across = sin(vUv.x * 3.14159);
+  float along = smoothstep(0.0, 0.15, vUv.y) * (1.0 - smoothstep(0.35, 1.0, vUv.y));
+  float shimmer = 0.65 + 0.35 * sin(time * vRay.y + vRay.x);
+  gl_FragColor = vec4(color * across * across * along * shimmer * vRay.z, 1.0);
+}`;
+
+/** Soft slanted shafts of light falling from the sky wells through the canopy, added onto what is behind. */
+export function godRays(columnHeight: number, time: { value: number }): Mesh {
+  const random = seeded(31);
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const rays: number[] = [];
+  const z = -45;
+  for (let top = 30; top < columnHeight + 60; top += 38 + random() * 22) {
+    const count = 3 + Math.floor(random() * 3);
+    const originX = COLUMN_WIDTH / 2 + (random() - 0.5) * 40;
+    for (let i = 0; i < count; i++) {
+      const angle = -0.32 + (i / count) * 0.45 + (random() - 0.5) * 0.1;
+      const length = 60 + random() * 40;
+      const width = 2 + random() * 5;
+      const x0 = originX + (i - count / 2) * 4;
+      const dx = Math.sin(angle) * length;
+      const spread = width * 1.8;
+      const corners = [
+        [x0 - width / 2, top],
+        [x0 + width / 2, top],
+        [x0 + dx + spread, top - length],
+        [x0 + dx - spread, top - length],
+      ] as const;
+      const corner = (k: number) => corners[k] ?? corners[0];
+      for (const k of [0, 3, 2, 0, 2, 1]) {
+        positions.push(corner(k)[0], corner(k)[1], z);
+        uvs.push(k === 0 || k === 3 ? 0 : 1, k < 2 ? 0 : 1);
+        rays.push(i * 1.7 + top, 0.35 + (i % 3) * 0.17, 0.5 + 0.25 * (i % 3));
+      }
+    }
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('uv', new Float32BufferAttribute(uvs, 2));
+  geometry.setAttribute('ray', new Float32BufferAttribute(rays, 3));
+  const material = new ShaderMaterial({
+    vertexShader: RAY_VERTEX,
+    fragmentShader: RAY_FRAGMENT,
+    uniforms: { time, color: { value: rgb(0x2a5f66) } },
+    ...backdrop,
+    blending: AdditiveBlending,
+  });
+  const mesh = new Mesh(geometry, material);
+  mesh.frustumCulled = false;
+  return mesh;
 }
