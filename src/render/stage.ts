@@ -17,6 +17,7 @@ import {
   columnViewport,
   type ColumnViewport,
 } from './layout';
+import { createScenery } from './scenery';
 
 const FOV_DEGREES = 40;
 const MAX_PIXEL_RATIO = 2;
@@ -46,6 +47,7 @@ function buildColumn(scene: Scene, columnHeight: number): void {
       new Vector3(0, 0, 0),
       new Vector3(COLUMN_WIDTH, 0, 0),
       new Vector3(COLUMN_WIDTH, columnHeight, 0),
+      new Vector3(0, columnHeight, 0),
     ]),
     new LineBasicMaterial({ color: 0x8a8a94 }),
   );
@@ -62,6 +64,7 @@ export function createStage(container: HTMLElement, columnHeight: number): Stage
   container.appendChild(canvas);
 
   const scene = new Scene();
+  scene.add(createScenery(columnHeight));
   buildColumn(scene, columnHeight);
   const camera = new PerspectiveCamera(FOV_DEGREES, 1, 0.1, 200);
 
