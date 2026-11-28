@@ -1,6 +1,6 @@
 # Portrait column
 
-The page shows a grey gameplay column 18 world units wide on every screen. Wide screens show extra world beside it. Tall screens show more of the tower up to 9:21, with bars beyond that. Phones cannot zoom or scroll the page.
+The canvas fills the whole viewport. The grey gameplay column is 18 world units wide and sits in the same place and size on every screen. Placeholder scenery (sky gradient and two leaf layers) fills everything outside the column. Tall screens show more of the tower up to 9:21, with scenery-only bars above and below beyond that. Gameplay drawing is clipped to the column, so the bars never show column fill or solids. Phones cannot zoom or scroll the page.
 
 ## Sub-features
 
@@ -30,5 +30,6 @@ Preconditions:
 ## Gotchas
 
 - WebKit has no CDP, so the iPhone `no-zoom` run fires synthetic gesture events. It does not prove a real pinch on iOS Safari. Only a real phone does.
-- The sides of a wide screen are empty clear color in this milestone. No scenery exists yet.
+- The sides of a wide screen and the letterbox bars show placeholder scenery, not art. The style round replaces it.
+- `node scripts/drive.mjs column-frame --port <port> --device desktop` sets a 360x900 viewport and fails if column fill (#1d1d22) or solid (#5a5a66) pixels appear in the bars at spawn or at the tower top.
 - Mobile presets run at the full device screen with no browser chrome. A real phone in Safari has a toolbar, so its visible height is smaller.
