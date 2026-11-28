@@ -283,7 +283,7 @@ async function meter({ page }, { outDir }) {
   return { screenshot, screen, meter: rect, play, tilePx, offPlay, onScreen, pass: offPlay && onScreen && rect.right > rect.left };
 }
 
-const FRAME_RGB = [0x6f, 0x7c, 0xff];
+const FRAME_RGB = [0x3c, 0xf0, 0xb4];
 const FILL_RGB = [0x1d, 0x1d, 0x22];
 const SOLID_RGB = [0x5a, 0x5a, 0x66];
 const PLAYER_RGB = [0xff, 0xff, 0xff];

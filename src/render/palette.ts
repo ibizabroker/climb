@@ -22,5 +22,6 @@ export const NEON = {
   rimBottom: 0x5a1a9a,
   umboLight: 0x9fe8ff,
   columnTint: 0x04061a,
-  frame: 0x6f7cff,
+  /** Greener than blue, which no mix of the scenery's colours is, so the frame never shows outside the column. */
+  frame: 0x3cf0b4,
 } as const;

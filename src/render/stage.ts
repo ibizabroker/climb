@@ -59,7 +59,8 @@ function buildColumn(scene: Scene, columnHeight: number, quality: QualityProfile
 
 /**
  * The frame straddles the column's edge, so it draws last, over the gameplay and its bloom. Rails of the same
- * colour run down the inside of each side, so the edges read even where the column fills the screen.
+ * colour run along the inside of each side and the floor, so the edges read even where the column fills the screen
+ * or an upscaled canvas blurs the line.
  */
 function buildFrame(scene: Scene, columnHeight: number): void {
   const frame = new Line(
@@ -78,6 +79,9 @@ function buildFrame(scene: Scene, columnHeight: number): void {
     rail.position.set(x, columnHeight / 2, 0);
     scene.add(rail);
   }
+  const floor = new Mesh(new PlaneGeometry(COLUMN_WIDTH, RAIL_WIDTH), railMaterial);
+  floor.position.set(COLUMN_CENTER_X, RAIL_WIDTH / 2, 0);
+  scene.add(floor);
   scene.add(frame);
 }
 
