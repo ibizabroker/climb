@@ -1,7 +1,7 @@
 import { BufferGeometry, LineBasicMaterial, LineLoop, Vector3, type Scene } from 'three';
 import type { Pose } from '../rig/pose';
 import type { Body, Player } from '../sim/types';
-import { createUmbo } from './umbo';
+import { createUmbo, type Umbo } from './umbo';
 import type { UmboPalette } from './umbo-atlas';
 
 /** A colour nothing else draws, so a screenshot can find the outline. */
@@ -13,6 +13,7 @@ export interface PlayerView {
   /** Draws the player between the last two simulation steps, at `alpha` from 0 to 1, in the latest pose. */
   readonly draw: (previous: Player, current: Player, alpha: number, pose: Pose) => void;
   readonly showCollisionBox: (visible: boolean) => void;
+  readonly umbo: Umbo;
 }
 
 function collisionBox({ halfWidth, height }: Body): LineLoop {
@@ -43,6 +44,7 @@ export function createPlayerView(scene: Scene, body: Body, palette: UmboPalette)
   });
 
   return {
+    umbo,
     draw(previous, current, alpha, pose) {
       const x = previous.pos.x + (current.pos.x - previous.pos.x) * alpha;
       const y = previous.pos.y + (current.pos.y - previous.pos.y) * alpha;

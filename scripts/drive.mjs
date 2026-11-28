@@ -9,8 +9,8 @@ import { bodyScreenRectPx, pixelBox, showCollisionBox, umboScenarios } from './l
 
 const HIDDEN_MS = 10_000;
 const STEP_HZ = 120;
-const FILL_RGB = [0x1d, 0x1d, 0x22];
-const COLUMN_COLORS = [FILL_RGB, [0x5a, 0x5a, 0x66], [0x8a, 0x8a, 0x94], [0xff, 0xff, 0xff]];
+/** The terrain's flat fill (TERRAIN_COLOR in src/render/terrain.ts), the frame line, and white. The column has no fill of its own. */
+const COLUMN_COLORS = [[0x05, 0x06, 0x0a], [0x8a, 0x8a, 0x94], [0xff, 0xff, 0xff]];
 
 async function measureColumn(session, outDir, name) {
   const { page } = session;
