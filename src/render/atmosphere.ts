@@ -12,7 +12,7 @@ import {
   UnsignedByteType,
 } from 'three';
 import { seeded } from './forest';
-import { NOISE, rgb, type SharedUniforms } from './glsl';
+import { BANDS_GLSL, NOISE, type SharedUniforms } from './glsl';
 import { COLUMN_WIDTH } from './layout';
 
 const WORLD_VERTEX = `
@@ -33,13 +33,9 @@ const WELL_PERIOD = 110;
 
 const SKY_FRAGMENT = `
 uniform float span;
-uniform vec3 floorTeal;
-uniform vec3 deepBlue;
-uniform vec3 crownIndigo;
-uniform vec3 haze;
-uniform vec3 core;
 varying vec2 vWorld;
 ${NOISE}
+${BANDS_GLSL}
 float well(float k) {
   vec2 c = vec2(${(COLUMN_WIDTH / 2).toFixed(1)} + sin(k * 2.39) * 70.0, k * ${WELL_PERIOD.toFixed(1)} + 20.0);
   vec2 q = (vWorld - c) / vec2(95.0, 75.0);
@@ -47,27 +43,22 @@ float well(float k) {
 }
 void main() {
   float h = clamp(vWorld.y / span, 0.0, 1.0);
-  vec3 color = mix(floorTeal, deepBlue, smoothstep(0.0, 0.45, h));
-  color = mix(color, crownIndigo, smoothstep(0.55, 1.0, h));
+  vec3 color = skyAt(h);
+  vec3 haze = hazeAt(h);
   float k = floor(vWorld.y / ${WELL_PERIOD.toFixed(1)});
   float g = max(max(well(k - 1.0), well(k)), well(k + 1.0));
   g *= 0.85 + 0.3 * vnoise(vWorld * 0.03);
-  color = mix(color, haze, g * 0.72) + core * pow(g, 4.0) * 0.38;
+  color = mix(color, haze, g * 0.62) + glowAt(h) * pow(g, 4.0) * 0.3;
   gl_FragColor = vec4(color, 1.0);
 }`;
 
-/** The far sky: teal at the forest floor, deep blue up the trunks, indigo at the crown, with glowing wells of haze. */
+/** The far sky: deep teal at the bottom, violet up the climb, warm amber near the top, with glowing wells of haze. */
 export function sky(columnHeight: number): Mesh {
   const material = new ShaderMaterial({
     vertexShader: WORLD_VERTEX,
     fragmentShader: SKY_FRAGMENT,
     uniforms: {
       span: { value: columnHeight },
-      floorTeal: { value: rgb(0x0f3a48) },
-      deepBlue: { value: rgb(0x0b2147) },
-      crownIndigo: { value: rgb(0x16153f) },
-      haze: { value: rgb(0x2a7d8f) },
-      core: { value: rgb(0x6fc4cc) },
     },
     ...backdrop,
   });
@@ -116,9 +107,11 @@ uniform sampler2D noise;
 uniform float time;
 uniform float strength;
 uniform float drift;
-uniform vec3 color;
+uniform float span;
 varying vec2 vWorld;
+${BANDS_GLSL}
 void main() {
+  vec3 color = mistAt(clamp(vWorld.y / span, 0.0, 1.0));
   vec2 uv = vec2(vWorld.x / 60.0 + time * drift, vWorld.y / 28.0);
   float n = texture2D(noise, uv).r * 0.65 + texture2D(noise, uv * 2.3 + vec2(-time * drift * 1.7, 0.3)).r * 0.35;
   float band = 0.55 + 0.45 * sin(vWorld.y * 0.09 + n * 2.0);
@@ -137,7 +130,7 @@ export function mistSheets(depths: readonly number[], columnHeight: number, unif
         time: uniforms.time,
         strength: { value: z < -50 ? 0.42 : z < -20 ? 0.3 : 0.16 },
         drift: { value: 0.004 + i * 0.003 },
-        color: { value: rgb(0x3b8d9e) },
+        span: { value: columnHeight },
       },
       ...backdrop,
     });
@@ -152,18 +145,23 @@ const RAY_VERTEX = `
 attribute vec3 ray;
 varying vec2 vUv;
 varying vec3 vRay;
+varying float vY;
 void main() {
   vUv = uv;
   vRay = ray;
+  vY = (modelMatrix * vec4(position, 1.0)).y;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }`;
 
 const RAY_FRAGMENT = `
 uniform float time;
-uniform vec3 color;
+uniform float span;
 varying vec2 vUv;
 varying vec3 vRay;
+varying float vY;
+${BANDS_GLSL}
 void main() {
+  vec3 color = hazeAt(clamp(vY / span, 0.0, 1.0)) * 0.55;
   float across = sin(vUv.x * 3.14159);
   float along = smoothstep(0.0, 0.15, vUv.y) * (1.0 - smoothstep(0.35, 1.0, vUv.y));
   float shimmer = 0.65 + 0.35 * sin(time * vRay.y + vRay.x);
@@ -208,7 +206,7 @@ export function godRays(columnHeight: number, time: { value: number }): Mesh {
   const material = new ShaderMaterial({
     vertexShader: RAY_VERTEX,
     fragmentShader: RAY_FRAGMENT,
-    uniforms: { time, color: { value: rgb(0x2a5f66) } },
+    uniforms: { time, span: { value: columnHeight } },
     ...backdrop,
     blending: AdditiveBlending,
   });
