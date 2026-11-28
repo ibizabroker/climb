@@ -41,3 +41,42 @@ float vnoise(vec2 p) {
   float d = hash12(i + vec2(1.0, 1.0));
   return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
 }`;
+
+/** Height bands of the climb, bottom to top: deep teal, violet, then warm amber spore light near the top. */
+export const BAND_STOPS = [0, 0.38, 0.7, 1] as const;
+
+/** One colour per height band, as hex, bottom to top. */
+export type Bands = readonly [number, number, number, number];
+
+export const BANDS = {
+  /** The far sky. */
+  sky: [0x0a3540, 0x1c1a4a, 0x3a1a46, 0x5a2a1c],
+  /** Light wells in the sky. */
+  haze: [0x2a8a8c, 0x5a3fa0, 0xa04a86, 0xe0883a],
+  /** Gills, spores, and anything that glows. */
+  glow: [0x5fe8d0, 0xa98cff, 0xff8fc0, 0xffc36a],
+  /** Mist drifting between the stalks. */
+  mist: [0x2f8a92, 0x4a3a8e, 0x7a3a74, 0xb0663a],
+} as const satisfies Record<string, Bands>;
+
+const vec3Of = (hex: number) => {
+  const { x, y, z } = rgb(hex);
+  return `vec3(${x.toFixed(3)}, ${y.toFixed(3)}, ${z.toFixed(3)})`;
+};
+
+/** A GLSL function `vec3 <name>(float h)` that blends the bands at height fraction `h`. */
+export function bandGlsl(name: string, bands: Bands): string {
+  const [s0, s1, s2, s3] = BAND_STOPS;
+  const [c0, c1, c2, c3] = bands.map(vec3Of);
+  return `
+vec3 ${name}(float h) {
+  vec3 c = mix(${c0}, ${c1}, smoothstep(${s0.toFixed(2)}, ${s1.toFixed(2)}, h));
+  c = mix(c, ${c2}, smoothstep(${s1.toFixed(2)}, ${s2.toFixed(2)}, h));
+  return mix(c, ${c3}, smoothstep(${s2.toFixed(2)}, ${s3.toFixed(2)}, h));
+}`;
+}
+
+/** Every band as a GLSL function: skyAt, hazeAt, glowAt, mistAt. */
+export const BANDS_GLSL = Object.entries(BANDS)
+  .map(([name, bands]) => bandGlsl(`${name}At`, bands))
+  .join('\n');
