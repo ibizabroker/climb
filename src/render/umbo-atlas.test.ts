@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { UMBO } from '../art/umbo/spec';
 import type { PartId } from '../rig/transforms';
-import { ATLAS_PX_PER_UNIT, ATLAS_SIZE, atlasSvg, packAtlas } from './umbo-atlas';
+import { ATLAS_PX_PER_UNIT, ATLAS_SIZE, atlasSvg, packAtlas, paletteNamed } from './umbo-atlas';
 
 const drawings = Object.fromEntries(
   UMBO.parts.map(({ id }) => [id, `<svg viewBox="0 0 1 1"><rect fill="#7A6CF0" stroke="#fff" id="${id}"/></svg>`]),
@@ -32,5 +32,12 @@ describe('Umbo atlas', () => {
     expect(ember).not.toMatch(/#7a6cf0/i);
     expect(ember).toContain(`fill="${UMBO.palettes.ember.capTop}" stroke="#fff"`);
     expect(atlasSvg(drawings, layout, UMBO.palettes.violet)).toMatch(/#7a6cf0/i);
+  });
+
+  it('reads a palette by name and falls back to the drawn one', () => {
+    expect(paletteNamed('ember')).toBe(UMBO.palettes.ember);
+    expect(paletteNamed('foxglove')).toBe(UMBO.palettes.foxglove);
+    expect(paletteNamed(null)).toBe(UMBO.palettes.violet);
+    expect(paletteNamed('toString')).toBe(UMBO.palettes.violet);
   });
 });

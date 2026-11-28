@@ -3,6 +3,13 @@ import { UMBO } from '../art/umbo/spec';
 import type { PartId } from '../rig/transforms';
 
 export type UmboPalette = Readonly<Record<keyof typeof UMBO.palettes.violet, string>>;
+type PaletteName = keyof typeof UMBO.palettes;
+
+/** The palette a `?palette=` value names, or the one the parts are drawn in for a missing or unknown name. */
+export function paletteNamed(name: string | null): UmboPalette {
+  const known = name !== null && Object.hasOwn(UMBO.palettes, name);
+  return UMBO.palettes[known ? (name as PaletteName) : UMBO.drawnPalette];
+}
 
 /** Texels per art unit. Umbo is drawn at 0.5 to 1.7 device pixels per unit, so mipmaps only ever shrink it. */
 export const ATLAS_PX_PER_UNIT = 2;

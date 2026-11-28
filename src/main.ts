@@ -1,4 +1,3 @@
-import { UMBO } from './art/umbo/spec';
 import { copyText } from './debug/clipboard';
 import { installDebugHook } from './debug/hook';
 import { createPanel } from './debug/panel';
@@ -16,6 +15,7 @@ import { TEST_TOWER } from './level/chunks/test-tower';
 import { addGreybox } from './render/greybox';
 import { createHud } from './render/hud';
 import { createPlayerView } from './render/player-view';
+import { paletteNamed } from './render/umbo-atlas';
 import { createStage } from './render/stage';
 import { createAnimator } from './rig/animator';
 import { PLAYER_BODY, spawnPlayer, stepPlayer } from './sim/player';
@@ -36,7 +36,11 @@ const tuning: { -readonly [K in keyof Tuning]: Tuning[K] } = { ...loadTuning() }
 const stage = createStage(container, columnDrawHeight(world.height));
 const hud = createHud(container);
 addGreybox(stage.scene, world.solids);
-const playerView = createPlayerView(stage.scene, PLAYER_BODY, UMBO.palettes.violet);
+const playerView = createPlayerView(
+  stage.scene,
+  PLAYER_BODY,
+  paletteNamed(new URLSearchParams(location.search).get('palette')),
+);
 const intents = createIntents();
 bindKeyboard(window, intents);
 const inputScript = createInputScript(intents);
