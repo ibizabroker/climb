@@ -429,7 +429,7 @@ async function columnFrame({ page, browser }, { outDir, device, port }) {
     for (const { width, height, dpr } of sizes) {
       const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: dpr });
       const sized = await context.newPage();
-      await sized.goto(`http://localhost:${port}/`);
+      await sized.goto(`http://localhost:${port}/${new URL(page.url()).search}`);
       await sized.waitForFunction(() => window.__climb !== undefined);
       cases.push(await columnFrameAt(sized, outDir, `${width}x${height}@${dpr}`));
       await context.close();
