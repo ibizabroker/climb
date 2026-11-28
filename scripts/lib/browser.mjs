@@ -81,7 +81,7 @@ export function parseArgs(argv, { valueFlags = [], boolFlags = [] } = {}) {
   return { positional, flags };
 }
 
-export async function openPage({ device, port, video, outDir, cpuThrottle, initScript, html, clock }) {
+export async function openPage({ device, port, video, outDir, cpuThrottle, initScript, html, clock, query }) {
   const preset = PRESETS[device];
   if (!preset) {
     throw new Error(`unknown device "${device}", expected one of ${DEVICE_NAMES.join(', ')}`);
@@ -117,6 +117,8 @@ export async function openPage({ device, port, video, outDir, cpuThrottle, initS
   if (html) {
     url += '__control';
     await ctx.route(url, (route) => route.fulfill({ contentType: 'text/html', body: html }));
+  } else if (query) {
+    url += `?${query}`;
   }
   await page.goto(url);
   await page.waitForFunction(() => window.__climb !== undefined);
