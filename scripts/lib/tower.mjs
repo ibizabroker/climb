@@ -286,11 +286,13 @@ async function meter({ page }, { outDir }) {
 const FRAME_RGB = [0x8a, 0x8a, 0x94];
 const FILL_RGB = [0x1d, 0x1d, 0x22];
 const SOLID_RGB = [0x5a, 0x5a, 0x66];
+const PLAYER_RGB = [0xff, 0xff, 0xff];
+const MAX_PIXEL_RATIO = 2;
 
-async function frameRows(page, letterbox) {
-  const png = await page.screenshot({ scale: 'css' });
+async function frameRows(page, viewport) {
+  const png = await page.screenshot({ scale: 'device' });
   return page.evaluate(
-    async ({ b64, frame, fill, solid, letterbox }) => {
+    async ({ b64, colors, viewport, maxRatio }) => {
       const image = new Image();
       image.src = `data:image/png;base64,${b64}`;
       await image.decode();
@@ -302,79 +304,121 @@ async function frameRows(page, letterbox) {
       const { data } = ctx.getImageData(0, 0, image.width, image.height);
       const near = (i, rgb) =>
         Math.abs(data[i] - rgb[0]) + Math.abs(data[i + 1] - rgb[1]) + Math.abs(data[i + 2] - rgb[2]) < 16;
-      const frameLines = [];
-      for (let y = 0; y < image.height; y++) {
-        let count = 0;
-        for (let x = 0; x < image.width; x++) if (near((y * image.width + x) * 4, frame)) count++;
-        if (count > image.width / 2) frameLines.push(y);
-      }
-      const barIsScenery = (y) => {
-        const i = (Math.floor(y) * image.width + Math.floor(image.width / 2)) * 4;
-        return !near(i, fill) && !near(i, clear);
+
+      const dpr = image.width / innerWidth;
+      const ratio = Math.min(dpr, maxRatio);
+      const cssWidth = innerWidth;
+      const cssHeight = innerHeight;
+      const tilePx = cssWidth / viewport.visibleWidth;
+      const rounded = (css) => Math.round(css * ratio);
+      const left = rounded((cssWidth - 18 * tilePx) / 2);
+      const bottom = rounded(viewport.letterbox.bottom);
+      const rectWidth = rounded(18 * tilePx);
+      const rectHeight = rounded(cssHeight - viewport.letterbox.top - viewport.letterbox.bottom);
+      const scale = dpr / ratio;
+      const rect = {
+        left: Math.floor(left * scale),
+        right: Math.ceil((left + rectWidth) * scale),
+        top: Math.floor((image.height / scale - bottom - rectHeight) * scale),
+        bottom: Math.ceil((image.height / scale - bottom) * scale),
       };
-      const clear = [0x0b, 0x0b, 0x0f];
-      const floorEdge = image.height - letterbox.bottom;
-      const bars = { fill: 0, solid: 0 };
+
+      const outside = { fill: 0, solid: 0, player: 0 };
+      const frameRowsAt = [];
+      const frameColumnsAt = [];
       for (let y = 0; y < image.height; y++) {
-        if (y >= letterbox.top && y < floorEdge - 1) continue;
-        if (Math.abs(y - letterbox.top) <= 1 || Math.abs(y - floorEdge) <= 1) continue;
+        let frameCount = 0;
         for (let x = 0; x < image.width; x++) {
           const i = (y * image.width + x) * 4;
-          if (near(i, fill)) bars.fill++;
-          if (near(i, solid)) bars.solid++;
+          if (near(i, colors.frame)) frameCount++;
+          if (x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom) continue;
+          if (near(i, colors.fill)) outside.fill++;
+          if (near(i, colors.solid)) outside.solid++;
+          if (near(i, colors.player)) outside.player++;
         }
+        if (frameCount > (rect.right - rect.left) / 2) frameRowsAt.push(y);
       }
+      for (let x = 0; x < image.width; x++) {
+        let count = 0;
+        for (let y = rect.top; y < rect.bottom; y++) if (near((y * image.width + x) * 4, colors.frame)) count++;
+        if (count > (rect.bottom - rect.top) / 2) frameColumnsAt.push(x);
+      }
+      const within = (lines, edge) => lines.some((line) => Math.abs(line - edge) <= 2 * scale);
       return {
-        width: image.width,
-        height: image.height,
-        frameLines,
-        floorEdge,
-        floorMarked: frameLines.some((line) => Math.abs(line - floorEdge) <= 2),
-        bars,
-        belowFloorShowsScenery: barIsScenery(image.height - letterbox.bottom / 2),
+        screen: { width: image.width, height: image.height, dpr },
+        rect,
+        outside,
+        frameRowsAt: frameRowsAt.slice(0, 8),
+        frameColumnsAt: frameColumnsAt.slice(0, 8),
+        floorMarked: rect.bottom >= image.height || within(frameRowsAt, rect.bottom),
+        sideMarked:
+          rect.left === 0 || (within(frameColumnsAt, rect.left) && within(frameColumnsAt, rect.right)),
       };
     },
-    { b64: png.toString('base64'), frame: FRAME_RGB, fill: FILL_RGB, solid: SOLID_RGB, letterbox },
+    {
+      b64: png.toString('base64'),
+      colors: { frame: FRAME_RGB, fill: FILL_RGB, solid: SOLID_RGB, player: PLAYER_RGB },
+      viewport,
+      maxRatio: MAX_PIXEL_RATIO,
+    },
   );
 }
 
-async function columnFrame({ page }, { outDir }) {
-  await page.setViewportSize({ width: 360, height: 900 });
+const COLUMN_FRAME_SIZES = [
+  { width: 360, height: 900, dpr: 1 },
+  { width: 360, height: 900, dpr: 2 },
+  { width: 375, height: 1000, dpr: 1 },
+  { width: 375, height: 1000, dpr: 2 },
+];
+
+async function openTowerPage(page, world) {
   const url = new URL(page.url());
-  url.searchParams.set('world', 'test-room');
+  if (world) url.searchParams.set('world', world);
+  else url.searchParams.delete('world');
   await page.goto(url.href);
   await page.waitForFunction(() => window.__climb !== undefined);
   await page.waitForTimeout(400);
-  const { viewport } = await getState(page);
-  const rows = await frameRows(page, viewport.letterbox);
-  const canvasRect = await page.evaluate(() => {
-    const { top, height } = document.querySelector('canvas').getBoundingClientRect();
-    return { top, height };
-  });
-  const screenshot = await shoot(page, outDir, 'column-frame');
+}
 
-  url.searchParams.delete('world');
-  await page.goto(url.href);
-  await page.waitForFunction(() => window.__climb !== undefined);
+async function columnFrameAt(page, outDir, label) {
+  await openTowerPage(page, 'test-room');
+  const state = await getState(page);
+  const spawn = await frameRows(page, state.viewport);
+  const spawnShot = await shoot(page, outDir, `column-frame-${label}`);
+  const spawnDrawCalls = state.drawCalls;
+  await openTowerPage(page, null);
   await playReplayToEnd(page, replayText('test-tower-clear'));
-  const topBars = (await frameRows(page, viewport.letterbox)).bars;
-  const topScreenshot = await shoot(page, outDir, 'column-frame-top');
-  const barsClean = [rows.bars, topBars].every((b) => b.fill === 0 && b.solid === 0);
+  const top = await frameRows(page, state.viewport);
+  const topShot = await shoot(page, outDir, `column-frame-top-${label}`);
+  const clean = [spawn, top].every((r) => r.outside.fill + r.outside.solid + r.outside.player === 0);
+  const marked = spawn.floorMarked && spawn.sideMarked && top.sideMarked;
   return {
-    screenshot,
-    topScreenshot,
-    letterbox: viewport.letterbox,
-    canvasRect,
-    ...rows,
-    topBars,
-    pass:
-      barsClean &&
-      viewport.letterbox.top > 0 &&
-      canvasRect.top === 0 &&
-      canvasRect.height === rows.height &&
-      rows.floorMarked &&
-      rows.belowFloorShowsScenery,
+    label,
+    letterbox: state.viewport.letterbox,
+    spawn,
+    top,
+    spawnDrawCalls,
+    screenshots: [spawnShot, topShot],
+    pass: clean && marked,
   };
+}
+
+async function columnFrame({ page, browser }, { outDir, device, port }) {
+  const cases = [];
+  if (device === 'desktop') {
+    const sizes = [...COLUMN_FRAME_SIZES, { width: 1280, height: 720, dpr: 1 }, { width: 3440, height: 1440, dpr: 1 }];
+    for (const { width, height, dpr } of sizes) {
+      const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: dpr });
+      const sized = await context.newPage();
+      await sized.goto(`http://localhost:${port}/`);
+      await sized.waitForFunction(() => window.__climb !== undefined);
+      cases.push(await columnFrameAt(sized, outDir, `${width}x${height}@${dpr}`));
+      await context.close();
+    }
+  } else {
+    cases.push(await columnFrameAt(page, outDir, device));
+  }
+  return { cases, pass: cases.every((c) => c.pass) };
 }
 
 export const towerScenarios = {
