@@ -9,15 +9,14 @@ import { bodyScreenRectPx, pixelBox, showCollisionBox, umboScenarios } from './l
 
 const HIDDEN_MS = 10_000;
 const STEP_HZ = 120;
-const FILL_RGB = [0x1d, 0x1d, 0x22];
-const COLUMN_COLORS = [FILL_RGB, [0x5a, 0x5a, 0x66], [0x8a, 0x8a, 0x94], [0xff, 0xff, 0xff]];
+const FRAME_RGB = [0x8a, 0x8a, 0x94];
 
 async function measureColumn(session, outDir, name) {
   const { page } = session;
   const path = join(outDir, `${name}.png`);
   const png = await page.screenshot({ path, scale: 'css' });
   const measurement = await page.evaluate(
-    async ({ b64, colors }) => {
+    async ({ b64, frame }) => {
       const image = new Image();
       image.src = `data:image/png;base64,${b64}`;
       await image.decode();
@@ -33,14 +32,16 @@ async function measureColumn(session, outDir, name) {
       let right = -1;
       for (let x = 0; x < image.width; x++) {
         const i = x * 4;
-        if (colors.some((rgb) => distance(i, rgb) < 12)) {
+        // The painted walls are warm umber stone, which nothing else on a column row is.
+        const rock = row[i] < 200 && row[i] > row[i + 1] + 12 && row[i + 1] > row[i + 2] + 8;
+        if (distance(i, frame) < 12 || rock) {
           if (left < 0) left = x;
           right = x;
         }
       }
       return { screenWidth: image.width, screenHeight: image.height, left, right };
     },
-    { b64: png.toString('base64'), colors: COLUMN_COLORS },
+    { b64: png.toString('base64'), frame: FRAME_RGB },
   );
   const columnWidth = measurement.right - measurement.left + 1;
   return {

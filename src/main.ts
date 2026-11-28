@@ -12,13 +12,13 @@ import { bindKeyboard } from './input/keyboard';
 import { createInputScript } from './input/script';
 import { createTouchControls } from './input/touch';
 import { TEST_TOWER } from './level/chunks/test-tower';
-import { addGreybox } from './render/greybox';
 import { createHud } from './render/hud';
 import { createPaintContext } from './render/paint/context';
 import { qualityNamed } from './render/quality';
 import { createPlayerView } from './render/player-view';
 import { paletteNamed } from './render/umbo-atlas';
 import { createStage } from './render/stage';
+import { addTerrain } from './render/terrain';
 import { createAnimator } from './rig/animator';
 import { PLAYER_BODY, spawnPlayer, stepPlayer } from './sim/player';
 import { playReplay, recordReplay, type Replay, type ReplayRecorder } from './sim/replay';
@@ -39,7 +39,7 @@ const params = new URLSearchParams(location.search);
 const paint = createPaintContext(qualityNamed(params.get('quality')), columnDrawHeight(world.height));
 const stage = createStage(container, paint);
 const hud = createHud(container);
-addGreybox(stage.scene, world.solids);
+addTerrain(stage.scene, world.solids, paint);
 const playerView = createPlayerView(
   stage.scene,
   PLAYER_BODY,
