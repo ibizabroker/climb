@@ -41,6 +41,8 @@ export interface Umbo {
   readonly setPose: (pose: Pose) => void;
   /** Settles once Umbo is drawable, and rejects if the atlas could not be rasterised. Umbo stays hidden then. */
   readonly ready: Promise<void>;
+  /** Draws only the parts that glow, for the bloom pass. */
+  readonly setEmissiveOnly: (on: boolean) => void;
 }
 
 /** Every part as one quad of one mesh, in draw order, so Umbo costs a single draw call. */
@@ -86,6 +88,10 @@ export function createUmbo(palette: UmboPalette): Umbo {
   return {
     object: mesh,
     ready,
+    setEmissiveOnly(on) {
+      const uniform = material.uniforms.emissiveOnly;
+      if (uniform) uniform.value = on ? 1 : 0;
+    },
     setPose(pose) {
       const maps = partTransforms(pose);
       const toTilesX = pose.facing / UMBO.unitsPerTile;
