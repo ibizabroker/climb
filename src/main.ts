@@ -144,6 +144,7 @@ const recorder = installDebugHook({
     fade,
     parseMs,
     drawCalls: stage.drawCalls(),
+    triangles: stage.triangles(),
     body: PLAYER_BODY,
     world,
     tuning,

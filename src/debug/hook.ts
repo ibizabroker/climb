@@ -30,6 +30,7 @@ export interface ClimbState {
   /** Milliseconds `worldOf` took at load. */
   parseMs: number;
   drawCalls: number;
+  triangles: number;
   body: Body;
   world: World;
   tuning: Tuning;

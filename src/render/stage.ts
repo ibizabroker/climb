@@ -43,6 +43,8 @@ export interface Stage {
   getViewport: () => ColumnViewport;
   /** Draw calls of the last render. */
   drawCalls: () => number;
+  /** Triangles of the last render. */
+  triangles: () => number;
 }
 
 /** The scenery shows through the column, dimmed, so gameplay reads over it. */
@@ -163,5 +165,6 @@ export function createStage(container: HTMLElement, columnHeight: number, qualit
     },
     getViewport: () => viewport,
     drawCalls: () => renderer.info.render.calls,
+    triangles: () => renderer.info.render.triangles,
   };
 }
