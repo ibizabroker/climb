@@ -68,13 +68,14 @@ Scenarios:
 - `hide-resume` emulates a hidden tab from the harness (default `--mode hidden`): an init script makes `document.visibilityState` and `hidden` report hidden, fires `visibilitychange`, holds `requestAnimationFrame` callbacks, and shows the page after 10 seconds. It passes when zero ticks advance while hidden, the resume frame ran at most 8 steps, and about 60 ticks advance in the next 500 ms. `--mode stall` stalls the main thread for 10 seconds instead.
 
 - `player-spawn`, `keyboard`, `tap-timing`, `run`, `full-jump`, `short-jump`, `coyote`, `buffer`, `wall-slide`, `wall-climb`, `fuzz`, and `tour` drive the player. `keyboard`, `full-jump`, `wall-slide`, and `fuzz` send real key events. `tap-timing` sends a key tap with chosen event times through CDP, on Chromium only. The others schedule input by simulation step. See `features/movement.md`.
+- `umbo-poses` screenshots Umbo in every pose on a clock the harness owns. `player-spawn` also checks the collision box outline toggle. See `features/umbo.md`.
 - The `touch-*` scenarios drive the thumbstick and Jump with CDP touches on `pixel-7` and with in-page pointer events on `iphone-13`. See `features/touch.md`.
 
 To add a scenario, add a function to the `scenarios` object in `scripts/drive.mjs`. It receives the session (`page`, `cdp` on Chromium, `consoleErrors`, `consoleLog`) and returns an object with `pass` and a `screenshot` path.
 
 ### State
 
-Read state with `await page.evaluate(() => window.__climb.getState())`, which returns `{ tick, viewport, player: { pos, vel, mode }, body, world: { solids, spawn }, tuning }`. `player.mode.kind` is `grounded`, `airborne`, `wallSlide`, or `dead`. Read timing with `window.__climb.perf()`, which returns `frameMs`, `workMs`, `stepMs`, and `stepsPerFrame` sample arrays, one entry per frame. Do not set state through the page.
+Read state with `await page.evaluate(() => window.__climb.getState())`, which returns `{ tick, viewport, player: { pos, vel, mode }, body, world: { solids, spawn }, tuning, pose }`, where `pose` is Umbo's pose for the latest step. `player.mode.kind` is `grounded`, `airborne`, `wallSlide`, or `dead`. Read timing with `window.__climb.perf()`, which returns `frameMs`, `workMs`, `stepMs`, and `stepsPerFrame` sample arrays, one entry per frame. Do not set state through the page.
 
 ### Scripted input
 
