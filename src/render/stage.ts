@@ -8,9 +8,11 @@ import {
   PerspectiveCamera,
   PlaneGeometry,
   Scene,
+  Vector2,
   Vector3,
   WebGLRenderer,
 } from 'three';
+import { createBloom, type PixelRect } from './bloom';
 import { createGlow, type Glow } from './glow';
 import {
   canvasView,
@@ -54,7 +56,7 @@ function buildColumn(scene: Scene, columnHeight: number, quality: QualityProfile
 }
 
 /**
- * The frame straddles the column's edge, so it draws last, over the gameplay. Rails of the same
+ * The frame straddles the column's edge, so it draws last, over the gameplay and its bloom. Rails of the same
  * colour run down the inside of each side, so the edges read even where the column fills the screen.
  */
 function buildFrame(scene: Scene, columnHeight: number): void {
@@ -97,10 +99,12 @@ export function createStage(container: HTMLElement, columnHeight: number, qualit
   const scene = new Scene();
   buildColumn(scene, columnHeight, quality, glow);
   const camera = new PerspectiveCamera(FOV_DEGREES, 1, 0.1, 400);
+  const bloom = createBloom(renderer, quality, glow);
 
   let viewport = columnViewport({ width: 1, height: 1 });
   let cameraY = 0;
-  let columnRect = { x: 0, y: 0, width: 1, height: 1 };
+  let columnRect: PixelRect = { x: 0, y: 0, width: 1, height: 1 };
+  const canvasSize = new Vector2(1, 1);
 
   function resize(): void {
     const width = container.clientWidth;
@@ -109,6 +113,7 @@ export function createStage(container: HTMLElement, columnHeight: number, qualit
 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO));
     renderer.setSize(width, height);
+    canvasSize.set(width, height);
     glow.pointScale.value = (height * renderer.getPixelRatio()) / 2;
 
     // The camera keeps the column's distance and pixels per tile. Only the field of view grows to
@@ -139,11 +144,12 @@ export function createStage(container: HTMLElement, columnHeight: number, qualit
       renderer.info.reset();
       renderer.clear();
       renderer.render(scenery, camera);
-      // The canvas shows more world than the column in the letterbox bars, so gameplay is clipped to the
-      // column and the frame line draws after them.
+      // The canvas shows more world than the column in the letterbox bars, so gameplay and its bloom are
+      // clipped to the column and the frame line draws after them.
       renderer.setScissorTest(true);
       renderer.setScissor(columnRect.x, columnRect.y, columnRect.width, columnRect.height);
       renderer.render(scene, camera);
+      bloom.render(scene, camera, columnRect, canvasSize);
       // The frame draws over its own 1 px halo only, so it cannot show in the bars past the column's edge.
       const halo = 1 / renderer.getPixelRatio();
       renderer.setScissor(columnRect.x - halo, columnRect.y - halo, columnRect.width + 2 * halo, columnRect.height + 2 * halo);

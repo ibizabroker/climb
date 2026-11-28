@@ -1,4 +1,4 @@
-import { DoubleSide, ShaderMaterial, type Texture } from 'three';
+import { DoubleSide, ShaderMaterial, type IUniform, type Texture } from 'three';
 
 const VERTEX = `
 attribute vec2 light;
@@ -27,14 +27,14 @@ export interface UmboMaterial {
 
 /**
  * Draws the atlas, premultiplied, with two flags per vertex in `light`: x makes a part add its light to what is
- * behind it, and y marks it emissive. Setting the `emissiveOnly` uniform to 1 draws only the emissive parts.
+ * behind it, and y marks it emissive. While `emissiveOnly` is 1 it draws only the emissive parts.
  */
-export function createUmboMaterial(): UmboMaterial {
+export function createUmboMaterial(emissiveOnly: IUniform<number>): UmboMaterial {
   const atlas: { value: Texture | null } = { value: null };
   const material = new ShaderMaterial({
     vertexShader: VERTEX,
     fragmentShader: FRAGMENT,
-    uniforms: { atlas, emissiveOnly: { value: 0 } },
+    uniforms: { atlas, emissiveOnly },
     transparent: true,
     premultipliedAlpha: true,
     depthWrite: false,

@@ -1,5 +1,6 @@
 import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Mesh, type Object3D } from 'three';
 import { UMBO } from '../art/umbo/spec';
+import { BLOOM_LAYER, type Glow } from './glow';
 import type { Pose } from '../rig/pose';
 import { apply, partTransforms, type PartId } from '../rig/transforms';
 import { ATLAS_SIZE, atlasSvg, packAtlas, rasteriseAtlas, type UmboPalette } from './umbo-atlas';
@@ -7,7 +8,7 @@ import { createUmboMaterial } from './umbo-material';
 
 /** Parts that add their light to what is behind them. */
 const ADDITIVE: ReadonlySet<PartId> = new Set(['halo', 'core_glow']);
-/** Parts that glow. A bloom pass draws only these by setting the `emissiveOnly` uniform to 1. */
+/** Parts that glow. The bloom pass draws only these. */
 export const EMISSIVE: ReadonlySet<PartId> = new Set([
   'halo',
   'core_glow',
@@ -44,7 +45,7 @@ export interface Umbo {
 }
 
 /** Every part as one quad of one mesh, in draw order, so Umbo costs a single draw call. */
-export function createUmbo(palette: UmboPalette): Umbo {
+export function createUmbo(palette: UmboPalette, glow: Glow): Umbo {
   const layout = packAtlas();
   const count = UMBO.parts.length;
   const positions = new BufferAttribute(new Float32Array(count * 12), 3).setUsage(DynamicDrawUsage);
@@ -73,10 +74,11 @@ export function createUmbo(palette: UmboPalette): Umbo {
   geometry.setAttribute('light', new BufferAttribute(light, 2));
   geometry.setIndex(indices);
 
-  const { material, setAtlas } = createUmboMaterial();
+  const { material, setAtlas } = createUmboMaterial(glow.bloomPass);
   const mesh = new Mesh(geometry, material);
   mesh.frustumCulled = false;
   mesh.visible = false;
+  mesh.layers.enable(BLOOM_LAYER);
 
   const ready = rasteriseAtlas(atlasSvg(drawingsById(), layout, palette)).then((texture) => {
     setAtlas(texture);
