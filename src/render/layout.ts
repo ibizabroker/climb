@@ -50,6 +50,20 @@ export function columnViewport(screen: ScreenSize): ColumnViewport {
   };
 }
 
+export interface CanvasView {
+  readonly visibleWidth: number;
+  readonly visibleHeight: number;
+}
+
+/**
+ * The world the full-screen canvas shows, in tiles. It has the column's pixels per tile, so the
+ * column stays where `columnViewport` puts it and the letterbox bars show scenery instead.
+ */
+export function canvasView(screen: ScreenSize, viewport: ColumnViewport): CanvasView {
+  const tilePx = Math.max(1, screen.width) / viewport.visibleWidth;
+  return { visibleWidth: viewport.visibleWidth, visibleHeight: Math.max(1, screen.height) / tilePx };
+}
+
 export interface MeterBox {
   readonly left: number;
   readonly top: number;
