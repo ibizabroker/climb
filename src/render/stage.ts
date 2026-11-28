@@ -21,8 +21,6 @@ import { createScenery } from './scenery';
 
 const FOV_DEGREES = 40;
 const MAX_PIXEL_RATIO = 2;
-/** The frame line straddles the column's edge, so the clip keeps the pixel row it can land in. */
-const FRAME_PAD_PX = 1;
 const COLUMN_CENTER_X = COLUMN_WIDTH / 2;
 
 export interface Stage {
@@ -42,7 +40,10 @@ function buildColumn(scene: Scene, columnHeight: number): void {
   );
   fill.position.set(COLUMN_CENTER_X, columnHeight / 2, -0.01);
   scene.add(fill);
+}
 
+/** The frame straddles the column's edge, so it draws last and unclipped, over the gameplay that covers its inner half. */
+function buildFrame(scene: Scene, columnHeight: number): void {
   const frame = new Line(
     new BufferGeometry().setFromPoints([
       new Vector3(0, columnHeight, 0),
@@ -51,7 +52,7 @@ function buildColumn(scene: Scene, columnHeight: number): void {
       new Vector3(COLUMN_WIDTH, columnHeight, 0),
       new Vector3(0, columnHeight, 0),
     ]),
-    new LineBasicMaterial({ color: 0x8a8a94 }),
+    new LineBasicMaterial({ color: 0x8a8a94, depthTest: false }),
   );
   scene.add(frame);
 }
@@ -69,6 +70,8 @@ export function createStage(container: HTMLElement, columnHeight: number): Stage
 
   const scenery = new Scene();
   scenery.add(createScenery(columnHeight));
+  const frame = new Scene();
+  buildFrame(frame, columnHeight);
   const scene = new Scene();
   buildColumn(scene, columnHeight);
   const camera = new PerspectiveCamera(FOV_DEGREES, 1, 0.1, 200);
@@ -90,10 +93,10 @@ export function createStage(container: HTMLElement, columnHeight: number): Stage
     const distance = viewport.visibleHeight / 2 / Math.tan((FOV_DEGREES * Math.PI) / 360);
     const tilePx = width / viewport.visibleWidth;
     columnRect = {
-      x: (width - COLUMN_WIDTH * tilePx) / 2 - FRAME_PAD_PX,
-      y: viewport.letterbox.bottom - FRAME_PAD_PX,
-      width: COLUMN_WIDTH * tilePx + 2 * FRAME_PAD_PX,
-      height: height - viewport.letterbox.top - viewport.letterbox.bottom + 2 * FRAME_PAD_PX,
+      x: (width - COLUMN_WIDTH * tilePx) / 2,
+      y: viewport.letterbox.bottom,
+      width: COLUMN_WIDTH * tilePx,
+      height: height - viewport.letterbox.top - viewport.letterbox.bottom,
     };
     const view = canvasView({ width, height }, viewport);
     camera.fov = (2 * Math.atan(view.visibleHeight / 2 / distance) * 180) / Math.PI;
@@ -111,11 +114,12 @@ export function createStage(container: HTMLElement, columnHeight: number): Stage
       renderer.info.reset();
       renderer.clear();
       renderer.render(scenery, camera);
-      // The canvas shows more world than the column in the letterbox bars, so gameplay is clipped to the column.
+      // The canvas shows more world than the column in the letterbox bars, so gameplay is clipped to the column and the frame line draws after it.
       renderer.setScissorTest(true);
       renderer.setScissor(columnRect.x, columnRect.y, columnRect.width, columnRect.height);
       renderer.render(scene, camera);
       renderer.setScissorTest(false);
+      renderer.render(frame, camera);
     },
     setCameraY(y) {
       cameraY = y;
