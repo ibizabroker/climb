@@ -22,7 +22,7 @@ Run each on `pixel-7`. On `iphone-13` the CDP scenarios use in-page pointer even
 - `touch-stick-jump`: stick left and Jump together, then lift Jump while the stick stays held.
 - `touch-edge-landing`: a thumb that slides into the stick region or onto Jump starts it, and a touch that starts in the game area does not.
 - `touch-short-jump`, `touch-full-jump` (Chromium only): stick right plus a 30 ms or held Jump.
-- `touch-fuzz` (Chromium only): 60 seconds of random touches on the stick and Jump. After the final lift it passes only when the page never zoomed or scrolled, the loop still runs, `vel.x` reaches 0, neither control shows `active`, and after a respawn on open ground the player stays still and grounded for 60 steps, so no direction stays held, and then a fresh 30 ms Jump tap reaches under 75 percent of the full jump apex, so no Jump press stays held (a stuck hold would make the tap a full jump).
+- `touch-fuzz` (Chromium only): 60 seconds of random touches on the stick and Jump. After the final lift it passes only when the page never zoomed or scrolled, the loop still runs, `vel.x` reaches 0, neither control shows `active`, and after a respawn on open ground the player stays still and grounded for 60 steps, so no direction stays held, and then a fresh 30 ms Jump tap, stamped ahead of the page clock (inconclusive if the page hears it late), reaches under 75 percent of the full jump apex, so no Jump press stays held (a stuck hold would make the tap a full jump).
 - `touch-wall-climb`, `touch-latency`, `touch-safe-area`, `touch-scale-fit` (Chromium only), `touch-panel-clear`, `touch-settings`.
 - `touch-desktop` runs on `desktop` and passes when no control shows.
 

@@ -208,10 +208,7 @@ async function setUpJump(session) {
   return { page, rig, stick, jump, start };
 }
 
-async function shortJump(session, { outDir }) {
-  const TAP_MS = 30;
-  const LEAD_MS = 150;
-  const { page, rig, stick, jump, start } = await setUpJump(session);
+async function listenForTaps(page) {
   await page.evaluate(() => {
     window.__tapEvents = [];
     for (const type of ['pointerdown', 'pointerup']) {
@@ -224,6 +221,22 @@ async function shortJump(session, { outDir }) {
       );
     }
   });
+}
+
+async function readTaps(page) {
+  const events = await page.evaluate(() => window.__tapEvents);
+  const down = events.find((e) => e.type === 'pointerdown');
+  const up = events.find((e) => e.type === 'pointerup');
+  if (!down || !up) return { ok: false, events };
+  const lagMs = [down, up].map((e) => e.heardMs - e.stampMs);
+  return { ok: true, down, up, lagMs, lateByMs: Math.max(...lagMs) };
+}
+
+async function shortJump(session, { outDir }) {
+  const TAP_MS = 30;
+  const LEAD_MS = 150;
+  const { page, rig, stick, jump, start } = await setUpJump(session);
+  await listenForTaps(page);
   await dragStick(rig, THUMB_MOVE, stick, 'right');
   const downAtSeconds = (Date.now() + LEAD_MS) / 1000;
   await rig.down(THUMB_JUMP, jump, downAtSeconds);
@@ -234,12 +247,9 @@ async function shortJump(session, { outDir }) {
   const samples = await stopTracking(page);
   await rig.up(THUMB_MOVE);
 
-  const events = await page.evaluate(() => window.__tapEvents);
-  const down = events.find((e) => e.type === 'pointerdown');
-  const up = events.find((e) => e.type === 'pointerup');
-  if (!down || !up) return { screenshot, events, pass: false };
-  const lagMs = [down, up].map((e) => e.heardMs - e.stampMs);
-  const lateByMs = Math.max(...lagMs);
+  const taps = await readTaps(page);
+  if (!taps.ok) return { screenshot, events: taps.events, pass: false };
+  const { down, up, lagMs, lateByMs } = taps;
   if (lateByMs > 0) {
     return { screenshot, inconclusive: true, leadMs: LEAD_MS, lateByMs, lagMs, pass: false };
   }
@@ -750,6 +760,7 @@ async function settings(session, { outDir, port }) {
 
 /** A Jump hold stuck from the fuzz keeps a later tap at full height, so a clean tap is a short hop. */
 const TAP_JUMP_MS = 30;
+const TAP_LEAD_MS = 150;
 const TAP_APEX_RATIO = 0.75;
 
 async function fuzz(session, { outDir }) {
@@ -786,13 +797,15 @@ async function fuzz(session, { outDir }) {
   const spawned = await getState(page);
   await waitSteps(page, 60);
   const settled = await getState(page);
+  await listenForTaps(page);
   await startTracking(page);
-  await rig.down(THUMB_JUMP, centres.jump);
-  await page.waitForTimeout(TAP_JUMP_MS);
-  await rig.up(THUMB_JUMP);
+  const downAtSeconds = (Date.now() + TAP_LEAD_MS) / 1000;
+  await rig.down(THUMB_JUMP, centres.jump, downAtSeconds);
+  await rig.up(THUMB_JUMP, downAtSeconds + TAP_JUMP_MS / 1000);
   await waitForMode(page, 'airborne');
   await waitForMode(page, 'grounded');
   const tapApex = apexOf(await stopTracking(page), spawned.player.pos.y);
+  const taps = await readTaps(page);
   const fullApex = rise(spawned.tuning.jumpVelocity, spawned.tuning);
   const result = await page.evaluate(() => ({
     scale: window.visualViewport.scale,
@@ -814,7 +827,10 @@ async function fuzz(session, { outDir }) {
     modeAfter60Steps: settled.player.mode.kind,
     shortTapApex: tapApex,
     fullJumpApex: fullApex,
+    ...(taps.ok && taps.lateByMs > 0 && { inconclusive: true, lateByMs: taps.lateByMs, leadMs: TAP_LEAD_MS }),
     pass:
+      taps.ok &&
+      taps.lateByMs <= 0 &&
       result.scale === 1 &&
       result.scrollX === 0 &&
       result.scrollY === 0 &&
