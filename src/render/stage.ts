@@ -23,6 +23,8 @@ export interface Stage {
   getViewport: () => ColumnViewport;
   /** Draw calls of the last render. */
   drawCalls: () => number;
+  /** Triangles of the last render. */
+  triangles: () => number;
   /** Adds an object whose emissive parts bloom. */
   addGlow: (source: GlowSource) => void;
 }
@@ -131,6 +133,7 @@ export function createStage(container: HTMLElement, paint: PaintContext): Stage 
     },
     getViewport: () => viewport,
     drawCalls: () => renderer.info.render.calls,
+    triangles: () => renderer.info.render.triangles,
     addGlow: (source) => glows.push(source),
   };
 }

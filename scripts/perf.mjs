@@ -41,7 +41,7 @@ function lastWindow(values, windowMs) {
 }
 
 const { flags } = parseArgs(process.argv.slice(2), {
-  valueFlags: ['device', 'port', 'cpu-throttle', 'runs', 'replay'],
+  valueFlags: ['device', 'port', 'cpu-throttle', 'runs', 'replay', 'query'],
   boolFlags: ['control', 'head-only'],
 });
 const device = flags.device ?? 'desktop';
@@ -84,6 +84,7 @@ async function sampleOnce(side, controlHtml) {
     port,
     cpuThrottle,
     html: side === 'control' ? controlHtml : undefined,
+    query: flags.query,
   });
   try {
     if (side === 'head' && flags.replay) {

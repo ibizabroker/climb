@@ -299,14 +299,14 @@ scenarios['player-spawn'] = async (session, { outDir, device }) => {
 Object.assign(scenarios, movementScenarios, panelScenarios, towerScenarios, touchScenarios, umboScenarios);
 
 const { positional, flags } = parseArgs(process.argv.slice(2), {
-  valueFlags: ['port', 'device', 'out', 'mode'],
+  valueFlags: ['port', 'device', 'out', 'mode', 'query'],
   boolFlags: ['video'],
 });
 const name = positional[0];
 
 if (!name || name === 'list' || !scenarios[name]) {
   const list = Object.keys(scenarios).join(', ');
-  const usage = `usage: node scripts/drive.mjs <scenario> [--port 5173] [--device ${DEVICE_NAMES.join('|')}] [--out dir] [--video] [--mode hidden|stall]\nscenarios: ${list}`;
+  const usage = `usage: node scripts/drive.mjs <scenario> [--port 5173] [--device ${DEVICE_NAMES.join('|')}] [--out dir] [--video] [--mode hidden|stall] [--query quality=low]\nscenarios: ${list}`;
   if (name && name !== 'list') console.error(`unknown scenario "${name}"`);
   console.error(usage);
   process.exit(name === 'list' ? 0 : 2);
@@ -337,6 +337,7 @@ const session = await openPage({
   outDir,
   initScript: name === 'hide-resume' && mode === 'hidden' ? HIDDEN_TAB_EMULATION : undefined,
   clock: Boolean(scenarios[name].clock),
+  query: flags.query,
 });
 try {
   const result = await scenarios[name](session, { outDir, device, mode, port });
