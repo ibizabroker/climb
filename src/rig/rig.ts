@@ -4,6 +4,7 @@ import { createBlink } from './blink';
 import type { RigFacts } from './facts';
 import { cadenceHz, clamp, goalsFor, lerp, runAmount, type Posed, type RigScale } from './goals';
 import type { Pose } from './pose';
+import { capPastWall, tasselFloorAtWall } from './wall-clearance';
 
 const M = UMBO.motion;
 const DT = STEP_SECONDS;
@@ -108,6 +109,15 @@ export function createRig(blinkSeed: number): Rig {
           sy: 1 + sink * M.cap.sinkSquashPerUnit,
         },
       };
+      const nearWall = clamp(posed.x / M.wall.rootX, 0, 1);
+      if (nearWall > 0) {
+        frame.cap.dx -= nearWall * capPastWall(frame);
+        const floor = tasselFloorAtWall(frame, nearWall);
+        if (tasselFront.x < floor) {
+          tasselFront.x = floor;
+          tasselFront.v = Math.max(0, tasselFront.v);
+        }
+      }
 
       return {
         facing: facts.facing,
