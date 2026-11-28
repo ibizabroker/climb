@@ -7,8 +7,10 @@ import {
   PlaneGeometry,
   ShaderMaterial,
   type Object3D,
+  type WebGLRenderer,
 } from 'three';
 import { COLUMN_WIDTH } from './layout';
+import { bakeLayer } from './paint/bake';
 import type { PaintContext } from './paint/context';
 import { NOISE_GLSL } from './paint/noise';
 import { PAINT } from './paint/palette';
@@ -238,7 +240,7 @@ uniform float uSeed;
 varying vec3 vWorld;
 void main() {
   vec2 p = vWorld.xy * vec2(0.04, 0.16) + vec2(uTime * 0.012 + uSeed, uSeed);
-  float mist = smoothstep(0.45, 0.85, fbm(p)) * 0.3;
+  float mist = smoothstep(0.45, 0.85, noise1(p) * 0.65 + noise1(p * 2.3 + 4.0) * 0.35) * 0.3;
   vec3 colour = mix(uWarm, uCool, smoothstep(0.0, 0.6, vWorld.y / uColumnHeight));
   gl_FragColor = vec4(colour, mist);
   #include <colorspace_fragment>
@@ -258,16 +260,25 @@ const FOG_DEPTHS = [-40, -22, -60, -11, -82];
  * that fade into it with depth, and mist between them. Parallax comes from the perspective
  * camera: a layer at a greater depth moves less on screen as the camera climbs.
  */
-export function createScenery(context: PaintContext): Object3D {
+export function createScenery(context: PaintContext, renderer: WebGLRenderer): Object3D {
   const scenery = new Group();
   scenery.name = 'painted-scenery';
   scenery.add(sky(context));
   const layers = context.quality.sceneryLayers >= LAYERS.length ? LAYERS.map((_, i) => i) : LOW_LAYERS;
-  const fogs = FOG_DEPTHS.slice(0, context.quality.fogBands);
   for (const index of layers) {
     const layer = LAYERS[index];
-    if (layer) scenery.add(dabLayer(context, layer, index + 1));
+    if (!layer) continue;
+    const { halfWidth, halfHeight } = reach(layer.z);
+    const margin = 2 * layer.clump[1];
+    const bounds = {
+      left: CX - halfWidth - margin,
+      right: CX + halfWidth + margin,
+      bottom: -halfHeight - margin,
+      top: context.columnHeight + halfHeight + margin,
+    };
+    const pxPerTile = (context.quality.bakePxPerTile * NEAR_DISTANCE) / (NEAR_DISTANCE - layer.z);
+    scenery.add(bakeLayer(renderer, dabLayer(context, layer, index + 1), bounds, pxPerTile));
   }
-  fogs.forEach((z, i) => scenery.add(fogBand(context, z, i)));
+  FOG_DEPTHS.slice(0, context.quality.fogBands).forEach((z, i) => scenery.add(fogBand(context, z, i)));
   return scenery;
 }

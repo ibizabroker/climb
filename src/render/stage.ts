@@ -57,7 +57,7 @@ export function createStage(container: HTMLElement, paint: PaintContext): Stage 
   container.appendChild(canvas);
 
   const scenery = new Scene();
-  scenery.add(createScenery(paint));
+  scenery.add(createScenery(paint, renderer));
   const { particles } = paint.quality;
   const backDrift = createDrift(paint, { depth: [-2, -34], halfWidth: 60, count: particles.back, size: 0.35, seed: 11 });
   scenery.add(backDrift);
