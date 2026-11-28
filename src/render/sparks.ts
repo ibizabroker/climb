@@ -15,6 +15,7 @@ interface Field {
   /** Rise speed in tiles per second. */
   readonly rise: readonly [number, number];
   readonly seed: number;
+  readonly colours: readonly number[];
 }
 
 const VERTEX = `
@@ -50,12 +51,16 @@ void main() {
   gl_FragColor = vec4(vColor * s, 1.0);
 }`;
 
+/** Umbo's light, dimmed. Only the column's sparks use it: in the scenery it would match Umbo's own colours. */
+const UMBO_TINT = new Color(NEON.umboLight).multiplyScalar(0.7).getHex();
+const SCENERY_COLOURS = [NEON.cyan, NEON.magenta];
+
 function field(spec: Field, glow: Glow): Points {
   const random = seeded(spec.seed);
   const positions: number[] = [];
   const seeds: number[] = [];
   const colors: number[] = [];
-  const palette = [new Color(NEON.cyan), new Color(NEON.magenta), new Color(NEON.umboLight).multiplyScalar(0.7)];
+  const palette = spec.colours.map((hex) => new Color(hex));
   const between = ([a, b]: readonly [number, number]) => a + random() * (b - a);
   for (let i = 0; i < spec.count; i++) {
     positions.push(between(spec.x), random() * spec.window, between(spec.z));
@@ -86,7 +91,7 @@ function field(spec: Field, glow: Glow): Points {
 export function createMotes(count: number, glow: Glow): Points {
   const half = 70;
   return field(
-    { count, x: [COLUMN_WIDTH / 2 - half, COLUMN_WIDTH / 2 + half], z: [-6, -45], window: 100, size: [0.25, 0.6], rise: [0.2, 0.8], seed: 21 },
+    { count, x: [COLUMN_WIDTH / 2 - half, COLUMN_WIDTH / 2 + half], z: [-6, -45], window: 100, size: [0.25, 0.6], rise: [0.2, 0.8], seed: 21, colours: SCENERY_COLOURS },
     glow,
   );
 }
@@ -94,7 +99,7 @@ export function createMotes(count: number, glow: Glow): Points {
 /** Sparks in the column, just behind the play plane, that flare as Umbo passes. */
 export function createSparks(count: number, glow: Glow): Points {
   const points = field(
-    { count, x: [0, COLUMN_WIDTH], z: [-0.4, -3], window: 50, size: [0.18, 0.42], rise: [0.3, 1.2], seed: 22 },
+    { count, x: [0, COLUMN_WIDTH], z: [-0.4, -3], window: 50, size: [0.18, 0.42], rise: [0.3, 1.2], seed: 22, colours: [...SCENERY_COLOURS, UMBO_TINT] },
     glow,
   );
   points.layers.enable(BLOOM_LAYER);
