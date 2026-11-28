@@ -1,16 +1,5 @@
-import {
-  BufferGeometry,
-  Color,
-  Line,
-  LineBasicMaterial,
-  Mesh,
-  MeshBasicMaterial,
-  PerspectiveCamera,
-  PlaneGeometry,
-  Scene,
-  Vector3,
-  WebGLRenderer,
-} from 'three';
+import { BufferGeometry, Line, LineBasicMaterial, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
+import { addBackwall } from './backwall';
 import {
   canvasView,
   COLUMN_WIDTH,
@@ -32,15 +21,6 @@ export interface Stage {
   getViewport: () => ColumnViewport;
   /** Draw calls of the last render. */
   drawCalls: () => number;
-}
-
-function buildColumn(scene: Scene, columnHeight: number): void {
-  const fill = new Mesh(
-    new PlaneGeometry(COLUMN_WIDTH, columnHeight),
-    new MeshBasicMaterial({ color: new Color(0x1d1d22) }),
-  );
-  fill.position.set(COLUMN_CENTER_X, columnHeight / 2, -0.01);
-  scene.add(fill);
 }
 
 /** The frame straddles the column's edge, so it draws last, over the gameplay that covers its inner half. */
@@ -75,7 +55,7 @@ export function createStage(container: HTMLElement, paint: PaintContext): Stage 
   const frame = new Scene();
   buildFrame(frame, columnHeight);
   const scene = new Scene();
-  buildColumn(scene, columnHeight);
+  addBackwall(scene, columnHeight, paint);
   const camera = new PerspectiveCamera(FOV_DEGREES, 1, 0.1, 200);
 
   let viewport = columnViewport({ width: 1, height: 1 });
