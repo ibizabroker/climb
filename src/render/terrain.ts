@@ -117,7 +117,9 @@ void main() {
   float dist = length(toLight);
   float reach = light.z / (1.0 + dist * dist * 0.16) * (1.0 - smoothstep(5.0, 9.0, dist));
   float facing = clamp(dot(n, toLight / max(dist, 0.001)) * 0.6 + 0.4, 0.0, 1.0);
-  vec3 color = base + lightColor * rim * reach * facing + skyRim * rim * smoothstep(0.3, 1.0, n.y);
+  vec3 body = base * (0.85 + 0.45 * vnoise(p * 0.55 + vec2(0.0, p.x * 0.3)));
+  vec3 color = body + lightColor * (rim * facing + 0.05 * exp(-depth * 1.2)) * reach
+    + skyRim * rim * smoothstep(0.3, 1.0, n.y);
   gl_FragColor = vec4(color, alpha);
 }`;
 
