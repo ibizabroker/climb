@@ -7,6 +7,7 @@ import {
   columnViewport,
   type ColumnViewport,
 } from './layout';
+import { createBackdrop } from './paint/backdrop';
 import type { PaintContext } from './paint/context';
 import { createDrift, setDriftScale } from './particles';
 import { createScenery } from './scenery';
@@ -68,6 +69,7 @@ export function createStage(container: HTMLElement, paint: PaintContext): Stage 
   const frontDrift = createDrift(paint, { depth: [0.5, 6], halfWidth: 9, count: particles.front, size: 0.3, seed: 12 });
   scene.add(frontDrift);
   const bloom = createBloom(renderer, paint.quality);
+  const backdrop = createBackdrop(renderer, paint.quality.sceneryScale);
   const glows: GlowSource[] = [];
   const camera = new PerspectiveCamera(FOV_DEGREES, 1, 0.1, 200);
 
@@ -99,6 +101,7 @@ export function createStage(container: HTMLElement, paint: PaintContext): Stage 
     camera.position.set(COLUMN_CENTER_X, cameraY, distance);
     camera.updateProjectionMatrix();
     bloom.resize(width, height);
+    backdrop.resize(width, height);
     const focalPx = (height * renderer.getPixelRatio()) / 2 / Math.tan((camera.fov * Math.PI) / 360);
     setDriftScale(backDrift, focalPx);
     setDriftScale(frontDrift, focalPx);
@@ -115,7 +118,7 @@ export function createStage(container: HTMLElement, paint: PaintContext): Stage 
       paint.uniforms.uCameraY.value = cameraY;
       bloom.prepare(glows, camera);
       renderer.clear();
-      renderer.render(scenery, camera);
+      backdrop.render(scenery, camera);
       // The canvas shows more world than the column in the letterbox bars, so gameplay is clipped to the column and the frame line draws after it.
       renderer.setScissorTest(true);
       renderer.setScissor(columnRect.x, columnRect.y, columnRect.width, columnRect.height);

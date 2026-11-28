@@ -10,6 +10,8 @@ export interface Quality {
   readonly fogBands: number;
   /** Painted scenery layers, far to near. Low keeps the far and near ones. */
   readonly sceneryLayers: number;
+  /** The scenery's render resolution as a fraction of the canvas. */
+  readonly sceneryScale: number;
   /** Texels per tile the static scenery layers are painted at, for a layer at the column's depth. */
   readonly bakePxPerTile: number;
   /** Noise octaves in the painted shaders. */
@@ -19,11 +21,12 @@ export interface Quality {
 const QUALITIES: Readonly<Record<QualityName, Quality>> = {
   high: {
     name: 'high',
-    bloom: { scale: 1 / 3, rounds: 2 },
+    bloom: { scale: 1 / 4, rounds: 2 },
     particles: { back: 180, front: 28 },
     fogBands: 4,
     sceneryLayers: 5,
     bakePxPerTile: 12,
+    sceneryScale: 0.4,
     octaves: 3,
   },
   low: {
@@ -33,6 +36,7 @@ const QUALITIES: Readonly<Record<QualityName, Quality>> = {
     fogBands: 1,
     sceneryLayers: 3,
     bakePxPerTile: 6,
+    sceneryScale: 0.34,
     octaves: 1,
   },
 };
