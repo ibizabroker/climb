@@ -1,6 +1,7 @@
 import { BufferGeometry, LineBasicMaterial, LineLoop, Vector3, type Scene } from 'three';
 import type { Pose } from '../rig/pose';
 import type { Body, Player } from '../sim/types';
+import type { Glow } from './glow';
 import { createUmbo } from './umbo';
 import type { UmboPalette } from './umbo-atlas';
 
@@ -8,6 +9,8 @@ import type { UmboPalette } from './umbo-atlas';
 export const COLLISION_BOX_COLOR = 0xff00ff;
 const UMBO_Z = 0.01;
 const OUTLINE_Z = 0.02;
+/** Umbo's light sits on its core, this far above the feet in tiles. */
+const CORE_HEIGHT = 0.3;
 
 export interface PlayerView {
   /** Draws the player between the last two simulation steps, at `alpha` from 0 to 1, in the latest pose. */
@@ -31,7 +34,7 @@ function collisionBox({ halfWidth, height }: Body): LineLoop {
 }
 
 /** Draws Umbo in `palette`. If Umbo cannot be drawn, logs why and draws the collision box in its place. */
-export function createPlayerView(scene: Scene, body: Body, palette: UmboPalette): PlayerView {
+export function createPlayerView(scene: Scene, body: Body, palette: UmboPalette, glow: Glow): PlayerView {
   const umbo = createUmbo(palette);
   const outline = collisionBox(body);
   scene.add(umbo.object, outline);
@@ -49,6 +52,7 @@ export function createPlayerView(scene: Scene, body: Body, palette: UmboPalette)
       umbo.object.position.set(x, y, UMBO_Z);
       outline.position.set(x, y, OUTLINE_Z);
       umbo.setPose(pose);
+      glow.umbo.value.set(x, y + CORE_HEIGHT, 0);
     },
     showCollisionBox(visible) {
       outline.visible = visible || umboFailed;

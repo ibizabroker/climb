@@ -17,6 +17,7 @@ import {
   columnViewport,
   type ColumnViewport,
 } from './layout';
+import { createGlow, type Glow } from './glow';
 import { createScenery } from './scenery';
 
 const FOV_DEGREES = 40;
@@ -25,6 +26,8 @@ const COLUMN_CENTER_X = COLUMN_WIDTH / 2;
 
 export interface Stage {
   scene: Scene;
+  /** Uniforms the lit materials share. */
+  glow: Glow;
   render: () => void;
   /** Height in tiles of the view's centre. */
   setCameraY: (y: number) => void;
@@ -68,6 +71,8 @@ export function createStage(container: HTMLElement, columnHeight: number): Stage
   canvas.style.top = '0';
   container.appendChild(canvas);
 
+  const glow = createGlow();
+  const started = performance.now();
   const scenery = new Scene();
   scenery.add(createScenery(columnHeight));
   const frame = new Scene();
@@ -110,7 +115,9 @@ export function createStage(container: HTMLElement, columnHeight: number): Stage
 
   return {
     scene,
+    glow,
     render() {
+      glow.time.value = (performance.now() - started) / 1000;
       renderer.info.reset();
       renderer.clear();
       renderer.render(scenery, camera);
@@ -127,6 +134,7 @@ export function createStage(container: HTMLElement, columnHeight: number): Stage
     setCameraY(y) {
       cameraY = y;
       camera.position.y = y;
+      glow.cameraY.value = y;
     },
     getViewport: () => viewport,
     drawCalls: () => renderer.info.render.calls,

@@ -40,6 +40,7 @@ const playerView = createPlayerView(
   stage.scene,
   PLAYER_BODY,
   paletteNamed(new URLSearchParams(location.search).get('palette')),
+  stage.glow,
 );
 const intents = createIntents();
 bindKeyboard(window, intents);

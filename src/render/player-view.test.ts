@@ -2,6 +2,7 @@ import { LineLoop, Mesh, Scene, Texture } from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { UMBO } from '../art/umbo/spec';
 import { PLAYER_BODY } from '../sim/player';
+import { createGlow } from './glow';
 import { createPlayerView } from './player-view';
 
 const rasterise = vi.hoisted(() => vi.fn<() => Promise<Texture>>());
@@ -9,7 +10,7 @@ vi.mock('./umbo-atlas', async (actual) => ({ ...(await actual()), rasteriseAtlas
 
 function drawn() {
   const scene = new Scene();
-  const view = createPlayerView(scene, PLAYER_BODY, UMBO.palettes.violet);
+  const view = createPlayerView(scene, PLAYER_BODY, UMBO.palettes.violet, createGlow());
   const find = <T>(kind: new (...args: never[]) => T): T => scene.children.find((c) => c instanceof kind) as T;
   return { view, umbo: find(Mesh), outline: find(LineLoop) };
 }
