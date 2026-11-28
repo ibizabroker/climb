@@ -47,4 +47,19 @@ describe('Umbo animated from a run', () => {
     }
     expect(watched).toEqual(alone);
   });
+
+  it('starts facing right', () => {
+    const start = spawnPlayer(TEST_ROOM);
+    expect(createAnimator(1, start, DEFAULT_TUNING).pose().facing).toBe(1);
+  });
+
+  it('falls with the cap lifted and the eyes wide once dead', () => {
+    const start = spawnPlayer(TEST_ROOM);
+    const dead: Player = { ...start, mode: { kind: 'dead' } };
+    const animator = createAnimator(1, start, DEFAULT_TUNING);
+    for (let i = 0; i < 90; i++) animator.step(i === 0 ? start : dead, dead, { move: 0, jumpHeld: false, jumpPressed: false }, DEFAULT_TUNING);
+    const { cap, eye } = animator.pose();
+    expect(cap.lift).toBeGreaterThan(M.cap.lift.float + 1);
+    expect(eye.wide).toBeGreaterThan(0.9);
+  });
 });
