@@ -1,3 +1,4 @@
+import { UMBO } from './art/umbo/spec';
 import { copyText } from './debug/clipboard';
 import { installDebugHook } from './debug/hook';
 import { createPanel } from './debug/panel';
@@ -12,13 +13,15 @@ import { bindKeyboard } from './input/keyboard';
 import { createInputScript } from './input/script';
 import { createTouchControls } from './input/touch';
 import { TEST_TOWER } from './level/chunks/test-tower';
-import { createGreybox } from './render/greybox';
+import { addGreybox } from './render/greybox';
 import { createHud } from './render/hud';
+import { createPlayerView } from './render/player-view';
 import { createStage } from './render/stage';
+import { createAnimator } from './rig/animator';
 import { PLAYER_BODY, spawnPlayer, stepPlayer } from './sim/player';
 import { playReplay, recordReplay, type Replay, type ReplayRecorder } from './sim/replay';
 import type { Tuning } from './sim/tuning';
-import type { Player } from './sim/types';
+import type { InputFrame, Player } from './sim/types';
 import { meterHeight, TEST_ROOM, worldOf } from './sim/world';
 
 const container = document.getElementById('app');
@@ -32,7 +35,8 @@ const tuning: { -readonly [K in keyof Tuning]: Tuning[K] } = { ...loadTuning() }
 
 const stage = createStage(container, columnDrawHeight(world.height));
 const hud = createHud(container);
-const greybox = createGreybox(stage.scene, world, PLAYER_BODY);
+addGreybox(stage.scene, world.solids);
+const playerView = createPlayerView(stage.scene, PLAYER_BODY, UMBO.palettes.violet);
 const intents = createIntents();
 bindKeyboard(window, intents);
 const inputScript = createInputScript(intents);
@@ -43,11 +47,14 @@ const touchControls = createTouchControls(container, intents, touchSettings, (at
 type Session =
   | { readonly kind: 'live' }
   | { readonly kind: 'recording'; readonly recorder: ReplayRecorder }
-  | { readonly kind: 'playing'; readonly trace: readonly Player[]; index: number };
+  | { readonly kind: 'playing'; readonly replay: Replay; readonly trace: readonly Player[]; index: number };
+
+const BLINK_SEED = 1;
 
 let tick = 0;
 let previous = spawnPlayer(world);
 let current = previous;
+let animator = createAnimator(BLINK_SEED, current, tuning);
 let session: Session = { kind: 'live' };
 let lastReplay: Replay | null = null;
 let fade = CLEAR;
@@ -59,6 +66,7 @@ let camera = startingCamera();
 
 const restartAt = (spawn: Replay['spawn']): void => {
   previous = current = spawnPlayer({ ...world, spawn });
+  animator = createAnimator(BLINK_SEED, current, tuning);
   camera = startingCamera();
   fade = CLEAR;
 };
@@ -78,7 +86,7 @@ function stopRecording(): void {
 
 function play(replay: Replay): void {
   restartAt(replay.spawn);
-  session = { kind: 'playing', trace: playReplay(replay, world), index: 0 };
+  session = { kind: 'playing', replay, trace: playReplay(replay, world), index: 0 };
   panel.setStatus('replaying');
 }
 
@@ -106,6 +114,7 @@ const panel = createPanel({
       touchControls.setSettings(touchSettings);
     },
   },
+  onCollisionBoxToggle: playerView.showCollisionBox,
   copyText: (text) => void copyText(text),
   startOpen: new URLSearchParams(location.search).has('debug'),
   startCollapsed: window.matchMedia('(pointer: coarse)').matches,
@@ -162,10 +171,13 @@ const loop = createLoop({
       recorder.recordPressLatency(latency);
     }
     previous = current;
+    let animated: { input: InputFrame; tuning: Tuning } = { input: frame, tuning };
     if (session.kind === 'playing') {
       const next = session.trace[session.index];
-      if (next) {
+      const input = session.replay.frames[session.index];
+      if (next && input) {
         current = next;
+        animated = { input, tuning: session.replay.tuning };
         session.index++;
       } else {
         session = { kind: 'live' };
@@ -179,7 +191,10 @@ const loop = createLoop({
     fade = faded.fade;
     if (faded.respawn) {
       previous = current = spawnPlayer(world);
+      animator = createAnimator(BLINK_SEED, current, tuning);
       camera = startingCamera();
+    } else {
+      animator.step(previous, current, animated.input, animated.tuning);
     }
     camera = followCamera(camera, current, viewOf());
     best = Math.max(best, meterHeight(current, world));
@@ -188,7 +203,7 @@ const loop = createLoop({
     batchEnd = performance.now();
   },
   render: (alpha) => {
-    greybox.draw(previous, current, alpha);
+    playerView.draw(previous, current, alpha, animator.pose());
     stage.setCameraY(camera.y);
     hud.update({
       height: meterHeight(current, world),
