@@ -7,6 +7,15 @@ export interface Facets {
   readonly shades: Float32Array;
 }
 
+export type EdgeSide = 'top' | 'bottom' | 'left' | 'right';
+
+/** A run of solid boundary with open space on its `side`, in tiles. */
+export interface Edge {
+  readonly side: EdgeSide;
+  readonly from: readonly [number, number];
+  readonly to: readonly [number, number];
+}
+
 const JITTER = 0.34;
 const RELIEF = 0.55;
 
@@ -69,4 +78,50 @@ export function facets(solids: readonly Rect[]): Facets {
     }
   }
   return { positions, normals, shades };
+}
+
+const STEP: Readonly<Record<EdgeSide, readonly [number, number]>> = {
+  top: [0, 1],
+  bottom: [0, -1],
+  left: [-1, 0],
+  right: [1, 0],
+};
+
+/** Every boundary run of the solids' union that faces open space inside `width`, merged along its line. */
+export function edges(solids: readonly Rect[], width: number): Edge[] {
+  const { has, cells } = cellsOf(solids);
+  const open = (x: number, y: number) => x >= 0 && x < width && !has(x, y);
+  const runs = new Map<string, number[]>();
+  for (const [x, y] of cells) {
+    for (const side of Object.keys(STEP) as EdgeSide[]) {
+      const [dx, dy] = STEP[side];
+      if (!open(x + dx, y + dy)) continue;
+      const horizontal = dy !== 0;
+      const line = horizontal ? y + Math.max(dy, 0) : x + Math.max(dx, 0);
+      const key = `${side}:${line}`;
+      const run = runs.get(key) ?? [];
+      run.push(horizontal ? x : y);
+      runs.set(key, run);
+    }
+  }
+  const out: Edge[] = [];
+  for (const [key, starts] of runs) {
+    const [side, lineText] = key.split(':') as [EdgeSide, string];
+    const line = Number(lineText);
+    const horizontal = side === 'top' || side === 'bottom';
+    const sorted = [...new Set(starts)].sort((a, b) => a - b);
+    let first = sorted[0]!;
+    for (let k = 1; k <= sorted.length; k++) {
+      const at = sorted[k];
+      if (at === sorted[k - 1]! + 1) continue;
+      const last = sorted[k - 1]! + 1;
+      out.push(
+        horizontal
+          ? { side, from: [first, line], to: [last, line] }
+          : { side, from: [line, first], to: [line, last] },
+      );
+      if (at !== undefined) first = at;
+    }
+  }
+  return out;
 }

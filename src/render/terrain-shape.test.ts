@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TEST_ROOM } from '../sim/world';
-import { facets } from './terrain-shape';
+import { edges, facets } from './terrain-shape';
 
 const L = { left: 0, bottom: 0, right: 3, top: 1 };
 const POST = { left: 0, bottom: 1, right: 1, top: 3 };
@@ -32,5 +32,23 @@ describe('terrain facets', () => {
   it('face the viewer', () => {
     const { normals } = facets(TEST_ROOM.solids);
     for (let i = 2; i < normals.length; i += 3) expect(normals[i]).toBeGreaterThan(0);
+  });
+});
+
+describe('terrain edges', () => {
+  it('trace only the open boundary of the union, merged into runs', () => {
+    expect(edges([L, POST], 3)).toEqual(
+      expect.arrayContaining([
+        { side: 'top', from: [1, 1], to: [3, 1] },
+        { side: 'top', from: [0, 3], to: [1, 3] },
+        { side: 'right', from: [1, 1], to: [1, 3] },
+        { side: 'bottom', from: [0, 0], to: [3, 0] },
+      ]),
+    );
+  });
+
+  it('skip edges against the column sides', () => {
+    expect(edges([L, POST], 3).some((edge) => edge.side === 'left')).toBe(false);
+    expect(edges([L, POST], 3)).toHaveLength(4);
   });
 });
