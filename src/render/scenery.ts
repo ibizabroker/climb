@@ -1,7 +1,7 @@
 import { Group, type Object3D } from 'three';
 import { godRays, mistSheets, sky } from './atmosphere';
-import { placeHeroes } from './hero-placement';
 import { heroAtlas, heroLayer, type HeroLayer } from './heroes';
+import { placeHeroes } from './hero-placement';
 import type { SharedUniforms } from './glsl';
 import { motes } from './motes';
 import type { QualityProfile } from './quality';
