@@ -37,13 +37,16 @@ const VERTEX = `
 attribute float phase;
 attribute vec2 atlasUv;
 attribute float coneGain;
+attribute float centre;
 varying vec2 vUv;
 varying vec2 vAtlas;
 varying vec2 vWorld;
 varying float vPhase;
 varying float vConeGain;
+varying float vCentre;
 void main() {
   vUv = uv;
+  vCentre = centre;
   vAtlas = atlasUv;
   vPhase = phase;
   vConeGain = coneGain;
@@ -67,6 +70,7 @@ varying vec2 vAtlas;
 varying vec2 vWorld;
 varying float vPhase;
 varying float vConeGain;
+varying float vCentre;
 ${NOISE}
 ${BANDS_GLSL}
 void main() {
@@ -86,7 +90,10 @@ void main() {
   // Gills and cone are one light: the gills glow on the body, the cone is their light scattered in the haze below.
   // Below the rim the cone's treatment hands over to the gills' across a few texels (the coverage at a coarse mip
   // level), so no hard edge shows where the body ends.
-  float lit = gills * card.b + card.g * card.g * (1.0 - card.b);
+  // Wide cones still carry light at the card's sides, where the quad would cut them off in a straight vertical line,
+  // so their light fades out over the card's outer sixth.
+  float side = smoothstep(0.0, 0.16, min(vUv.x, 1.0 - vUv.x));
+  float lit = gills * card.b + card.g * card.g * (1.0 - card.b) * side;
   float g = 0.0;
   if (lit > 0.004) {
     float body = textureLod(atlas, vAtlas, 3.5).b;
@@ -102,9 +109,12 @@ void main() {
     // just under the gills the light shimmers like heat over water.
     vec2 dustUv = vWorld * 32.0 / -depth;
     float sway = (sin(t * 0.23) * 1.6 + sin(t * 0.57) * 0.7) * (1.0 - vUv.y);
-    float across = (dustUv.x + sway) * 0.45 + vPhase * 9.0;
+    // Streaks fan out from under the cap, so a cone widens downward instead of falling in straight vertical bars.
+    float fan = 1.0 + 1.8 * (1.0 - vUv.y);
+    float across = ((vWorld.x - vCentre) * 32.0 / -depth / fan + sway) * 0.45 + vPhase * 9.0;
     float streak = vnoise(vec2(across, dustUv.y * 0.05 + time * 0.12)) * 0.6 + vnoise(vec2(across * 2.7 + 3.0, dustUv.y * 0.16 + time * 0.55)) * 0.4;
-    streak = smoothstep(0.25, 0.8, streak);
+    // Faint light at a cone's edge is an even haze, so the bars of the streaks don't cut its sides into straight lines.
+    streak = mix(0.5, smoothstep(0.25, 0.8, streak), smoothstep(0.0, 0.1, lit));
     // On a phone the cones fill the column behind the ledges and the scenery draws at half resolution, so the streaks
     // calm down there and the dust, a grain of a few pixels at that size, is left out.
     streak = mix(streak, 0.5, 0.6 * columnFill);
@@ -177,6 +187,7 @@ export function heroLayer(layer: HeroLayer, heroes: readonly PlacedHero[], atlas
   geometry.setAttribute('phase', new Float32BufferAttribute(phases, 1));
   const coneGains = heroes.flatMap(({ card }) => Array<number>(6).fill(CONE_GAIN[HERO_CARDS[card]?.name ?? ''] ?? 1));
   geometry.setAttribute('coneGain', new Float32BufferAttribute(coneGains, 1));
+  geometry.setAttribute('centre', new Float32BufferAttribute(heroes.flatMap(({ x }) => Array<number>(6).fill(x)), 1));
   const material = new ShaderMaterial({
     vertexShader: VERTEX,
     fragmentShader: FRAGMENT,
