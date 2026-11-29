@@ -43,19 +43,21 @@ export function stacked(a: PlacedHero, b: PlacedHero, z: number, cards: readonly
 /**
  * Places every layer's giants, far to near. Each layer steps up the climb cap to cap, alternating sides more often
  * than not, never stacking a giant over another of its layer, and never repeating a species that a neighbour on
- * the same screen, in any layer, already shows. A layer with `capGap` never leaves more open sky than that between
+ * the same screen, in any layer, already shows. Each giant takes the species its layer has shown least so far, then
+ * the one the whole climb has shown least, so a layer runs through every species before it repeats one, and every
+ * species shows somewhere on a climb. A layer with `capGap` never leaves more open sky than that between
  * one cap and the next, so every screen frames one of its caps.
  */
 export function placeHeroes(layers: readonly HeroLayer[], bottom: number, top: number, cards: readonly HeroCard[] = HERO_CARDS): PlacedHero[][] {
   const placed: PlacedHero[][] = [];
-  for (const layer of layers) placed.push(placeLayer(layer, bottom, top, cards, placed.flat()));
+  const uses = cards.map(() => 0);
+  for (const layer of layers) placed.push(placeLayer(layer, bottom, top, cards, placed.flat(), uses));
   return placed;
 }
 
-function placeLayer(layer: HeroLayer, bottom: number, top: number, cards: readonly HeroCard[], others: readonly PlacedHero[]): PlacedHero[] {
+function placeLayer(layer: HeroLayer, bottom: number, top: number, cards: readonly HeroCard[], others: readonly PlacedHero[], uses: number[]): PlacedHero[] {
   const random = seeded(layer.seed);
   const heroes: PlacedHero[] = [];
-  const bag: number[] = [];
   let side = random() < 0.5 ? -1 : 1;
   let capY = bottom + random() * layer.spacing;
   let climbed = false;
@@ -67,7 +69,7 @@ function placeLayer(layer: HeroLayer, bottom: number, top: number, cards: readon
     const previous = heroes.at(-1);
     const shown = new Set([...heroes.filter(near), ...others.filter(near)].map((hero) => hero.card));
     if (previous) shown.add(previous.card);
-    const card = pick(bag, cards.length, shown, random);
+    const card = pick(cards.map((_, c) => heroes.filter((hero) => hero.card === c).length * cards.length + (uses[c] ?? 0)), shown, random);
     const [low, high] = cards[card]?.cap ?? [0, 1];
     if (layer.capGap !== undefined && previous && !climbed) {
       capY = Math.min(capY, capSpan(previous, cards)[1] + layer.capGap + ((high - low) * height) / 2);
@@ -87,6 +89,7 @@ function placeLayer(layer: HeroLayer, bottom: number, top: number, cards: readon
       continue;
     }
     heroes.push(hero);
+    uses[card] = (uses[card] ?? 0) + 1;
     climbed = false;
     side = Math.sign(hero.x - COLUMN_WIDTH / 2);
     side = random() < 0.75 ? -side : side;
@@ -95,21 +98,11 @@ function placeLayer(layer: HeroLayer, bottom: number, top: number, cards: readon
   return heroes;
 }
 
-/** The next card from a shuffled bag, skipping cards a neighbour already shows when the bag allows. */
-function pick(bag: number[], count: number, shown: ReadonlySet<number>, random: () => number): number {
-  const refill = (): void => {
-    const deck = Array.from({ length: count }, (_, i) => i);
-    for (let i = deck.length - 1; i > 0; i--) {
-      const j = Math.floor(random() * (i + 1));
-      [deck[i], deck[j]] = [deck[j] ?? 0, deck[i] ?? 0];
-    }
-    bag.push(...deck);
-  };
-  if (bag.length === 0) refill();
-  let index = bag.findIndex((card) => !shown.has(card));
-  if (index < 0) {
-    refill();
-    index = Math.max(0, bag.findIndex((card) => !shown.has(card)));
-  }
-  return bag.splice(index, 1)[0] ?? 0;
+/** A random card among those used least, skipping cards a neighbour already shows when any other is left. */
+function pick(uses: readonly number[], shown: ReadonlySet<number>, random: () => number): number {
+  const free = uses.map((_, card) => card).filter((card) => !shown.has(card));
+  const pool = free.length > 0 ? free : uses.map((_, card) => card);
+  const least = Math.min(...pool.map((card) => uses[card] ?? 0));
+  const choices = pool.filter((card) => uses[card] === least);
+  return choices[Math.floor(random() * choices.length)] ?? 0;
 }
