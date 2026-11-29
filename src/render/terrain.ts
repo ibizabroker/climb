@@ -239,8 +239,8 @@ void main() {
   vec3 color = mix(body, felt, onMat)
     + haze * (rim * (0.06 + 0.18 * up + wake * 0.2) + bevel * 0.05 * max(n.y, 0.0))
     + glow * down * exp(-depth * 14.0) * (0.3 * breathe + near * 0.4)
-    + glow * vein * (0.1 + wake * 1.1)
-    + glow * veinHalo * wake * 0.3
+    + glow * vein * (0.1 + wake * 1.4)
+    + glow * veinHalo * wake * 0.45
     + glow * fungus * (0.5 * breathe + flare * 1.6 + near * 0.8);
   gl_FragColor = vec4(color, alpha);
 }`;
