@@ -76,3 +76,88 @@ def stipe(seed, radius, period, rows=900, segments=900):
     verts = np.stack([r * np.cos(A) + sway, r * np.sin(A), Z], axis=-1).reshape(-1, 3)
     colors = (0.5 + 0.7 * tone(u, w) - 0.4 * groove ** 2).reshape(-1)
     return mesh_object("stipe", verts, grid_faces(rows, segments, True), colors)
+
+
+def shelf(name, rng, origin, depth, width, thick, droop, rows=40, cols=48):
+    """A bracket growing out of the trunk's plane at x = origin.x: concentric growth zones on top, flat pores below,
+    and a fuzz of mycelium where it meets the trunk."""
+    zones = rng.uniform(5, 9)
+    lean = rng.uniform(-0.15, 0.15)
+    lobes = rng.uniform(3, 7)
+
+    def surface(s, phi):
+        wob = 1 + 0.1 * math.sin(phi * lobes + zones) + 0.05 * math.sin(phi * 13 + lobes) + 0.02 * math.sin(phi * 37)
+        x = origin.x + depth * s * wob * max(0.0, math.cos(phi)) ** 0.7
+        y = origin.y + width / 2 * s * wob * math.sin(phi) + lean * s * depth
+        sag = droop * s ** 2.5
+        ridge = 0.14 * thick * abs(math.sin(s * zones * math.pi + 0.6 * math.sin(phi * 3))) * s
+        return x, y, origin.z + thick * (1 - s ** 1.6) ** 0.8 + ridge - sag, origin.z - 0.15 * thick * (1 - s ** 3) - sag
+
+    top, bottom, tone, glow = [], [], [], []
+    for j in range(rows):
+        s = j / (rows - 1)
+        for i in range(cols):
+            phi = -math.pi / 2 + math.pi * i / (cols - 1)
+            x, y, z_top, z_bottom = surface(s, phi)
+            top.append((x, y, z_top))
+            bottom.append((x, y, z_bottom))
+            tone.append(0.6 + 0.35 * math.sin(s * zones * math.pi * 2 + phi) ** 2 + 0.4 * s ** 8)
+            glow.append(s ** 10)
+    upper = mesh_object(name, top, grid_faces(rows, cols, False), tone)
+    pores = mesh_object(name + "-pores", bottom, grid_faces(rows, cols, False), glow)
+    strands = []
+    for _ in range(int(220 * depth)):
+        s, phi = rng.uniform(0.05, 0.75) ** 1.5, rng.uniform(-1.4, 1.4)
+        x, y, z, _ = surface(s, phi)
+        tilt = Vector((rng.uniform(-0.3, 0.6), rng.uniform(-0.3, 0.3), 1)).normalized() * rng.uniform(0.03, 0.09) * depth
+        strands.append([Vector((x, y, z - 0.005)), Vector((x, y, z)) + tilt * 0.5 + Vector((0, 0, 0.01)), Vector((x, y, z)) + tilt])
+    return upper, pores, threads("fuzz", strands, 0.0025)
+
+
+def threads(name, lines, width):
+    """Thin tubes along each list of points, as one object."""
+    curve = bpy.data.curves.new(name, "CURVE")
+    curve.dimensions = "3D"
+    curve.bevel_depth = width
+    curve.bevel_resolution = 1
+    for points in lines:
+        spline = curve.splines.new("POLY")
+        spline.points.add(len(points) - 1)
+        for p, q in zip(spline.points, points):
+            p.co = (*q, 1)
+    obj = bpy.data.objects.new(name, curve)
+    bpy.context.scene.collection.objects.link(obj)
+    return obj
+
+
+def bead(at, radius):
+    bpy.ops.mesh.primitive_uv_sphere_add(radius=radius, location=at, segments=12, ring_count=8)
+    return bpy.context.object
+
+
+def hanging(rng, start, length, width):
+    """A thread of hyphae hanging and swaying a little, with a glowing bead at its tip."""
+    sway = rng.uniform(-0.15, 0.15)
+    pts = [Vector((start.x + sway * t * t * length, start.y, start.z - t * length)) for t in [k / 8 for k in range(9)]]
+    return threads("thread", [pts], width), bead(pts[-1], width * 2.6)
+
+
+def bracket_cluster(seed, shelves, size):
+    """Shelves stepping up a trunk, the biggest lowest, threads hanging from their margins. Returns body and glowing parts."""
+    rng = random.Random(seed)
+    body, glowing = [], []
+    z = 0.0
+    for k in range(shelves):
+        scale = size * (1 - 0.22 * k) * rng.uniform(0.85, 1.1)
+        origin = Vector((0, rng.uniform(-0.15, 0.15), z))
+        upper, pores, fuzz = shelf(f"shelf{k}", rng, origin, scale, scale * rng.uniform(1.3, 1.8), scale * 0.32, scale * rng.uniform(0.02, 0.15))
+        body += [upper, fuzz]
+        glowing.append(pores)
+        for _ in range(rng.randint(0, 3)):
+            s = rng.uniform(0.4, 0.95)
+            start = Vector((s * scale * 0.9, origin.y - scale * 0.3, z - scale * 0.03 - scale * 0.1 * s ** 2.5))
+            line, tip = hanging(rng, start, rng.uniform(0.15, 0.45) * size, 0.006)
+            body.append(line)
+            glowing.append(tip)
+        z += scale * rng.uniform(0.35, 0.55)
+    return body, glowing
