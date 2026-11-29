@@ -95,11 +95,31 @@ float stroke(float f, float halfWidth) {
   float w = max(fwidth(f), 1e-4);
   return clamp((max(halfWidth, 0.5 * w) - abs(f)) / w + 0.5, 0.0, 1.0) * min(1.0, halfWidth / (0.5 * w));
 }
-/** Thin lines of even pixel width where the noise crosses one half, and a soft halo around them. */
-vec2 veins(vec2 q) {
-  float f = vnoise(q) - 0.5;
-  float px = abs(f) / max(fwidth(f), 1e-4);
-  return vec2(1.0 - smoothstep(0.4, 1.3, px), exp(-px * 0.25));
+/**
+ * Distance, in tiles, to a fan of hyphae growing from a face into the rock: one strand every 1.1 tiles, leaning, at the
+ * face that forks at each of three depths, some forks dying off. x runs along the face and y into the rock.
+ */
+float hyphae(vec2 q, out float level) {
+  float best = 9.0;
+  level = 0.0;
+  float width = 1.1;
+  for (int k = 0; k < 3; k++) {
+    float start = float(k) * 0.1;
+    float j = floor(q.x / width);
+    float parent = (floor(j * 0.5) + 0.5) * width * 2.0;
+    float child = (j + 0.2 + 0.6 * hash12(vec2(j, float(k) + 50.0))) * width;
+    float spread = k == 0 ? 1.0 : smoothstep(start, start + 0.14, q.y);
+    float lean = (hash12(vec2(j, float(k) + 60.0)) - 0.5) * 1.2 * (q.y - start);
+    float x = (k == 0 ? child : mix(parent, child, spread)) + lean;
+    float alive = step(float(k) * 0.22, hash12(vec2(j, float(k) + 40.0))) * step(start, q.y);
+    float dist = mix(9.0, abs(q.x - x), alive);
+    if (dist < best) {
+      best = dist;
+      level = float(k);
+    }
+    width *= 0.5;
+  }
+  return best;
 }
 void main() {
   vec2 p = vWorld;
@@ -167,14 +187,19 @@ void main() {
   vec3 body = base * (0.8 + 0.4 * vnoise(p * 0.55 + vec2(0.0, p.x * 0.3)));
   // Mycelium: fans of hyphae growing from every face into the rock, forking as they go deeper. Measured along
   // the face in world x or y, so the frame only jumps across a corner's diagonal, where they are hidden.
-  // Mycelium: roots running through the rock along its faces, wandering and branching, faint until Umbo
-  // wakes them. Stretched along the nearest face, so they follow the rock rather than scribble across it.
-  float along = dot(p, normalize(vec2(-n.y, n.x) + 1e-5));
+  // Roots of mycelium wander through the rock along its faces, and fans of hyphae fork off them on both sides.
+  // "along" is world x on tops and bottoms and world y on walls, so the frame only jumps across a corner's
+  // diagonal, where the roots are hidden.
+  float along = mix(p.x, p.y, step(abs(n.y), abs(n.x)));
   vec2 rootQ = vec2(along * 0.55, rockDepth * 2.2 + vnoise(vec2(along * 0.4, 3.0)) * 1.6);
-  vec2 trunk = veins(rootQ + vec2(vnoise(p * 1.3) * 0.5, 0.0));
-  vec2 branch = veins(vec2(along * 1.4, rockDepth * 4.0) + vnoise(p * 2.1) * 0.8 + 7.0);
-  float vein = trunk.x + branch.x * 0.6 * smoothstep(0.1, 0.8, trunk.y);
-  float veinHalo = trunk.y * 0.4 + branch.y * 0.12;
+  float f = vnoise(rootQ + vec2(vnoise(p * 1.3) * 0.5, 0.0)) - 0.5;
+  float px = max(fwidth(p.x), 1e-5);
+  float fromRoot = f * px / max(length(vec2(dFdx(f), dFdy(f))), 1e-5);
+  float level;
+  float strand = hyphae(vec2(along * 1.2 + step(0.0, fromRoot) * 0.7, abs(fromRoot) - 0.01), level);
+  float taper = (1.0 - level * 0.25) * (1.0 - smoothstep(0.12, 0.42, abs(fromRoot)));
+  float vein = max(stroke(fromRoot, 0.022), stroke(strand, 0.018 * taper) * taper);
+  float veinHalo = exp(-abs(fromRoot) * 14.0) + exp(-strand * 18.0) * taper * 0.4;
 #ifdef DETAIL
   float bump = vnoise(p * 2.6 + vnoise(p * 0.9) * 0.7);
   body += haze * 0.05 * clamp(dFdy(bump) / max(fwidth(p.y), 1e-4) * 0.25, 0.0, 1.0);
