@@ -21,7 +21,7 @@ const stats = cards.map(({ name }, i) => {
   for (let y = Math.round(cy * cellH); y < Math.round((cy + 1) * cellH); y++) {
     for (let x = Math.round(cx * cellW); x < Math.round((cx + 1) * cellW); x++) {
       const at = (y * width + x) * 4;
-      const cone = (pixels[at + 1] / 255) * (1 - pixels[at + 2] / 255);
+      const cone = (pixels[at + 1] / 255) ** 2 * (1 - pixels[at + 2] / 255);
       if (cone > 0.004) lit.push(cone);
     }
   }
