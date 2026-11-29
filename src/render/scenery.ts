@@ -44,7 +44,9 @@ export function createScenery(
   const scenery = new Group();
   scenery.name = 'scenery';
   layers.forEach((layer, order) => {
-    layer.renderOrder = order;
+    layer.traverse((part) => {
+      part.renderOrder = order;
+    });
     scenery.add(layer);
   });
   return scenery;
