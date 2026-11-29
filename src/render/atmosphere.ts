@@ -12,7 +12,7 @@ import {
   UnsignedByteType,
 } from 'three';
 import { seeded } from './fungi';
-import { BANDS_GLSL, NOISE, type SharedUniforms } from './glsl';
+import { BAND_EDGES, bandEdgeGlsl, BANDS_GLSL, NOISE, type SharedUniforms } from './glsl';
 import { COLUMN_WIDTH } from './layout';
 
 const WORLD_VERTEX = `
@@ -31,8 +31,11 @@ export const SKY_Z = -150;
 /** Light wells in the sky repeat this often, in sky-plane tiles. */
 const WELL_PERIOD = 110;
 
+const [toViolet, toDusk] = BAND_EDGES;
+
 const SKY_FRAGMENT = `
 uniform float span;
+uniform float time;
 varying vec2 vWorld;
 ${NOISE}
 ${BANDS_GLSL}
@@ -54,16 +57,36 @@ void main() {
   vec2 q = (vWorld - vec2(${(COLUMN_WIDTH / 2 + 12).toFixed(1)}, 45.0)) / vec2(80.0, 70.0);
   float dawn = exp(-dot(q, q) * 1.6) * (0.85 + 0.3 * vnoise(vWorld * 0.05));
   color += haze * dawn * 0.45;
+  // The violet band's own light: veils of glowing spores hang high in its sky like an aurora, a bright wavering hem
+  // with faint rays rising from it, folding and drifting slowly. They hang so far off that they barely move as the
+  // camera climbs, so they are placed in screen rows and columns, in column tiles from the view's centre.
+  float violet = ${bandEdgeGlsl(toViolet)} * (1.0 - ${bandEdgeGlsl(toDusk)});
+  if (violet > 0.002) {
+    float d = cameraPosition.z;
+    float across = (vWorld.x - cameraPosition.x) * d / (d - ${SKY_Z.toFixed(1)});
+    float up = seenHeight(vWorld.y, ${SKY_Z.toFixed(1)}) - cameraPosition.y - 7.0 + 0.1 * (cameraPosition.y - 110.0);
+    float hem = up - 2.6 * sin(across * 0.21 + time * 0.05) - 2.4 * vnoise(vec2(across * 0.16 + time * 0.03, 1.7));
+    float rise = hem > 0.0 ? exp(-hem / 8.0) : exp(-hem * hem * 0.5);
+    float rays = 0.45 + 0.55 * vnoise(vec2(across * 0.8 + time * 0.04, hem * 0.04 - time * 0.02));
+    float fold = 0.3 + 0.7 * smoothstep(0.15, 0.75, vnoise(vec2(across * 0.08 + time * 0.012, 3.1)));
+    float veil = rise * rays * fold * violet;
+    float seam = exp(-hem * hem * 0.35) * fold * violet;
+    color = mix(color, haze * 1.3, veil * 0.75) + glowAt(h) * (seam * 0.45 + veil * 0.12) * rays;
+  }
   gl_FragColor = vec4(color, 1.0);
 }`;
 
-/** The far sky: deep teal at the bottom, violet up the climb, warm amber near the top, with glowing wells of haze. */
-export function sky(columnHeight: number): Mesh {
+/**
+ * The far sky: deep teal at the bottom, violet up the climb, warm amber near the top, with glowing wells of haze and
+ * the violet band's veils.
+ */
+export function sky(columnHeight: number, time: { value: number }): Mesh {
   const material = new ShaderMaterial({
     vertexShader: WORLD_VERTEX,
     fragmentShader: SKY_FRAGMENT,
     uniforms: {
       span: { value: columnHeight },
+      time,
     },
     ...backdrop,
   });
