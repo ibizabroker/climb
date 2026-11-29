@@ -3,12 +3,12 @@
 blender --background --python scripts/art/stalk-fungi.py -- src/art/fungi
 
 Two atlases, packed like `heroes.png` (red = haze light, green = glow light, blue = coverage, alpha opaque):
-  stalk-stipe.png: one stipe seen side on, a window exactly one period of its length tall, so it repeats seamlessly
-    up the tower. Anything on it is placed three times, a period apart, so it wraps across the seam too.
+  stalk-stipe.png: stipe variants side by side, each seen side on, a window exactly one period of its length tall,
+    so it repeats seamlessly up the tower. Anything on it is placed three times, a period apart, so it wraps.
   stalk-cards.png: bracket clusters seen from a little below, each growing rightward from the left edge of its cell,
     where it meets the trunk at mid height.
 Both are lit for the haze pass from behind, so the silhouette's edges catch a rim, and for the glow pass only by
-the pores, beads, and specks.
+what glows: pores, beads, hyphae, lichen.
 """
 import math
 import os
@@ -22,16 +22,20 @@ from mathutils import Vector
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).parent))
-from stalk_model import bead, bracket_cluster, stipe, threads  # noqa: E402
+from stalk_model import bead, bracket_cluster, hyphae, lichen, stipe, threads  # noqa: E402
 
 OUT = Path(sys.argv[sys.argv.index("--") + 1] if "--" in sys.argv else "src/art/fungi")
 # PARTS=cards renders only the cards, for a quicker look.
 PARTS = os.environ.get("PARTS", "stipe,cards")
-SAMPLES = 40
-STIPE_CELL = (320, 1280)
+# RES scales every cell and SAMPLES the samples, for a quicker look.
+RES = float(os.environ.get("RES", "1"))
+SAMPLES = int(os.environ.get("SAMPLES", "40"))
+STIPE_CELL = (int(512 * RES), int(2048 * RES))
 STIPE_RADIUS = 1.0
 STIPE_WIDE = 2.6
-PERIOD = STIPE_WIDE * STIPE_CELL[1] / STIPE_CELL[0]
+PERIOD = STIPE_WIDE * 4
+# Per variant: the stipe's seed and its ornaments' seed. Each side of the column takes its own.
+STIPES = [(3, 8), (17, 29)]
 CARD = 320
 CARD_WIDE = 1.8
 # How far from the root, in model units, a cluster fades in.
@@ -98,10 +102,12 @@ def scene_setup(width, height, wide, centre, pitch):
     scene.camera = cam
 
 
-def haze_lights():
-    """Light from behind, grazing both sides and the top, the way the band haze lights the forest's edges."""
+def haze_lights(rake):
+    """Light from behind, grazing both sides and the top, the way the band haze lights the forest's edges. A rake
+    skims across the face from one side, so its ridges catch a faint line of light."""
     lights = []
-    for i, (direction, strength) in enumerate((((1, -0.7, -0.3), 4), ((-1, -0.7, -0.3), 4), ((0.1, -0.25, -1), 1.2), ((0, 0.5, -1), 0.8))):
+    rakes = [((-1, 0.12, -0.3), rake)] if rake else []
+    for i, (direction, strength) in enumerate([((1, -0.7, -0.3), 4), ((-1, -0.7, -0.3), 4), ((0.1, -0.25, -1), 1.2), ((0, 0.5, -1), 0.8)] + rakes):
         sun = bpy.data.lights.new(f"haze{i}", "SUN")
         sun.energy = strength
         sun.angle = math.radians(15)
@@ -118,11 +124,11 @@ def ambient(level):
     background.inputs["Color"].default_value = (level, level, level, 1)
 
 
-def render_pair(name, glowing):
+def render_pair(name, glowing, rake=0):
     """Render the haze pass, then swap to the glow pass and render again; return the packed cell. An object's
     "emit" property, when set, is how bright it glows."""
     scene = bpy.context.scene
-    lights = haze_lights()
+    lights = haze_lights(rake)
     ambient(0.01)
     scene.render.filepath = str(OUT / f"_{name}-haze.png")
     bpy.ops.render.render(write_still=True)
@@ -155,17 +161,25 @@ def load(path):
     return data.reshape(h, w, 4)
 
 
-def stipe_cell():
+def stipe_cell(seed, ornament_seed):
     scene_setup(*STIPE_CELL, STIPE_WIDE, (0, 0, PERIOD / 2), 0)
-    body = stipe(3, STIPE_RADIUS, PERIOD)
-    rng = random.Random(8)
+    body, surface, at = stipe(seed, STIPE_RADIUS, PERIOD)
+    rng = random.Random(ornament_seed)
     specks = []
-    for _ in range(14):
+    for _ in range(9):
         a = rng.uniform(-math.pi * 0.95, -math.pi * 0.05)
         z = rng.uniform(0, PERIOD)
-        size = rng.uniform(0.008, 0.022)
+        size = rng.uniform(0.008, 0.02)
         for wrap in (-PERIOD, 0, PERIOD):
-            specks.append(bead((math.cos(a) * STIPE_RADIUS * 0.97, math.sin(a) * STIPE_RADIUS * 0.97, z + wrap), size))
+            specks.append(bead(at(a, z + wrap, -size * 0.3), size))
+    for point, size, bright in lichen(rng, at, PERIOD, 7):
+        specks.append(bead(point, size))
+        specks[-1]["emit"] = 0.7 if bright else 0.25
+    glowing = specks
+    for level, lines in enumerate(hyphae(rng, surface, at, PERIOD, 11, 0.002)):
+        if lines:
+            glowing.append(threads(f"hyphae{level}", lines, 0.0022))
+            glowing[-1]["emit"] = (0.04, 0.07, 0.11, 0.16)[level]
     strands = []
     for _ in range(700):
         a = rng.choice((0, math.pi)) + rng.gauss(0, 0.25)
@@ -179,15 +193,24 @@ def stipe_cell():
     fuzz = threads("fuzz", strands, 0.003)
     assign([fuzz], material("fuzz", albedo=0.6))
     assign([body], material("bark", albedo=0.45, tone=True))
-    assign(specks, material("speck", albedo=0.3))
-    return render_pair("stipe", specks)
+    assign(glowing, material("speck", albedo=0.3))
+    return render_pair(f"stipe{seed}", glowing, rake=0.9)
 
 
-def card_cell(seed, shelves, size):
-    scene_setup(CARD, CARD, CARD_WIDE, (CARD_WIDE / 2 - 0.06, 0, 0), math.radians(9))
-    body, glowing = bracket_cluster(seed, shelves, size)
-    # The cluster sits so its middle shelf is at the card's mid height, where the game attaches it.
-    lift = -size * 0.45 * (shelves - 1) / 2
+GROWTHS = {
+    "shelf": lambda seed, shelves, size: bracket_cluster(seed, shelves, size),
+    "conk": lambda seed, shelves, size: bracket_cluster(seed, shelves, size, conk=True),
+    "coral": lambda seed, _, size: coral(seed, size),
+    "ears": lambda seed, _, size: jelly_ears(seed, size),
+    "bonnets": lambda seed, _, size: bonnets(seed, size),
+}
+
+
+def card_cell(species, seed, shelves, size):
+    scene_setup(CARD, CARD, CARD_WIDE, (CARD_WIDE * (0.5 - CARD_ROOT), 0, 0), math.radians(9))
+    body, glowing = GROWTHS[species](seed, shelves, size)
+    # A cluster of shelves sits so its middle shelf is at the card's mid height, where the game attaches it.
+    lift = -size * 0.45 * (shelves - 1) / 2 if shelves else 0
     for obj in body + glowing:
         obj.location.z += lift
     shelf, strand = material("shelf", albedo=0.5, tone=True), material("strand", albedo=0.6)
@@ -213,7 +236,7 @@ def save(name, pixels):
 
 OUT.mkdir(parents=True, exist_ok=True)
 if "stipe" in PARTS:
-    save("stalk-stipe", stipe_cell())
+    save("stalk-stipe", np.concatenate([stipe_cell(*spec) for spec in STIPES], axis=1))
 if "cards" in PARTS:
     cards = [card_cell(*spec) for spec in CLUSTERS]
     # Two columns of cells, the first card in the bottom-left: Blender's pixel rows run bottom to top.
