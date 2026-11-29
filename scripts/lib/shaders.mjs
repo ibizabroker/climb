@@ -1,3 +1,5 @@
+import { join } from 'node:path';
+
 export const TIERS = ['low', 'high'];
 
 /**
@@ -82,6 +84,52 @@ async function compileAll(page) {
   });
 }
 
+/**
+ * Draws each renderable alone, on a camera layer nothing else uses, into the default framebuffer
+ * and counts the pixels it lit. An object three.js drew that lit nothing is a shader that ran and
+ * output nothing; an object with no draw call was culled or empty here, which is not a failure.
+ */
+async function drawEachAlone(page, only = null) {
+  return page.evaluate((only) => {
+    const probe = window.__shaderProbe;
+    const renderables = probe.renderables().filter((r) => !only || only.includes(r.label));
+    const renderer = probe.renderers[0];
+    const gl = renderer.getContext();
+    const width = gl.drawingBufferWidth;
+    const height = gl.drawingBufferHeight;
+    const pixels = new Uint8Array(width * height * 4);
+    const ALONE = 1 << 31;
+    const results = [];
+    for (const { scene, object, label } of renderables) {
+      const camera = probe.cameras.get(scene);
+      if (!camera || !object.visible) {
+        results.push({ label, drawn: false, lit: 0, reason: camera ? 'hidden' : 'scene never rendered' });
+        continue;
+      }
+      const objectMask = object.layers.mask;
+      const cameraMask = camera.layers.mask;
+      object.layers.mask = ALONE;
+      camera.layers.mask = ALONE;
+      renderer.setRenderTarget(null);
+      renderer.setScissorTest(false);
+      renderer.clear();
+      renderer.info.reset();
+      renderer.render(scene, camera);
+      const calls = renderer.info.render.calls;
+      gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+      object.layers.mask = objectMask;
+      camera.layers.mask = cameraMask;
+      let lit = 0;
+      for (let i = 0; i < pixels.length; i += 4) {
+        if (pixels[i] + pixels[i + 1] + pixels[i + 2] > 6) lit++;
+      }
+      results.push({ label, drawn: calls > 0, lit });
+    }
+    renderer.info.reset();
+    return results;
+  }, only);
+}
+
 async function loadTier(session, port, tier) {
   const { page } = session;
   const current = await page.evaluate(() => window.__climb.getState().quality);
@@ -91,6 +139,20 @@ async function loadTier(session, port, tier) {
   }
   await page.waitForFunction(() => window.__climb.getState().tick > 0);
   await page.waitForTimeout(500);
+}
+
+/**
+ * The spore puffs draw an empty pool at rest, so a jump gives them spores to show. A loaded host
+ * can outlast a puff before the draw reaches it, so a blank object gets a second jump and draw.
+ */
+async function jumpForPuffs(page) {
+  await page.evaluate(() =>
+    window.__climb.scriptInput([
+      { step: 0, button: 'jump', down: true },
+      { step: 12, button: 'jump', down: false },
+    ]),
+  );
+  await page.waitForFunction(() => window.__climb.getState().player.mode.kind === 'airborne');
 }
 
 /** Shader lines the console logged at any level, first line only: a console error already prints in full. */
@@ -113,6 +175,45 @@ async function shaders(session, { port }) {
   };
 }
 
-shaders.initScript = SHADER_PROBE;
+async function materials(session, { port, outDir, device }) {
+  const tiers = {};
+  const screenshots = [];
+  for (const tier of TIERS) {
+    await loadTier(session, port, tier);
+    await jumpForPuffs(session.page);
+    const results = await drawEachAlone(session.page);
+    const blankOnce = results.filter((r) => r.drawn && r.lit === 0).map((r) => r.label);
+    if (blankOnce.length > 0) {
+      await session.page.waitForFunction(() => window.__climb.getState().player.mode.kind === 'grounded');
+      await jumpForPuffs(session.page);
+      const again = new Map((await drawEachAlone(session.page, blankOnce)).map((r) => [r.label, r]));
+      results.forEach((r, i) => {
+        if (again.has(r.label)) results[i] = again.get(r.label);
+      });
+    }
+    const path = join(outDir, `${device}-materials-${tier}.png`);
+    await session.page.waitForTimeout(200);
+    await session.page.screenshot({ path });
+    screenshots.push(path);
+    tiers[tier] = results;
+  }
+  const blank = TIERS.flatMap((tier) => tiers[tier].filter((r) => r.drawn && r.lit === 0).map((r) => ({ tier, label: r.label })));
+  const drawn = Object.fromEntries(TIERS.map((t) => [t, tiers[t].filter((r) => r.drawn).length]));
+  const notDrawn = Object.fromEntries(TIERS.map((t) => [t, tiers[t].filter((r) => !r.drawn).map((r) => r.label)]));
+  const consoleShaderLines = shaderConsole(session);
+  return {
+    screenshot: screenshots[screenshots.length - 1],
+    screenshots,
+    drawn,
+    notDrawn,
+    blank,
+    lit: Object.fromEntries(TIERS.map((t) => [t, tiers[t].map((r) => [r.label, r.lit])])),
+    consoleShaderLines,
+    pass: blank.length === 0 && consoleShaderLines.length === 0,
+  };
+}
 
-export const shaderScenarios = { shaders };
+shaders.initScript = SHADER_PROBE;
+materials.initScript = SHADER_PROBE;
+
+export const shaderScenarios = { shaders, materials };
