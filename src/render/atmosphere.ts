@@ -122,7 +122,11 @@ void main() {
   float dot = 1.0 - smoothstep(0.05, 0.3, length(fract(vWorld * 2.0) - 0.5));
   float spore = step(0.99, hash12(grain)) * dot * (0.5 + 0.5 * sin(time * 2.0 + hash12(grain + 3.0) * 40.0));
   color += glowAt(clamp(vWorld.y / span, 0.0, 1.0)) * spore * smoothstep(0.45, 0.8, n) * 2.0;
-  gl_FragColor = vec4(color, max(cloud * strength, spore * smoothstep(0.45, 0.8, n)));
+  // A bright pocket of haze behind the spawn, so the first screen has a lit heart that the dark near shapes frame.
+  vec2 pocket = (vWorld - vec2(${(COLUMN_WIDTH / 2).toFixed(1)}, 8.0)) / vec2(34.0, 26.0);
+  float lit = exp(-(pocket.x * pocket.x + pocket.y * pocket.y) * 2.0) * (0.6 + 0.4 * n) * step(0.2, strength);
+  color = mix(color, hazeAt(0.0) * 2.1, lit);
+  gl_FragColor = vec4(color, max(max(cloud * strength, spore * smoothstep(0.45, 0.8, n)), lit * strength * 1.2));
 }`;
 
 /** Drifting sheets of mist at the given depths, thicker far away. */
@@ -153,10 +157,14 @@ attribute vec3 ray;
 varying vec2 vUv;
 varying vec3 vRay;
 varying float vY;
+varying float vAcross;
 void main() {
   vUv = uv;
   vRay = ray;
-  vY = (modelMatrix * vec4(position, 1.0)).y;
+  vec4 world = modelMatrix * vec4(position, 1.0);
+  vY = world.y;
+  // Where the ray sits across the screen, in column tiles from the centre.
+  vAcross = (world.x - cameraPosition.x) * cameraPosition.z / (cameraPosition.z - world.z);
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }`;
 
@@ -166,6 +174,7 @@ uniform float span;
 varying vec2 vUv;
 varying vec3 vRay;
 varying float vY;
+varying float vAcross;
 ${NOISE}
 ${BANDS_GLSL}
 void main() {
@@ -175,7 +184,9 @@ void main() {
   float across = sin(vUv.x * 3.14159);
   float along = smoothstep(0.0, 0.15, vUv.y) * (1.0 - smoothstep(0.35, 1.0, vUv.y));
   float shimmer = 0.65 + 0.35 * sin(time * vRay.y + vRay.x);
-  gl_FragColor = vec4(color * across * across * along * shimmer * vRay.z, 1.0);
+  // Shafts fall beside the column, not through it, so only Umbo, its trail and the spores glow inside.
+  float beside = smoothstep(${(COLUMN_WIDTH / 2 - 1).toFixed(1)}, ${(COLUMN_WIDTH / 2 + 2).toFixed(1)}, abs(vAcross));
+  gl_FragColor = vec4(color * across * across * along * shimmer * vRay.z * beside, 1.0);
 }`;
 
 /** Soft slanted shafts of light falling from the sky wells through the canopy, added onto what is behind. */
@@ -187,9 +198,11 @@ export function godRays(columnHeight: number, time: { value: number }): Mesh {
   const z = -45;
   for (let top = 30; top < columnHeight + 60; top += 38 + random() * 22) {
     const count = 3 + Math.floor(random() * 3);
-    const originX = COLUMN_WIDTH / 2 + (random() - 0.5) * 40;
+    // Nearly upright, like the light cones under the giants' caps, so shafts and cones read as one light.
+    const originX = COLUMN_WIDTH / 2 + (random() < 0.5 ? -1 : 1) * (16 + random() * 22);
+    const lean = (random() - 0.5) * 0.12;
     for (let i = 0; i < count; i++) {
-      const angle = -0.32 + (i / count) * 0.45 + (random() - 0.5) * 0.1;
+      const angle = lean + (i / count - 0.5) * 0.12 + (random() - 0.5) * 0.05;
       const length = 60 + random() * 40;
       const width = 2 + random() * 5;
       const x0 = originX + (i - count / 2) * 4;
