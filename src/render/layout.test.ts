@@ -87,6 +87,14 @@ describe('meterBox', () => {
       expect(box.fontPx).toBeGreaterThanOrEqual(9);
     });
   }
+
+  it('keeps the meter below the notch on a 390x844 phone', () => {
+    const screen = { width: 390, height: 844 };
+    const box = meterBox(screen, columnViewport(screen), { top: 47, right: 0 });
+    expect(box.top).toBeGreaterThanOrEqual(47);
+    expect(box.placement).toBe('wall');
+  });
+
 });
 
 describe('canvasView', () => {
