@@ -7,12 +7,13 @@ Each hero is modelled from a seed by its species builder in `hero_model.py`, the
 orthographic camera a little below the cap:
   haze pass: lit only by soft light from above and behind, the way the haze lights the forest.
   glow pass: lit only by its own gills, pores and ridges, inside thin haze, so they cast a cone of light.
-They are packed side by side into one atlas, `heroes.png`, one cell per hero: red = haze light, green = glow
-light, blue = coverage. Alpha stays opaque, because browsers may drop the colour of fully transparent pixels,
-and the light scattered below the cap lives exactly there. The game tints red with the band's haze and green
-with its glow, so the cards follow the height bands. Red and green are stored sRGB-encoded, so the shader
-squares them back to linear. `heroes.json` lists the cards in atlas order with the band of each card, bottom
-to top as a fraction of its height, that its caps cover, so the game can keep a cap on every screen.
+They are packed into one atlas, `heroes.png`, in rows of COLUMNS cells, one cell per hero: red = haze light,
+green = glow light, blue = coverage. Alpha stays opaque, because browsers may drop the colour of fully transparent
+pixels, and the light scattered below the cap lives exactly there. The game tints red with the band's haze and green
+with its glow, so the cards follow the height bands. Red and green are stored sRGB-encoded, so the shader squares
+them back to linear. `heroes.json` gives the grid and lists the cards in atlas order, left to right and top to
+bottom, with the band of each card, bottom to top as a fraction of its height, that its caps cover, so the game can
+keep a cap on every screen.
 """
 import json
 import math
@@ -33,6 +34,8 @@ OUT = Path(ARGS[0] if ARGS else "src/art/fungi")
 ONLY = ARGS[ARGS.index("--only") + 1].split(",") if "--only" in ARGS else None
 SAMPLES = int(ARGS[ARGS.index("--samples") + 1]) if "--samples" in ARGS else 48
 CELL = (512, 768)
+# Cards per atlas row: ten cards in one row would pass 4096 px, the widest texture some phones take.
+COLUMNS = 5
 CELL_TALL = 3.45
 BOTTOM = -0.1
 HAZE_DENSITY = 0.25
@@ -236,6 +239,11 @@ if ONLY:
             print(f"card {name} cap {band}")
 else:
     rendered = [hero(name, seed) for name, seed in HEROES]
-    save(np.concatenate([card for card, _ in rendered], axis=1), OUT / "heroes.png")
+    blank = np.zeros_like(rendered[0][0])
+    blank[..., 3] = 1
+    cells = [card for card, _ in rendered] + [blank] * (-len(rendered) % COLUMNS)
+    # Blender images run bottom up, so the first row of cards is the last block of rows in the array.
+    rows = [np.concatenate(cells[i:i + COLUMNS], axis=1) for i in range(0, len(cells), COLUMNS)]
+    save(np.concatenate(rows[::-1], axis=0), OUT / "heroes.png")
     cards = [{"name": name, "cap": band} for (name, _), (_, band) in zip(HEROES, rendered)]
-    (OUT / "heroes.json").write_text(json.dumps(cards, indent=2) + "\n")
+    (OUT / "heroes.json").write_text(json.dumps({"columns": COLUMNS, "rows": len(rows), "cards": cards}, indent=2) + "\n")
