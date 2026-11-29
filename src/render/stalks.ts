@@ -68,9 +68,26 @@ uniform float keepOut;
 varying vec2 vUv;
 varying vec2 vWorld;
 ${BANDS_GLSL}
+float hash(float n) {
+  return fract(sin(n * 12.9898) * 43758.5453);
+}
 void main() {
   if (abs(vWorld.x - ${(COLUMN_WIDTH / 2).toFixed(1)}) < keepOut) discard;
+#ifdef STIPE
+  // Each period of the stipe starts at a random height in the texture, and fades into its neighbours over a few
+  // tiles either side of the seam, so the bark no longer repeats. The offsets break the derivatives: take them from vUv.
+  float turn = floor(vUv.y);
+  float side = step(0.5, vUv.x) * 31.0;
+  float into = fract(vUv.y);
+  float toward = into < 0.5 ? -1.0 : 1.0;
+  float fade = 0.5 * smoothstep(0.5 - SEAM, 0.5, abs(into - 0.5));
+  vec2 dx = dFdx(vUv) * exp2(blur);
+  vec2 dy = dFdy(vUv) * exp2(blur);
+  vec4 card = textureGrad(atlas, vec2(vUv.x, into + hash(turn + side)), dx, dy);
+  if (fade > 0.0) card = mix(card, textureGrad(atlas, vec2(vUv.x, into + hash(turn + toward + side)), dx, dy), fade);
+#else
   vec4 card = texture2D(atlas, vUv, blur);
+#endif
   float h = clamp(vWorld.y / span, 0.0, 1.0);
   vec3 sky = skyAt(h);
   vec3 color = sky * shade + hazeAt(h) * card.r * card.r * rim;
@@ -87,13 +104,14 @@ void main() {
   gl_FragColor = vec4(color * card.b + light, card.b);
 }`;
 
-function layerMesh(atlas: Texture, positions: number[], uvs: number[], layer: StalkLayer, span: number, time: { value: number }): Mesh {
+function layerMesh(atlas: Texture, positions: number[], uvs: number[], layer: StalkLayer, span: number, time: { value: number }, defines: Record<string, string> = {}): Mesh {
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
   geometry.setAttribute('uv', new Float32BufferAttribute(uvs, 2));
   const material = new ShaderMaterial({
     vertexShader: VERTEX,
     fragmentShader: FRAGMENT,
+    defines,
     uniforms: {
       atlas: { value: atlas },
       span: { value: span },
@@ -175,6 +193,6 @@ export function stalks(layer: StalkLayer, size: QualityProfile['stalkAtlas'], bo
     }
   }
   const group = new Group();
-  group.add(layerMesh(stipe, strip.positions, strip.uvs, layer, span, time), layerMesh(cards, ornaments.positions, ornaments.uvs, layer, span, time));
+  group.add(layerMesh(stipe, strip.positions, strip.uvs, layer, span, time, { STIPE: '', SEAM: '0.12' }), layerMesh(cards, ornaments.positions, ornaments.uvs, layer, span, time));
   return group;
 }
