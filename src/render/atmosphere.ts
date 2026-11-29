@@ -49,6 +49,11 @@ void main() {
   float g = max(max(well(k - 1.0), well(k)), well(k + 1.0));
   g *= 0.85 + 0.3 * vnoise(vWorld * 0.03);
   color = mix(color, haze, g * 0.62) + glowAt(h) * pow(g, 4.0) * 0.3;
+  // Where the climb starts, one great light well burns behind the column, so the first screen has a clear focus
+  // that the dark near shapes stand against.
+  vec2 q = (vWorld - vec2(${(COLUMN_WIDTH / 2 + 12).toFixed(1)}, 45.0)) / vec2(80.0, 70.0);
+  float dawn = exp(-dot(q, q) * 1.6) * (0.85 + 0.3 * vnoise(vWorld * 0.05));
+  color += haze * dawn * 0.45;
   gl_FragColor = vec4(color, 1.0);
 }`;
 
