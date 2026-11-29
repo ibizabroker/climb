@@ -71,7 +71,7 @@ const spores = look.spores
   : null;
 if (spores) stage.scene.add(spores.points);
 let sporeBurst = 0;
-const life = createLife(PLAYER_BODY, playerView.umbo, quality, stage.uniforms, stage.pointScale);
+const life = createLife(world.solids, world.height, PLAYER_BODY, playerView.umbo, quality, stage.uniforms, stage.pointScale);
 stage.scene.add(...life.objects);
 const intents = createIntents();
 bindKeyboard(window, intents);
@@ -253,7 +253,7 @@ const loop = createLoop({
       spores.update(x, y + 0.75, Math.hypot(current.vel.x, current.vel.y), sporeBurst, performance.now() / 1000);
       sporeBurst = 0;
     }
-    life.frame(performance.now() / 1000);
+    life.frame(playerView.umbo.object.position.x, playerView.umbo.object.position.y, performance.now() / 1000);
     stage.setCameraY(camera.y);
     hud.update({
       height: meterHeight(current, world),
