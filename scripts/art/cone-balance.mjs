@@ -5,18 +5,21 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 
 const dir = new URL('../../src/art/fungi/', import.meta.url).pathname;
-const cards = JSON.parse(readFileSync(`${dir}heroes.json`, 'utf8'));
+const { columns, rows, cards } = JSON.parse(readFileSync(`${dir}heroes.json`, 'utf8'));
 const pam = execFileSync('dwebp', ['-quiet', '-pam', `${dir}heroes.webp`, '-o', '-'], { maxBuffer: 1 << 28 });
 const header = pam.subarray(0, pam.indexOf('ENDHDR\n') + 7).toString();
 const width = Number(/WIDTH (\d+)/.exec(header)?.[1]);
 const height = Number(/HEIGHT (\d+)/.exec(header)?.[1]);
 const pixels = pam.subarray(header.length);
-const cell = width / cards.length;
+const cellW = width / columns;
+const cellH = height / rows;
 
 const stats = cards.map(({ name }, i) => {
   const lit = [];
-  for (let y = 0; y < height; y++) {
-    for (let x = Math.round(i * cell); x < Math.round((i + 1) * cell); x++) {
+  // Cards fill the grid row by row from the top of the image.
+  const [cx, cy] = [i % columns, Math.floor(i / columns)];
+  for (let y = Math.round(cy * cellH); y < Math.round((cy + 1) * cellH); y++) {
+    for (let x = Math.round(cx * cellW); x < Math.round((cx + 1) * cellW); x++) {
       const at = (y * width + x) * 4;
       const cone = (pixels[at + 1] / 255) * (1 - pixels[at + 2] / 255);
       if (cone > 0.004) lit.push(cone);
