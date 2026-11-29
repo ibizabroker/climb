@@ -357,14 +357,24 @@ async function frameRows(page, state) {
       const reachPx = { left: reach.left * dpr, right: reach.right * dpr, top: reach.top * dpr, bottom: reach.bottom * dpr };
       const rowCounts = [];
       const frameColumnsAt = [];
+      // A frame line drawn outside the column is a run of frame grey; the scenery's pale caps only touch the grey
+      // in single pixels.
+      const lineRun = 4 * Math.ceil(scale);
       for (let y = 0; y < image.height; y++) {
         let frameCount = 0;
+        let run = 0;
+        const endRun = () => {
+          if (run >= lineRun) outside.frame += run;
+          run = 0;
+        };
         for (let x = 0; x < image.width; x++) {
           const i = (y * image.width + x) * 4;
           if (onFrameLine(i)) frameCount++;
-          if (x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom) continue;
+          const inside = x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom;
           const nearEdge = x >= grown.left && x < grown.right && y >= grown.top && y < grown.bottom;
-          if (nearFrame(i) && !nearEdge) outside.frame++;
+          if (!inside && !nearEdge && nearFrame(i)) run++;
+          else endRun();
+          if (inside) continue;
           if (nearEdge && scale > 1) continue;
           if (colors.umbo.some((rgb) => near(i, rgb))) {
             outside.umbo++;
@@ -373,6 +383,7 @@ async function frameRows(page, state) {
           if (near(i, colors.solid)) outside.solid++;
           if (near(i, colors.player)) outside.player++;
         }
+        endRun();
         rowCounts.push(frameCount);
       }
       // A line row is mostly frame grey and stands out from the rows a few pixels away, so a band of haze in the
