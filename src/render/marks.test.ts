@@ -1,24 +1,43 @@
 import { Vector4 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { cullMarks, RING_LIFE, RING_STRENGTH, WAKE_REACH, type LiveMarks } from './marks';
+import { cullMarks, WAKE_REACH, type LiveMarks } from './marks';
 import { MARKS } from './wake';
 
-/** The terrain shader's wake sum at `p`: over every mark, or as the shader loops over the live ones. */
-function wakeAt(marks: readonly Vector4[], px: number, py: number, now: number, rings?: number): number {
-  let wake = 0;
-  for (const [i, m] of marks.entries()) {
+const smoothstep = (x: number) => {
+  const t = Math.min(1, Math.max(0, x / 0.25));
+  return t * t * (3 - 2 * t);
+};
+
+/** The wake and flare at `p` as the terrain lit them from every mark, before culling. */
+function everyMark(marks: readonly Vector4[], px: number, py: number, now: number): [number, number] {
+  let [wake, flare] = [0, 0];
+  for (const m of marks) {
     const age = now - m.z;
     const dist2 = (px - m.x) ** 2 + (py - m.y) ** 2;
-    if (rings !== undefined && i >= rings && m.y > py + WAKE_REACH) break;
-    if (rings !== undefined && dist2 > WAKE_REACH ** 2 && (m.w < RING_STRENGTH || age > RING_LIFE)) continue;
-    const dist = Math.sqrt(dist2);
-    const ring = m.w >= RING_STRENGTH ? 1 : 0;
-    const t = Math.min(1, Math.max(0, (age + 0.05) / 0.25));
-    wake += m.w * Math.exp(-age * 0.11) * t * t * (3 - 2 * t) * Math.exp(-dist2 * 0.18);
-    wake += ring * Math.exp(-((dist - age * 4) ** 2) * 1.5) * Math.exp(-age * 0.9) * 1.5;
-    wake += ring * m.w * Math.exp(-dist2 * 0.25) * Math.exp(-age * 2.2);
+    const strong = m.w >= 1.5 ? 1 : 0;
+    wake += m.w * Math.exp(-age * 0.11) * smoothstep(age + 0.05) * Math.exp(-dist2 * 0.18);
+    wake += strong * Math.exp(-((Math.sqrt(dist2) - age * 4) ** 2) * 1.5) * Math.exp(-age * 0.9) * 1.5;
+    flare += strong * m.w * Math.exp(-dist2 * 0.25) * Math.exp(-age * 2.2);
   }
-  return 1 - Math.exp(-wake * 0.45);
+  return [1 - Math.exp(-wake * 0.45), flare];
+}
+
+/** The same, as the terrain shader loops over the live marks. */
+function liveMarks(live: LiveMarks, px: number, py: number): [number, number] {
+  let [wake, flare] = [0, 0];
+  for (const [i, m] of live.value.slice(0, live.count).entries()) {
+    const dist2 = (px - m.x) ** 2 + (py - m.y) ** 2;
+    if (i < live.rings) {
+      const age = m.z;
+      wake += m.w * Math.exp(-age * 0.11) * smoothstep(age + 0.05) * Math.exp(-dist2 * 0.18);
+      wake += Math.exp(-((Math.sqrt(dist2) - age * 4) ** 2) * 1.5) * Math.exp(-age * 0.9) * 1.5;
+      flare += m.w * Math.exp(-dist2 * 0.25) * Math.exp(-age * 2.2);
+    } else {
+      if (m.y > py + WAKE_REACH) break;
+      wake += m.z * Math.exp(-dist2 * 0.18);
+    }
+  }
+  return [1 - Math.exp(-wake * 0.45), flare];
 }
 
 function climb(now: number): Vector4[] {
@@ -34,10 +53,13 @@ describe('cullMarks', () => {
     const marks = climb(now);
     const culled = live();
     cullMarks(marks, now, 40, 80, culled);
-    const drawn = culled.value.slice(0, culled.count);
     let worst = 0;
     for (let y = 40; y <= 80; y += 0.5) {
-      for (let x = 0; x <= 18; x += 0.5) worst = Math.max(worst, Math.abs(wakeAt(marks, x, y, now) - wakeAt(drawn, x, y, now, culled.rings)));
+      for (let x = 0; x <= 18; x += 0.5) {
+        const [wake, flare] = everyMark(marks, x, y, now);
+        const [liveWake, liveFlare] = liveMarks(culled, x, y);
+        worst = Math.max(worst, Math.abs(wake - liveWake), Math.abs(flare - liveFlare));
+      }
     }
     expect(worst).toBeLessThan(0.5 / 255);
     expect(culled.count).toBeLessThan(MARKS);

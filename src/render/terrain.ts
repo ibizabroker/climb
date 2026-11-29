@@ -12,7 +12,7 @@ import {
 import type { Rect } from '../sim/types';
 import { BANDS_GLSL, NOISE, rgb, type SharedUniforms } from './glsl';
 import { MARKS } from './wake';
-import { RING_LIFE, RING_STRENGTH, WAKE_REACH } from './marks';
+import { WAKE_REACH } from './marks';
 import { COLUMN_WIDTH } from './layout';
 import type { QualityProfile } from './quality';
 
@@ -169,17 +169,19 @@ void main() {
   for (int i = 0; i < ${MARKS}; i++) {
     if (i >= markCount) break;
     vec4 m = marks[i];
-    float age = time - m.z;
-    // Past the rings the marks run up in height, so the first one out of reach above ends the loop.
-    if (i >= markRings && m.y > p.y + ${WAKE_REACH.toFixed(1)}) break;
     vec2 off = p - m.xy;
-    if (dot(off, off) > ${(WAKE_REACH ** 2).toFixed(1)} && (m.w < ${RING_STRENGTH.toFixed(1)} || age > ${RING_LIFE.toFixed(1)})) continue;
-    float dist = length(off);
-    float fade = exp(-age * 0.11) * smoothstep(0.0, 0.25, age + 0.05);
-    wake += m.w * fade * exp(-dist * dist * 0.18);
-    float ring = exp(-pow(dist - age * 4.0, 2.0) * 1.5) * exp(-age * 0.9);
-    wake += step(1.5, m.w) * ring * 1.5;
-    flare += step(1.5, m.w) * m.w * exp(-dist * dist * 0.25) * exp(-age * 2.2);
+    float dist2 = dot(off, off);
+    if (i < markRings) {
+      // A strong young mark, as x, y, age and strength: its glow, a ring running out from it, and a flare of the fungi near it.
+      float age = m.z;
+      float ring = exp(-pow(sqrt(dist2) - age * 4.0, 2.0) * 1.5) * exp(-age * 0.9);
+      wake += m.w * exp(-age * 0.11) * smoothstep(0.0, 0.25, age + 0.05) * exp(-dist2 * 0.18) + ring * 1.5;
+      flare += m.w * exp(-dist2 * 0.25) * exp(-age * 2.2);
+    } else {
+      // The rest, as x, y and faded glow, run up in height, so the first one out of reach above ends the loop.
+      if (m.y > p.y + ${WAKE_REACH.toFixed(1)}) break;
+      wake += m.z * exp(-dist2 * 0.18);
+    }
   }
   float near = exp(-dot(p - light.xy, p - light.xy) * 0.25) * light.z;
   wake = 1.0 - exp(-(wake * 0.45 + near * 0.6));
