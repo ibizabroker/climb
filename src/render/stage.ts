@@ -16,7 +16,7 @@ import {
 } from 'three';
 import { createGlow, type Glow } from './glow';
 import { BANDS, BANDS_GLSL, bandAt, sharedUniforms, type SharedUniforms } from './glsl';
-import { liveMarks } from './marks';
+import { cullMarks, type LiveMarks } from './marks';
 import { motes } from './motes';
 import type { QualityProfile } from './quality';
 import type { Umbo } from './umbo';
@@ -161,6 +161,7 @@ export function createStage(
   let cameraY = 0;
   let columnRect = { x: 0, y: 0, width: 1, height: 1 };
   let halfView = 1;
+  const live: LiveMarks = { value: uniforms.marks.value, count: 0, rings: 0 };
 
   function resize(): void {
     const width = container.clientWidth;
@@ -214,7 +215,9 @@ export function createStage(
       const time = performance.now() / 1000;
       uniforms.time.value = time;
       uniforms.camera.value = cameraY;
-      uniforms.markCount.value = liveMarks(marks.value, time, cameraY - halfView, cameraY + halfView, uniforms.marks.value);
+      cullMarks(marks.value, time, cameraY - halfView, cameraY + halfView, live);
+      uniforms.markCount.value = live.count;
+      uniforms.markRings.value = live.rings;
       if (umbo) {
         const { x, y } = umbo.object.position;
         uniforms.light.value.set(x, y + CHEST, 1);

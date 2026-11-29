@@ -82,6 +82,7 @@ uniform float span;
 uniform vec3 light;
 uniform vec4 marks[${MARKS}];
 uniform int markCount;
+uniform int markRings;
 uniform vec3 base;
 varying vec2 vWorld;
 ${NOISE}
@@ -169,6 +170,8 @@ void main() {
     if (i >= markCount) break;
     vec4 m = marks[i];
     float age = time - m.z;
+    // Past the rings the marks run up in height, so the first one out of reach above ends the loop.
+    if (i >= markRings && m.y > p.y + ${WAKE_REACH.toFixed(1)}) break;
     vec2 off = p - m.xy;
     if (dot(off, off) > ${(WAKE_REACH ** 2).toFixed(1)} && (m.w < ${RING_STRENGTH.toFixed(1)} || age > ${RING_LIFE.toFixed(1)})) continue;
     float dist = length(off);

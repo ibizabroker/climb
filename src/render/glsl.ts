@@ -16,9 +16,10 @@ export interface SharedUniforms {
   readonly camera: { value: number };
   /** Height of the climb in tiles, for the colour bands. */
   readonly span: { value: number };
-  /** The wake's marks that can light the view this frame, the first `markCount` of them. */
+  /** The wake's marks that can light the view this frame, the first `markCount` of them, the `markRings` with a running ring first. */
   readonly marks: { value: Vector4[] };
   readonly markCount: { value: number };
+  readonly markRings: { value: number };
 }
 
 export function sharedUniforms(span: number): SharedUniforms {
@@ -29,6 +30,7 @@ export function sharedUniforms(span: number): SharedUniforms {
     span: { value: span },
     marks: { value: Array.from({ length: MARKS }, () => new Vector4()) },
     markCount: { value: 0 },
+    markRings: { value: 0 },
   };
 }
 
