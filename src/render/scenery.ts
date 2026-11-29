@@ -40,7 +40,7 @@ export function createScenery(
   const [farthest, far, near] = HEROES.map((layer, i) => heroLayer(layer, placed[i] ?? [], atlas, columnHeight, uniforms.time, uniforms.columnFill));
   const [mistFar, ...mistNear] = mistSheets(quality.mistDepths, columnHeight, uniforms);
   const layers: Object3D[] = [
-    sky(columnHeight),
+    sky(columnHeight, uniforms.time),
     ...[farthest, mistFar, far].filter((layer) => layer !== undefined),
     ...(quality.godRays ? [godRays(columnHeight, uniforms.time, uniforms.columnFill)] : []),
     ...(near ? [near] : []),
