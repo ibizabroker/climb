@@ -1,5 +1,5 @@
 import { AdditiveBlending, BufferGeometry, Float32BufferAttribute, Points, ShaderMaterial } from 'three';
-import { seeded } from './forest';
+import { seeded } from './fungi';
 import { rgb, type SharedUniforms } from './glsl';
 import { COLUMN_WIDTH } from './layout';
 

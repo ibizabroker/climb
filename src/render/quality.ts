@@ -13,8 +13,6 @@ export interface QualityProfile {
   readonly godRays: boolean;
   /** Fine terrain detail: grass blades, hanging roots, a second noise octave. */
   readonly terrainDetail: boolean;
-  /** Fern fronds at each branch end of the near forest layers. */
-  readonly frondsPerBranch: number;
 }
 
 export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
@@ -27,7 +25,6 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     mistDepths: [-70, -38, -14],
     godRays: true,
     terrainDetail: true,
-    frondsPerBranch: 3,
   },
   low: {
     quality: 'low',
@@ -38,7 +35,6 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     mistDepths: [-38],
     godRays: false,
     terrainDetail: false,
-    frondsPerBranch: 2,
   },
 };
 
