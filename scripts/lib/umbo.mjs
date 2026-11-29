@@ -34,9 +34,10 @@ export function bodyScreenRectPx(pos, body, viewport, screen) {
 
 const MATCHERS = {
   collisionBox: ([r, g, b]) => r > 200 && g < 90 && b > 200,
-  /** The violet palette's white body, or the ink look's dark body (the default look, `body` in the ink palette). */
+  /** The violet palette's white body, the ink look's dark body, or the cap look's lavender-grey body (the default look). */
   umboBody: ([r, g, b]) =>
-    (r > 225 && g > 235 && b > 245) || (Math.abs(r - 0x2b) < 10 && Math.abs(g - 0x24) < 10 && Math.abs(b - 0x33) < 10),
+    (r > 225 && g > 235 && b > 245) ||
+    [[0x2b, 0x24, 0x33], [0xcf, 0xc9, 0xdb]].some(([br, bg, bb]) => Math.abs(r - br) < 10 && Math.abs(g - bg) < 10 && Math.abs(b - bb) < 10),
 };
 
 /** Bounding box, in image pixels, of the pixels a matcher accepts. */

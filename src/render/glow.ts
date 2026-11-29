@@ -91,7 +91,7 @@ export function createGlow(umbo: Umbo, uniforms: SharedUniforms, quality: Qualit
     new ShaderMaterial({
       vertexShader: FOLLOW_LIGHT,
       fragmentShader: BLOOM_FRAGMENT,
-      uniforms: { light: uniforms.light, side: { value: BLOOM_HALF * 2 }, bloom: { value: ping.texture }, strength: { value: 0.8 } },
+      uniforms: { light: uniforms.light, side: { value: BLOOM_HALF * 2 }, bloom: { value: ping.texture }, strength: { value: umbo.look.bloom.strength } },
       ...additive,
     }),
   );
@@ -108,7 +108,7 @@ export function createGlow(umbo: Umbo, uniforms: SharedUniforms, quality: Qualit
       renderer.clear();
       renderer.render(scene, camera);
       umbo.setEmissiveOnly(false);
-      const texel = 1 / quality.bloomPx;
+      const texel = umbo.look.bloom.spread / quality.bloomPx;
       for (let i = 0; i < quality.bloomBlurs; i++) {
         for (const [from, to, dx, dy] of [[ping, pong, texel, 0], [pong, ping, 0, texel]] as const) {
           blurSource.value = from.texture;
