@@ -13,6 +13,7 @@ import { createInputScript } from './input/script';
 import { createTouchControls } from './input/touch';
 import { TEST_TOWER } from './level/chunks/test-tower';
 import { createHud } from './render/hud';
+import { createLife } from './render/life';
 import { createPlayerView } from './render/player-view';
 import { paletteNamed } from './render/umbo-atlas';
 import { lookNamed } from './render/umbo-look';
@@ -70,6 +71,8 @@ const spores = look.spores
   : null;
 if (spores) stage.scene.add(spores.points);
 let sporeBurst = 0;
+const life = createLife(PLAYER_BODY, quality, stage.uniforms, stage.pointScale);
+stage.scene.add(...life.objects);
 const intents = createIntents();
 bindKeyboard(window, intents);
 const inputScript = createInputScript(intents);
@@ -235,6 +238,7 @@ const loop = createLoop({
       animator.step(previous, current, animated.input, animated.tuning);
     }
     wake.step(previous, current, performance.now() / 1000);
+    life.step(previous, current, performance.now() / 1000);
     if (previous.mode.kind !== current.mode.kind && current.mode.kind !== 'dead') sporeBurst += 3;
     camera = followCamera(camera, current, viewOf());
     best = Math.max(best, meterHeight(current, world));
@@ -249,6 +253,7 @@ const loop = createLoop({
       spores.update(x, y + 0.75, Math.hypot(current.vel.x, current.vel.y), sporeBurst, performance.now() / 1000);
       sporeBurst = 0;
     }
+    life.frame(performance.now() / 1000);
     stage.setCameraY(camera.y);
     hud.update({
       height: meterHeight(current, world),
