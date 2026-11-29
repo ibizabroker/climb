@@ -12,6 +12,7 @@ import {
 import type { Rect } from '../sim/types';
 import { BANDS_GLSL, NOISE, rgb, type SharedUniforms } from './glsl';
 import { MARKS } from './wake';
+import { RING_LIFE, RING_STRENGTH, WAKE_REACH } from './marks';
 import { COLUMN_WIDTH } from './layout';
 import type { QualityProfile } from './quality';
 
@@ -80,6 +81,7 @@ uniform float time;
 uniform float span;
 uniform vec3 light;
 uniform vec4 marks[${MARKS}];
+uniform int markCount;
 uniform vec3 base;
 varying vec2 vWorld;
 ${NOISE}
@@ -164,9 +166,12 @@ void main() {
   float wake = 0.0;
   float flare = 0.0;
   for (int i = 0; i < ${MARKS}; i++) {
+    if (i >= markCount) break;
     vec4 m = marks[i];
     float age = time - m.z;
-    float dist = length(p - m.xy);
+    vec2 off = p - m.xy;
+    if (dot(off, off) > ${(WAKE_REACH ** 2).toFixed(1)} && (m.w < ${RING_STRENGTH.toFixed(1)} || age > ${RING_LIFE.toFixed(1)})) continue;
+    float dist = length(off);
     float fade = exp(-age * 0.11) * smoothstep(0.0, 0.25, age + 0.05);
     wake += m.w * fade * exp(-dist * dist * 0.18);
     float ring = exp(-pow(dist - age * 4.0, 2.0) * 1.5) * exp(-age * 0.9);
