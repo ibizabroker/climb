@@ -35,7 +35,7 @@ function collisionBox({ halfWidth, height }: Body): LineLoop {
 }
 
 /** Draws Umbo in `palette`. If Umbo cannot be drawn, logs why and draws the collision box in its place. */
-export function createPlayerView(scene: Scene, body: Body, palette: UmboPalette, look: UmboLook = LOOKS.ink): PlayerView {
+export function createPlayerView(scene: Scene, body: Body, palette: UmboPalette, look: UmboLook = LOOKS.cap): PlayerView {
   const umbo = createUmbo(palette, look);
   const outline = collisionBox(body);
   scene.add(umbo.object, outline);

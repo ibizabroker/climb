@@ -32,7 +32,7 @@ export const UMBO = {
     foxglove: {"name":"Foxglove","body":"#fff4fb","shade":"#e3b9e0","shade2":"#c596c8","ink":"#2c1338","capTop":"#ff82c4","capBot":"#a23aa6","under":"#ffd3ec","spot":"#d2fff1","light":"#9dffe3"},
     ink: {"name":"Ink","body":"#2b2433","shade":"#221c2a","shade2":"#1b1622","ink":"#fff1c4","capTop":"#3d2f4a","capBot":"#211a2b","under":"#352c40","spot":"#4a3d57","light":"#5d4e6c"},
     spore: {"name":"Spore","body":"#e4d6bf","shade":"#c4b093","shade2":"#a48f73","ink":"#2a1912","capTop":"#c0583a","capBot":"#74291f","under":"#e8c6a2","spot":"#f0ddb6","light":"#ffd59a"},
-    cap: {"name":"Glowcap","body":"#cfc9db","shade":"#a69fba","shade2":"#857e9e","ink":"#191330","capTop":"#47397f","capBot":"#241c4d","under":"#b3a9d8","spot":"#b6fff0","light":"#b6fff0"},
+    cap: {"name":"Glowcap","body":"#cfc9db","shade":"#a69fba","shade2":"#857e9e","ink":"#191330","capTop":"#47397f","capBot":"#241c4d","under":"#b3a9d8","spot":"#52ffc6","light":"#9dffe6"},
   },
   motion: {
     blendMs: 25,
