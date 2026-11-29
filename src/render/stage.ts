@@ -29,7 +29,6 @@ import {
 } from './layout';
 import { createScenery } from './scenery';
 
-const MAX_PIXEL_RATIO = 2;
 const COLUMN_CENTER_X = COLUMN_WIDTH / 2;
 
 export interface Stage {
@@ -168,7 +167,7 @@ export function createStage(
     const height = container.clientHeight;
     viewport = columnViewport({ width, height });
 
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, quality.maxPixelRatio));
     renderer.setSize(width, height);
     pixelRatio.value = renderer.getPixelRatio();
     const scale = sceneryTarget ? quality.sceneryScale : 1;
