@@ -161,12 +161,14 @@ def render_pair(name, glowing, volume):
     for obj in glowing:
         toned = obj.type == "MESH" and "tone" in obj.data.color_attributes
         assign([obj], material("glow", 0.4 if toned else 1.2, tone=toned))
+    # Onto black, not a transparent film: a PNG stores straight colour, which clips wherever thin haze has little alpha.
+    scene.render.film_transparent = False
     volume()
     scene.render.filepath = str(OUT / f"_{name}-glow.png")
     bpy.ops.render.render(write_still=True)
     haze, glow = (load(OUT / f"_{name}-{p}.png") for p in ("haze", "glow"))
     lum = lambda p: p[..., 0] * 0.3 + p[..., 1] * 0.55 + p[..., 2] * 0.15
-    return np.stack([lum(haze), lum(glow) * glow[..., 3], haze[..., 3], np.ones(haze.shape[:2], np.float32)], axis=-1)
+    return np.stack([lum(haze), lum(glow), haze[..., 3], np.ones(haze.shape[:2], np.float32)], axis=-1)
 
 
 def load(path):
