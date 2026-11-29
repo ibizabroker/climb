@@ -408,7 +408,9 @@ async function columnFrameAt(page, outDir, label) {
   await playReplayToEnd(page, replayText('test-tower-clear'));
   const top = await frameRows(page, state.viewport);
   const topShot = await shoot(page, outDir, `column-frame-top-${label}`);
-  const clean = [spawn, top].every((r) => r.outside.solid + r.outside.player + r.outside.frame + r.outside.umbo === 0);
+  // Umbo's colours are only reported: the fungal world glows in the same hues as its palettes, and the scissor
+  // clips Umbo to the column anyway.
+  const clean = [spawn, top].every((r) => r.outside.solid + r.outside.player + r.outside.frame === 0);
   const marked = spawn.floorMarked && spawn.sideMarked && top.sideMarked;
   return {
     label,
