@@ -112,44 +112,15 @@ def haze_lights():
     return lights
 
 
-def haze_volume(location, size, spherical):
-    bpy.ops.mesh.primitive_cube_add(size=1, location=location)
-    box = bpy.context.object
-    box.scale = size
-    mat = bpy.data.materials.new("haze")
-    nodes, links = mat.node_tree.nodes, mat.node_tree.links
-    for node in list(nodes):
-        if node.type != "OUTPUT_MATERIAL":
-            nodes.remove(node)
-    scatter = nodes.new("ShaderNodeVolumeScatter")
-    if spherical:
-        coords = nodes.new("ShaderNodeTexCoord")
-        scale = nodes.new("ShaderNodeVectorMath")
-        scale.operation = "SCALE"
-        scale.inputs["Scale"].default_value = 2
-        falloff = nodes.new("ShaderNodeTexGradient")
-        falloff.gradient_type = "SPHERICAL"
-        density = nodes.new("ShaderNodeMath")
-        density.operation = "MULTIPLY"
-        density.inputs[1].default_value = 0.04
-        links.new(coords.outputs["Object"], scale.inputs[0])
-        links.new(scale.outputs["Vector"], falloff.inputs["Vector"])
-        links.new(falloff.outputs["Fac"], density.inputs[0])
-        links.new(density.outputs["Value"], scatter.inputs["Density"])
-    else:
-        scatter.inputs["Density"].default_value = 0.08
-    links.new(scatter.outputs["Volume"], nodes["Material Output"].inputs["Volume"])
-    box.data.materials.append(mat)
-
-
 def ambient(level):
     # A new world in Blender 5 renders its background node, a 0.05 grey by default, and ignores world.color.
     background = bpy.context.scene.world.node_tree.nodes["Background"]
     background.inputs["Color"].default_value = (level, level, level, 1)
 
 
-def render_pair(name, glowing, volume):
-    """Render the haze pass, then swap to the glow pass and render again; return the packed cell."""
+def render_pair(name, glowing):
+    """Render the haze pass, then swap to the glow pass and render again; return the packed cell. An object's
+    "emit" property, when set, is how bright it glows."""
     scene = bpy.context.scene
     lights = haze_lights()
     ambient(0.01)
@@ -160,10 +131,13 @@ def render_pair(name, glowing, volume):
     ambient(0)
     for obj in glowing:
         toned = obj.type == "MESH" and "tone" in obj.data.color_attributes
-        assign([obj], material("glow", 0.4 if toned else 1.2, tone=toned))
+        assign([obj], material("glow", obj.get("emit", 0.4 if toned else 1.2), tone=toned))
+        # The pass records only what glows: light it casts on its neighbours would be noise, undenoised.
+        obj.visible_diffuse = obj.visible_glossy = obj.visible_transmission = False
     # Onto black, not a transparent film: a PNG stores straight colour, which clips wherever thin haze has little alpha.
     scene.render.film_transparent = False
-    volume()
+    # Only emission lights this pass, so it is clean without denoising, which would smear thin glowing lines.
+    scene.cycles.use_denoising = False
     scene.render.filepath = str(OUT / f"_{name}-glow.png")
     bpy.ops.render.render(write_still=True)
     haze, glow = (load(OUT / f"_{name}-{p}.png") for p in ("haze", "glow"))
@@ -206,7 +180,7 @@ def stipe_cell():
     assign([fuzz], material("fuzz", albedo=0.6))
     assign([body], material("bark", albedo=0.45, tone=True))
     assign(specks, material("speck", albedo=0.3))
-    return render_pair("stipe", specks, lambda: None)
+    return render_pair("stipe", specks)
 
 
 def card_cell(seed, shelves, size):
@@ -220,7 +194,7 @@ def card_cell(seed, shelves, size):
     for obj in body:
         assign([obj], shelf if obj.type == "MESH" else strand)
     assign(glowing, material("pores", albedo=0.3))
-    cell = render_pair(f"card{seed}", glowing, lambda: haze_volume((CARD_WIDE / 2, 0, -0.3), (2.6, 2.6, 2.6), True))
+    cell = render_pair(f"card{seed}", glowing)
     # The cluster's root is a flat cut. It fades out over the stalk it grows from, so no straight edge shows.
     x = (np.arange(CARD) + 0.5) / CARD * CARD_WIDE - 0.06
     t = np.clip(x / ROOT_FEATHER, 0, 1)

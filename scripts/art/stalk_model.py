@@ -78,9 +78,9 @@ def stipe(seed, radius, period, rows=900, segments=900):
     return mesh_object("stipe", verts, grid_faces(rows, segments, True), colors)
 
 
-def shelf(name, rng, origin, depth, width, thick, droop, rows=40, cols=48):
+def shelf(name, rng, origin, depth, width, thick, droop, rows=56, cols=48):
     """A bracket growing out of the trunk's plane at x = origin.x: concentric growth zones on top, flat pores below,
-    and a fuzz of mycelium where it meets the trunk."""
+    and a fuzz of mycelium where it meets the trunk. Only a thin band of pores at the margin glows, with a hard edge."""
     zones = rng.uniform(5, 9)
     lean = rng.uniform(-0.15, 0.15)
     lobes = rng.uniform(3, 7)
@@ -95,14 +95,15 @@ def shelf(name, rng, origin, depth, width, thick, droop, rows=40, cols=48):
 
     top, bottom, tone, glow = [], [], [], []
     for j in range(rows):
-        s = j / (rows - 1)
+        # Rows crowd toward the margin, so the glowing band's inner edge is one thin row, not a ramp.
+        s = 1 - (1 - j / (rows - 1)) ** 2
         for i in range(cols):
             phi = -math.pi / 2 + math.pi * i / (cols - 1)
             x, y, z_top, z_bottom = surface(s, phi)
             top.append((x, y, z_top))
             bottom.append((x, y, z_bottom))
             tone.append(0.6 + 0.35 * math.sin(s * zones * math.pi * 2 + phi) ** 2 + 0.4 * s ** 8)
-            glow.append(s ** 10)
+            glow.append(1.0 if s > 0.95 else 0.0)
     upper = mesh_object(name, top, grid_faces(rows, cols, False), tone)
     pores = mesh_object(name + "-pores", bottom, grid_faces(rows, cols, False), glow)
     strands = []
