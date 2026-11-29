@@ -20,11 +20,11 @@ import {
   canvasView,
   COLUMN_WIDTH,
   columnViewport,
+  FOV_DEGREES,
   type ColumnViewport,
 } from './layout';
 import { createScenery } from './scenery';
 
-const FOV_DEGREES = 40;
 const MAX_PIXEL_RATIO = 2;
 const COLUMN_CENTER_X = COLUMN_WIDTH / 2;
 
