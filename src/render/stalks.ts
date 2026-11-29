@@ -1,4 +1,5 @@
 import { BufferGeometry, DoubleSide, Float32BufferAttribute, Group, Mesh, RepeatWrapping, ShaderMaterial, TextureLoader, type Texture } from 'three';
+import cardsUrl from '../art/fungi/stalk-cards.png';
 import stipeUrl from '../art/fungi/stalk-stipe.png';
 import { seeded } from './fungi';
 import { BANDS_GLSL } from './glsl';
@@ -6,9 +7,14 @@ import { COLUMN_WIDTH } from './layout';
 
 /**
  * Rendered by `scripts/art/stalk-fungi.py` and packed like the hero atlas: red is haze light, green glow light,
- * blue coverage. The stipe is one period of a stalk, four times as tall as wide, and repeats up the tower.
+ * blue coverage. The stipe is one period of a stalk, four times as tall as wide, and repeats up the tower. The
+ * cards are bracket clusters in a grid, each growing rightward from its cell's left edge at mid height.
  */
 const STIPE_ASPECT = 4;
+const CARD_COLUMNS = 2;
+const CARD_ROWS = 3;
+/** Where a cluster meets the trunk, as a fraction of its card's width. */
+const CARD_ROOT = 0.04;
 
 /** The giant stalks either side of the column, too near to see whole. */
 export interface StalkLayer {
@@ -18,11 +24,13 @@ export interface StalkLayer {
   readonly width: number;
   /** How far each stalk's inner edge stands from the column's centre. */
   readonly clear: number;
+  /** Bracket cluster size in tiles: smallest and largest. */
+  readonly brackets: readonly [number, number];
   /** How much of the sky colour at its height the body takes. */
   readonly shade: number;
   /** How much haze light the edges catch. */
   readonly rim: number;
-  /** How bright the specks glow, 0 to 1. */
+  /** How bright the pores and beads glow, 0 to 1. */
   readonly glow: number;
   /** How soft the layer is, as a mip bias, as if a little out of focus. */
   readonly blur: number;
@@ -104,13 +112,16 @@ function quad(positions: number[], uvs: number[], z: number, corners: readonly (
 
 /**
  * The two near stalks: each a strip of the repeating stipe following a slow curve that now and then leans out of
- * the frame, the two sides out of step, so the column is rarely framed on both sides.
+ * the frame, the two sides out of step, so the column is rarely framed on both sides. Bracket clusters grow from
+ * the inner edge toward the column.
  */
 export function stalks(layer: StalkLayer, bottom: number, top: number, span: number, time: { value: number }): Group {
   const random = seeded(layer.seed);
   const stipe = new TextureLoader().load(stipeUrl);
   stipe.wrapT = RepeatWrapping;
+  const cards = new TextureLoader().load(cardsUrl);
   const strip = { positions: [] as number[], uvs: [] as number[] };
+  const ornaments = { positions: [] as number[], uvs: [] as number[] };
   const period = layer.width * STIPE_ASPECT;
   for (const side of [-1, 1]) {
     const x = COLUMN_WIDTH / 2 + side * layer.clear;
@@ -130,8 +141,21 @@ export function stalks(layer: StalkLayer, bottom: number, top: number, span: num
       const v1 = (y + 1 + phase) / period;
       quad(strip.positions, strip.uvs, layer.z, [[a0, y, 0, v0], [a1, y, 1, v0], [b1, y + 1, 1, v1], [b0, y + 1, 0, v1]]);
     }
+    for (let y = bottom + random() * 8; y < top; y += 9 + random() * 16) {
+      const [small, large] = layer.brackets;
+      const size = small + random() * (large - small);
+      const cell = Math.floor(random() * CARD_COLUMNS * CARD_ROWS);
+      const u0 = (cell % CARD_COLUMNS) / CARD_COLUMNS;
+      const v0 = Math.floor(cell / CARD_COLUMNS) / CARD_ROWS;
+      const [u1, v1] = [u0 + 1 / CARD_COLUMNS, v0 + 1 / CARD_ROWS];
+      // Rooted a little inside the stalk's silhouette, growing toward the column.
+      const root = edge(y) + side * thick(y) * 0.3;
+      const x0 = root + side * size * CARD_ROOT;
+      const x1 = x0 - side * size;
+      quad(ornaments.positions, ornaments.uvs, layer.z, [[x0, y - size / 2, u0, v0], [x1, y - size / 2, u1, v0], [x1, y + size / 2, u1, v1], [x0, y + size / 2, u0, v1]]);
+    }
   }
   const group = new Group();
-  group.add(layerMesh(stipe, strip.positions, strip.uvs, layer, span, time));
+  group.add(layerMesh(stipe, strip.positions, strip.uvs, layer, span, time), layerMesh(cards, ornaments.positions, ornaments.uvs, layer, span, time));
   return group;
 }
