@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { DEVICE_NAMES, HIDDEN_TAB_EMULATION, openPage, parseArgs } from './lib/browser.mjs';
 import { movementScenarios } from './lib/movement.mjs';
 import { panelScenarios } from './lib/panel.mjs';
+import { shaderScenarios } from './lib/shaders.mjs';
 import { touchScenarios } from './lib/touch.mjs';
 import { towerScenarios } from './lib/tower.mjs';
 import { bodyScreenRectPx, OVERLAYS, pixelBox, showCollisionBox, umboScenarios } from './lib/umbo.mjs';
@@ -295,7 +296,7 @@ scenarios['player-spawn'] = async (session, { outDir, device }) => {
       columnOk,
   };
 };
-Object.assign(scenarios, movementScenarios, panelScenarios, towerScenarios, touchScenarios, umboScenarios);
+Object.assign(scenarios, movementScenarios, panelScenarios, shaderScenarios, towerScenarios, touchScenarios, umboScenarios);
 
 const { positional, flags } = parseArgs(process.argv.slice(2), {
   valueFlags: ['port', 'device', 'out', 'mode', 'query'],
@@ -334,7 +335,7 @@ const session = await openPage({
   port,
   video: Boolean(flags.video),
   outDir,
-  initScript: name === 'hide-resume' && mode === 'hidden' ? HIDDEN_TAB_EMULATION : undefined,
+  initScript: name === 'hide-resume' && mode === 'hidden' ? HIDDEN_TAB_EMULATION : scenarios[name].initScript,
   clock: Boolean(scenarios[name].clock),
   query: flags.query,
 });
