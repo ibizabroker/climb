@@ -1,6 +1,6 @@
 import { BufferGeometry, DoubleSide, Float32BufferAttribute, Group, Mesh, RepeatWrapping, ShaderMaterial, TextureLoader, type Texture } from 'three';
-import cardsUrl from '../art/fungi/stalk-cards.png';
-import stipeUrl from '../art/fungi/stalk-stipe.png';
+import cardsUrl from '../art/fungi/stalk-cards.webp';
+import stipeUrl from '../art/fungi/stalk-stipe.webp';
 import { seeded } from './fungi';
 import { BANDS_GLSL } from './glsl';
 import { COLUMN_WIDTH } from './layout';
