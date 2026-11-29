@@ -96,8 +96,8 @@ float stroke(float f, float halfWidth) {
   return clamp((max(halfWidth, 0.5 * w) - abs(f)) / w + 0.5, 0.0, 1.0) * min(1.0, halfWidth / (0.5 * w));
 }
 /**
- * Distance, in tiles, to a fan of hyphae growing from a face into the rock: one strand every 1.1 tiles, leaning, at the
- * face that forks at each of three depths, some forks dying off. x runs along the face and y into the rock.
+ * Distance, in tiles, to a fan of hyphae growing out of a root: one strand every 1.1 tiles, leaning, that forks at
+ * each of three distances from the root, some forks dying off. x runs along the root and y away from it.
  */
 float hyphae(vec2 q, out float level) {
   float best = 9.0;
