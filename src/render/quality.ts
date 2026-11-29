@@ -10,6 +10,8 @@ export interface QualityProfile {
   readonly motesFront: number;
   /** Spores in the pool that Umbo's landings and kicks puff. */
   readonly puffs: number;
+  /** Spore moths along the whole climb. */
+  readonly moths: number;
   /** Depths of the drifting mist sheets, far to near. */
   readonly mistDepths: readonly number[];
   readonly godRays: boolean;
@@ -29,6 +31,7 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     motesBack: 260,
     motesFront: 90,
     puffs: 96,
+    moths: 14,
     mistDepths: [-70, -38, -14],
     godRays: true,
     terrainDetail: true,
@@ -42,6 +45,7 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     motesBack: 60,
     motesFront: 24,
     puffs: 48,
+    moths: 8,
     mistDepths: [-38],
     godRays: false,
     terrainDetail: false,
