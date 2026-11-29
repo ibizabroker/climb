@@ -13,6 +13,8 @@ export interface QualityProfile {
   readonly godRays: boolean;
   /** Fine terrain detail: grass blades, hanging roots, a second noise octave. */
   readonly terrainDetail: boolean;
+  /** The highest canvas pixels per CSS pixel. Above it the browser upscales the canvas. */
+  readonly maxPixelRatio: number;
 }
 
 export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
@@ -25,6 +27,7 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     mistDepths: [-70, -38, -14],
     godRays: true,
     terrainDetail: true,
+    maxPixelRatio: 2,
   },
   low: {
     quality: 'low',
@@ -35,10 +38,84 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     mistDepths: [-38],
     godRays: false,
     terrainDetail: false,
+    maxPixelRatio: 1.5,
   },
 };
 
-/** The profile a `?quality=` value names: `low`, or `high` for anything else. */
-export function qualityNamed(name: string | null): QualityProfile {
-  return name === 'low' ? QUALITY.low : QUALITY.high;
+const isQuality = (name: string | null): name is Quality => name === 'low' || name === 'high';
+
+/** What the page can tell about the device before it renders anything. */
+export interface DeviceSignals {
+  readonly coarsePointer: boolean;
+  /** The screen's shorter side, in CSS pixels. */
+  readonly shortSide: number;
+  readonly pixelRatio: number;
+  /** Logical cores, when the browser says. */
+  readonly cores?: number;
+  /** Device memory in GB, when the browser says (Chromium only, 0.25 to 8). */
+  readonly memoryGb?: number;
+}
+
+/** Phones, small dense screens, and devices short on cores or memory start on low. */
+export function deviceQuality({ coarsePointer, shortSide, pixelRatio, cores, memoryGb }: DeviceSignals): Quality {
+  const phone = coarsePointer && shortSide < 600;
+  const denseSmall = pixelRatio > 2 && shortSide < 900;
+  const weak = (cores !== undefined && cores <= 4) || (memoryGb !== undefined && memoryGb <= 4);
+  return phone || denseSmall || weak ? 'low' : 'high';
+}
+
+export type QualitySource = 'query' | 'stored' | 'device';
+
+export interface QualityChoice {
+  readonly quality: Quality;
+  readonly source: QualitySource;
+}
+
+/** `?quality=` wins, then the remembered choice, then the device's own tier. */
+export function chooseQuality(query: string | null, stored: string | null, device: DeviceSignals): QualityChoice {
+  if (isQuality(query)) return { quality: query, source: 'query' };
+  if (isQuality(stored)) return { quality: stored, source: 'stored' };
+  return { quality: deviceQuality(device), source: 'device' };
+}
+
+/** A median frame gap above this, after warm-up on high, means the device cannot hold about 40 fps. */
+export const PROBE_SLOW_MS = 25;
+/** Frames skipped while shaders compile and textures upload, then frames measured. */
+export const PROBE_WARMUP_FRAMES = 60;
+export const PROBE_FRAMES = 90;
+
+/** The tier a first launch on high should remember, from its warm-up frame gaps in ms. */
+export function probedQuality(frameGaps: readonly number[]): Quality {
+  const sorted = [...frameGaps].sort((a, b) => a - b);
+  const median = sorted[Math.floor(sorted.length / 2)] ?? 0;
+  return median > PROBE_SLOW_MS ? 'low' : 'high';
+}
+
+export const QUALITY_STORAGE_KEY = 'climb.quality';
+
+export function readDevice(): DeviceSignals {
+  const nav = navigator as Navigator & { deviceMemory?: number };
+  return {
+    coarsePointer: window.matchMedia('(pointer: coarse)').matches,
+    shortSide: Math.min(screen.width, screen.height),
+    pixelRatio: window.devicePixelRatio,
+    cores: nav.hardwareConcurrency || undefined,
+    memoryGb: nav.deviceMemory,
+  };
+}
+
+export function loadQuality(): string | null {
+  try {
+    return localStorage.getItem(QUALITY_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function saveQuality(quality: Quality): void {
+  try {
+    localStorage.setItem(QUALITY_STORAGE_KEY, quality);
+  } catch {
+    // Storage is blocked, so the next launch picks again.
+  }
 }
