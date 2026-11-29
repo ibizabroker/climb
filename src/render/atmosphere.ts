@@ -171,6 +171,7 @@ void main() {
 const RAY_FRAGMENT = `
 uniform float time;
 uniform float span;
+uniform float columnFill;
 varying vec2 vUv;
 varying vec3 vRay;
 varying float vY;
@@ -185,12 +186,14 @@ void main() {
   float along = smoothstep(0.0, 0.15, vUv.y) * (1.0 - smoothstep(0.35, 1.0, vUv.y));
   float shimmer = 0.65 + 0.35 * sin(time * vRay.y + vRay.x);
   // Shafts fall beside the column, not through it, so only Umbo, its trail and the spores glow inside.
+  // A phone shows nothing but the column, so there they fall through it, dimmed.
   float beside = smoothstep(${(COLUMN_WIDTH / 2 - 1).toFixed(1)}, ${(COLUMN_WIDTH / 2 + 2).toFixed(1)}, abs(vAcross));
+  beside = mix(beside, 1.0, 0.5 * columnFill);
   gl_FragColor = vec4(color * across * across * along * shimmer * vRay.z * beside, 1.0);
 }`;
 
 /** Soft slanted shafts of light falling from the sky wells through the canopy, added onto what is behind. */
-export function godRays(columnHeight: number, time: { value: number }): Mesh {
+export function godRays(columnHeight: number, time: { value: number }, columnFill: { value: number }): Mesh {
   const random = seeded(31);
   const positions: number[] = [];
   const uvs: number[] = [];
@@ -229,7 +232,7 @@ export function godRays(columnHeight: number, time: { value: number }): Mesh {
   const material = new ShaderMaterial({
     vertexShader: RAY_VERTEX,
     fragmentShader: RAY_FRAGMENT,
-    uniforms: { time, span: { value: columnHeight } },
+    uniforms: { time, span: { value: columnHeight }, columnFill },
     ...backdrop,
     blending: AdditiveBlending,
   });

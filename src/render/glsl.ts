@@ -17,6 +17,8 @@ export interface SharedUniforms {
   readonly span: { value: number };
   /** The wake's marks: where Umbo has been, when, and how strongly. */
   readonly marks: { value: Vector4[] };
+  /** 0 with scenery beside the column, 1 when the column spans the screen (`columnFill` in layout.ts). */
+  readonly columnFill: { value: number };
 }
 
 export function sharedUniforms(span: number, marks: { value: Vector4[] }): SharedUniforms {
@@ -26,6 +28,7 @@ export function sharedUniforms(span: number, marks: { value: Vector4[] }): Share
     camera: { value: 0 },
     span: { value: span },
     marks,
+    columnFill: { value: 0 },
   };
 }
 

@@ -18,6 +18,7 @@ import type { QualityProfile } from './quality';
 import type { Umbo } from './umbo';
 import {
   canvasView,
+  columnFill,
   COLUMN_WIDTH,
   columnViewport,
   FOV_DEGREES,
@@ -120,7 +121,8 @@ export function createStage(
   let glow: Glow | null = null;
   const rimColor = new Vector3();
   const scenery = new Scene();
-  scenery.add(createScenery(columnHeight, uniforms, quality, pixelRatio), vignette(columnPx, uniforms));
+  const screen = { width: container.clientWidth, height: container.clientHeight };
+  scenery.add(createScenery(columnHeight, uniforms, quality, pixelRatio, screen), vignette(columnPx, uniforms));
   const frame = new Scene();
   buildFrame(frame, columnHeight);
   const scene = new Scene();
@@ -137,6 +139,7 @@ export function createStage(
     const width = container.clientWidth;
     const height = container.clientHeight;
     viewport = columnViewport({ width, height });
+    uniforms.columnFill.value = columnFill({ width, height });
 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, quality.maxPixelRatio));
     renderer.setSize(width, height);
