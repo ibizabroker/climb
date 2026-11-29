@@ -1,4 +1,5 @@
-import { Vector3, type Vector4 } from 'three';
+import { Vector3, Vector4 } from 'three';
+import { MARKS } from './wake';
 
 /** A hex colour as raw sRGB, for shaders that write display colours directly. */
 export function rgb(hex: number): Vector3 {
@@ -15,17 +16,19 @@ export interface SharedUniforms {
   readonly camera: { value: number };
   /** Height of the climb in tiles, for the colour bands. */
   readonly span: { value: number };
-  /** The wake's marks: where Umbo has been, when, and how strongly. */
+  /** The wake's marks that can light the view this frame, the first `markCount` of them. */
   readonly marks: { value: Vector4[] };
+  readonly markCount: { value: number };
 }
 
-export function sharedUniforms(span: number, marks: { value: Vector4[] }): SharedUniforms {
+export function sharedUniforms(span: number): SharedUniforms {
   return {
     time: { value: 0 },
     light: { value: new Vector3(0, -100, 0) },
     camera: { value: 0 },
     span: { value: span },
-    marks,
+    marks: { value: Array.from({ length: MARKS }, () => new Vector4()) },
+    markCount: { value: 0 },
   };
 }
 

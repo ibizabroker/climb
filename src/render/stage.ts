@@ -13,6 +13,7 @@ import {
 } from 'three';
 import { createGlow, type Glow } from './glow';
 import { BANDS, BANDS_GLSL, bandAt, sharedUniforms, type SharedUniforms } from './glsl';
+import { liveMarks } from './marks';
 import { motes } from './motes';
 import type { QualityProfile } from './quality';
 import type { Umbo } from './umbo';
@@ -102,7 +103,7 @@ export function createStage(
   container: HTMLElement,
   columnHeight: number,
   quality: QualityProfile,
-  marks: SharedUniforms['marks'],
+  marks: { readonly value: readonly Vector4[] },
 ): Stage {
   const renderer = new WebGLRenderer({ antialias: false });
   renderer.setClearColor(0x000000);
@@ -114,7 +115,7 @@ export function createStage(
   canvas.style.top = '0';
   container.appendChild(canvas);
 
-  const uniforms = sharedUniforms(columnHeight, marks);
+  const uniforms = sharedUniforms(columnHeight);
   const pixelRatio = { value: 1 };
   const columnPx = new Vector4();
   let umbo: Umbo | null = null;
@@ -133,6 +134,7 @@ export function createStage(
   let viewport = columnViewport({ width: 1, height: 1 });
   let cameraY = 0;
   let columnRect = { x: 0, y: 0, width: 1, height: 1 };
+  let halfView = 1;
 
   function resize(): void {
     const width = container.clientWidth;
@@ -156,6 +158,7 @@ export function createStage(
     const { x, y, width: w, height: h } = columnRect;
     columnPx.set(x, y, w, h).multiplyScalar(pixelRatio.value);
     const view = canvasView({ width, height }, viewport);
+    halfView = view.visibleHeight / 2;
     camera.fov = (2 * Math.atan(view.visibleHeight / 2 / distance) * 180) / Math.PI;
     camera.aspect = width / height;
     camera.position.set(COLUMN_CENTER_X, cameraY, distance);
@@ -181,6 +184,7 @@ export function createStage(
       const time = performance.now() / 1000;
       uniforms.time.value = time;
       uniforms.camera.value = cameraY;
+      uniforms.markCount.value = liveMarks(marks.value, time, cameraY - halfView, cameraY + halfView, uniforms.marks.value);
       if (umbo) {
         const { x, y } = umbo.object.position;
         uniforms.light.value.set(x, y + CHEST, 1);
