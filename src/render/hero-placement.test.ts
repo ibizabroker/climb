@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { capSpan, placeHeroes, stacked, type PlacedHero } from './hero-placement';
+import { capSpan, HERO_CARDS, placeHeroes, stacked, type PlacedHero } from './hero-placement';
 import { screenHeightAt as screenAt } from './layout';
 import { HEROES } from './scenery';
 
@@ -42,5 +42,28 @@ describe.each([120, 260, 400])('placeHeroes on a %i-tile climb', (height) => {
       const beside = mids.filter((other) => Math.abs(mid(other) - mid(hero)) < screen / 2);
       for (const other of beside) expect(other.card).not.toBe(hero.card);
     }
+  });
+
+  it('runs a layer through most species before it repeats one', () => {
+    const run = HERO_CARDS.length - 2;
+    for (const heroes of layers) {
+      for (let i = 0; i + run <= heroes.length; i++) {
+        expect(new Set(heroes.slice(i, i + run).map((hero) => hero.card)).size, `giants ${i} to ${i + run - 1}`).toBe(run);
+      }
+    }
+  });
+});
+
+describe.each([260, 400])('a %i-tile climb', (height) => {
+  it('shows every species on screen somewhere, in some layer', () => {
+    const shown = new Set<number>();
+    placeHeroes(HEROES, -MARGIN, height + MARGIN).forEach((heroes, layer) => {
+      const half = screenAt(HEROES[layer]?.z ?? 0) / 2;
+      for (const hero of heroes) {
+        const [bottom, top] = capSpan(hero);
+        if (top > -half && bottom < height + half) shown.add(hero.card);
+      }
+    });
+    expect(shown.size).toBe(HERO_CARDS.length);
   });
 });
