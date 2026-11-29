@@ -8,6 +8,7 @@ attribute vec4 mote;
 uniform float time;
 uniform float camera;
 uniform float pixelRatio;
+uniform float size;
 uniform vec3 light;
 uniform float span;
 varying float vGlow;
@@ -27,17 +28,20 @@ void main() {
   vec2 apart = (gl_Position.xy / gl_Position.w - umbo.xy / umbo.w) * vec2(projectionMatrix[1][1] / projectionMatrix[0][0], 1.0);
   float wake = exp(-dot(apart, apart) * 60.0) * light.z;
   vGlow *= 1.0 + wake * 3.0;
-  gl_PointSize = mote.z * pixelRatio * 150.0 / -view.z * (1.0 + wake * 0.8);
+  gl_PointSize = mote.z * size * pixelRatio * 150.0 / -view.z * (1.0 + wake * 0.8);
 }`;
 
 const FRAGMENT = `
+uniform float size;
 varying float vGlow;
 varying vec3 vColor;
 void main() {
   vec2 q = gl_PointCoord - 0.5;
   float r = dot(q, q) * 4.0;
   float glow = max(0.0, 1.0 - r);
-  gl_FragColor = vec4(vColor * 0.8 * glow * glow * vGlow, 1.0);
+  // Swollen spores are out of focus: a flat soft disc, dimmer the larger it is.
+  float shape = size > 1.5 ? smoothstep(1.0, 0.55, r) * 2.5 / size : glow * glow;
+  gl_FragColor = vec4(vColor * 0.8 * shape * vGlow, 1.0);
 }`;
 
 export interface MoteField {
@@ -45,6 +49,8 @@ export interface MoteField {
   readonly near: number;
   readonly far: number;
   readonly seed: number;
+  /** Scales every spore, so spores near the camera can swell into soft out-of-focus discs. */
+  readonly size?: number;
 }
 
 /** Glowing spores that drift upwards through the view forever, wrapped around the camera so they cost no per-frame work. */
@@ -64,7 +70,7 @@ export function motes(field: MoteField, uniforms: SharedUniforms, pixelRatio: { 
   const material = new ShaderMaterial({
     vertexShader: VERTEX,
     fragmentShader: FRAGMENT,
-    uniforms: { time: uniforms.time, camera: uniforms.camera, pixelRatio, light: uniforms.light, span: uniforms.span },
+    uniforms: { size: { value: field.size ?? 1 }, time: uniforms.time, camera: uniforms.camera, pixelRatio, light: uniforms.light, span: uniforms.span },
     transparent: true,
     depthTest: false,
     depthWrite: false,
