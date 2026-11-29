@@ -14,7 +14,8 @@
     "typecheck": "tsc --noEmit && tsc -p tsconfig.sim.json --noEmit",
     "lint": "eslint .",
     "drive": "node scripts/drive.mjs",
-    "perf": "node scripts/perf.mjs"
+    "perf": "node scripts/perf.mjs",
+    "check:render": "node scripts/check-render.mjs"
   },
   "dependencies": {
     "lil-gui": "^0.21.0",
