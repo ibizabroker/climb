@@ -1,4 +1,4 @@
-import { BufferGeometry, DoubleSide, Float32BufferAttribute, Mesh, ShaderMaterial } from 'three';
+import { AdditiveBlending, BufferGeometry, DoubleSide, Float32BufferAttribute, Group, Mesh, ShaderMaterial } from 'three';
 import { BANDS_GLSL, NOISE } from './glsl';
 import { COLUMN_WIDTH } from './layout';
 
@@ -19,6 +19,17 @@ type Point = readonly [number, number];
 class Shapes {
   readonly xy: number[] = [];
   readonly glow: number[] = [];
+  /** Soft light falling from gills, as x, y, strength per vertex, added onto what is behind. */
+  readonly spill: number[] = [];
+  /** A soft fan of light below a cap's gills, brightest at the gills. */
+  pool(cx: number, cy: number, rx: number, ry: number): void {
+    const steps = 12;
+    for (let i = 0; i < steps; i++) {
+      const a0 = Math.PI + (Math.PI * i) / steps;
+      const a1 = Math.PI + (Math.PI * (i + 1)) / steps;
+      this.spill.push(cx, cy, 1, cx + Math.cos(a0) * rx, cy + Math.sin(a0) * ry, 0, cx + Math.cos(a1) * rx, cy + Math.sin(a1) * ry, 0);
+    }
+  }
   tri(a: Point, b: Point, c: Point, ga = 0, gb = ga, gc = gb): void {
     this.xy.push(...a, ...b, ...c);
     this.glow.push(ga, gb, gc);
@@ -70,6 +81,7 @@ function cap(out: Shapes, random: () => number, x: number, y: number, radius: nu
   const height = radius * profile.height * (0.8 + random() * 0.4);
   const flare = radius * profile.flare;
   const under = radius * 0.24;
+  out.pool(x, y - flare * 0.5 - under * 0.5, radius * 1.25, radius * 1.3);
   out.fan(x, y - flare * 0.5, radius, under, Math.PI, Math.PI * 2, 0.55, 1);
   const gills = Math.round(8 + radius * 2.4);
   for (let i = 0; i <= gills; i++) {
@@ -222,8 +234,53 @@ void main() {
   gl_FragColor = vec4(mix(body, glowAt(h) * (0.45 + 0.65 * glowAmount) * pulse, vGlow * min(1.0, glowAmount + 0.15)), 1.0);
 }`;
 
-/** One depth of giant mushrooms as one mesh, flat-coloured, gills glowing in the colour of their height. */
-export function fungusLayer(layer: FungusLayer, bottom: number, top: number, time: { value: number }, span: number): Mesh {
+const SPILL_VERTEX = `
+attribute float strength;
+varying float vStrength;
+varying float vY;
+void main() {
+  vStrength = strength;
+  vec4 world = modelMatrix * vec4(position, 1.0);
+  vY = world.y;
+  gl_Position = projectionMatrix * viewMatrix * world;
+}`;
+
+const SPILL_FRAGMENT = `
+uniform float glowAmount;
+uniform float span;
+varying float vStrength;
+varying float vY;
+${BANDS_GLSL}
+void main() {
+  gl_FragColor = vec4(glowAt(clamp(vY / span, 0.0, 1.0)) * vStrength * vStrength * 0.22 * glowAmount, 1.0);
+}`;
+
+function spillMesh(out: Shapes, z: number, glowAmount: number, span: number): Mesh {
+  const positions: number[] = [];
+  const strength: number[] = [];
+  for (let i = 0; i < out.spill.length; i += 3) {
+    positions.push(out.spill[i] ?? 0, out.spill[i + 1] ?? 0, z);
+    strength.push(out.spill[i + 2] ?? 0);
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('strength', new Float32BufferAttribute(strength, 1));
+  const mesh = new Mesh(geometry, new ShaderMaterial({
+    vertexShader: SPILL_VERTEX,
+    fragmentShader: SPILL_FRAGMENT,
+    uniforms: { glowAmount: { value: glowAmount }, span: { value: span } },
+    transparent: true,
+    depthTest: false,
+    depthWrite: false,
+    side: DoubleSide,
+    blending: AdditiveBlending,
+  }));
+  mesh.frustumCulled = false;
+  return mesh;
+}
+
+/** One depth of giant mushrooms as one mesh, flat-coloured, gills glowing in the colour of their height, and one more for the light they spill. */
+export function fungusLayer(layer: FungusLayer, bottom: number, top: number, time: { value: number }, span: number): Group {
   const random = seeded(layer.seed);
   const out = new Shapes();
   const cx = COLUMN_WIDTH / 2;
@@ -258,5 +315,7 @@ export function fungusLayer(layer: FungusLayer, bottom: number, top: number, tim
   });
   const mesh = new Mesh(geometry, material);
   mesh.frustumCulled = false;
-  return mesh;
+  const group = new Group();
+  group.add(mesh, spillMesh(out, layer.z, layer.glow, span));
+  return group;
 }
