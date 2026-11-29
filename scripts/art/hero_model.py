@@ -144,9 +144,14 @@ def cap_parts(name, rng, cap, frame, stipe_r):
         displace(und, "VORONOI", 0.022, 0.018, mid=0.3)
         out.glowing.append(und)
         return out, top_obj, local
-    und = grid(f"{name}-under", 40, 300, underside)
-    out.dark.append(und)
+    # The flesh between the gills glows faintly too, so the gaps between plates don't cut the lit rim into teeth.
+    out.glowing.append(grid(f"{name}-under", 40, 300, underside, glow=lambda t, a: 0.12 * (1 - t) ** 0.7))
 
+    # The gills end along one wandering line, and their free edges hang by a noise that neighbouring gills share, so
+    # the lit underside ends in a soft, uneven fringe. Noise per gill made a saw-toothed edge where the front gills
+    # hang below the rim.
+    reach = lambda a: 0.95 + 0.025 * n3(math.cos(a) * 4, math.sin(a) * 4, 7, off)
+    hang = lambda x, y: 1 + cap.ragged * 0.4 * n3(x * 2.5 / cap.radius, y * 2.5 / cap.radius, 3, off)
     verts, faces, weights = [], [], []
     for g in range(cap.gills):
         if rng.random() < 0.05 * cap.ragged:
@@ -154,8 +159,8 @@ def cap_parts(name, rng, cap, frame, stipe_r):
         a = 2 * math.pi * (g + rng.uniform(-0.15, 0.15) * cap.ragged) / cap.gills
         rr, _ = local(0, a)
         start = stipe_r * 1.15 if g % 3 == 0 else stipe_r + (rr - stipe_r) * rng.uniform(0.35, 0.65)
-        end = rr * rng.uniform(0.93, 0.985)
-        depth = cap.gill_depth * cap.radius * rng.uniform(1 - 0.4 * cap.ragged, 1 + 0.2 * cap.ragged)
+        end = rr * reach(a)
+        depth = cap.gill_depth * cap.radius
         wave, phase = rng.uniform(0, 0.03) * cap.ragged, rng.random() * 6
         # Some gills glow less than their neighbours, so the underside reads as plates, not a lit disc.
         bright = rng.uniform(1 - 0.7 * cap.ragged, 1)
@@ -165,12 +170,11 @@ def cap_parts(name, rng, cap, frame, stipe_r):
             r = start + (end - start) * s / steps
             aa = a + wave * math.sin(r * 9 + phase) / max(r, 0.1)
             z, f, _ = under(r, aa)
-            # Torn, uneven edges: the gill depth breaks up along its length.
-            edge = 1 + cap.ragged * 0.25 * n3(r * 14, aa * 3, g * 0.37, off)
-            d = depth * math.sin(math.pi * min(1.0, f) ** 0.7) * edge + 0.004
             x, y = r * math.cos(aa), r * math.sin(aa)
+            d = depth * hang(x, y) * math.sin(math.pi * min(1.0, f) ** 0.7) + 0.004
             verts += [tuple(frame @ Vector((x, y, z - 0.003))), tuple(frame @ Vector((x, y, z - d)))]
-            weights += [f * bright, f * bright]
+            # The free edge glows dimmer than the root, so the fringe fades out instead of ending on a bright line.
+            weights += [f * bright, f * bright * 0.3]
         for s in range(steps):
             i = base + 2 * s
             faces.append((i, i + 2, i + 3, i + 1))
@@ -255,8 +259,9 @@ def dome(power=2.4, flare=0.0):
 
 def ragged_rim(rng, amount, notches=4):
     off = Vector((rng.random() * 90, 0, 0))
-    cuts = [(rng.uniform(0, 2 * math.pi), rng.uniform(0.08, 0.2)) for _ in range(notches)]
-    return lambda a: amount * abs(n3(math.cos(a) * 6, math.sin(a) * 6, 0, off)) + sum(0.12 * bump(a, c, w) for c, w in cuts)
+    cuts = [(rng.uniform(0, 2 * math.pi), rng.uniform(0.2, 0.35)) for _ in range(notches)]
+    # Smooth in angle: an abs() of the noise made cusps, and the lit underside showed through them as teeth.
+    return lambda a: amount * (0.5 + 0.5 * n3(math.cos(a) * 5, math.sin(a) * 5, 0, off)) + sum(0.12 * bump(a, c, w) for c, w in cuts)
 
 
 def parasol(seed):
