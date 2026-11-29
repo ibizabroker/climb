@@ -83,13 +83,13 @@ export function cap(out: Shapes, random: Random, x: number, y: number, radius: n
 /** Brackets stacked up the side of a stalk, each a half disc with growth zones on top and glowing pores beneath. */
 export function brackets(out: Shapes, random: Random, x: number, y: number, side: number, size: number): void {
   const from = side > 0 ? -Math.PI / 2 : Math.PI / 2;
-  for (let i = 0; i < 1 + random() * 1.3; i++) {
+  for (let i = 0; i < 1 + random() * (size > 2 ? 0.6 : 1.3); i++) {
     out.seed = random();
     out.size = size;
     const s = size * (1 - i * 0.3);
     const by = y + i * size * 0.45;
     out.sector(PART.pores, x, by - s * 0.05, s * 0.96, s * 0.12, side > 0 ? Math.PI * 1.5 : Math.PI, side > 0 ? Math.PI * 2 : Math.PI * 1.5, 8);
-    out.sector(PART.shelf, x, by, s, s * 0.55, from, from + Math.PI, 14);
+    out.sector(PART.shelf, x, by, s, s * 0.45, from, from + Math.PI, 14);
   }
 }
 
@@ -197,7 +197,7 @@ export function stalkWall(out: Shapes, random: Random, x: number, side: number, 
     const [d, c] = row(y + 2);
     out.quad(PART.stipe, a, b, c, d);
   }
-  for (let y = bottom + random() * 6; y < top; y += 7 + random() * 12) {
+  for (let y = bottom + random() * 6; y < top; y += 10 + random() * 16) {
     const size = width * (0.6 + random() * 1.1);
     brackets(out, random, edge(y) + side * size * 0.2, y, -side, size);
     for (let t = 0; t < random() * 3; t++) {
