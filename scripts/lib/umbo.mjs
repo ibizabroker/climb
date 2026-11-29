@@ -37,7 +37,9 @@ const MATCHERS = {
   /** The violet palette's white body, the ink look's dark body, or the cap look's lavender-grey body (the default look). */
   umboBody: ([r, g, b]) =>
     (r > 225 && g > 235 && b > 245) ||
-    [[0x2b, 0x24, 0x33], [0xcf, 0xc9, 0xdb]].some(([br, bg, bb]) => Math.abs(r - br) < 10 && Math.abs(g - bg) < 10 && Math.abs(b - bb) < 10),
+    (Math.abs(r - 0x2b) < 10 && Math.abs(g - 0x24) < 10 && Math.abs(b - 0x33) < 10) ||
+    // The HUD's pale grey text blends to within 10 of this body colour, but its green never falls below its red.
+    (Math.abs(r - 0xcf) < 8 && Math.abs(g - 0xc9) < 8 && Math.abs(b - 0xdb) < 8 && r - g >= 3),
 };
 
 /** Bounding box, in image pixels, of the pixels a matcher accepts. */
