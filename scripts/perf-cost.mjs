@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { openPage, parseArgs } from './lib/browser.mjs';
 
 const { flags } = parseArgs(process.argv.slice(2), {
-  valueFlags: ['device', 'port', 'query', 'out', 'frames', 'y'],
+  valueFlags: ['device', 'port', 'query', 'out', 'frames', 'y', 'marks'],
   boolFlags: ['time'],
 });
 const session = await openPage({ device: flags.device ?? 'desktop', port: flags.port ?? 5173, query: flags.query });
@@ -17,7 +17,7 @@ if (flags.y) {
   await page.waitForFunction((y) => window.__climb.getState().player.pos.y > y, Number(flags.y), { timeout: 600_000, polling: 250 });
 }
 
-const report = await page.evaluate(async ({ time, frames }) => {
+const report = await page.evaluate(async ({ time, frames, maxMarks }) => {
   const url = performance.getEntriesByType('resource').map((e) => e.name).find((n) => n.includes('/.vite/deps/three.js'));
   const THREE = await import(url);
   const CELL = 2;
@@ -151,6 +151,7 @@ const report = await page.evaluate(async ({ time, frames }) => {
     }
     const draw = { frame, label: label(this, material), target: target ? `${target.width}x${target.height}` : 'screen', fragments: 0, ms: 0, triangles: (geometry.index ? geometry.index.count : geometry.attributes.position.count) / (this.isPoints ? 1 : 3) };
     if (frame === 1 && !this.isLine) draw.fragments = fragments(this, camera, material, { ...vp, ...rect }, target ? null : grid);
+    if (material.uniforms?.markCount && maxMarks !== null) material.uniforms.markCount.value = Math.min(maxMarks, material.uniforms.markCount.value);
     if (material.uniforms?.field) draw.marks = material.uniforms.markCount?.value ?? material.uniforms.marks.value.length;
     draws.push(draw);
     if (time) {
@@ -195,7 +196,7 @@ const report = await page.evaluate(async ({ time, frames }) => {
     textures: [...textures.values()],
     overdrawPng: canvas.toDataURL('image/png'),
   };
-}, { time: Boolean(flags.time), frames: Number(flags.frames ?? (flags.time ? 20 : 1)) });
+}, { time: Boolean(flags.time), frames: Number(flags.frames ?? (flags.time ? 20 : 1)), maxMarks: flags.marks === undefined ? null : Number(flags.marks) });
 
 const byLabel = new Map();
 for (const d of report.draws) {
