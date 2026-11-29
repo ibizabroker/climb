@@ -5,7 +5,7 @@ import { movementScenarios } from './lib/movement.mjs';
 import { panelScenarios } from './lib/panel.mjs';
 import { touchScenarios } from './lib/touch.mjs';
 import { towerScenarios } from './lib/tower.mjs';
-import { bodyScreenRectPx, pixelBox, showCollisionBox, umboScenarios } from './lib/umbo.mjs';
+import { bodyScreenRectPx, OVERLAYS, pixelBox, showCollisionBox, umboScenarios } from './lib/umbo.mjs';
 
 const HIDDEN_MS = 10_000;
 const STEP_HZ = 120;
@@ -241,7 +241,7 @@ scenarios['player-spawn'] = async (session, { outDir, device }) => {
   const { player, world, body, viewport, camera } = await page.evaluate(() => window.__climb.getState());
   const plain = await page.screenshot({ scale: 'css' });
   const [umbo, boxByDefault] = await Promise.all([
-    pixelBox(page, plain, 'umboBody'),
+    pixelBox(page, plain, 'umboBody', OVERLAYS),
     pixelBox(page, plain, 'collisionBox'),
   ]);
   const expectedBox = bodyScreenRectPx(world.spawn, body, viewport, umbo.screen).at(camera.y);
