@@ -48,6 +48,9 @@ export function HIDDEN_TAB_EMULATION() {
   };
 }
 
+/** A software-GL host shared with other runs can take minutes to load the page; a slow load is not a failure. */
+export const NAVIGATION_TIMEOUT_MS = 180_000;
+
 export const DEVICE_NAMES = Object.keys(PRESETS);
 
 function usageError(message) {
@@ -91,6 +94,7 @@ export async function openPage({ device, port, video, outDir, cpuThrottle, initS
 
   const browser = await preset.engine.launch();
   const ctx = await browser.newContext(context);
+  ctx.setDefaultNavigationTimeout(NAVIGATION_TIMEOUT_MS);
   if (initScript) await ctx.addInitScript(initScript);
   const page = await ctx.newPage();
   if (clock) await page.clock.install();
