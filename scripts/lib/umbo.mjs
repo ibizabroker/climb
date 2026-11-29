@@ -32,6 +32,9 @@ export function bodyScreenRectPx(pos, body, viewport, screen) {
   };
 }
 
+/** The HUD and the touch controls, drawn in white and pale grey over the game. */
+export const OVERLAYS = ['#meter', '[data-stick]', '[data-button]'];
+
 const MATCHERS = {
   collisionBox: ([r, g, b]) => r > 200 && g < 90 && b > 200,
   /** The violet palette's white body, the ink look's dark body, or the cap look's lavender-grey body (the default look). */
@@ -42,10 +45,10 @@ const MATCHERS = {
     (Math.abs(r - 0xcf) < 8 && Math.abs(g - 0xc9) < 8 && Math.abs(b - 0xdb) < 8 && r - g >= 3),
 };
 
-/** Bounding box, in image pixels, of the pixels a matcher accepts. */
-export function pixelBox(page, png, matcher) {
+/** Bounding box, in image pixels, of the pixels a matcher accepts, outside the page elements `exclude` selects. */
+export function pixelBox(page, png, matcher, exclude = []) {
   return page.evaluate(
-    async ({ b64, source }) => {
+    async ({ b64, source, exclude }) => {
       const matches = new Function(`return ${source}`)();
       const image = new Image();
       image.src = `data:image/png;base64,${b64}`;
@@ -56,12 +59,19 @@ export function pixelBox(page, png, matcher) {
       const ctx = canvas.getContext('2d');
       ctx.drawImage(image, 0, 0);
       const { data } = ctx.getImageData(0, 0, image.width, image.height);
+      const scale = image.width / innerWidth;
+      const skipped = exclude
+        .flatMap((selector) => [...document.querySelectorAll(selector)])
+        .map((element) => element.getBoundingClientRect())
+        .filter((r) => r.width > 0)
+        .map((r) => ({ left: r.left * scale, right: r.right * scale, top: r.top * scale, bottom: r.bottom * scale }));
       const box = { left: image.width, right: 0, top: image.height, bottom: 0 };
       let pixels = 0;
       for (let i = 0; i < data.length; i += 4) {
         if (!matches([data[i], data[i + 1], data[i + 2]])) continue;
         const x = (i / 4) % image.width;
         const y = Math.floor(i / 4 / image.width);
+        if (skipped.some((r) => x >= r.left && x < r.right && y >= r.top && y < r.bottom)) continue;
         box.left = Math.min(box.left, x);
         box.right = Math.max(box.right, x + 1);
         box.top = Math.min(box.top, y);
@@ -70,7 +80,7 @@ export function pixelBox(page, png, matcher) {
       }
       return { pixels, box: pixels > 0 ? box : null, screen: { width: image.width, height: image.height } };
     },
-    { b64: png.toString('base64'), source: MATCHERS[matcher].toString() },
+    { b64: png.toString('base64'), source: MATCHERS[matcher].toString(), exclude },
   );
 }
 

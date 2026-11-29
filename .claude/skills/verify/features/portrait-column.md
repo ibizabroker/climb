@@ -31,5 +31,5 @@ Preconditions:
 
 - WebKit has no CDP, so the iPhone `no-zoom` run fires synthetic gesture events. It does not prove a real pinch on iOS Safari. Only a real phone does.
 - The sides of a wide screen and the letterbox bars show placeholder scenery, not art. The style round replaces it.
-- `node scripts/drive.mjs column-frame --port <port> --device desktop` sets a 360x900 viewport and fails if column fill (#1d1d22) or solid (#5a5a66) pixels appear in the bars at spawn or at the tower top.
+- `node scripts/drive.mjs column-frame --port <port> --device desktop` opens several sizes from 360x900 to 3440x1440 and fails if terrain (#05060a), frame-line, or white pixels appear outside the column at spawn or at the tower top, or if any of Umbo's palette colours appears outside the column within 2 tiles of Umbo, where a broken clip would show its body, bloom, or wake. The scenery shares Umbo's hues, so Umbo's colours elsewhere outside the column are only counted (`outside.umbo`). It reads the renderer's pixel ratio from `getState().pixelRatio`, which the quality tier caps.
 - Mobile presets run at the full device screen with no browser chrome. A real phone in Safari has a toolbar, so its visible height is smaller.
