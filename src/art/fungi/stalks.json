@@ -1,0 +1,55 @@
+{
+  "stipeVariants": 2,
+  "cardColumns": 4,
+  "cardRoot": 0.04,
+  "cards": [
+    {
+      "species": "shelf",
+      "scale": 1
+    },
+    {
+      "species": "shelf",
+      "scale": 1
+    },
+    {
+      "species": "shelf",
+      "scale": 1
+    },
+    {
+      "species": "shelf",
+      "scale": 1
+    },
+    {
+      "species": "shelf",
+      "scale": 1
+    },
+    {
+      "species": "conk",
+      "scale": 0.8
+    },
+    {
+      "species": "conk",
+      "scale": 0.75
+    },
+    {
+      "species": "coral",
+      "scale": 0.5
+    },
+    {
+      "species": "coral",
+      "scale": 0.45
+    },
+    {
+      "species": "ears",
+      "scale": 0.55
+    },
+    {
+      "species": "ears",
+      "scale": 0.5
+    },
+    {
+      "species": "bonnets",
+      "scale": 0.55
+    }
+  ]
+}

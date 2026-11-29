@@ -1,20 +1,20 @@
 import { BufferGeometry, DoubleSide, Float32BufferAttribute, Group, Mesh, RepeatWrapping, ShaderMaterial, TextureLoader, type Texture } from 'three';
 import cardsUrl from '../art/fungi/stalk-cards.webp';
 import stipeUrl from '../art/fungi/stalk-stipe.webp';
+import atlasLayout from '../art/fungi/stalks.json';
 import { seeded } from './fungi';
 import { BANDS_GLSL } from './glsl';
 import { COLUMN_WIDTH } from './layout';
 
 /**
  * Rendered by `scripts/art/stalk-fungi.py` and packed like the hero atlas: red is haze light, green glow light,
- * blue coverage. The stipe is one period of a stalk, four times as tall as wide, and repeats up the tower. The
- * cards are bracket clusters in a grid, each growing rightward from its cell's left edge at mid height.
+ * blue coverage. The stipe atlas holds variants side by side, each one period of a stalk, four times as tall as
+ * wide, repeating up the tower. The cards are growths in a grid, each growing rightward from its cell's left edge at
+ * mid height; `stalks.json` gives the grid and each card's size relative to a bracket cluster.
  */
 const STIPE_ASPECT = 4;
-const CARD_COLUMNS = 2;
-const CARD_ROWS = 3;
-/** Where a cluster meets the trunk, as a fraction of its card's width. */
-const CARD_ROOT = 0.04;
+const { stipeVariants, cardColumns, cardRoot, cards: CARDS } = atlasLayout;
+const CARD_ROWS = Math.ceil(CARDS.length / cardColumns);
 
 /** The giant stalks either side of the column, too near to see whole. */
 export interface StalkLayer {
@@ -24,7 +24,7 @@ export interface StalkLayer {
   readonly width: number;
   /** How far each stalk's inner edge stands from the column's centre. */
   readonly clear: number;
-  /** Bracket cluster size in tiles: smallest and largest. */
+  /** A bracket cluster card's width in tiles, smallest and largest; other growths scale from it. */
   readonly brackets: readonly [number, number];
   /** How much of the sky colour at its height the body takes. */
   readonly shade: number;
@@ -69,7 +69,13 @@ void main() {
   // Nothing in the scenery is as dark as the terrain fill, so the column checks can tell them apart.
   color = max(color, sky * 0.3 + 0.035);
   float breathe = 0.85 + 0.15 * sin(time * 0.7 + vWorld.y * 0.13);
-  vec3 light = glowAt(h) * (1.0 - exp(-10.0 * card.g * card.g)) * glowAmount * breathe;
+  // Patches of the stalk glow brighter than others, out of step with the stipe's repeat, so repeats don't match.
+  float patchy = 0.75 + 0.25 * sin(vWorld.y * 0.071 + vWorld.x * 0.4) * sin(vWorld.y * 0.029 + 1.3);
+  // Faint glow is the hyphae on the bark: light runs up them in slow pulses.
+  float pulse = 0.6 + 0.8 * pow(0.5 + 0.5 * sin(time * 0.9 - vWorld.y * 0.3), 6.0);
+  float glow = mix(pulse, 1.0, smoothstep(0.2, 0.45, card.g)) * patchy * breathe;
+  // The glow pass holds only what glows, so its faint threads ride a curve that keeps them, not one that crushes them.
+  vec3 light = glowAt(h) * (1.0 - exp(-3.0 * card.g)) * glowAmount * glow;
   gl_FragColor = vec4(color * card.b + light, card.b);
 }`;
 
@@ -123,8 +129,10 @@ export function stalks(layer: StalkLayer, bottom: number, top: number, span: num
   const strip = { positions: [] as number[], uvs: [] as number[] };
   const ornaments = { positions: [] as number[], uvs: [] as number[] };
   const period = layer.width * STIPE_ASPECT;
-  for (const side of [-1, 1]) {
+  for (const [variant, side] of [-1, 1].entries()) {
     const x = COLUMN_WIDTH / 2 + side * layer.clear;
+    const s0 = (variant % stipeVariants) / stipeVariants;
+    const s1 = s0 + 1 / stipeVariants;
     const phase = random() * period;
     const away = (y: number) => Math.max(0, Math.sin(y * 0.04 + (side > 0 ? 0 : Math.PI))) ** 2 * 16;
     const edge = (y: number) => x + side * (Math.sin(y * 0.031) * 2 + Math.sin(y * 0.13 + x) * 0.3 + away(y));
@@ -139,21 +147,21 @@ export function stalks(layer: StalkLayer, bottom: number, top: number, span: num
       const [b0, b1] = across(y + 1);
       const v0 = (y + phase) / period;
       const v1 = (y + 1 + phase) / period;
-      quad(strip.positions, strip.uvs, layer.z, [[a0, y, 0, v0], [a1, y, 1, v0], [b1, y + 1, 1, v1], [b0, y + 1, 0, v1]]);
+      quad(strip.positions, strip.uvs, layer.z, [[a0, y, s0, v0], [a1, y, s1, v0], [b1, y + 1, s1, v1], [b0, y + 1, s0, v1]]);
     }
-    for (let y = bottom + random() * 8; y < top; y += 9 + random() * 16) {
+    for (let y = bottom + random() * 8; y < top; y += 7 + random() * 14) {
       const [small, large] = layer.brackets;
-      const size = small + random() * (large - small);
-      const cell = Math.floor(random() * CARD_COLUMNS * CARD_ROWS);
-      const u0 = (cell % CARD_COLUMNS) / CARD_COLUMNS;
-      const v0 = Math.floor(cell / CARD_COLUMNS) / CARD_ROWS;
-      const [u1, v1] = [u0 + 1 / CARD_COLUMNS, v0 + 1 / CARD_ROWS];
+      const cell = Math.floor(random() * CARDS.length);
+      const size = (small + random() * (large - small)) * (CARDS[cell]?.scale ?? 1);
+      const u0 = (cell % cardColumns) / cardColumns;
+      const v0 = Math.floor(cell / cardColumns) / CARD_ROWS;
+      const [u1, v1] = [u0 + 1 / cardColumns, v0 + 1 / CARD_ROWS];
       // Rooted inside the stalk's silhouette over the cluster's whole height, so its feathered root never shows
       // where the stalk leans; a lean too hard for the stalk to hide the root gets no cluster.
       const span = Array.from({ length: Math.ceil(size) + 1 }, (_, k) => y - size / 2 + (k * size) / Math.ceil(size));
       const root = side * Math.max(...span.map((at) => side * edge(at))) + side * thick(y) * 0.3;
       if (span.some((at) => side * (edge(at) + side * thick(at) - root) < 0)) continue;
-      const x0 = root + side * size * CARD_ROOT;
+      const x0 = root + side * size * cardRoot;
       const x1 = x0 - side * size;
       quad(ornaments.positions, ornaments.uvs, layer.z, [[x0, y - size / 2, u0, v0], [x1, y - size / 2, u1, v0], [x1, y + size / 2, u1, v1], [x0, y + size / 2, u0, v1]]);
     }
