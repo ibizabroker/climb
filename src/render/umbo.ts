@@ -1,21 +1,13 @@
-import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Mesh, type Object3D } from 'three';
+import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Mesh, type Object3D, type Vector3 } from 'three';
 import { UMBO } from '../art/umbo/spec';
 import type { Pose } from '../rig/pose';
 import { apply, partTransforms, type PartId } from '../rig/transforms';
 import { ATLAS_SIZE, atlasSvg, packAtlas, rasteriseAtlas, type UmboPalette } from './umbo-atlas';
 import { createUmboMaterial } from './umbo-material';
+import { HIDDEN, type UmboLook } from './umbo-look';
 
-/** Parts that add their light to what is behind them. */
-const ADDITIVE: ReadonlySet<PartId> = new Set(['halo', 'core_glow']);
-/** Parts that glow. A bloom pass draws only these by setting the `emissiveOnly` uniform to 1. */
-export const EMISSIVE: ReadonlySet<PartId> = new Set([
-  'halo',
-  'core_glow',
-  'core',
-  'cap_spots',
-  'tassel_back',
-  'tassel_front',
-]);
+/** Parts whose edges catch the world's glow. Eyes and spots sit inside other parts, so their edges stay dark. */
+const RIMMED: ReadonlySet<PartId> = new Set(['body', 'cap', 'arm_back', 'arm_front', 'foot_back', 'foot_front', 'tassel_back', 'tassel_front']);
 
 const drawings = import.meta.glob<string>('../art/umbo/parts/*.svg', {
   query: '?raw',
@@ -43,15 +35,18 @@ export interface Umbo {
   readonly ready: Promise<void>;
   /** Draws only the parts that glow, for the bloom pass. */
   readonly setEmissiveOnly: (on: boolean) => void;
+  /** The colour of the world's glow behind Umbo, which its edges catch, as raw sRGB. */
+  readonly setRimColor: (color: Vector3) => void;
+  readonly look: UmboLook;
 }
 
 /** Every part as one quad of one mesh, in draw order, so Umbo costs a single draw call. */
-export function createUmbo(palette: UmboPalette): Umbo {
+export function createUmbo(palette: UmboPalette, look: UmboLook): Umbo {
   const layout = packAtlas();
   const count = UMBO.parts.length;
   const positions = new BufferAttribute(new Float32Array(count * 12), 3).setUsage(DynamicDrawUsage);
   const uvs = new Float32Array(count * 8);
-  const light = new Float32Array(count * 8);
+  const flags = new Float32Array(count * 12);
   const indices: number[] = [];
 
   UMBO.parts.forEach(({ id }, part) => {
@@ -62,8 +57,7 @@ export function createUmbo(palette: UmboPalette): Umbo {
       uvs[part * 8 + i] = value ?? 0;
     });
     for (let corner = 0; corner < 4; corner++) {
-      light[part * 8 + corner * 2] = ADDITIVE.has(id) ? 1 : 0;
-      light[part * 8 + corner * 2 + 1] = EMISSIVE.has(id) ? 1 : 0;
+      flags.set([HIDDEN.has(id) ? 1 : 0, look.emissive.has(id) ? 1 : 0, RIMMED.has(id) ? 1 : 0], part * 12 + corner * 3);
     }
     const first = part * 4;
     indices.push(first, first + 1, first + 2, first, first + 2, first + 3);
@@ -72,10 +66,10 @@ export function createUmbo(palette: UmboPalette): Umbo {
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', positions);
   geometry.setAttribute('uv', new BufferAttribute(uvs, 2));
-  geometry.setAttribute('light', new BufferAttribute(light, 2));
+  geometry.setAttribute('flags', new BufferAttribute(flags, 3));
   geometry.setIndex(indices);
 
-  const { material, setAtlas } = createUmboMaterial();
+  const { material, setAtlas } = createUmboMaterial(look.rim);
   const mesh = new Mesh(geometry, material);
   mesh.frustumCulled = false;
   mesh.visible = false;
@@ -88,6 +82,10 @@ export function createUmbo(palette: UmboPalette): Umbo {
   return {
     object: mesh,
     ready,
+    look,
+    setRimColor(color) {
+      material.uniforms.rimColor?.value.copy(color);
+    },
     setEmissiveOnly(on) {
       const uniform = material.uniforms.emissiveOnly;
       if (uniform) uniform.value = on ? 1 : 0;
