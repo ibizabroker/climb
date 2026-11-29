@@ -20,6 +20,8 @@ export interface SharedUniforms {
   readonly marks: { value: Vector4[] };
   readonly markCount: { value: number };
   readonly markRings: { value: number };
+  /** 0 with scenery beside the column, 1 when the column spans the screen (`columnFill` in layout.ts). */
+  readonly columnFill: { value: number };
 }
 
 export function sharedUniforms(span: number): SharedUniforms {
@@ -31,6 +33,7 @@ export function sharedUniforms(span: number): SharedUniforms {
     marks: { value: Array.from({ length: MARKS }, () => new Vector4()) },
     markCount: { value: 0 },
     markRings: { value: 0 },
+    columnFill: { value: 0 },
   };
 }
 

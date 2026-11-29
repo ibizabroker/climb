@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canvasView, COLUMN_MAX_HEIGHT, COLUMN_WIDTH, columnViewport, meterBox } from './layout';
+import { canvasView, columnFill, COLUMN_MAX_HEIGHT, COLUMN_WIDTH, columnViewport, meterBox, sceneryPull } from './layout';
 
 describe('columnViewport', () => {
   it('shows world beside the column on a 1440x900 laptop', () => {
@@ -128,5 +128,33 @@ describe('canvasView', () => {
     const view = canvasView(screen, viewport);
     const barTiles = viewport.letterbox.top / (screen.width / COLUMN_WIDTH);
     expect(view.visibleHeight).toBeCloseTo(COLUMN_MAX_HEIGHT + 2 * barTiles, 9);
+  });
+});
+
+describe('columnFill', () => {
+  it('is 0 on desktops, 1 on portrait phones, and between on a portrait tablet', () => {
+    expect(columnFill({ width: 1280, height: 720 })).toBe(0);
+    expect(columnFill({ width: 1440, height: 900 })).toBe(0);
+    expect(columnFill({ width: 844, height: 390 })).toBe(0);
+    expect(columnFill({ width: 390, height: 844 })).toBe(1);
+    expect(columnFill({ width: 412, height: 915 })).toBe(1);
+    const tablet = columnFill({ width: 800, height: 1200 });
+    expect(tablet).toBeGreaterThan(0.5);
+    expect(tablet).toBeLessThan(1);
+  });
+});
+
+describe('sceneryPull', () => {
+  it('leaves scenery in place wherever it shows beside the column', () => {
+    for (const screen of [{ width: 1280, height: 720 }, { width: 1440, height: 900 }, { width: 800, height: 1200 }, { width: 844, height: 390 }]) {
+      expect(sceneryPull(screen, -32)).toBe(1);
+    }
+  });
+
+  it('draws a phone\'s giants about halfway toward the column at every depth', () => {
+    for (const z of [-32, -75, -135]) {
+      expect(sceneryPull({ width: 390, height: 844 }, z)).toBeGreaterThan(0.4);
+      expect(sceneryPull({ width: 390, height: 844 }, z)).toBeLessThan(0.7);
+    }
   });
 });
