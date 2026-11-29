@@ -41,6 +41,16 @@ Run this first whenever something looks off.
 
 It requires a live pid that this skill started, a page titled `Climb` on the port, and prints the checked-out short SHA. A non-zero exit means do not drive this instance.
 
+## Render check
+
+Run this after every change that touches a shader, a material, or a scene, before any other scenario. Lint, typecheck, and the unit tests never compile GLSL, so a shader that fails to compile passes all three while its layer vanishes from the screen.
+
+```
+npm run check:render -- --port 5181
+```
+
+It starts its own Vite server on the port, runs `shaders` and then `materials` on `desktop`, prints both JSON lines, and stops the server. It exits 0 only when both pass. On the loaded SwiftShader host a run takes a few minutes, mostly page loads.
+
 ## Drive
 
 Every scenario prints one JSON line with a `pass` field and a `status`. Exit 0 is pass, exit 1 is fail, and exit 3 is inconclusive. Inconclusive means the harness could not judge, for example a tap the page heard late on a loaded machine. Rerun it on an idle machine and never count it as a pass. List the scenarios with `node scripts/drive.mjs list`.
@@ -69,9 +79,11 @@ Scenarios:
 
 - `player-spawn`, `keyboard`, `tap-timing`, `run`, `full-jump`, `short-jump`, `coyote`, `buffer`, `wall-slide`, `wall-climb`, `fuzz`, and `tour` drive the player. `keyboard`, `full-jump`, `wall-slide`, and `fuzz` send real key events. `tap-timing` sends a key tap with chosen event times through CDP, on Chromium only. The others schedule input by simulation step. See `features/movement.md`.
 - `umbo-poses` screenshots Umbo in every pose on a clock the harness owns. `player-spawn` also checks the collision box outline toggle. See `features/umbo.md`.
+- `shaders` loads the page on `?quality=low` and `?quality=high`, calls `renderer.compile` on every scene, and reads each program's link status and each shader's compile log from GL. This covers objects that are culled or hidden at spawn, which three.js would never compile. It fails on any program that does not link, and on any console line at any level that mentions a shader, GLSL, or `WebGLProgram`. Each entry in `failures` names the tier and the object, as `scene/path Type/Material {first uniforms}`, and gives the compile log and the source line it points at. It runs on every device, and WebKit and Chromium translate GLSL differently, so run it on `iphone-13` too after a shader change.
+- `materials` loads both tiers, makes Umbo jump so the spore puffs have spores, then draws every object alone on a camera layer nothing else uses and counts the pixels it lit. It fails when three.js issued a draw call for an object and the object lit no pixel, which is how a broken or blank shader looks. `blank` lists those objects, `lit` gives every object's pixel count, and `notDrawn` lists objects with no draw call, such as the hidden collision box. Run it on `desktop` only, because phones show only the column and the side stalks fall outside it.
 - The `touch-*` scenarios drive the thumbstick and Jump with CDP touches on `pixel-7` and with in-page pointer events on `iphone-13`. See `features/touch.md`.
 
-To add a scenario, add a function to the `scenarios` object in `scripts/drive.mjs`. It receives the session (`page`, `cdp` on Chromium, `consoleErrors`, `consoleLog`) and returns an object with `pass` and a `screenshot` path.
+To add a scenario, add a function to the `scenarios` object in `scripts/drive.mjs`. It receives the session (`page`, `cdp` on Chromium, `consoleErrors`, `consoleLog`) and returns an object with `pass` and a `screenshot` path. A scenario function may carry an `initScript` property, which runs in the page before the game's modules, as `SHADER_PROBE` in `scripts/lib/shaders.mjs` does.
 
 ### State
 
