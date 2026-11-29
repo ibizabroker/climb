@@ -103,8 +103,8 @@ void main() {
   float seed = vObject.x;
   float size = vObject.y;
   float s = seed * 61.0 + layerSeed;
-  // Each object's own tint around the sky hue: some browner, some paler.
-  vec3 body = sky * shade * (0.8 + 0.4 * fract(seed * 13.7)) * mix(vec3(1.0), vec3(1.12, 0.95, 0.85), fract(seed * 5.3));
+  // Each object a little darker or paler than the next, in the sky's own hue.
+  vec3 body = sky * shade * (0.8 + 0.4 * fract(seed * 13.7));
   vec3 color;
   if (kind == ${PART.stipe}) {
     float u = q.x;
