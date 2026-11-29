@@ -11,6 +11,7 @@ import {
   waitFor,
   waitForTick,
 } from './movement.mjs';
+import { bodyScreenRectPx } from './umbo.mjs';
 
 const STEP_HZ = 120;
 
@@ -287,7 +288,6 @@ const FRAME_RGB = [0x8a, 0x8a, 0x94];
 /** TERRAIN_COLOR in src/render/terrain.ts. The column has no fill of its own: the scenery shows through it. */
 const SOLID_RGB = [0x05, 0x06, 0x0a];
 const PLAYER_RGB = [0xff, 0xff, 0xff];
-const MAX_PIXEL_RATIO = 2;
 const UMBO_SPEC = new URL('../../src/art/umbo/spec.ts', import.meta.url);
 
 /** Every palette colour of Umbo except the ink, which is too close to the dark scenery to tell apart. Read from the rig spec when the branch has it. */
@@ -298,10 +298,23 @@ function umboColours() {
   return hex.map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
 }
 
-async function frameRows(page, viewport) {
+/** How far past Umbo's body, in tiles, its bloom and wake can reach, where a clip that failed would show its colours. */
+const UMBO_REACH_TILES = 2;
+
+/** Umbo's body grown by its reach, in CSS pixels. */
+function umboReach({ player, body, viewport, camera }, screen) {
+  const rect = bodyScreenRectPx(player.pos, body, viewport, screen);
+  const box = rect.at(camera.y);
+  const reach = UMBO_REACH_TILES * rect.pixelsPerTile;
+  return { left: box.left - reach, right: box.right + reach, top: box.top - reach, bottom: box.bottom + reach };
+}
+
+async function frameRows(page, state) {
+  const { viewport, pixelRatio: ratio } = state;
+  const reach = umboReach(state, page.viewportSize());
   const png = await page.screenshot({ scale: 'device' });
   return page.evaluate(
-    async ({ b64, colors, viewport, maxRatio }) => {
+    async ({ b64, colors, viewport, ratio, reach }) => {
       const image = new Image();
       image.src = `data:image/png;base64,${b64}`;
       await image.decode();
@@ -315,7 +328,6 @@ async function frameRows(page, viewport) {
         Math.abs(data[i] - rgb[0]) + Math.abs(data[i + 1] - rgb[1]) + Math.abs(data[i + 2] - rgb[2]) < tolerance;
 
       const dpr = image.width / innerWidth;
-      const ratio = Math.min(dpr, maxRatio);
       const cssWidth = innerWidth;
       const cssHeight = innerHeight;
       const tilePx = cssWidth / viewport.visibleWidth;
@@ -337,7 +349,8 @@ async function frameRows(page, viewport) {
       const nearFrame = (i) => near(i, colors.frame, scale > 1 ? 60 : 16);
       const slack = Math.ceil(scale);
       const grown = { left: rect.left - slack, right: rect.right + slack, top: rect.top - slack, bottom: rect.bottom + slack };
-      const outside = { solid: 0, player: 0, frame: 0, umbo: 0 };
+      const outside = { solid: 0, player: 0, frame: 0, umbo: 0, umboNear: 0 };
+      const reachPx = { left: reach.left * dpr, right: reach.right * dpr, top: reach.top * dpr, bottom: reach.bottom * dpr };
       const frameRowsAt = [];
       const frameColumnsAt = [];
       for (let y = 0; y < image.height; y++) {
@@ -349,7 +362,10 @@ async function frameRows(page, viewport) {
           const nearEdge = x >= grown.left && x < grown.right && y >= grown.top && y < grown.bottom;
           if (nearFrame(i) && !nearEdge) outside.frame++;
           if (nearEdge && scale > 1) continue;
-          if (colors.umbo.some((rgb) => near(i, rgb))) outside.umbo++;
+          if (colors.umbo.some((rgb) => near(i, rgb))) {
+            outside.umbo++;
+            if (x >= reachPx.left && x < reachPx.right && y >= reachPx.top && y < reachPx.bottom) outside.umboNear++;
+          }
           if (near(i, colors.solid)) outside.solid++;
           if (near(i, colors.player)) outside.player++;
         }
@@ -376,7 +392,8 @@ async function frameRows(page, viewport) {
       b64: png.toString('base64'),
       colors: { frame: FRAME_RGB, solid: SOLID_RGB, player: PLAYER_RGB, umbo: umboColours() },
       viewport,
-      maxRatio: MAX_PIXEL_RATIO,
+      ratio,
+      reach,
     },
   );
 }
@@ -401,16 +418,15 @@ async function openTowerPage(page, world) {
 async function columnFrameAt(page, outDir, label) {
   await openTowerPage(page, 'test-room');
   const state = await getState(page);
-  const spawn = await frameRows(page, state.viewport);
+  const spawn = await frameRows(page, state);
   const spawnShot = await shoot(page, outDir, `column-frame-${label}`);
   const spawnDrawCalls = state.drawCalls;
   await openTowerPage(page, null);
   await playReplayToEnd(page, replayText('test-tower-clear'));
-  const top = await frameRows(page, state.viewport);
+  const top = await frameRows(page, await getState(page));
   const topShot = await shoot(page, outDir, `column-frame-top-${label}`);
-  // Umbo's colours are only reported: the fungal world glows in the same hues as its palettes, and the scissor
-  // clips Umbo to the column anyway.
-  const clean = [spawn, top].every((r) => r.outside.solid + r.outside.player + r.outside.frame === 0);
+  // The fungal world glows in Umbo's hues, so Umbo's colours count only within Umbo's reach, where a failed clip shows them.
+  const clean = [spawn, top].every((r) => r.outside.solid + r.outside.player + r.outside.frame + r.outside.umboNear === 0);
   const marked = spawn.floorMarked && spawn.sideMarked && top.sideMarked;
   return {
     label,
