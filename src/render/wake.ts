@@ -2,7 +2,7 @@ import { Vector4 } from 'three';
 import type { Body, Player } from '../sim/types';
 
 /** Marks the world remembers at once. Older marks are overwritten first. */
-export const MARKS = 48;
+export const MARKS = 64;
 /** Tiles Umbo travels between trail marks. */
 const TRAIL_SPACING = 0.6;
 
@@ -14,6 +14,8 @@ export interface Wake {
   readonly marks: { value: Vector4[] };
   /** Reads one simulation step for the marks it leaves. Render-only: the world remembers where Umbo has been. */
   readonly step: (previous: Player, current: Player, now: number) => void;
+  /** Leaves one mark, for things other than Umbo's own steps that wake the world. */
+  readonly mark: (x: number, y: number, now: number, strength: number) => void;
 }
 
 export function createWake(body: Body): Wake {
@@ -27,6 +29,7 @@ export function createWake(body: Body): Wake {
 
   return {
     marks,
+    mark,
     step(previous, current, now) {
       const was = previous.mode.kind;
       const { mode, pos } = current;
