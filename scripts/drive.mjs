@@ -325,6 +325,11 @@ if (name === 'ultrawide' || name === 'resize') {
   }
 }
 
+if (name === 'materials' && device !== 'desktop') {
+  console.error('materials expects every layer on screen, and phones show only the column, so run it with --device desktop');
+  process.exit(2);
+}
+
 if (mode !== 'hidden' && mode !== 'stall') {
   console.error(`--mode must be hidden or stall, got "${mode}"`);
   process.exit(2);
