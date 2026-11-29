@@ -5,11 +5,14 @@ blender --background --python scripts/art/stalk-fungi.py -- src/art/fungi
 Two atlases, packed like `heroes.png` (red = haze light, green = glow light, blue = coverage, alpha opaque):
   stalk-stipe.png: stipe variants side by side, each seen side on, a window exactly one period of its length tall,
     so it repeats seamlessly up the tower. Anything on it is placed three times, a period apart, so it wraps.
-  stalk-cards.png: bracket clusters seen from a little below, each growing rightward from the left edge of its cell,
-    where it meets the trunk at mid height.
+  stalk-cards.png: growths on the trunk seen from a little below, each growing rightward from the left edge of its
+    cell, where it meets the trunk at mid height.
+and stalks.json, the layout the game reads: how many stipe variants, the cards' grid, and each card's species and
+size relative to the layer's bracket size.
 Both are lit for the haze pass from behind, so the silhouette's edges catch a rim, and for the glow pass only by
-what glows: pores, beads, hyphae, lichen.
+what glows: pores, beads, hyphae, lichen, gills.
 """
+import json
 import math
 import os
 import random
@@ -22,7 +25,7 @@ from mathutils import Vector
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).parent))
-from stalk_model import bead, bracket_cluster, hyphae, lichen, stipe, threads  # noqa: E402
+from stalk_model import bead, bonnets, bracket_cluster, coral, hyphae, jelly_ears, lichen, stipe, threads  # noqa: E402
 
 OUT = Path(sys.argv[sys.argv.index("--") + 1] if "--" in sys.argv else "src/art/fungi")
 # PARTS=cards renders only the cards, for a quicker look.
@@ -36,13 +39,20 @@ STIPE_WIDE = 2.6
 PERIOD = STIPE_WIDE * 4
 # Per variant: the stipe's seed and its ornaments' seed. Each side of the column takes its own.
 STIPES = [(3, 8), (17, 29)]
-CARD = 320
-CARD_WIDE = 1.8
-# How far from the root, in model units, a cluster fades in.
-ROOT_FEATHER = 0.22
+CARD = int(384 * RES)
+CARD_WIDE = 1.3
+CARD_COLUMNS = 4
+# Where a growth meets the trunk, as a fraction of its card's width.
+CARD_ROOT = 0.04
+# How far from the root, in model units, a growth fades in.
+ROOT_FEATHER = 0.16
 
-# seed, shelves, size of the lowest shelf
-CLUSTERS = [(5, 3, 0.8), (9, 2, 0.65), (14, 1, 0.95), (21, 4, 0.6), (33, 2, 0.85), (41, 3, 0.7)]
+# species, seed, size in model units, and the card's size relative to a bracket card in the game.
+CARDS = [
+    ("shelf", 5, 3, 0.75, 1), ("shelf", 9, 2, 0.65, 1), ("shelf", 14, 1, 0.8, 1), ("shelf", 21, 4, 0.58, 1),
+    ("shelf", 33, 2, 0.75, 1), ("conk", 41, 2, 0.75, 0.8), ("conk", 6, 1, 0.95, 0.75), ("coral", 12, 0, 1.0, 0.5),
+    ("coral", 27, 0, 1.0, 0.45), ("ears", 3, 0, 1.0, 0.55), ("ears", 18, 0, 1.0, 0.5), ("bonnets", 7, 0, 1.0, 0.55),
+]
 
 
 def material(name, emit=0.0, albedo=0.5, tone=False):
@@ -218,8 +228,8 @@ def card_cell(species, seed, shelves, size):
         assign([obj], shelf if obj.type == "MESH" else strand)
     assign(glowing, material("pores", albedo=0.3))
     cell = render_pair(f"card{seed}", glowing)
-    # The cluster's root is a flat cut. It fades out over the stalk it grows from, so no straight edge shows.
-    x = (np.arange(CARD) + 0.5) / CARD * CARD_WIDE - 0.06
+    # A growth's root is a flat cut. It fades out over the stalk it grows from, so no straight edge shows.
+    x = (np.arange(CARD) + 0.5) / CARD * CARD_WIDE - CARD_WIDE * CARD_ROOT
     t = np.clip(x / ROOT_FEATHER, 0, 1)
     cell[..., 1:3] *= (t * t * (3 - 2 * t))[None, :, None]
     return cell
@@ -238,7 +248,10 @@ OUT.mkdir(parents=True, exist_ok=True)
 if "stipe" in PARTS:
     save("stalk-stipe", np.concatenate([stipe_cell(*spec) for spec in STIPES], axis=1))
 if "cards" in PARTS:
-    cards = [card_cell(*spec) for spec in CLUSTERS]
-    # Two columns of cells, the first card in the bottom-left: Blender's pixel rows run bottom to top.
-    rows = [np.concatenate(cards[i:i + 2], axis=1) for i in range(0, len(cards), 2)]
+    cards = [card_cell(*spec[:4]) for spec in CARDS]
+    # Rows of cells, the first card in the bottom-left: Blender's pixel rows run bottom to top.
+    rows = [np.concatenate(cards[i:i + CARD_COLUMNS], axis=1) for i in range(0, len(cards), CARD_COLUMNS)]
     save("stalk-cards", np.concatenate(rows, axis=0))
+layout = {"stipeVariants": len(STIPES), "cardColumns": CARD_COLUMNS, "cardRoot": CARD_ROOT,
+          "cards": [{"species": spec[0], "scale": spec[4]} for spec in CARDS]}
+(OUT / "stalks.json").write_text(json.dumps(layout, indent=2) + "\n")

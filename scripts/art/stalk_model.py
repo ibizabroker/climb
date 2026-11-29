@@ -178,17 +178,19 @@ def shelf(name, rng, origin, depth, width, thick, droop, zones=None, rows=56, co
     return upper, pores, threads("fuzz", strands, 0.0025)
 
 
-def threads(name, lines, width):
-    """Thin tubes along each list of points, as one object."""
+def threads(name, lines, width, radii=None):
+    """Thin tubes along each list of points, as one object; radii, per line, scale the width at each point."""
     curve = bpy.data.curves.new(name, "CURVE")
     curve.dimensions = "3D"
     curve.bevel_depth = width
     curve.bevel_resolution = 1
-    for points in lines:
+    for n, points in enumerate(lines):
         spline = curve.splines.new("POLY")
         spline.points.add(len(points) - 1)
-        for p, q in zip(spline.points, points):
+        for k, (p, q) in enumerate(zip(spline.points, points)):
             p.co = (*q, 1)
+            if radii:
+                p.radius = radii[n][k]
     obj = bpy.data.objects.new(name, curve)
     bpy.context.scene.collection.objects.link(obj)
     return obj
@@ -206,15 +208,19 @@ def hanging(rng, start, length, width):
     return threads("thread", [pts], width), bead(pts[-1], width * 2.6)
 
 
-def bracket_cluster(seed, shelves, size):
-    """Shelves stepping up a trunk, the biggest lowest, threads hanging from their margins. Returns body and glowing parts."""
+def bracket_cluster(seed, shelves, size, conk=False):
+    """Shelves stepping up a trunk, the biggest lowest, threads hanging from their margins. A conk is a hoof: thick,
+    narrow, and closely banded. Returns body and glowing parts."""
     rng = random.Random(seed)
     body, glowing = [], []
     z = 0.0
     for k in range(shelves):
         scale = size * (1 - 0.22 * k) * rng.uniform(0.85, 1.1)
         origin = Vector((0, rng.uniform(-0.15, 0.15), z))
-        upper, pores, fuzz = shelf(f"shelf{k}", rng, origin, scale, scale * rng.uniform(1.3, 1.8), scale * 0.32, scale * rng.uniform(0.02, 0.15))
+        if conk:
+            upper, pores, fuzz = shelf(f"conk{k}", rng, origin, scale * 0.7, scale * 1.1, scale * 0.6, 0, rng.uniform(10, 15))
+        else:
+            upper, pores, fuzz = shelf(f"shelf{k}", rng, origin, scale, scale * rng.uniform(1.3, 1.8), scale * 0.32, scale * rng.uniform(0.02, 0.15))
         body += [upper, fuzz]
         glowing.append(pores)
         for _ in range(rng.randint(0, 3)):
@@ -224,4 +230,110 @@ def bracket_cluster(seed, shelves, size):
             body.append(line)
             glowing.append(tip)
         z += scale * rng.uniform(0.35, 0.55)
+    return body, glowing
+
+
+def frame(direction):
+    """Two unit vectors square to direction and to each other."""
+    d = direction.normalized()
+    side = d.cross(Vector((0, 1, 0)) if abs(d.y) < 0.9 else Vector((1, 0, 0))).normalized()
+    return side, d.cross(side)
+
+
+def lathe(name, profile, base, axis, tone, segments=28):
+    """A surface of revolution: profile is (radius, height) pairs along axis from base; tone is per profile point."""
+    side, up = frame(axis)
+    axis = axis.normalized()
+    verts, colors = [], []
+    for (r, h), t in zip(profile, tone):
+        for i in range(segments):
+            a = 2 * math.pi * i / segments
+            verts.append(base + axis * h + (side * math.cos(a) + up * math.sin(a)) * r)
+            colors.append(t)
+    return mesh_object(name, verts, grid_faces(len(profile), segments, True), colors)
+
+
+def coral(seed, size):
+    """Staghorn fungus: forked horns rising out from the trunk, tapering to glowing tips."""
+    rng = random.Random(seed)
+    lines, radii, tips = [], [], []
+
+    def grow(start, direction, length, width, depth):
+        p, d = start.copy(), direction.normalized()
+        pts, rs = [p.copy()], [width]
+        for k in range(6):
+            d = (d + Vector((rng.gauss(0, 0.1), rng.gauss(0, 0.05), 0.08))).normalized()
+            p = p + d * length / 6
+            pts.append(p.copy())
+            rs.append(width * (1 - 0.45 * (k + 1) / 6))
+        lines.append(pts)
+        radii.append(rs)
+        if depth == 0:
+            tips.append(bead(p, 0.0045 * size * rs[-1] / 0.5 + 0.003))
+            return
+        for _ in range(rng.choice((2, 2, 3))):
+            turn = rng.uniform(0.3, 0.7) * rng.choice((-1, 1))
+            fork = Vector((d.x * math.cos(turn) - d.z * math.sin(turn), d.y + rng.gauss(0, 0.2), d.x * math.sin(turn) + d.z * math.cos(turn)))
+            grow(p, fork, length * rng.uniform(0.55, 0.8), rs[-1] * 0.85, depth - 1)
+
+    for _ in range(rng.randint(3, 5)):
+        rise = math.radians(rng.uniform(15, 65))
+        root = Vector((0, rng.uniform(-0.15, 0.15), rng.uniform(-0.3, 0.1) * size))
+        grow(root, Vector((math.cos(rise), rng.uniform(-0.3, 0.3), math.sin(rise))), size * rng.uniform(0.25, 0.4), 1.0, rng.choice((2, 3)))
+    return [threads("coral", lines, 0.03 * size, radii)], tips
+
+
+def jelly_ears(seed, size):
+    """Wood ears: thin cupped lobes, wrinkled and wavy, their translucent margins lit."""
+    rng = random.Random(seed)
+    body, glowing = [], []
+    for k in range(rng.randint(3, 5)):
+        r0 = size * rng.uniform(0.1, 0.17)
+        lobes, waves, cup = rng.uniform(2, 4), rng.uniform(7, 12), rng.uniform(0.25, 0.5)
+        tilt = rng.uniform(-0.5, 0.6)
+        anchor = Vector((0, rng.uniform(-0.2, 0.2), rng.uniform(-0.3, 0.3) * size))
+        out = Vector((math.cos(tilt), rng.uniform(-0.2, 0.5), math.sin(tilt))).normalized()
+        side, up = frame(out)
+
+        def point(s, phi):
+            radius = r0 * (1 + 0.15 * math.sin(phi * lobes + k) + 0.04 * math.sin(phi * waves))
+            wave = 0.06 * r0 * math.sin(phi * waves + s * 3) * s ** 2
+            local = out * (r0 + s * radius * math.cos(phi)) + side * (s * radius * math.sin(phi))
+            return anchor + local + up * (cup * r0 * s ** 2 + wave)
+
+        rows, cols = 20, 56
+        verts, tone = [], []
+        for j in range(rows):
+            s = j / (rows - 1)
+            for i in range(cols):
+                phi = 2 * math.pi * i / (cols - 1)
+                verts.append(point(max(s, 0.02), phi))
+                tone.append(0.7 + 0.3 * math.sin(phi * waves + s * 5) ** 2)
+        body.append(mesh_object(f"ear{k}", verts, grid_faces(rows, cols, False), tone))
+        rim = [point(1.0, 2 * math.pi * i / 80) for i in range(81)]
+        glowing.append(threads(f"ear-rim{k}", [rim], 0.0025))
+        glowing[-1]["emit"] = 0.5
+    return body, glowing
+
+
+def bonnets(seed, size):
+    """A tuft of bonnet mushrooms, the glowing kind: thin stems curving out of the trunk and up, bell caps whose gills
+    glow beneath."""
+    rng = random.Random(seed)
+    stems, radii, body, glowing = [], [], [], []
+    for k in range(rng.randint(5, 9)):
+        reach = size * rng.uniform(0.25, 0.7)
+        rise = rng.uniform(0.3, 0.7)
+        base = Vector((0, rng.uniform(-0.15, 0.15), rng.uniform(-0.25, 0.05) * size))
+        bend = rng.uniform(0.3, 0.9)
+        pts = [base + Vector((reach * t ** bend * 0.6, 0, reach * rise * t ** 1.5)) for t in (i / 10 for i in range(11))]
+        stems.append(pts)
+        radii.append([1.0 - 0.3 * i / 10 for i in range(11)])
+        axis = (pts[-1] - pts[-2]).normalized().lerp(Vector((0, 0, 1)), 0.6)
+        cap = size * rng.uniform(0.04, 0.09)
+        bell = [(cap * math.sin(t * math.pi / 2) ** 0.8, cap * 1.3 * (1 - t ** 1.6)) for t in (i / 12 for i in range(13))]
+        body.append(lathe(f"cap{k}", bell, pts[-1], axis, [0.5 + 0.5 * i / 12 for i in range(13)]))
+        gills = [(cap * 0.95 * t, cap * 0.08 + cap * 0.2 * t) for t in (i / 6 for i in range(7))]
+        glowing.append(lathe(f"gills{k}", gills, pts[-1], axis, [0.15 + 0.85 * (i / 6) ** 3 for i in range(7)]))
+    body.append(threads("stems", stems, 0.007 * size, radii))
     return body, glowing
