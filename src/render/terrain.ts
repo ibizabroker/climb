@@ -127,7 +127,8 @@ void main() {
   if (d > 0.45) discard;
   vec2 e = vec2(0.3, 0.0);
   vec4 cross = vec4(distanceAt(p + e.xy), distanceAt(p - e.xy), distanceAt(p + e.yx), distanceAt(p - e.yx));
-  vec2 n = normalize(vec2(cross.x - cross.y, cross.z - cross.w) + 1e-5);
+  vec2 slope = vec2(cross.x - cross.y, cross.z - cross.w);
+  vec2 n = normalize(slope + 1e-5);
   float up = smoothstep(0.55, 0.9, n.y);
   float down = smoothstep(0.55, 0.9, -n.y);
   float side = smoothstep(0.55, 0.9, abs(n.x));
@@ -188,9 +189,9 @@ void main() {
   // Mycelium: fans of hyphae growing from every face into the rock, forking as they go deeper. Measured along
   // the face in world x or y, so the frame only jumps across a corner's diagonal, where they are hidden.
   // Roots of mycelium wander through the rock along its faces, and fans of hyphae fork off them on both sides.
-  // "along" is world x on tops and bottoms and world y on walls, so the frame only jumps across a corner's
-  // diagonal, where the roots are hidden.
-  float along = mix(p.x, p.y, step(abs(n.y), abs(n.x)));
+  // "along" is world x on tops and bottoms and world y on walls (and deep inside, where the field is flat), so
+  // the frame only jumps across a corner's diagonal, where the roots are hidden.
+  float along = abs(slope.y) > abs(slope.x) + 0.01 ? p.x : p.y;
   vec2 rootQ = vec2(along * 0.55, rockDepth * 2.2 + vnoise(vec2(along * 0.4, 3.0)) * 1.6);
   float f = vnoise(rootQ + vec2(vnoise(p * 1.3) * 0.5, 0.0)) - 0.5;
   float px = max(fwidth(p.x), 1e-5);
