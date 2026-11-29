@@ -1,5 +1,5 @@
 import { BufferGeometry, DoubleSide, Float32BufferAttribute, Mesh, ShaderMaterial, TextureLoader, type Texture } from 'three';
-import atlasUrl from '../art/fungi/heroes.png';
+import atlasUrl from '../art/fungi/heroes.webp';
 import { BANDS_GLSL, NOISE } from './glsl';
 import { HERO_CARDS, type PlacedHero } from './hero-placement';
 import { COLUMN_WIDTH } from './layout';
