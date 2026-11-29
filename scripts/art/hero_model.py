@@ -238,3 +238,28 @@ def ragged_rim(rng, amount, notches=4):
     off = Vector((rng.random() * 90, 0, 0))
     cuts = [(rng.uniform(0, 2 * math.pi), rng.uniform(0.08, 0.2)) for _ in range(notches)]
     return lambda a: amount * abs(n3(math.cos(a) * 6, math.sin(a) * 6, 0, off)) + sum(0.12 * bump(a, c, w) for c, w in cuts)
+
+
+def parasol(seed):
+    """Tall and slender: a wide flat cap with a central knob, coarse scales, a fringed rim, and a ring."""
+    rng = random.Random(seed)
+    knob = lambda t: (1 - t + 1e-3, 0.62 * (1 - (1 - t) ** 2) ** 0.5 + 0.4 * math.exp(-(((1 - t) / 0.2) ** 2)) - 0.12 * (1 - t) ** 6)
+    cap = Cap(1.05, 0.34, knob, attach=0.02, tear=ragged_rim(rng, 0.07, 6), gills=320, ragged=0.4)
+    hero, top, path = mushroom("parasol", rng, (0, 0, 0), cap, (0.02, 0, 2.78), (0.03, -0.04), 0.075, bulb=1.4, bend=(0.12, 0), bands=0.05)
+    displace(top, "VORONOI", 0.085, 0.05, mid=0.35)
+    hero.parts.append(skirt("parasol-ring", rng, path(0.74), 0.075 * 0.95))
+    return hero
+
+
+def bolete(seed):
+    """Squat and heavy: a fat dome on a barrel stipe, its skin crazed into plates, pores glowing beneath."""
+    rng = random.Random(seed)
+    cap = Cap(1.02, 0.66, dome(2.0, 0.1), attach=0.08, pores=True)
+    hero, top, _ = mushroom("bolete", rng, (0, 0, 0), cap, (0, 0, 1.42), (0.05, 0.06), 0.3, bulb=0.25, sharp=3, taper=-0.25, fibres=0.6)
+    displace(top, "VORONOI", 0.16, 0.06, mid=0.55, crackle=True)
+    displace(top, "CLOUDS", 0.03, 0.01)
+    hero.parts.append(blob("bolete-foot", (0.05, 0.02, 0.02), 0.42, 0.3))
+    return hero
+
+
+SPECIES = {f.__name__: f for f in (parasol, bolete)}
