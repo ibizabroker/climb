@@ -1,15 +1,8 @@
 import { BufferGeometry, DoubleSide, Float32BufferAttribute, Mesh, ShaderMaterial, TextureLoader, type Texture } from 'three';
 import atlasUrl from '../art/fungi/heroes.png';
-import { seeded } from './fungi';
 import { BANDS_GLSL } from './glsl';
+import { HERO_CARDS, type PlacedHero } from './hero-placement';
 import { COLUMN_WIDTH } from './layout';
-
-/**
- * Cards in the atlas, rendered by `scripts/art/hero-fungi.py`: red is haze light, green glow light, blue coverage.
- * Each cell is 2 wide by 3 tall, the foot on its bottom edge.
- */
-const CARDS = 3;
-const CARD_ASPECT = 1.5;
 
 /** One depth of hero mushrooms. */
 export interface HeroLayer {
@@ -17,8 +10,10 @@ export interface HeroLayer {
   readonly z: number;
   /** Card width in tiles, before each hero's own scale. */
   readonly width: number;
-  /** Tiles climbed between heroes. */
+  /** Tiles climbed from one cap to the next. */
   readonly spacing: number;
+  /** The most open sky, in tiles, between one cap and the next, so every screen frames one of this layer's caps. */
+  readonly capGap?: number;
   /** How far the stipe stands from the column's centre, in tiles: nearest and farthest. */
   readonly offset: readonly [number, number];
   /** How much of the sky colour at its height the body takes, so nearer layers are darker. */
@@ -78,22 +73,16 @@ export function heroAtlas(): Texture {
   return new TextureLoader().load(atlasUrl);
 }
 
-/** Giant mushrooms, few and far between: each a card from the atlas, alternating sides of the column as the tower climbs. */
-export function heroLayer(layer: HeroLayer, atlas: Texture, bottom: number, top: number, span: number, time: { value: number }): Mesh {
-  const random = seeded(layer.seed);
+/**
+ * One depth of giant mushrooms, each a card from the atlas (`scripts/art/hero-fungi.py`: red is haze light, green
+ * glow light, blue coverage), placed by `placeHeroes`.
+ */
+export function heroLayer(layer: HeroLayer, heroes: readonly PlacedHero[], atlas: Texture, span: number, time: { value: number }): Mesh {
   const positions: number[] = [];
   const uvs: number[] = [];
-  let side = random() < 0.5 ? -1 : 1;
-  for (let y = bottom + random() * layer.spacing; y < top; y += layer.spacing * (0.7 + random() * 0.6)) {
-    const width = layer.width * (0.75 + random() * 0.5);
-    // Each giant stretched a little taller or squatter than its card, so three cards read as many mushrooms.
-    const height = width * CARD_ASPECT * (0.8 + random() * 0.4);
-    const [near, far] = layer.offset;
-    const x = COLUMN_WIDTH / 2 + side * (near + random() * (far - near));
-    const cell = Math.floor(random() * CARDS);
-    const flip = random() < 0.5;
-    const u0 = (cell + (flip ? 1 : 0)) / CARDS;
-    const u1 = (cell + (flip ? 0 : 1)) / CARDS;
+  for (const { x, y, width, height, card, flip } of heroes) {
+    const u0 = (card + (flip ? 1 : 0)) / HERO_CARDS.length;
+    const u1 = (card + (flip ? 0 : 1)) / HERO_CARDS.length;
     const corners = [
       [x - width / 2, y, u0, 0],
       [x + width / 2, y, u1, 0],
@@ -105,7 +94,6 @@ export function heroLayer(layer: HeroLayer, atlas: Texture, bottom: number, top:
       positions.push(px, py, layer.z);
       uvs.push(u, v);
     }
-    side = random() < 0.75 ? -side : side;
   }
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
