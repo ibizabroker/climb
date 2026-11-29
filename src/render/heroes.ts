@@ -72,6 +72,10 @@ void main() {
   // Most of each card holds no cone, so only the lit part pays for the noise.
   float cone = card.g * (1.0 - card.b);
   if (cone > 0.004) {
+    // The light curve below is quadratic for faint light, so at a phone's in-column dimming the cones all but vanished.
+    // There faint cones are lifted ahead of the curve and bright ones stay, so none burns out, and they keep the gills'
+    // dimming, so no seam shows at the cap's rim.
+    cone = mix(cone, max(cone, sqrt(cone * 0.5)), columnFill);
     vec2 dustUv = vWorld * 32.0 / -depth;
     float sway = (sin(t * 0.23) * 1.6 + sin(t * 0.57) * 0.7) * (1.0 - vUv.y);
     float streak = vnoise(vec2((dustUv.x + sway) * 0.45 + vPhase * 9.0, dustUv.y * 0.05 + time * 0.09));
