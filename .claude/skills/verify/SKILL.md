@@ -75,7 +75,7 @@ To add a scenario, add a function to the `scenarios` object in `scripts/drive.mj
 
 ### State
 
-Read state with `await page.evaluate(() => window.__climb.getState())`, which returns `{ tick, viewport, player: { pos, vel, mode }, body, world: { solids, spawn }, tuning, pose }`, where `pose` is Umbo's pose for the latest step. `player.mode.kind` is `grounded`, `airborne`, `wallSlide`, or `dead`. Read timing with `window.__climb.perf()`, which returns `frameMs`, `workMs`, `stepMs`, and `stepsPerFrame` sample arrays, one entry per frame. Do not set state through the page.
+Read state with `await page.evaluate(() => window.__climb.getState())`, which returns `{ tick, viewport, player: { pos, vel, mode }, body, world: { solids, spawn }, tuning, pose }`, where `pose` is Umbo's pose for the latest step. `quality` is the tier (`low` or `high`), `qualitySource` says what chose it (`query`, `stored`, or `device`), and `pixelRatio` is the renderer's capped pixel ratio. A fresh context picks by device: phones and small dense screens get low at pixel ratio 1.5, desktops high at 2. The choice is stored in `localStorage` under `climb.quality`, so pass `--query quality=high` to drive a phone on high. `player.mode.kind` is `grounded`, `airborne`, `wallSlide`, or `dead`. Read timing with `window.__climb.perf()`, which returns `frameMs`, `workMs`, `stepMs`, and `stepsPerFrame` sample arrays, one entry per frame. Do not set state through the page.
 
 ### Scripted input
 
