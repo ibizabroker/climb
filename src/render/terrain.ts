@@ -90,6 +90,11 @@ ${BANDS_GLSL}
 float distanceAt(vec2 p) {
   return (texture2D(field, (p - fieldRect.xy) / fieldRect.zw).r * 2.0 - 1.0) * ${REACH.toFixed(2)};
 }
+/** Coverage of a line where f crosses zero, halfWidth in f's units. Lines thinner than a pixel stay a pixel wide and dim instead. */
+float stroke(float f, float halfWidth) {
+  float w = max(fwidth(f), 1e-4);
+  return clamp((max(halfWidth, 0.5 * w) - abs(f)) / w + 0.5, 0.0, 1.0) * min(1.0, halfWidth / (0.5 * w));
+}
 /** Thin lines of even pixel width where the noise crosses one half, and a soft halo around them. */
 vec2 veins(vec2 q) {
   float f = vnoise(q) - 0.5;
@@ -99,52 +104,54 @@ vec2 veins(vec2 q) {
 void main() {
   vec2 p = vWorld;
   float d = distanceAt(p);
-  if (d > 1.0) discard;
-  vec2 e = vec2(0.15, 0.0);
-  vec2 n = normalize(vec2(distanceAt(p + e.xy) - distanceAt(p - e.xy), distanceAt(p + e.yx) - distanceAt(p - e.yx)) + 1e-5);
-  float shape = d - (vnoise(p * 1.6) * 0.15 - 0.05);
-  // Fungi grow on the faces: caps on tops, brackets on walls, threads under ledges. "fungus" is how much of
-  // the pixel is a glowing gill.
+  if (d > 0.45) discard;
+  vec2 e = vec2(0.3, 0.0);
+  vec4 cross = vec4(distanceAt(p + e.xy), distanceAt(p - e.xy), distanceAt(p + e.yx), distanceAt(p - e.yx));
+  vec2 n = normalize(vec2(cross.x - cross.y, cross.z - cross.w) + 1e-5);
+  float up = smoothstep(0.55, 0.9, n.y);
+  float down = smoothstep(0.55, 0.9, -n.y);
+  float side = smoothstep(0.55, 0.9, abs(n.x));
+  // The mean of the cross keeps straight faces where they are and rounds the corners: convex ones in, inner ones filled.
+  float rounded = dot(cross, vec4(0.25));
+  // Lumpy rock, flatter where Umbo stands and droopier underneath, never far past the collision edge.
+  float shape = rounded - (vnoise(p * 1.6) - 0.4) * (0.07 + 0.09 * (1.0 - up) + 0.05 * down);
+  // A felt of mycelium on every top face, a little proud of the rock, wrapping over the corners.
+  float matEdge = (vnoise(p * vec2(5.0, 2.0)) - 0.5) * 0.14;
+  float matZone = distanceAt(p + vec2(0.0, 0.22)) + 0.03 + matEdge;
+  float fibre = vnoise(p * vec2(34.0, 7.0));
+  float matShape = max(rounded - 0.035 - 0.03 * fibre, -matZone);
+  shape = min(shape, matShape);
+  // Fungi grow on the faces but never on tops, where they would read as something to dodge: shelves on walls, cups and threads under ledges. "fungus" is how
+  // much of the pixel is a glowing gill.
   float fungus = 0.0;
 #ifdef DETAIL
-  shape -= (vnoise(p * 4.7) - 0.5) * 0.07;
-  float up = smoothstep(0.6, 0.95, n.y);
-  float u = p.x * 2.4;
-  float cell = floor(u);
-  float pick = hash12(vec2(cell, 3.0));
-  float size = 0.55 + 0.45 * hash12(vec2(cell, 5.0));
-  float fx = (fract(u) - 0.5) / 2.4 + (hash12(vec2(cell, 9.0)) - 0.5) * 0.12;
-  float tall = 0.2 * size;
-  float stem = max(abs(fx) - 0.022 * size, d - tall);
-  vec2 capQ = vec2(fx / (0.15 * size), (d - tall) / (0.08 * size));
-  float capD = max((length(capQ) - 1.0) * 0.06 * size, tall - 0.012 - d);
-  float mushroom = min(stem, capD) + (1.0 - up) + step(pick, 0.35);
-  shape = min(shape, mushroom);
-  fungus = max(fungus, step(mushroom, 0.0) * (smoothstep(0.03, 0.0, d - tall) * step(tall - 0.02, d) + 0.25 * step(tall, d)));
-  float side = smoothstep(0.6, 0.95, abs(n.x));
-  float v = p.y * 0.9;
+  shape -= (vnoise(p * 4.7) - 0.5) * 0.05 * (1.0 - up);
+  float v = p.y * 1.3;
   float row = floor(v);
-  float bracket = hash12(vec2(row, floor(p.x * 0.5) + 11.0));
-  float by = (fract(v) - 0.5) / 0.9;
-  float reach = 0.36 * (0.6 + 0.4 * hash12(vec2(row, 13.0)));
-  float t = (by + 0.1) / 0.3;
-  float shelf = d - reach * sqrt(max(0.0, 1.0 - t * t)) + step(t, 0.0) + step(1.0, t) + (1.0 - side) + step(bracket, 0.6);
+  float by = (fract(v) - 0.5) / 1.3;
+  float reach = 0.2 * (0.7 + 0.3 * hash12(vec2(row, 13.0)));
+  float s = (by + 0.1) / 0.22;
+  float shelf = d - reach * sqrt(max(0.0, 1.0 - s * s)) * (1.0 - 0.3 * s) + step(s, 0.0) + step(1.0, s) + (1.0 - side) + step(hash12(vec2(row, floor(p.x * 0.5) + 11.0)), 0.5);
   shape = min(shape, shelf);
-  fungus = max(fungus, step(shelf, 0.0) * smoothstep(-0.08, 0.02, d) * (smoothstep(0.3, 0.0, t) + 0.3));
-  float down = smoothstep(0.6, 0.95, -n.y);
+  fungus = max(fungus, step(shelf, 0.0) * smoothstep(-0.06, 0.02, d) * (smoothstep(0.3, 0.0, s) * (0.6 + 0.4 * sin(d * 90.0)) + 0.2));
   float r = p.x * 2.6;
-  float thread = hash12(vec2(floor(r), 7.0));
-  float len = down * max(0.0, thread - 0.4) * 1.2;
-  float across = abs((fract(r) - 0.5) / 2.6 + sin(d * 4.0 + floor(r) * 2.0 + time * 0.8) * 0.03) - 0.012;
-  float bead = length(vec2((fract(r) - 0.5) / 2.6 + sin(len * 4.0 + floor(r) * 2.0 + time * 0.8) * 0.03, d - len)) - 0.035;
+  float pick = hash12(vec2(floor(r), 7.0));
+  float rx = (fract(r) - 0.5) / 2.6;
+  float cup = length(vec2(rx / 0.14, (d + 0.03) / 0.12)) - 1.0 + (1.0 - down) + step(0.22, pick);
+  shape = min(shape, cup * 0.05);
+  fungus = max(fungus, step(cup, 0.0) * smoothstep(0.02, 0.09, d) * smoothstep(-0.25, 0.0, cup));
+  float len = down * step(0.55, pick) * (0.12 + 0.2 * hash12(vec2(floor(r), 8.0)));
+  float sway = sin(len * 4.0 + floor(r) * 2.0 + time * 0.8) * 0.02;
+  float across = abs(rx + sway * d / max(len, 0.01)) - 0.008;
+  float bead = length(vec2(rx + sway, d - len)) - 0.025;
   float hang = min(max(across, d - len), bead) + step(len, 0.05);
   shape = min(shape, hang);
-  fungus = max(fungus, step(hang, 0.0) * (smoothstep(0.0, -0.02, bead) + 0.4 * clamp(d / max(len, 0.01), 0.0, 1.0)));
-  // A fringe of mycelium hairs along every face, longer here and there, their tips glowing faintly.
+  fungus = max(fungus, step(hang, 0.0) * (smoothstep(0.0, -0.015, bead) + 0.3 * clamp(d / max(len, 0.01), 0.0, 1.0)));
+  // A fringe of mycelium hairs along every face, shorter on tops, their tips glowing faintly.
   vec2 tangent = vec2(-n.y, n.x);
-  float hairAlong = dot(p, tangent) * 7.0;
-  float hairLength = 0.03 + 0.12 * pow(hash12(vec2(floor(hairAlong), 21.0)), 3.0);
-  float hair = max(abs(fract(hairAlong) - 0.5) / 7.0 - 0.018 * (1.0 - d / hairLength), d - hairLength);
+  float hairAlong = dot(p, tangent) * 8.0;
+  float hairLength = (0.025 + 0.09 * pow(hash12(vec2(floor(hairAlong), 21.0)), 3.0)) * (1.0 - 0.5 * up);
+  float hair = max(abs(fract(hairAlong) - 0.5 + sin(d * 30.0 + floor(hairAlong)) * 0.15) / 8.0 - 0.006, d - hairLength);
   shape = min(shape, hair);
   fungus = max(fungus, step(hair, 0.0) * smoothstep(0.4, 1.0, d / hairLength) * 0.5);
 #endif
@@ -152,18 +159,29 @@ void main() {
   float alpha = 1.0 - smoothstep(-aa, aa, shape);
   if (alpha <= 0.0) discard;
   float depth = max(-shape, 0.0);
+  float rockDepth = max(-d, 0.0);
   float h = clamp(p.y / span, 0.0, 1.0);
   vec3 glow = glowAt(h);
+  vec3 haze = hazeAt(h);
+  float onMat = 1.0 - smoothstep(-aa, aa, matShape);
+  vec3 body = base * (0.8 + 0.4 * vnoise(p * 0.55 + vec2(0.0, p.x * 0.3)));
+  // Mycelium: fans of hyphae growing from every face into the rock, forking as they go deeper. Measured along
+  // the face in world x or y, so the frame only jumps across a corner's diagonal, where they are hidden.
   // Mycelium: roots running through the rock along its faces, wandering and branching, faint until Umbo
   // wakes them. Stretched along the nearest face, so they follow the rock rather than scribble across it.
   float along = dot(p, normalize(vec2(-n.y, n.x) + 1e-5));
-  vec2 rootQ = vec2(along * 0.55, depth * 2.2 + vnoise(vec2(along * 0.4, 3.0)) * 1.6);
+  vec2 rootQ = vec2(along * 0.55, rockDepth * 2.2 + vnoise(vec2(along * 0.4, 3.0)) * 1.6);
   vec2 trunk = veins(rootQ + vec2(vnoise(p * 1.3) * 0.5, 0.0));
-  vec2 branch = veins(vec2(along * 1.4, depth * 4.0) + vnoise(p * 2.1) * 0.8 + 7.0);
-  // Where the nearest face turns, at corners and down a thin ledge's middle, the roots' frame jumps: hide them there.
-  float inRock = smoothstep(0.02, 0.12, depth) * (1.0 - smoothstep(0.08, 0.2, fwidth(along)));
-  float vein = (trunk.x + branch.x * 0.6 * smoothstep(0.1, 0.8, trunk.y)) * inRock;
-  float veinHalo = (trunk.y * 0.4 + branch.y * 0.12) * inRock;
+  vec2 branch = veins(vec2(along * 1.4, rockDepth * 4.0) + vnoise(p * 2.1) * 0.8 + 7.0);
+  float vein = trunk.x + branch.x * 0.6 * smoothstep(0.1, 0.8, trunk.y);
+  float veinHalo = trunk.y * 0.4 + branch.y * 0.12;
+#ifdef DETAIL
+  float bump = vnoise(p * 2.6 + vnoise(p * 0.9) * 0.7);
+  body += haze * 0.05 * clamp(dFdy(bump) / max(fwidth(p.y), 1e-4) * 0.25, 0.0, 1.0);
+#endif
+  float inRock = smoothstep(0.03, 0.1, depth) * (1.0 - onMat) * (1.0 - smoothstep(0.1, 0.25, fwidth(along)));
+  vein *= inRock;
+  veinHalo *= inRock;
   float wake = 0.0;
   float flare = 0.0;
   for (int i = 0; i < ${MARKS}; i++) {
@@ -186,13 +204,18 @@ void main() {
   float near = exp(-dot(p - light.xy, p - light.xy) * 0.25) * light.z;
   wake = 1.0 - exp(-(wake * 0.45 + near * 0.6));
   float breathe = 0.85 + 0.15 * sin(time * 0.9 + p.x * 0.4 + p.y * 0.25);
-  vec3 body = base * (0.85 + 0.45 * vnoise(p * 0.55 + vec2(0.0, p.x * 0.3)));
-  float rim = exp(-depth * 14.0) + exp(-depth * 4.0) * 0.2;
-  vec3 color = body
-    + glow * vein * (0.07 + wake * 1.1)
-    + glow * veinHalo * wake * 0.35
-    + glow * fungus * (0.5 * breathe + flare * 1.6 + near * 0.8)
-    + hazeAt(h) * rim * (0.22 * smoothstep(0.3, 1.0, n.y) + 0.08 + wake * 0.25);
+  // Haze from above catches the top lips and the rounded upper edges; undersides take a little of the gills' light.
+  float rim = exp(-depth * 16.0);
+  float bevel = exp(-depth * 5.0);
+  vec2 sporeCell = floor(p * 9.0);
+  float spore = step(0.85, hash12(sporeCell)) * stroke(length(fract(p * 9.0) - 0.5) / 9.0, 0.012);
+  vec3 felt = base * 1.4 + haze * (0.12 + 0.12 * fibre) + mix(haze, glow, 0.25) * 0.5 * exp(-depth * 20.0) + glow * (wake * fibre * 0.12 + spore * (0.35 * breathe + near * 0.5));
+  vec3 color = mix(body, felt, onMat)
+    + haze * (rim * (0.06 + 0.18 * up + wake * 0.2) + bevel * 0.05 * max(n.y, 0.0))
+    + glow * down * exp(-depth * 14.0) * (0.3 * breathe + near * 0.4)
+    + glow * vein * (0.1 + wake * 1.1)
+    + glow * veinHalo * wake * 0.3
+    + glow * fungus * (0.5 * breathe + flare * 1.6 + near * 0.8);
   gl_FragColor = vec4(color, alpha);
 }`;
 
