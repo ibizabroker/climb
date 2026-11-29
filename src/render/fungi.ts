@@ -169,6 +169,8 @@ void main() {
     edge = max(edge, smoothstep(0.7, 1.0, edge + (fbm(q * size * 1.5 + s) - 0.5) * 0.5) * step(0.0, q.y));
     color = body * (0.3 + 0.25 * fbm(q * size * 0.8 + s)) * (0.7 + 0.3 * q.y) + light * smoothstep(0.3, 1.0, q.y) * 0.1;
   }
+  // Nothing in the scenery is as dark as the terrain fill, so the column checks can tell them apart.
+  color = max(color, sky * 0.3 + 0.035);
   float mist = smoothstep(0.35, 0.9, vnoise(vec2(vWorld.x * 0.02 + time * 0.01 + layerSeed, vWorld.y * 0.045)));
   color = mix(color, haze * 0.8, clamp(fog * (0.75 + 0.5 * mist), 0.0, 1.0));
   float inside = (1.0 - edge) / max(fwidth(edge), 1e-4);
