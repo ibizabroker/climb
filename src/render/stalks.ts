@@ -148,8 +148,11 @@ export function stalks(layer: StalkLayer, bottom: number, top: number, span: num
       const u0 = (cell % CARD_COLUMNS) / CARD_COLUMNS;
       const v0 = Math.floor(cell / CARD_COLUMNS) / CARD_ROWS;
       const [u1, v1] = [u0 + 1 / CARD_COLUMNS, v0 + 1 / CARD_ROWS];
-      // Rooted a little inside the stalk's silhouette, growing toward the column.
-      const root = edge(y) + side * thick(y) * 0.3;
+      // Rooted inside the stalk's silhouette over the cluster's whole height, so its feathered root never shows
+      // where the stalk leans; a lean too hard for the stalk to hide the root gets no cluster.
+      const span = Array.from({ length: Math.ceil(size) + 1 }, (_, k) => y - size / 2 + (k * size) / Math.ceil(size));
+      const root = side * Math.max(...span.map((at) => side * edge(at))) + side * thick(y) * 0.3;
+      if (span.some((at) => side * (edge(at) + side * thick(at) - root) < 0)) continue;
       const x0 = root + side * size * CARD_ROOT;
       const x1 = x0 - side * size;
       quad(ornaments.positions, ornaments.uvs, layer.z, [[x0, y - size / 2, u0, v0], [x1, y - size / 2, u1, v0], [x1, y + size / 2, u1, v1], [x0, y + size / 2, u0, v1]]);
