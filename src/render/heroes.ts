@@ -1,7 +1,7 @@
 import { BufferGeometry, DoubleSide, Float32BufferAttribute, LinearMipmapLinearFilter, Mesh, ShaderMaterial, TextureLoader, type Texture } from 'three';
 import atlasUrl from '../art/fungi/heroes.webp';
 import { BANDS_GLSL, NOISE } from './glsl';
-import { HERO_CARDS, type PlacedHero } from './hero-placement';
+import { HERO_GRID, type PlacedHero } from './hero-placement';
 import { COLUMN_WIDTH } from './layout';
 
 /** One depth of hero mushrooms. */
@@ -28,11 +28,14 @@ export interface HeroLayer {
 
 const VERTEX = `
 attribute float phase;
+attribute vec2 atlasUv;
 varying vec2 vUv;
+varying vec2 vAtlas;
 varying vec2 vWorld;
 varying float vPhase;
 void main() {
   vUv = uv;
+  vAtlas = atlasUv;
   vPhase = phase;
   vec4 world = modelMatrix * vec4(position, 1.0);
   vWorld = world.xy;
@@ -50,15 +53,16 @@ uniform float rim;
 uniform float depth;
 uniform float columnFill;
 varying vec2 vUv;
+varying vec2 vAtlas;
 varying vec2 vWorld;
 varying float vPhase;
 ${NOISE}
 ${BANDS_GLSL}
 void main() {
-  vec4 card = textureLod(atlas, vUv, 0.0);
+  vec4 card = textureLod(atlas, vAtlas, 0.0);
   // The lit gill plates end in a hard, toothed edge that a phone's column draws large and bright, so there the gill
   // light comes from a coarser level, two to three texels wide, and the teeth soften into a glow.
-  float gills = textureLod(atlas, vUv, 1.5 * columnFill).g;
+  float gills = textureLod(atlas, vAtlas, 1.5 * columnFill).g;
   float h = clamp(vWorld.y / span, 0.0, 1.0);
   vec3 sky = skyAt(h);
   vec3 haze = hazeAt(h);
@@ -67,7 +71,7 @@ void main() {
   // Nothing in the scenery is as dark as the terrain fill, so the column checks can tell them apart.
   color = mix(max(color, sky * 0.3 + 0.035), haze * 0.8, fog);
   // The gills flicker like bioluminescence: slow swells that ripple across the gills, each giant on its own beat.
-  float flicker = 0.84 + 0.1 * sin(t * 0.9 + vUv.x * 30.0) + 0.06 * sin(t * 2.3 + vUv.x * 11.0);
+  float flicker = 0.84 + 0.1 * sin(t * 0.9 + vUv.x * 4.3) + 0.06 * sin(t * 2.3 + vUv.x * 1.6);
   // The cone below the cap breathes, and dust streaks drift down it, swaying more at its foot than at the cap.
   // Most of each card holds no cone, so only the lit part pays for the noise.
   float cone = card.g * (1.0 - card.b);
@@ -115,24 +119,33 @@ export function heroAtlas(): Texture {
 export function heroLayer(layer: HeroLayer, heroes: readonly PlacedHero[], atlas: Texture, span: number, time: { value: number }, columnFill: { value: number }): Mesh {
   const positions: number[] = [];
   const uvs: number[] = [];
+  const atlasUvs: number[] = [];
+  const { columns, rows } = HERO_GRID;
   for (const { x, y, width, height, card, flip } of heroes) {
-    const u0 = (card + (flip ? 1 : 0)) / HERO_CARDS.length;
-    const u1 = (card + (flip ? 0 : 1)) / HERO_CARDS.length;
+    // uv runs 0 to 1 over the card; atlasUv picks its cell, the atlas's top row at the top of the texture.
+    const column = card % columns;
+    const row = Math.floor(card / columns);
+    const u0 = (column + (flip ? 1 : 0)) / columns;
+    const u1 = (column + (flip ? 0 : 1)) / columns;
+    const v0 = 1 - (row + 1) / rows;
+    const v1 = 1 - row / rows;
     const corners = [
-      [x - width / 2, y, u0, 0],
-      [x + width / 2, y, u1, 0],
-      [x + width / 2, y + height, u1, 1],
-      [x - width / 2, y + height, u0, 1],
+      [x - width / 2, y, 0, 0, u0, v0],
+      [x + width / 2, y, 1, 0, u1, v0],
+      [x + width / 2, y + height, 1, 1, u1, v1],
+      [x - width / 2, y + height, 0, 1, u0, v1],
     ] as const;
     for (const k of [0, 1, 2, 0, 2, 3]) {
-      const [px, py, u, v] = corners[k] ?? corners[0];
+      const [px, py, u, v, au, av] = corners[k] ?? corners[0];
       positions.push(px, py, layer.z);
       uvs.push(u, v);
+      atlasUvs.push(au, av);
     }
   }
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
   geometry.setAttribute('uv', new Float32BufferAttribute(uvs, 2));
+  geometry.setAttribute('atlasUv', new Float32BufferAttribute(atlasUvs, 2));
   // Six vertices per hero, each hero its own phase, so their lights never pulse in step.
   const phases = Array.from({ length: positions.length / 3 }, (_, vertex) => (Math.floor(vertex / 6) * 0.618) % 1);
   geometry.setAttribute('phase', new Float32BufferAttribute(phases, 1));

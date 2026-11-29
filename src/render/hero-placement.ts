@@ -1,4 +1,4 @@
-import cardList from '../art/fungi/heroes.json';
+import atlas from '../art/fungi/heroes.json';
 import { seeded } from './fungi';
 import type { HeroLayer } from './heroes';
 import { COLUMN_WIDTH, screenHeightAt } from './layout';
@@ -9,7 +9,10 @@ export interface HeroCard {
   readonly cap: readonly [number, number];
 }
 
-export const HERO_CARDS: readonly HeroCard[] = cardList.map(({ name, cap: [low = 0, high = 1] }) => ({ name, cap: [low, high] }));
+/** The atlas is a grid of cards, `columns` across and `rows` down, filled left to right and top to bottom. */
+export const HERO_GRID = { columns: atlas.columns, rows: atlas.rows } as const;
+
+export const HERO_CARDS: readonly HeroCard[] = atlas.cards.map(({ name, cap: [low = 0, high = 1] }) => ({ name, cap: [low, high] }));
 
 /** One giant on the climb: its card's centre and foot in tiles, its size, which card it shows, and whether mirrored. */
 export interface PlacedHero {
