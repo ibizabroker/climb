@@ -70,14 +70,17 @@ void main() {
   // The gills flicker like bioluminescence: slow swells that ripple across the gills, each giant on its own beat.
   float flicker = 0.84 + 0.1 * sin(t * 0.9 + vUv.x * 30.0) + 0.06 * sin(t * 2.3 + vUv.x * 11.0);
   // The cone below the cap breathes, and dust streaks drift down it, swaying more at its foot than at the cap.
-  vec2 dustUv = vWorld * 32.0 / -depth;
-  float sway = (sin(t * 0.23) * 1.6 + sin(t * 0.57) * 0.7) * (1.0 - vUv.y);
-  float streak = vnoise(vec2((dustUv.x + sway) * 0.45 + vPhase * 9.0, dustUv.y * 0.05 + time * 0.09));
-  vec2 cell = floor(dustUv * 0.9 + vec2(0.0, time * 0.35));
-  float mote = step(0.94, hash12(cell + vPhase)) * (1.0 - smoothstep(0.05, 0.22, length(fract(dustUv * 0.9 + vec2(0.0, time * 0.35)) - 0.5)));
-  mote *= 0.5 + 0.5 * sin(time * 1.7 + hash12(cell + 7.0) * 30.0);
+  // Most of each card holds no cone, so only the lit part pays for the noise.
   float cone = card.g * (1.0 - card.b);
-  cone *= (0.75 + 0.25 * sin(t * 0.41)) * (0.45 + 1.1 * streak) * 1.6 + mote * smoothstep(0.03, 0.15, cone) * 1.5;
+  if (cone > 0.004) {
+    vec2 dustUv = vWorld * 32.0 / -depth;
+    float sway = (sin(t * 0.23) * 1.6 + sin(t * 0.57) * 0.7) * (1.0 - vUv.y);
+    float streak = vnoise(vec2((dustUv.x + sway) * 0.45 + vPhase * 9.0, dustUv.y * 0.05 + time * 0.09));
+    vec2 drift = dustUv * 0.9 + vec2(0.0, time * 0.35);
+    float mote = step(0.94, hash12(floor(drift) + vPhase)) * (1.0 - smoothstep(0.05, 0.22, length(fract(drift) - 0.5)));
+    mote *= (0.5 + 0.5 * sin(time * 1.7 + hash12(floor(drift) + 7.0) * 30.0)) * smoothstep(0.03, 0.15, cone);
+    cone *= (0.75 + 0.25 * sin(t * 0.41)) * (0.45 + 1.1 * streak) * 1.6 + mote * 1.5;
+  }
   float g = card.g * card.b * flicker + cone;
   // Gill light saturates toward the band's glow rather than white. It cuts through the haze further than the
   // bodies do, so even far giants keep a faint glow, and it falls on the haze below the cap as well as the cap.
