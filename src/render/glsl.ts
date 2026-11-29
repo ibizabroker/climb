@@ -55,24 +55,28 @@ float vnoise(vec2 p) {
 }`;
 
 /**
- * Height bands of the climb, bottom to top: deep teal, violet, then warm amber spore light near the top. Each band
- * keeps its sky and haze to one hue and its glow to one accent. The third stop is a muted dusk whose glow has
- * already turned warm, so violet turns to amber without a loud rose between them.
+ * Height bands of the climb, bottom to top: deep teal, violet, a muted dusk, then warm amber spore light near the top.
+ * Each band holds its own colours through most of its height, so it reads as its own place, and hands over to the
+ * next across a short stretch around each edge, about a screen and a half. Each band keeps to about three hues: a dark
+ * sky, a lit haze, and one glowing accent. The dusk's glow has already turned warm, so violet turns to amber without a
+ * loud rose between them.
  */
-export const BAND_STOPS = [0, 0.38, 0.7, 1] as const;
+export const BAND_EDGES = [0.2, 0.5, 0.8] as const;
+/** Half the height, as a fraction of the climb, over which one band hands over to the next. */
+const BAND_BLEND = 0.06;
 
 /** One colour per height band, as hex, bottom to top. */
 export type Bands = readonly [number, number, number, number];
 
 export const BANDS = {
   /** The far sky. */
-  sky: [0x041e26, 0x1a1844, 0x2c1f38, 0x46241a],
+  sky: [0x071338, 0x17143e, 0x2a1a3a, 0x30151a],
   /** Light wells in the sky. */
-  haze: [0x16565e, 0x56409c, 0x7c5070, 0xc8783c],
+  haze: [0x1c7a6c, 0x5a40a8, 0x8a5072, 0xd88a3e],
   /** Gills, spores, and anything that glows. */
-  glow: [0x2ee6ea, 0x9070ff, 0xff8a5c, 0xffa634],
+  glow: [0x2ee6ea, 0xa877ff, 0xff8a5c, 0xffb43c],
   /** Mist drifting between the stalks. */
-  mist: [0x1b5c66, 0x433889, 0x5e4262, 0xa0603a],
+  mist: [0x175260, 0x433889, 0x5e4262, 0x9a5a36],
 } as const satisfies Record<string, Bands>;
 
 const vec3Of = (hex: number) => {
@@ -82,20 +86,26 @@ const vec3Of = (hex: number) => {
 
 /** A GLSL function `vec3 <name>(float h)` that blends the bands at height fraction `h`. */
 export function bandGlsl(name: string, bands: Bands): string {
-  const [s0, s1, s2, s3] = BAND_STOPS;
   const [c0, c1, c2, c3] = bands.map(vec3Of);
+  const step = (edge: number) => `smoothstep(${(edge - BAND_BLEND).toFixed(2)}, ${(edge + BAND_BLEND).toFixed(2)}, h)`;
+  const [e1, e2, e3] = BAND_EDGES.map(step);
   return `
 vec3 ${name}(float h) {
-  vec3 c = mix(${c0}, ${c1}, smoothstep(${s0.toFixed(2)}, ${s1.toFixed(2)}, h));
-  c = mix(c, ${c2}, smoothstep(${s1.toFixed(2)}, ${s2.toFixed(2)}, h));
-  return mix(c, ${c3}, smoothstep(${s2.toFixed(2)}, ${s3.toFixed(2)}, h));
+  return mix(mix(mix(${c0}, ${c1}, ${e1}), ${c2}, ${e2}), ${c3}, ${e3});
 }`;
 }
 
-/** Every band as a GLSL function: skyAt, hazeAt, glowAt, mistAt. */
-export const BANDS_GLSL = Object.entries(BANDS)
-  .map(([name, bands]) => bandGlsl(`${name}At`, bands))
-  .join('\n');
+/**
+ * Every band as a GLSL function: skyAt, hazeAt, glowAt, mistAt. Also `seenHeight(y, z)`: the height on the column
+ * that shares a screen row with height `y` at depth `z`. Deep layers that take their band from it change band on the
+ * same screen row as the column, instead of showing the next band's colours far below it.
+ */
+export const BANDS_GLSL = [
+  `float seenHeight(float y, float z) {
+  return cameraPosition.y + (y - cameraPosition.y) * cameraPosition.z / (cameraPosition.z - z);
+}`,
+  ...Object.entries(BANDS).map(([name, bands]) => bandGlsl(`${name}At`, bands)),
+].join('\n');
 
 const smoothstep = (a: number, b: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -106,9 +116,9 @@ const bandColors = new WeakMap<Bands, readonly [Vector3, Vector3, Vector3, Vecto
 
 /** The same blend as `bandGlsl`, on the CPU, written into `out`. */
 export function bandAt(bands: Bands, h: number, out: Vector3): Vector3 {
-  const [s0, s1, s2, s3] = BAND_STOPS;
   let colors = bandColors.get(bands);
   if (!colors) bandColors.set(bands, (colors = bands.map(rgb) as [Vector3, Vector3, Vector3, Vector3]));
   const [c0, c1, c2, c3] = colors;
-  return out.copy(c0).lerp(c1, smoothstep(s0, s1, h)).lerp(c2, smoothstep(s1, s2, h)).lerp(c3, smoothstep(s2, s3, h));
+  const [e1, e2, e3] = BAND_EDGES.map((edge) => smoothstep(edge - BAND_BLEND, edge + BAND_BLEND, h));
+  return out.copy(c0).lerp(c1, e1 ?? 0).lerp(c2, e2 ?? 0).lerp(c3, e3 ?? 0);
 }
