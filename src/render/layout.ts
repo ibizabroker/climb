@@ -105,15 +105,14 @@ export interface MeterBox {
   readonly left: number;
   readonly top: number;
   readonly width: number;
-  readonly fontPx: number;
-  readonly placement: 'gutter' | 'wall';
+  /** Left in the gutter beside the column; right against the column's right wall when the column fills the screen. */
+  readonly align: 'left' | 'right';
 }
 
 const METER_MARGIN_PX = 8;
-const METER_FONT_PX = 14;
+export const METER_FONT_PX = 14;
 const MONOSPACE_ADVANCE_EM = 0.62;
-const WIDE_METER_CHARS = 8;
-const WALL_METER_CHARS = 3;
+const METER_CHARS = 8;
 
 /** The screen edges a notch, status bar, or home indicator covers, in CSS pixels. */
 export interface MeterInsets {
@@ -127,10 +126,10 @@ export function meterBox(screen: ScreenSize, viewport: ColumnViewport, insets: M
   const tilePx = screen.width / viewport.visibleWidth;
   const columnRight = (screen.width + COLUMN_WIDTH * tilePx) / 2;
   const top = Math.max(viewport.letterbox.top, insets.top) + METER_MARGIN_PX;
-  const wideWidth = WIDE_METER_CHARS * METER_FONT_PX * MONOSPACE_ADVANCE_EM;
-  if (screen.width - insets.right - columnRight >= wideWidth + 2 * METER_MARGIN_PX) {
-    return { left: columnRight + METER_MARGIN_PX, top, width: wideWidth, fontPx: METER_FONT_PX, placement: 'gutter' };
+  const width = METER_CHARS * METER_FONT_PX * MONOSPACE_ADVANCE_EM;
+  if (screen.width - insets.right - columnRight >= width + 2 * METER_MARGIN_PX) {
+    return { left: columnRight + METER_MARGIN_PX, top, width, align: 'left' };
   }
-  const fontPx = Math.min(METER_FONT_PX, Math.floor(tilePx / (WALL_METER_CHARS * MONOSPACE_ADVANCE_EM)));
-  return { left: Math.min(columnRight, screen.width - insets.right) - tilePx, top, width: tilePx, fontPx, placement: 'wall' };
+  const right = Math.min(columnRight, screen.width - insets.right) - METER_MARGIN_PX;
+  return { left: right - width, top, width, align: 'right' };
 }
