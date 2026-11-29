@@ -270,9 +270,10 @@ async function meter({ page }, { outDir }) {
   await page.waitForTimeout(300);
   const { viewport } = await getState(page);
   const screen = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }));
-  const rect = await page.evaluate(() => {
-    const { left, right, top, bottom } = document.getElementById('meter').getBoundingClientRect();
-    return { left, right, top, bottom };
+  const { text, unclipped, ...rect } = await page.evaluate(() => {
+    const el = document.getElementById('meter');
+    const { left, right, top, bottom } = el.getBoundingClientRect();
+    return { left, right, top, bottom, text: el.textContent, unclipped: el.scrollWidth <= el.clientWidth };
   });
   const tilePx = screen.width / viewport.visibleWidth;
   const play = {
@@ -281,8 +282,11 @@ async function meter({ page }, { outDir }) {
   };
   const screenshot = await shoot(page, outDir, 'meter');
   const offPlay = rect.left >= play.right - 0.5 || rect.right <= play.left + 0.5;
+  // A phone's column fills the screen, so the meter sits on the play area's top-right corner, against the right wall.
+  const onWall = rect.right > play.right && rect.right <= play.right + tilePx + 0.5;
   const onScreen = rect.left >= 0 && rect.right <= screen.width + 0.5 && rect.top >= 0 && rect.bottom <= screen.height;
-  return { screenshot, screen, meter: rect, play, tilePx, offPlay, onScreen, pass: offPlay && onScreen && rect.right > rect.left };
+  const full = /^\d+ m\nbest \d+$/.test(text) && unclipped;
+  return { screenshot, screen, meter: rect, text, play, tilePx, offPlay, onWall, onScreen, full, pass: (offPlay || onWall) && onScreen && full };
 }
 
 const FRAME_RGB = [0x8a, 0x8a, 0x94];

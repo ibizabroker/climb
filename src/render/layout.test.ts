@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canvasView, columnFill, COLUMN_MAX_HEIGHT, COLUMN_WIDTH, columnViewport, meterBox, sceneryPull } from './layout';
+import { canvasView, columnFill, COLUMN_MAX_HEIGHT, COLUMN_WIDTH, columnViewport, METER_FONT_PX, meterBox, sceneryPull } from './layout';
 
 describe('columnViewport', () => {
   it('shows world beside the column on a 1440x900 laptop', () => {
@@ -76,25 +76,37 @@ describe('meterBox', () => {
   };
 
   for (const [name, screen] of Object.entries(screens)) {
-    it(`keeps the meter on screen and off the play area on ${name}`, () => {
+    it(`keeps the meter on screen and off the play area, or on its top-right corner against the wall, on ${name}`, () => {
       const viewport = columnViewport(screen);
       const box = meterBox(screen, viewport);
       const tilePx = screen.width / viewport.visibleWidth;
       const playRight = (screen.width + (COLUMN_WIDTH - 2) * tilePx) / 2;
-      expect(box.left).toBeGreaterThanOrEqual(playRight - 1e-6);
-      expect(box.left + box.width).toBeLessThanOrEqual(screen.width + 1e-6);
+      const columnRight = playRight + tilePx;
+      const right = box.left + box.width;
+      if (box.align === 'left') {
+        expect(box.left).toBeGreaterThanOrEqual(playRight - 1e-6);
+        expect(right).toBeLessThanOrEqual(screen.width);
+      } else {
+        expect(right).toBeGreaterThan(playRight);
+        expect(right).toBeLessThanOrEqual(columnRight + 1e-6);
+      }
       expect(box.top).toBeGreaterThanOrEqual(viewport.letterbox.top);
-      expect(box.fontPx).toBeGreaterThanOrEqual(9);
     });
   }
 
-  it('keeps the meter below the notch on a 390x844 phone', () => {
+  it('fits "best 113" at full size on a 390x844 phone', () => {
     const screen = { width: 390, height: 844 };
-    const box = meterBox(screen, columnViewport(screen), { top: 47, right: 0 });
-    expect(box.top).toBeGreaterThanOrEqual(47);
-    expect(box.placement).toBe('wall');
+    const box = meterBox(screen, columnViewport(screen));
+    expect(box.align).toBe('right');
+    expect(box.width).toBeGreaterThanOrEqual('best 113'.length * METER_FONT_PX * 0.6);
   });
 
+  it('keeps the meter below the notch and left of the right inset on a 390x844 phone', () => {
+    const screen = { width: 390, height: 844 };
+    const box = meterBox(screen, columnViewport(screen), { top: 47, right: 44 });
+    expect(box.top).toBeGreaterThanOrEqual(47);
+    expect(box.left + box.width).toBeLessThanOrEqual(390 - 44);
+  });
 });
 
 describe('canvasView', () => {
