@@ -1,14 +1,17 @@
-"""Render the near stalks' stipe as a packed card for the scenery.
+"""Render the near stalks as packed cards for the scenery.
 
 blender --background --python scripts/art/stalk-fungi.py -- src/art/fungi
 
-One atlas, packed like `heroes.png` (red = haze light, green = glow light, blue = coverage, alpha opaque):
+Two atlases, packed like `heroes.png` (red = haze light, green = glow light, blue = coverage, alpha opaque):
   stalk-stipe.png: one stipe seen side on, a window exactly one period of its length tall, so it repeats seamlessly
     up the tower. Anything on it is placed three times, a period apart, so it wraps across the seam too.
-It is lit for the haze pass from behind, so the silhouette's edges catch a rim, and for the glow pass only by
-the specks.
+  stalk-cards.png: bracket clusters seen from a little below, each growing rightward from the left edge of its cell,
+    where it meets the trunk at mid height.
+Both are lit for the haze pass from behind, so the silhouette's edges catch a rim, and for the glow pass only by
+the pores, beads, and specks.
 """
 import math
+import os
 import random
 import sys
 from pathlib import Path
@@ -19,14 +22,21 @@ from mathutils import Vector
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).parent))
-from stalk_model import bead, stipe, threads  # noqa: E402
+from stalk_model import bead, bracket_cluster, stipe, threads  # noqa: E402
 
 OUT = Path(sys.argv[sys.argv.index("--") + 1] if "--" in sys.argv else "src/art/fungi")
+# PARTS=cards renders only the cards, for a quicker look.
+PARTS = os.environ.get("PARTS", "stipe,cards")
 SAMPLES = 40
 STIPE_CELL = (320, 1280)
 STIPE_RADIUS = 1.0
 STIPE_WIDE = 2.6
 PERIOD = STIPE_WIDE * STIPE_CELL[1] / STIPE_CELL[0]
+CARD = 320
+CARD_WIDE = 1.8
+
+# seed, shelves, size of the lowest shelf
+CLUSTERS = [(5, 3, 0.8), (9, 2, 0.65), (14, 1, 0.95), (21, 4, 0.6), (33, 2, 0.85), (41, 3, 0.7)]
 
 
 def material(name, emit=0.0, albedo=0.5, tone=False):
@@ -100,13 +110,43 @@ def haze_lights():
     return lights
 
 
+def haze_volume(location, size, spherical):
+    bpy.ops.mesh.primitive_cube_add(size=1, location=location)
+    box = bpy.context.object
+    box.scale = size
+    mat = bpy.data.materials.new("haze")
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
+    for node in list(nodes):
+        if node.type != "OUTPUT_MATERIAL":
+            nodes.remove(node)
+    scatter = nodes.new("ShaderNodeVolumeScatter")
+    if spherical:
+        coords = nodes.new("ShaderNodeTexCoord")
+        scale = nodes.new("ShaderNodeVectorMath")
+        scale.operation = "SCALE"
+        scale.inputs["Scale"].default_value = 2
+        falloff = nodes.new("ShaderNodeTexGradient")
+        falloff.gradient_type = "SPHERICAL"
+        density = nodes.new("ShaderNodeMath")
+        density.operation = "MULTIPLY"
+        density.inputs[1].default_value = 0.04
+        links.new(coords.outputs["Object"], scale.inputs[0])
+        links.new(scale.outputs["Vector"], falloff.inputs["Vector"])
+        links.new(falloff.outputs["Fac"], density.inputs[0])
+        links.new(density.outputs["Value"], scatter.inputs["Density"])
+    else:
+        scatter.inputs["Density"].default_value = 0.08
+    links.new(scatter.outputs["Volume"], nodes["Material Output"].inputs["Volume"])
+    box.data.materials.append(mat)
+
+
 def ambient(level):
     # A new world in Blender 5 renders its background node, a 0.05 grey by default, and ignores world.color.
     background = bpy.context.scene.world.node_tree.nodes["Background"]
     background.inputs["Color"].default_value = (level, level, level, 1)
 
 
-def render_pair(name, glowing):
+def render_pair(name, glowing, volume):
     """Render the haze pass, then swap to the glow pass and render again; return the packed cell."""
     scene = bpy.context.scene
     lights = haze_lights()
@@ -119,6 +159,7 @@ def render_pair(name, glowing):
     for obj in glowing:
         toned = obj.type == "MESH" and "tone" in obj.data.color_attributes
         assign([obj], material("glow", 0.4 if toned else 1.2, tone=toned))
+    volume()
     scene.render.filepath = str(OUT / f"_{name}-glow.png")
     bpy.ops.render.render(write_still=True)
     haze, glow = (load(OUT / f"_{name}-{p}.png") for p in ("haze", "glow"))
@@ -161,7 +202,21 @@ def stipe_cell():
     assign([fuzz], material("fuzz", albedo=0.6))
     assign([body], material("bark", albedo=0.45, tone=True))
     assign(specks, material("speck", albedo=0.3))
-    return render_pair("stipe", specks)
+    return render_pair("stipe", specks, lambda: None)
+
+
+def card_cell(seed, shelves, size):
+    scene_setup(CARD, CARD, CARD_WIDE, (CARD_WIDE / 2 - 0.06, 0, 0), math.radians(9))
+    body, glowing = bracket_cluster(seed, shelves, size)
+    # The cluster sits so its middle shelf is at the card's mid height, where the game attaches it.
+    lift = -size * 0.45 * (shelves - 1) / 2
+    for obj in body + glowing:
+        obj.location.z += lift
+    shelf, strand = material("shelf", albedo=0.5, tone=True), material("strand", albedo=0.6)
+    for obj in body:
+        assign([obj], shelf if obj.type == "MESH" else strand)
+    assign(glowing, material("pores", albedo=0.3))
+    return render_pair(f"card{seed}", glowing, lambda: haze_volume((CARD_WIDE / 2, 0, -0.3), (2.6, 2.6, 2.6), True))
 
 
 def save(name, pixels):
@@ -174,4 +229,10 @@ def save(name, pixels):
 
 
 OUT.mkdir(parents=True, exist_ok=True)
-save("stalk-stipe", stipe_cell())
+if "stipe" in PARTS:
+    save("stalk-stipe", stipe_cell())
+if "cards" in PARTS:
+    cards = [card_cell(*spec) for spec in CLUSTERS]
+    # Two columns of cells, the first card in the bottom-left: Blender's pixel rows run bottom to top.
+    rows = [np.concatenate(cards[i:i + 2], axis=1) for i in range(0, len(cards), 2)]
+    save("stalk-cards", np.concatenate(rows, axis=0))
