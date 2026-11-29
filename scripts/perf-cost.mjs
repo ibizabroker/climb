@@ -151,6 +151,7 @@ const report = await page.evaluate(async ({ time, frames }) => {
     }
     const draw = { frame, label: label(this, material), target: target ? `${target.width}x${target.height}` : 'screen', fragments: 0, ms: 0, triangles: (geometry.index ? geometry.index.count : geometry.attributes.position.count) / (this.isPoints ? 1 : 3) };
     if (frame === 1 && !this.isLine) draw.fragments = fragments(this, camera, material, { ...vp, ...rect }, target ? null : grid);
+    if (material.uniforms?.field) draw.marks = material.uniforms.markCount?.value ?? material.uniforms.marks.value.length;
     draws.push(draw);
     if (time) {
       sync(r);
@@ -215,11 +216,12 @@ const rows = [...byLabel.values()].map((r) => ({
   ms: r.ms.length ? Math.round((r.ms.reduce((a, b) => a + b, 0) / frames) * 100) / 100 : undefined,
 }));
 const textureBytes = report.textures.map((t) => ({ ...t, gpuBytes: Math.round(t.w * t.h * (t.format === 1028 || t.format === 6403 ? 1 : 4) * (t.mips ? 4 / 3 : 1)) }));
-const summary = { renderer: report.renderer, timerQuery: report.timerQuery, drawingBuffer: report.drawingBuffer, meanLayersOnScreen: Math.round(report.meanLayersOnScreen * 100) / 100, draws: rows.reduce((a, r) => a + r.draws, 0), rows, textures: textureBytes };
+const terrainMarks = report.draws.filter((d) => d.marks !== undefined).map((d) => d.marks);
+const summary = { terrainMarks, renderer: report.renderer, timerQuery: report.timerQuery, drawingBuffer: report.drawingBuffer, meanLayersOnScreen: Math.round(report.meanLayersOnScreen * 100) / 100, draws: rows.reduce((a, r) => a + r.draws, 0), rows, textures: textureBytes };
 if (flags.out) {
   writeFileSync(`${flags.out}.json`, JSON.stringify(summary, null, 2));
   writeFileSync(`${flags.out}-overdraw.png`, Buffer.from(report.overdrawPng.split(',')[1], 'base64'));
 }
 console.table(rows.map(({ label, target, draws, triangles, fragments, layers, ms }) => ({ label, target, draws, triangles, fragments, layers, ms })));
-console.log(JSON.stringify({ fragmentsPerPixel: Math.round((rows.reduce((a, r) => a + r.fragments, 0) / pixels) * 100) / 100, renderer: summary.renderer, timerQuery: summary.timerQuery, drawingBuffer: summary.drawingBuffer, meanLayersOnScreen: summary.meanLayersOnScreen, draws: summary.draws }));
+console.log(JSON.stringify({ terrainMarks: [Math.min(...terrainMarks), Math.max(...terrainMarks)], fragmentsPerPixel: Math.round((rows.reduce((a, r) => a + r.fragments, 0) / pixels) * 100) / 100, renderer: summary.renderer, timerQuery: summary.timerQuery, drawingBuffer: summary.drawingBuffer, meanLayersOnScreen: summary.meanLayersOnScreen, draws: summary.draws }));
 await session.close();
