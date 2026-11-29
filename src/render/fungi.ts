@@ -133,6 +133,25 @@ export interface FungusLayer {
   readonly keepOut: number;
   /** Shelf fungi on the stalks and threads from the caps. */
   readonly detail: boolean;
+  /** One giant stalk either side, climbing the whole tower, instead of colonies of whole mushrooms. */
+  readonly wall?: boolean;
+}
+
+/** The edge of a giant stalk too near to see whole, with brackets stepping up it and threads hanging from them. */
+function stalkWall(out: Shapes, random: () => number, x: number, side: number, bottom: number, top: number, width: number): void {
+  const edge = (y: number) => x + side * (Math.sin(y * 0.031) * width * 1.4 + Math.sin(y * 0.13 + x) * width * 0.2);
+  for (let y = bottom; y < top; y += 2) {
+    const thick = (v: number) => width * (2.6 + 1.2 * Math.sin(v * 0.023 + 1));
+    out.quad([edge(y), y], [edge(y) + side * thick(y), y], [edge(y + 2) + side * thick(y + 2), y + 2], [edge(y + 2), y + 2]);
+    out.quad([edge(y) - side * 0.06, y], [edge(y) + side * 0.1, y], [edge(y + 2) + side * 0.1, y + 2], [edge(y + 2) - side * 0.06, y + 2], 0.3, 0, 0, 0.3);
+  }
+  for (let y = bottom + random() * 6; y < top; y += 5 + random() * 9) {
+    const size = width * (0.8 + random() * 1.6);
+    shelf(out, edge(y) + side * size * 0.2, y, -side, size);
+    for (let t = 0; t < random() * 3; t++) {
+      thread(out, random, edge(y) - side * size * (0.2 + random() * 0.7), y - size * 0.12, 1 + random() * 5, 0.045);
+    }
+  }
 }
 
 /** A column of giant mushrooms climbing the tower, each growing from behind the cap below. */
@@ -208,7 +227,10 @@ export function fungusLayer(layer: FungusLayer, bottom: number, top: number, tim
   const random = seeded(layer.seed);
   const out = new Shapes();
   const cx = COLUMN_WIDTH / 2;
-  for (let i = 0; i < layer.stalks; i++) {
+  if (layer.wall) {
+    for (const side of [-1, 1]) stalkWall(out, random, cx + side * layer.clear, side, bottom, top, layer.width);
+  }
+  for (let i = 0; i < (layer.wall ? 0 : layer.stalks); i++) {
     const offset = layer.clear + ((i + random() * 0.8) / layer.stalks) * (layer.halfWidth - layer.clear);
     colony(out, random, cx + (i % 2 === 0 ? -offset : offset), bottom - random() * 30, top, layer.width, layer.detail);
   }
