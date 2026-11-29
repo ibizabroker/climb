@@ -46,7 +46,7 @@ export function createScenery(
     ...(near ? [near] : []),
     ...mistNear,
     motes({ count: quality.motesBack, near: -6, far: -90, seed: 5 }, uniforms, pixelRatio),
-    stalks(FOREGROUND, bottom, top, columnHeight, uniforms.time),
+    stalks(FOREGROUND, quality.stalkAtlas, bottom, top, columnHeight, uniforms.time),
   ];
   const scenery = new Group();
   scenery.name = 'scenery';

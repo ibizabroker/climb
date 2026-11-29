@@ -1,10 +1,13 @@
 import { BufferGeometry, DoubleSide, Float32BufferAttribute, Group, Mesh, RepeatWrapping, ShaderMaterial, TextureLoader, type Texture } from 'three';
+import cardsHalfUrl from '../art/fungi/stalk-cards-half.webp';
 import cardsUrl from '../art/fungi/stalk-cards.webp';
+import stipeHalfUrl from '../art/fungi/stalk-stipe-half.webp';
 import stipeUrl from '../art/fungi/stalk-stipe.webp';
 import atlasLayout from '../art/fungi/stalks.json';
 import { seeded } from './fungi';
 import { BANDS_GLSL } from './glsl';
 import { COLUMN_WIDTH } from './layout';
+import type { QualityProfile } from './quality';
 
 /**
  * Rendered by `scripts/art/stalk-fungi.py` and packed like the hero atlas: red is haze light, green glow light,
@@ -15,6 +18,11 @@ import { COLUMN_WIDTH } from './layout';
 const STIPE_ASPECT = 4;
 const { stipeVariants, cardColumns, cardRoot, cards: CARDS } = atlasLayout;
 const CARD_ROWS = Math.ceil(CARDS.length / cardColumns);
+/** The half-size atlases are each texel's 2x2 mean, written by `scripts/art/stalk-half.mjs`. */
+const ATLASES = {
+  full: { stipe: stipeUrl, cards: cardsUrl },
+  half: { stipe: stipeHalfUrl, cards: cardsHalfUrl },
+} as const;
 
 /** The giant stalks either side of the column, too near to see whole. */
 export interface StalkLayer {
@@ -121,11 +129,11 @@ function quad(positions: number[], uvs: number[], z: number, corners: readonly (
  * the frame, the two sides out of step, so the column is rarely framed on both sides. Bracket clusters grow from
  * the inner edge toward the column.
  */
-export function stalks(layer: StalkLayer, bottom: number, top: number, span: number, time: { value: number }): Group {
+export function stalks(layer: StalkLayer, size: QualityProfile['stalkAtlas'], bottom: number, top: number, span: number, time: { value: number }): Group {
   const random = seeded(layer.seed);
-  const stipe = new TextureLoader().load(stipeUrl);
+  const stipe = new TextureLoader().load(ATLASES[size].stipe);
   stipe.wrapT = RepeatWrapping;
-  const cards = new TextureLoader().load(cardsUrl);
+  const cards = new TextureLoader().load(ATLASES[size].cards);
   const strip = { positions: [] as number[], uvs: [] as number[] };
   const ornaments = { positions: [] as number[], uvs: [] as number[] };
   const period = layer.width * STIPE_ASPECT;
