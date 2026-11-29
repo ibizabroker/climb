@@ -1,4 +1,4 @@
-import { BufferGeometry, DoubleSide, Float32BufferAttribute, Mesh, ShaderMaterial, TextureLoader, type Texture } from 'three';
+import { BufferGeometry, DoubleSide, Float32BufferAttribute, LinearFilter, Mesh, ShaderMaterial, TextureLoader, type Texture } from 'three';
 import atlasUrl from '../art/fungi/heroes.png';
 import { BANDS_GLSL, NOISE } from './glsl';
 import { HERO_CARDS, type PlacedHero } from './hero-placement';
@@ -88,9 +88,15 @@ void main() {
   gl_FragColor = vec4((color * card.b + light) * foot, card.b * foot);
 }`;
 
-/** The hero atlas, loaded once for every layer. */
+/**
+ * The hero atlas, loaded once for every layer. No mipmaps: even the farthest card draws at 0.7 or more of its
+ * texels on a 720-pixel-tall screen, and without them no cell's coarse levels blend in its neighbours' edges.
+ */
 export function heroAtlas(): Texture {
-  return new TextureLoader().load(atlasUrl);
+  const atlas = new TextureLoader().load(atlasUrl);
+  atlas.generateMipmaps = false;
+  atlas.minFilter = LinearFilter;
+  return atlas;
 }
 
 /**
