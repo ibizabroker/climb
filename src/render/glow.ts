@@ -98,6 +98,13 @@ export function createGlow(umbo: Umbo, uniforms: SharedUniforms, quality: Qualit
   bloom.position.z = 0.005;
   bloom.frustumCulled = false;
 
+  const blur = (renderer: WebGLRenderer, from: WebGLRenderTarget, to: WebGLRenderTarget, dx: number, dy: number) => {
+    blurSource.value = from.texture;
+    blurStep.value.set(dx, dy);
+    renderer.setRenderTarget(to);
+    renderer.render(blurScene, blurCamera);
+  };
+
   return {
     bloom,
     render(renderer, scene) {
@@ -110,12 +117,8 @@ export function createGlow(umbo: Umbo, uniforms: SharedUniforms, quality: Qualit
       umbo.setEmissiveOnly(false);
       const texel = umbo.look.bloom.spread / quality.bloomPx;
       for (let i = 0; i < quality.bloomBlurs; i++) {
-        for (const [from, to, dx, dy] of [[ping, pong, texel, 0], [pong, ping, 0, texel]] as const) {
-          blurSource.value = from.texture;
-          blurStep.value.set(dx, dy);
-          renderer.setRenderTarget(to);
-          renderer.render(blurScene, blurCamera);
-        }
+        blur(renderer, ping, pong, texel, 0);
+        blur(renderer, pong, ping, 0, texel);
       }
       renderer.setRenderTarget(null);
     },
