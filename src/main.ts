@@ -71,7 +71,7 @@ const spores = look.spores
   : null;
 if (spores) stage.scene.add(spores.points);
 let sporeBurst = 0;
-const life = createLife(PLAYER_BODY, quality, stage.uniforms, stage.pointScale);
+const life = createLife(PLAYER_BODY, playerView.umbo, quality, stage.uniforms, stage.pointScale);
 stage.scene.add(...life.objects);
 const intents = createIntents();
 bindKeyboard(window, intents);
