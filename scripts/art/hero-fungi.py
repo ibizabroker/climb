@@ -106,6 +106,12 @@ def haze_volume():
     box.data.materials.append(mat)
 
 
+def ambient(level):
+    # A new world in Blender 5 renders its Background node, a 0.05 grey by default, and ignores world.color.
+    world = bpy.context.scene.world
+    world.node_tree.nodes["Background"].inputs["Color"].default_value = (level, level, level, 1)
+
+
 def render(path):
     scene = bpy.context.scene
     scene.render.filepath = str(path)
@@ -132,7 +138,6 @@ def setup_scene():
     scene.render.image_settings.color_mode = "RGBA"
     scene.view_settings.view_transform = "Standard"
     scene.world = bpy.data.worlds.new("world")
-    scene.world.color = (0, 0, 0)
     # Every hero stands on z = 0 at the bottom edge of the same frame, so the game can place cards by their foot.
     cam_data = bpy.data.cameras.new("cam")
     cam_data.type = "ORTHO"
@@ -184,12 +189,12 @@ def hero(name, seed):
         obj.rotation_euler = (math.radians(angle), math.radians(12), 0)
         bpy.context.scene.collection.objects.link(obj)
         lights.append(obj)
-    bpy.context.scene.world.color = (0.02, 0.02, 0.02)
+    ambient(0.02)
     render(OUT / f"_{name}-haze.png")
 
     for obj in lights:
         obj.hide_render = True
-    bpy.context.scene.world.color = (0, 0, 0)
+    ambient(0)
     for obj in model.glowing:
         obj.data.materials[0] = glow
     haze_volume()
