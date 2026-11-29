@@ -11,6 +11,7 @@ import {
   waitFor,
   waitForTick,
 } from './movement.mjs';
+import { NAVIGATION_TIMEOUT_MS } from './browser.mjs';
 import { bodyScreenRectPx } from './umbo.mjs';
 
 const STEP_HZ = 120;
@@ -445,6 +446,7 @@ async function columnFrame({ page, browser }, { outDir, device, port }) {
     const sizes = [...COLUMN_FRAME_SIZES, { width: 1280, height: 720, dpr: 1 }, { width: 3440, height: 1440, dpr: 1 }];
     for (const { width, height, dpr } of sizes) {
       const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: dpr });
+      context.setDefaultNavigationTimeout(NAVIGATION_TIMEOUT_MS);
       const sized = await context.newPage();
       await sized.goto(`http://localhost:${port}/`);
       await sized.waitForFunction(() => window.__climb !== undefined);
