@@ -19,6 +19,7 @@ import { lookNamed } from './render/umbo-look';
 import { createStage } from './render/stage';
 import { qualityNamed } from './render/quality';
 import { createTerrain } from './render/terrain';
+import { createSpores } from './render/spores';
 import { createWake } from './render/wake';
 import { createAnimator } from './rig/animator';
 import { PLAYER_BODY, spawnPlayer, stepPlayer } from './sim/player';
@@ -46,6 +47,14 @@ const hud = createHud(container);
 stage.scene.add(createTerrain(world.solids, world.height, columnDrawHeight(world.height), stage.uniforms, quality));
 const playerView = createPlayerView(stage.scene, PLAYER_BODY, palette, look);
 stage.setUmbo(playerView.umbo, look.emissive.size > 0);
+let stuck = 0;
+const spores = look.spores
+  ? createSpores(world.solids, stage.uniforms, stage.pixelRatio, (x, y, now) => {
+      if (stuck++ % 3 === 0) wake.mark(x, y, now, 0.7);
+    })
+  : null;
+if (spores) stage.scene.add(spores.points);
+let sporeBurst = 0;
 const intents = createIntents();
 bindKeyboard(window, intents);
 const inputScript = createInputScript(intents);
@@ -209,6 +218,7 @@ const loop = createLoop({
       animator.step(previous, current, animated.input, animated.tuning);
     }
     wake.step(previous, current, performance.now() / 1000);
+    if (previous.mode.kind !== current.mode.kind && current.mode.kind !== 'dead') sporeBurst += 3;
     camera = followCamera(camera, current, viewOf());
     best = Math.max(best, meterHeight(current, world));
     tick++;
@@ -217,6 +227,11 @@ const loop = createLoop({
   },
   render: (alpha) => {
     playerView.draw(previous, current, alpha, animator.pose());
+    if (spores) {
+      const { x, y } = playerView.umbo.object.position;
+      spores.update(x, y + 0.75, Math.hypot(current.vel.x, current.vel.y), sporeBurst, performance.now() / 1000);
+      sporeBurst = 0;
+    }
     stage.setCameraY(camera.y);
     hud.update({
       height: meterHeight(current, world),

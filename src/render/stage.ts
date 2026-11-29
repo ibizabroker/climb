@@ -39,6 +39,8 @@ export interface Stage {
   /** Triangles of the last render. */
   triangles: () => number;
   readonly uniforms: SharedUniforms;
+  /** The renderer's pixel ratio, for point sizes. */
+  readonly pixelRatio: { value: number };
   /** Tracks Umbo, whose presence wakes the world around it. With `bloom`, its emissive parts glow softly. */
   setUmbo: (umbo: Umbo, bloom: boolean) => void;
 }
@@ -166,6 +168,7 @@ export function createStage(
   return {
     scene,
     uniforms,
+    pixelRatio,
     setUmbo(next, bloom) {
       umbo = next;
       if (!bloom) return;
