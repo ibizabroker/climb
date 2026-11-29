@@ -1,6 +1,7 @@
 import { join } from 'node:path';
+import { NAVIGATION_TIMEOUT_MS } from './browser.mjs';
 
-export const TIERS = ['low', 'high'];
+const TIERS = ['low', 'high'];
 
 /**
  * Runs before the game's modules. three.js announces every renderer and scene it builds to
@@ -135,25 +136,33 @@ async function loadTier(session, port, tier) {
   const current = await page.evaluate(() => window.__climb.getState().quality);
   if (current !== tier) {
     await page.goto(`http://localhost:${port}/?quality=${tier}`);
-    await page.waitForFunction(() => window.__climb !== undefined);
+    await page.waitForFunction(() => window.__climb !== undefined, null, { timeout: NAVIGATION_TIMEOUT_MS });
   }
-  await page.waitForFunction(() => window.__climb.getState().tick > 0);
+  await page.waitForFunction(() => window.__climb.getState().tick > 0, null, { timeout: NAVIGATION_TIMEOUT_MS });
   await page.waitForTimeout(500);
 }
 
 /**
- * The spore puffs draw an empty pool at rest, so a jump gives them spores to show. A loaded host
- * can outlast a puff before the draw reaches it, so a blank object gets a second jump and draw.
+ * The spore puffs draw an empty pool at rest, and a hop's landing gives them spores. The spores
+ * brighten only in the frames after the landing, and a loaded host can take longer to draw every
+ * object than a spore lives, so a blank object is redrawn alone on later frames and later hops.
  */
-async function jumpForPuffs(page) {
+async function hopForPuffs(page) {
+  const wait = { timeout: NAVIGATION_TIMEOUT_MS };
+  await page.waitForFunction(() => window.__climb.getState().player.mode.kind === 'grounded', null, wait);
   await page.evaluate(() =>
     window.__climb.scriptInput([
       { step: 0, button: 'jump', down: true },
       { step: 12, button: 'jump', down: false },
     ]),
   );
-  await page.waitForFunction(() => window.__climb.getState().player.mode.kind === 'airborne');
+  await page.waitForFunction(() => window.__climb.getState().player.mode.kind === 'airborne', null, wait);
+  await page.waitForFunction(() => window.__climb.getState().player.mode.kind === 'grounded', null, wait);
 }
+
+const nextFrame = (page) => page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => resolve())));
+const REDRAWS = 8;
+const REDRAWS_PER_HOP = 4;
 
 /** Shader lines the console logged at any level, first line only: a console error already prints in full. */
 const shaderConsole = (session) =>
@@ -180,13 +189,13 @@ async function materials(session, { port, outDir, device }) {
   const screenshots = [];
   for (const tier of TIERS) {
     await loadTier(session, port, tier);
-    await jumpForPuffs(session.page);
+    await hopForPuffs(session.page);
     const results = await drawEachAlone(session.page);
-    const blankOnce = results.filter((r) => r.drawn && r.lit === 0).map((r) => r.label);
-    if (blankOnce.length > 0) {
-      await session.page.waitForFunction(() => window.__climb.getState().player.mode.kind === 'grounded');
-      await jumpForPuffs(session.page);
-      const again = new Map((await drawEachAlone(session.page, blankOnce)).map((r) => [r.label, r]));
+    const blankLabels = () => results.filter((r) => r.drawn && r.lit === 0).map((r) => r.label);
+    for (let redraw = 0; redraw < REDRAWS && blankLabels().length > 0; redraw++) {
+      if (redraw % REDRAWS_PER_HOP === 0) await hopForPuffs(session.page);
+      await nextFrame(session.page);
+      const again = new Map((await drawEachAlone(session.page, blankLabels())).map((r) => [r.label, r]));
       results.forEach((r, i) => {
         if (again.has(r.label)) results[i] = again.get(r.label);
       });
