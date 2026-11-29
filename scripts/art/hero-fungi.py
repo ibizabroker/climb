@@ -11,7 +11,8 @@ They are packed into one atlas, `heroes.png`, in rows of COLUMNS cells, one cell
 green = glow light, blue = coverage. Alpha stays opaque, because browsers may drop the colour of fully transparent
 pixels, and the light scattered below the cap lives exactly there. The game tints red with the band's haze and green
 with its glow, so the cards follow the height bands. Red and green are stored sRGB-encoded, so the shader squares
-them back to linear. `heroes.json` gives the grid and lists the cards in atlas order, left to right and top to
+red back to linear. Green is also stored square-rooted, so the faint tails of the cones keep enough levels, and the
+shader squares it back. `heroes.json` gives the grid and lists the cards in atlas order, left to right and top to
 bottom, with the band of each card, bottom to top as a fraction of its height, that its caps cover, so the game can
 keep a cap on every screen.
 """
@@ -123,6 +124,8 @@ def render(path):
 
 def pixels(path):
     image = bpy.data.images.load(str(path))
+    # Read the stored, sRGB-encoded values: a 16-bit PNG would otherwise load converted to linear.
+    image.colorspace_settings.name = "Non-Color"
     w, h = image.size
     data = np.empty(w * h * 4, dtype=np.float32)
     image.pixels.foreach_get(data)
@@ -208,6 +211,9 @@ def hero(name, seed):
     # The glow pass renders onto black, not a transparent film: a PNG stores straight colour, which clips wherever
     # thin haze has little alpha, so the haze light came out dimmer beside a body than in front of it.
     bpy.context.scene.render.film_transparent = False
+    # The cones fade out over a few levels of an 8-bit PNG, and the game lifts faint light on phones, so the glow
+    # pass keeps 16 bits until it is packed.
+    bpy.context.scene.render.image_settings.color_depth = "16"
     haze_volume()
     render(OUT / f"_{name}-glow.png")
 
@@ -215,7 +221,7 @@ def hero(name, seed):
     glow_px, _, _ = pixels(OUT / f"_{name}-glow.png")
     lum = lambda p: p[..., 0] * 0.3 + p[..., 1] * 0.55 + p[..., 2] * 0.15
     # Glow is light added onto the scene, so the light scattered in the haze below the cap counts there too.
-    packed = np.stack([lum(haze_px), lum(glow_px), haze_px[..., 3], np.ones((h, w), np.float32)], axis=-1)
+    packed = np.stack([lum(haze_px), np.sqrt(lum(glow_px)), haze_px[..., 3], np.ones((h, w), np.float32)], axis=-1)
     (OUT / f"_{name}-haze.png").unlink()
     (OUT / f"_{name}-glow.png").unlink()
     return packed, band
