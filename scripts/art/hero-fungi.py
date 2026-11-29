@@ -197,6 +197,11 @@ def hero(name, seed):
     ambient(0)
     for obj in model.glowing:
         obj.data.materials[0] = glow
+    # Gill light falling on a stipe or trunk is a faint bounce: at full albedo it saturated in the game into flat
+    # vertical bands, straight-sided where a cap's shadow ends.
+    lit_body = material("lit-body", 0, 0.25)
+    for obj in model.parts:
+        obj.data.materials[0] = lit_body
     # The glow pass renders onto black, not a transparent film: a PNG stores straight colour, which clips wherever
     # thin haze has little alpha, so the haze light came out dimmer beside a body than in front of it.
     bpy.context.scene.render.film_transparent = False

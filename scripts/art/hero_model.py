@@ -194,7 +194,8 @@ def stipe(name, rng, base, tip, radius, bulb=0.9, sharp=14, taper=0.25, bend=(0,
         r = radius * (1 + bulb * math.exp(-t * sharp)) * (1 + taper / 2 - taper * t)
         z = t * length
         streak = n3(math.cos(a) * 7, math.sin(a) * 7, z * 0.6, off)
-        ridge = math.sin(a * 11 + 4 * n3(z * 1.3, 0, 0, off)) ** 2
+        # Each fibre wanders on its own, so lit ridges never run as straight, parallel lines.
+        ridge = math.sin(a * 11 + 4 * n3(math.cos(a) * 1.5, math.sin(a) * 1.5, z * 1.3, off)) ** 2
         band = max(0.0, math.sin(z * 26 + 5 * n3(math.cos(a), math.sin(a), z, off))) ** 6
         r *= 1 + fibres * (0.05 * streak + 0.05 * ridge + 0.02 * n3(math.cos(a) * 20, math.sin(a) * 20, z * 3, off)) + bands * band
         return c + Vector((r * math.cos(a), r * math.sin(a), 0))
@@ -373,7 +374,7 @@ def bracket(seed):
         snap = 0.32 * abs(n3(math.cos(a) * 2.5, math.sin(a) * 2.5, 0, off)) + 0.18 * bump(a, 1.0, 0.5)
         z = t * (height - snap)
         r = sr * (1 + 0.7 * math.exp(-t * 9)) * (1.05 - 0.15 * t)
-        r *= 1 + 0.08 * n3(math.cos(a) * 9, math.sin(a) * 9, z * 0.5, off) + 0.05 * math.sin(a * 17 + 3 * n3(z, 0, 0, off)) ** 2
+        r *= 1 + 0.08 * n3(math.cos(a) * 9, math.sin(a) * 9, z * 0.5, off) + 0.05 * math.sin(a * 17 + 3 * n3(math.cos(a) * 1.5, math.sin(a) * 1.5, z, off)) ** 2
         return Vector((r * math.cos(a), r * math.sin(a), z))
 
     def lid(t, a):
