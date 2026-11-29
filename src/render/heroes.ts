@@ -73,7 +73,7 @@ void main() {
   // The lit gill plates end in a hard, toothed edge that a phone's column draws large and bright, so there the gill
   // light comes from a coarser level, two to three texels wide, and the teeth soften into a glow.
   float gills = textureLod(atlas, vAtlas, 1.5 * columnFill).g;
-  float h = clamp(vWorld.y / span, 0.0, 1.0);
+  float h = clamp(seenHeight(vWorld.y, depth) / span, 0.0, 1.0);
   vec3 sky = skyAt(h);
   vec3 haze = hazeAt(h);
   float t = time + vPhase * 37.0;

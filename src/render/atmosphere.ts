@@ -42,7 +42,7 @@ float well(float k) {
   return exp(-dot(q, q) * 2.2);
 }
 void main() {
-  float h = clamp(vWorld.y / span, 0.0, 1.0);
+  float h = clamp(seenHeight(vWorld.y, ${SKY_Z.toFixed(1)}) / span, 0.0, 1.0);
   vec3 color = skyAt(h);
   vec3 haze = hazeAt(h);
   float k = floor(vWorld.y / ${WELL_PERIOD.toFixed(1)});
@@ -109,10 +109,12 @@ uniform float time;
 uniform float strength;
 uniform float drift;
 uniform float span;
+uniform float depth;
 varying vec2 vWorld;
 ${BANDS_GLSL}
 void main() {
-  vec3 color = mistAt(clamp(vWorld.y / span, 0.0, 1.0));
+  float h = clamp(seenHeight(vWorld.y, depth) / span, 0.0, 1.0);
+  vec3 color = mistAt(h);
   vec2 uv = vec2(vWorld.x / 60.0 + time * drift, vWorld.y / 28.0);
   float n = texture2D(noise, uv).r * 0.65 + texture2D(noise, uv * 2.3 + vec2(-time * drift * 1.7, 0.3)).r * 0.35;
   float band = 0.55 + 0.45 * sin(vWorld.y * 0.09 + n * 2.0);
@@ -121,7 +123,7 @@ void main() {
   vec2 grain = floor(vWorld * 2.0);
   float dot = 1.0 - smoothstep(0.05, 0.3, length(fract(vWorld * 2.0) - 0.5));
   float spore = step(0.99, hash12(grain)) * dot * (0.5 + 0.5 * sin(time * 2.0 + hash12(grain + 3.0) * 40.0));
-  color += glowAt(clamp(vWorld.y / span, 0.0, 1.0)) * spore * smoothstep(0.45, 0.8, n) * 2.0;
+  color += glowAt(h) * spore * smoothstep(0.45, 0.8, n) * 2.0;
   // A bright pocket of haze behind the spawn, so the first screen has a lit heart that the dark near shapes frame.
   vec2 pocket = (vWorld - vec2(${(COLUMN_WIDTH / 2).toFixed(1)}, 8.0)) / vec2(34.0, 26.0);
   float lit = exp(-(pocket.x * pocket.x + pocket.y * pocket.y) * 2.0) * (0.6 + 0.4 * n) * step(0.2, strength);
@@ -142,6 +144,7 @@ export function mistSheets(depths: readonly number[], columnHeight: number, unif
         strength: { value: z < -50 ? 0.42 : z < -20 ? 0.3 : 0.16 },
         drift: { value: 0.004 + i * 0.003 },
         span: { value: columnHeight },
+        depth: { value: z },
       },
       ...backdrop,
     });
@@ -151,6 +154,9 @@ export function mistSheets(depths: readonly number[], columnHeight: number, unif
     return mesh;
   });
 }
+
+/** The depth the light shafts hang at. */
+const RAY_Z = -45;
 
 const RAY_VERTEX = `
 attribute vec3 ray;
@@ -181,7 +187,7 @@ ${BANDS_GLSL}
 void main() {
   // Dust drifting through the shaft breaks it into streaks.
   float dust = 0.55 + 0.7 * vnoise(vec2(vUv.x * 5.0 + vRay.x, vY * 0.06 - time * 0.04));
-  vec3 color = hazeAt(clamp(vY / span, 0.0, 1.0)) * 0.7 * dust;
+  vec3 color = hazeAt(clamp(seenHeight(vY, ${RAY_Z.toFixed(1)}) / span, 0.0, 1.0)) * 0.7 * dust;
   float across = sin(vUv.x * 3.14159);
   float along = smoothstep(0.0, 0.15, vUv.y) * (1.0 - smoothstep(0.35, 1.0, vUv.y));
   float shimmer = 0.65 + 0.35 * sin(time * vRay.y + vRay.x);
@@ -198,7 +204,7 @@ export function godRays(columnHeight: number, time: { value: number }, columnFil
   const positions: number[] = [];
   const uvs: number[] = [];
   const rays: number[] = [];
-  const z = -45;
+  const z = RAY_Z;
   for (let top = 30; top < columnHeight + 60; top += 38 + random() * 22) {
     const count = 3 + Math.floor(random() * 3);
     // Nearly upright, like the light cones under the giants' caps, so shafts and cones read as one light.
