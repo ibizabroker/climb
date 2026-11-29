@@ -1,18 +1,18 @@
 import { Group, type Object3D } from 'three';
 import { godRays, mistSheets, sky } from './atmosphere';
 import { fungusLayer, type FungusLayer } from './fungi';
+import { heroAtlas, heroLayer, type HeroLayer } from './heroes';
 import type { SharedUniforms } from './glsl';
 import { motes } from './motes';
 import type { QualityProfile } from './quality';
 
 const MARGIN = 120;
 
-/** Far to near. Nearer layers are darker and keep clear of the column, so they frame it instead of crossing behind the terrain. */
-const FUNGI: readonly FungusLayer[] = [
-  { seed: 7, z: -135, halfWidth: 240, stalks: 9, width: 3.2, clear: 0, shade: 1.3, fog: 0.82, glow: 0.4, blur: 7, keepOut: 0, detail: false },
-  { seed: 1, z: -100, halfWidth: 170, stalks: 13, width: 1.6, clear: 0, shade: 1.1, fog: 0.62, glow: 0.6, blur: 4, keepOut: 0, detail: false },
-  { seed: 2, z: -62, halfWidth: 110, stalks: 9, width: 1.2, clear: 4, shade: 0.75, fog: 0.3, glow: 0.85, blur: 1.6, keepOut: 0, detail: true },
-  { seed: 3, z: -28, halfWidth: 80, stalks: 5, width: 1.1, clear: 17, shade: 0.45, fog: 0.05, glow: 1, blur: 1.1, keepOut: 15, detail: true },
+/** Far to near: pale silhouettes deep in the haze, then a few giants, then the nearest ones, dark and crisp. */
+const HEROES: readonly HeroLayer[] = [
+  { seed: 7, z: -135, width: 90, spacing: 45, offset: [10, 110], shade: 1.2, fog: 0.8, glow: 0.2, rim: 1.6 },
+  { seed: 1, z: -75, width: 75, spacing: 75, offset: [15, 55], shade: 0.8, fog: 0.4, glow: 0.6, rim: 1 },
+  { seed: 3, z: -32, width: 55, spacing: 55, offset: [20, 30], shade: 0.35, fog: 0.05, glow: 1, rim: 0.3 },
 ];
 const FOREGROUND: FungusLayer = {
   seed: 4, z: 8, halfWidth: 60, stalks: 0, width: 1.4, clear: 13.5, shade: 0.4, fog: 0, glow: 0.9, blur: 5, keepOut: 9.5, detail: true, wall: true,
@@ -31,11 +31,12 @@ export function createScenery(
 ): Object3D {
   const bottom = -MARGIN;
   const top = columnHeight + MARGIN;
-  const [farthest, far, mid, near] = FUNGI.map((layer) => fungusLayer(layer, bottom, top, uniforms.time, columnHeight));
+  const atlas = heroAtlas();
+  const [farthest, far, near] = HEROES.map((layer) => heroLayer(layer, atlas, bottom, top, columnHeight, uniforms.time));
   const [mistFar, ...mistNear] = mistSheets(quality.mistDepths, columnHeight, uniforms);
   const layers: Object3D[] = [
     sky(columnHeight),
-    ...[farthest, far, mistFar, mid].filter((layer) => layer !== undefined),
+    ...[farthest, mistFar, far].filter((layer) => layer !== undefined),
     ...(quality.godRays ? [godRays(columnHeight, uniforms.time)] : []),
     ...(near ? [near] : []),
     ...mistNear,
