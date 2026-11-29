@@ -14,7 +14,7 @@ const FUNGI: readonly FungusLayer[] = [
   { seed: 3, z: -28, halfWidth: 80, stalks: 5, width: 1.1, clear: 17, shade: 0.45, mistAmount: 0.3, glow: 1, keepOut: 15, detail: true },
 ];
 const FOREGROUND: FungusLayer = {
-  seed: 4, z: 8, halfWidth: 60, stalks: 6, width: 1.4, clear: 13, shade: 0.28, mistAmount: 0.2, glow: 0.6, keepOut: 9.5, detail: true,
+  seed: 4, z: 8, halfWidth: 60, stalks: 0, width: 1.4, clear: 13.5, shade: 0.22, mistAmount: 0.15, glow: 0.9, keepOut: 9.5, detail: true, wall: true,
 };
 
 /**
