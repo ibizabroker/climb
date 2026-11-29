@@ -7,9 +7,12 @@ import {
   PlaneGeometry,
   Scene,
   ShaderMaterial,
+  Vector2,
   Vector3,
   Vector4,
   WebGLRenderer,
+  WebGLRenderTarget,
+  type Texture,
 } from 'three';
 import { createGlow, type Glow } from './glow';
 import { BANDS, BANDS_GLSL, bandAt, sharedUniforms, type SharedUniforms } from './glsl';
@@ -81,6 +84,23 @@ void main() {
   gl_FragColor = vec4(color, 0.22 + 0.6 * fade);
 }`;
 
+const UPSCALE_FRAGMENT = `
+uniform sampler2D source;
+uniform vec2 size;
+void main() {
+  gl_FragColor = texture2D(source, gl_FragCoord.xy / size);
+}`;
+
+/** Draws a smaller render of the scenery over the whole canvas. */
+function upscale(source: Texture, size: Vector2): Mesh {
+  const mesh = new Mesh(
+    new PlaneGeometry(1, 1),
+    new ShaderMaterial({ vertexShader: VIGNETTE_VERTEX, fragmentShader: UPSCALE_FRAGMENT, uniforms: { source: { value: source }, size: { value: size } }, depthTest: false, depthWrite: false }),
+  );
+  mesh.frustumCulled = false;
+  return mesh;
+}
+
 /** Darkens the scenery beside the column towards the sky's own colour, more with distance, so the eye stays on the column. */
 function vignette(column: Vector4, uniforms: SharedUniforms): Mesh {
   const mesh = new Mesh(
@@ -122,7 +142,13 @@ export function createStage(
   let glow: Glow | null = null;
   const rimColor = new Vector3();
   const scenery = new Scene();
-  scenery.add(createScenery(columnHeight, uniforms, quality, pixelRatio), vignette(columnPx, uniforms));
+  // Below full scale the scenery draws into a smaller target, so its points and its vignette's column shrink with it.
+  const sceneryTarget = quality.sceneryScale < 1 ? new WebGLRenderTarget(1, 1, { depthBuffer: false }) : null;
+  const sceneryRatio = { value: 1 };
+  const canvasPx = new Vector2();
+  const upscaled = new Scene();
+  if (sceneryTarget) upscaled.add(upscale(sceneryTarget.texture, canvasPx));
+  scenery.add(createScenery(columnHeight, uniforms, quality, sceneryRatio), vignette(columnPx, uniforms));
   const frame = new Scene();
   buildFrame(frame, columnHeight);
   const scene = new Scene();
@@ -144,6 +170,10 @@ export function createStage(
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO));
     renderer.setSize(width, height);
     pixelRatio.value = renderer.getPixelRatio();
+    const scale = sceneryTarget ? quality.sceneryScale : 1;
+    sceneryRatio.value = pixelRatio.value * scale;
+    renderer.getDrawingBufferSize(canvasPx);
+    sceneryTarget?.setSize(Math.ceil(canvasPx.x * scale), Math.ceil(canvasPx.y * scale));
 
     // The camera keeps the column's distance and pixels per tile. Only the field of view grows to
     // show the letterbox bars, so the column stays where columnViewport puts it.
@@ -156,7 +186,7 @@ export function createStage(
       height: height - viewport.letterbox.top - viewport.letterbox.bottom,
     };
     const { x, y, width: w, height: h } = columnRect;
-    columnPx.set(x, y, w, h).multiplyScalar(pixelRatio.value);
+    columnPx.set(x, y, w, h).multiplyScalar(sceneryRatio.value);
     const view = canvasView({ width, height }, viewport);
     halfView = view.visibleHeight / 2;
     camera.fov = (2 * Math.atan(view.visibleHeight / 2 / distance) * 180) / Math.PI;
@@ -192,8 +222,14 @@ export function createStage(
       }
       renderer.info.reset();
       glow?.render(renderer, scene);
+      renderer.setRenderTarget(sceneryTarget);
       renderer.clear();
       renderer.render(scenery, camera);
+      if (sceneryTarget) {
+        renderer.setRenderTarget(null);
+        renderer.clear();
+        renderer.render(upscaled, camera);
+      }
       // The canvas shows more world than the column in the letterbox bars, so gameplay is clipped to the column and the frame line draws after it.
       renderer.setScissorTest(true);
       renderer.setScissor(columnRect.x, columnRect.y, columnRect.width, columnRect.height);

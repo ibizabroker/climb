@@ -13,6 +13,8 @@ export interface QualityProfile {
   readonly godRays: boolean;
   /** Fine terrain detail: grass blades, hanging roots, a second noise octave. */
   readonly terrainDetail: boolean;
+  /** Resolution of the scenery behind the column, as a fraction of the canvas's. Below 1 it renders to a smaller target, scaled up. */
+  readonly sceneryScale: number;
 }
 
 export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
@@ -25,6 +27,7 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     mistDepths: [-70, -38, -14],
     godRays: true,
     terrainDetail: true,
+    sceneryScale: 1,
   },
   low: {
     quality: 'low',
@@ -35,6 +38,7 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     mistDepths: [-38],
     godRays: false,
     terrainDetail: false,
+    sceneryScale: 0.5,
   },
 };
 
