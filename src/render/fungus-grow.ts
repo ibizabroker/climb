@@ -90,7 +90,9 @@ export function stalkWall(out: Shapes, random: Random, x: number, side: number, 
   const caps: number[] = [];
   for (let y = bottom + 40 + random() * 50; y < top; y += 70 + random() * 50) caps.push(y);
   const below = (y: number) => (caps.find((capY) => capY > y) ?? y + 200) - y;
-  const edge = (y: number) => x + side * (Math.sin(y * 0.031) * width * 1.4 + Math.sin(y * 0.13 + x) * width * 0.2);
+  // Now and then the stalk leans out of the frame, the two sides out of step, so the column is rarely framed on both sides.
+  const away = (y: number) => Math.max(0, Math.sin(y * 0.04 + (side > 0 ? 0 : Math.PI))) ** 2 * 16;
+  const edge = (y: number) => x + side * (Math.sin(y * 0.031) * width * 1.4 + Math.sin(y * 0.13 + x) * width * 0.2 + away(y));
   const thick = (y: number) => width * (2.8 + 1.2 * Math.sin(y * 0.023 + 1));
   out.seed = random();
   out.size = width * 3;
