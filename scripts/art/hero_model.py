@@ -142,9 +142,9 @@ def cap_parts(name, rng, cap, frame, stipe_r):
 
     verts, faces, weights = [], [], []
     for g in range(cap.gills):
-        if rng.random() < 0.12 * cap.ragged:
+        if rng.random() < 0.05 * cap.ragged:
             continue
-        a = 2 * math.pi * (g + rng.uniform(-0.4, 0.4) * cap.ragged) / cap.gills
+        a = 2 * math.pi * (g + rng.uniform(-0.15, 0.15) * cap.ragged) / cap.gills
         rr, _ = local(0, a)
         start = stipe_r * 1.15 if g % 3 == 0 else stipe_r + (rr - stipe_r) * rng.uniform(0.35, 0.65)
         end = rr * rng.uniform(0.93, 0.985)
@@ -159,7 +159,7 @@ def cap_parts(name, rng, cap, frame, stipe_r):
             aa = a + wave * math.sin(r * 9 + phase) / max(r, 0.1)
             z, f, _ = under(r, aa)
             # Torn, uneven edges: the gill depth breaks up along its length.
-            edge = 1 + cap.ragged * 0.5 * n3(r * 14, aa * 3, g * 0.37, off)
+            edge = 1 + cap.ragged * 0.25 * n3(r * 14, aa * 3, g * 0.37, off)
             d = depth * math.sin(math.pi * min(1.0, f) ** 0.7) * edge + 0.004
             x, y = r * math.cos(aa), r * math.sin(aa)
             verts += [tuple(frame @ Vector((x, y, z - 0.003))), tuple(frame @ Vector((x, y, z - d)))]
