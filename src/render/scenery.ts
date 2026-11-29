@@ -10,8 +10,8 @@ const MARGIN = 120;
 
 /** Far to near: pale silhouettes deep in the haze, then a few giants, then the nearest ones, dark and crisp. */
 const HEROES: readonly HeroLayer[] = [
-  { seed: 7, z: -135, width: 90, spacing: 45, offset: [10, 110], shade: 1.2, fog: 0.8, glow: 0.2, rim: 1.6 },
-  { seed: 1, z: -75, width: 75, spacing: 75, offset: [15, 55], shade: 0.8, fog: 0.4, glow: 0.6, rim: 1 },
+  { seed: 7, z: -135, width: 90, spacing: 75, offset: [10, 110], shade: 1.2, fog: 0.85, glow: 0.2, rim: 1.6 },
+  { seed: 1, z: -75, width: 75, spacing: 95, offset: [15, 55], shade: 0.8, fog: 0.4, glow: 0.6, rim: 1 },
   { seed: 3, z: -32, width: 55, spacing: 55, offset: [20, 30], shade: 0.35, fog: 0.05, glow: 1, rim: 0.3 },
 ];
 const FOREGROUND: FungusLayer = { seed: 4, z: 8, width: 1.4, clear: 13.5, shade: 0.4, fog: 0, glow: 0.9, blur: 5, keepOut: 9.5 };
