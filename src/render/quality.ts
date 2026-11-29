@@ -22,6 +22,8 @@ export interface QualityProfile {
   readonly sceneryScale: number;
   /** The highest canvas pixels per CSS pixel. Above it the browser upscales the canvas. */
   readonly maxPixelRatio: number;
+  /** Which near stalk atlases load: full size, or half size at a quarter of the texture memory. */
+  readonly stalkAtlas: 'full' | 'half';
 }
 
 export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
@@ -39,6 +41,7 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     terrainDetail: true,
     sceneryScale: 1,
     maxPixelRatio: 2,
+    stalkAtlas: 'full',
   },
   low: {
     quality: 'low',
@@ -54,6 +57,7 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     terrainDetail: false,
     sceneryScale: 0.5,
     maxPixelRatio: 1.5,
+    stalkAtlas: 'half',
   },
 };
 
