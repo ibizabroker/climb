@@ -707,7 +707,10 @@ async function safeArea(session, { outDir }) {
       r.top >= INSETS.top
     );
   });
-  return { screenshot, insets: INSETS, rects, innerWidth, innerHeight, pass: inside };
+  const meter = await rectOf(page, 'meter', '#meter');
+  const meterClear =
+    meter !== null && meter.top >= INSETS.top && meter.left >= INSETS.left && meter.right <= innerWidth - INSETS.right;
+  return { screenshot, insets: INSETS, rects, meter, meterClear, innerWidth, innerHeight, pass: inside && meterClear };
 }
 
 async function settings(session, { outDir, port }) {
