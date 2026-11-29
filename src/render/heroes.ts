@@ -91,8 +91,9 @@ void main() {
   if (lit > 0.004) {
     float body = textureLod(atlas, vAtlas, 3.5).b;
     // The light curve below is quadratic for faint light, so at a phone's in-column dimming the cones all but vanished.
-    // There faint cones are lifted ahead of the curve and bright ones stay, so none burns out.
-    lit = mix(lit, max(lit, sqrt(lit * 0.5)), columnFill * (1.0 - body));
+    // There faint cones are lifted ahead of the curve and bright ones stay, so none burns out. The lift fades in at
+    // the cone's outer edge, so the edge doesn't step from dark to lit.
+    lit = mix(lit, max(lit, sqrt(lit * 0.5) * smoothstep(0.004, 0.012, lit)), columnFill * (1.0 - body));
     // The gills flicker like bioluminescence: slow swells that ripple across the gills, each giant on its own beat,
     // and a glint now and then runs along them.
     float flicker = 0.84 + 0.1 * sin(t * 0.9 + vUv.x * 4.3) + 0.06 * sin(t * 2.3 + vUv.x * 1.6);
