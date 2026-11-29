@@ -284,7 +284,8 @@ def coral(seed, size):
 
 
 def jelly_ears(seed, size):
-    """Wood ears: thin cupped lobes, wrinkled and wavy, their translucent margins lit."""
+    """Wood ears: thin cupped lobes of jelly, wrinkled and wavy, lit through: brightest where thinnest, toward the
+    margin, and along the ridges of their wrinkles."""
     rng = random.Random(seed)
     body, glowing = [], []
     for k in range(rng.randint(3, 5)):
@@ -308,19 +309,20 @@ def jelly_ears(seed, size):
             for i in range(cols):
                 phi = 2 * math.pi * i / (cols - 1)
                 verts.append(point(max(s, 0.02), phi))
-                tone.append(0.7 + 0.3 * math.sin(phi * waves + s * 5) ** 2)
-        body.append(mesh_object(f"ear{k}", verts, grid_faces(rows, cols, False), tone))
+                tone.append((0.1 + 0.9 * s ** 2) * (0.3 + 0.7 * math.sin(phi * waves + s * 5) ** 2))
+        glowing.append(mesh_object(f"ear{k}", verts, grid_faces(rows, cols, False), tone))
+        glowing[-1]["emit"] = 0.14
         rim = [point(1.0, 2 * math.pi * i / 80) for i in range(81)]
-        glowing.append(threads(f"ear-rim{k}", [rim], 0.0025))
-        glowing[-1]["emit"] = 0.5
+        glowing.append(threads(f"ear-rim{k}", [rim], 0.002))
+        glowing[-1]["emit"] = 0.35
     return body, glowing
 
 
 def bonnets(seed, size):
-    """A tuft of bonnet mushrooms, the glowing kind: thin stems curving out of the trunk and up, bell caps whose gills
-    glow beneath."""
+    """A tuft of bonnet mushrooms, the glowing kind: thin stems curving out of the trunk and up, luminous bell caps,
+    brightest at the margin, nodding away from the camera so the glowing gills beneath show."""
     rng = random.Random(seed)
-    stems, radii, body, glowing = [], [], [], []
+    stems, radii, gills, body, glowing = [], [], [], [], []
     for k in range(rng.randint(5, 9)):
         reach = size * rng.uniform(0.25, 0.7)
         rise = rng.uniform(0.3, 0.7)
@@ -329,11 +331,18 @@ def bonnets(seed, size):
         pts = [base + Vector((reach * t ** bend * 0.6, 0, reach * rise * t ** 1.5)) for t in (i / 10 for i in range(11))]
         stems.append(pts)
         radii.append([1.0 - 0.3 * i / 10 for i in range(11)])
-        axis = (pts[-1] - pts[-2]).normalized().lerp(Vector((0, 0, 1)), 0.6)
+        axis = (pts[-1] - pts[-2]).normalized().lerp(Vector((0, 0, 1)), 0.6) + Vector((0, rng.uniform(0.25, 0.45), 0))
         cap = size * rng.uniform(0.04, 0.09)
         bell = [(cap * math.sin(t * math.pi / 2) ** 0.8, cap * 1.3 * (1 - t ** 1.6)) for t in (i / 12 for i in range(13))]
-        body.append(lathe(f"cap{k}", bell, pts[-1], axis, [0.5 + 0.5 * i / 12 for i in range(13)]))
-        gills = [(cap * 0.95 * t, cap * 0.08 + cap * 0.2 * t) for t in (i / 6 for i in range(7))]
-        glowing.append(lathe(f"gills{k}", gills, pts[-1], axis, [0.15 + 0.85 * (i / 6) ** 3 for i in range(7)]))
+        glowing.append(lathe(f"cap{k}", bell, pts[-1], axis, [0.1 + 0.9 * (i / 12) ** 4 for i in range(13)]))
+        glowing[-1]["emit"] = 0.16
+        side, up = frame(axis)
+        axis = axis.normalized()
+        for g in range(14):
+            spoke = side * math.cos(g * math.pi / 7) + up * math.sin(g * math.pi / 7)
+            under = [(0.93 * cap * math.sin(t * math.pi / 2) ** 0.8, 0.8 * cap * (1 - t ** 1.6)) for t in (0.3 + 0.07 * i for i in range(10))]
+            gills.append([pts[-1] + axis * h + spoke * r for r, h in under])
     body.append(threads("stems", stems, 0.007 * size, radii))
+    glowing.append(threads("gills", gills, 0.0018))
+    glowing[-1]["emit"] = 0.5
     return body, glowing
