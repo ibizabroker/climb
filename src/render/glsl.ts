@@ -58,13 +58,13 @@ export type Bands = readonly [number, number, number, number];
 
 export const BANDS = {
   /** The far sky. */
-  sky: [0x072a33, 0x1a1844, 0x2c1f38, 0x46241a],
+  sky: [0x041e26, 0x1a1844, 0x2c1f38, 0x46241a],
   /** Light wells in the sky. */
-  haze: [0x1a646c, 0x56409c, 0x7c5070, 0xc8783c],
+  haze: [0x16565e, 0x56409c, 0x7c5070, 0xc8783c],
   /** Gills, spores, and anything that glows. */
-  glow: [0x30d8d8, 0x9070ff, 0xff8a5c, 0xffa634],
+  glow: [0x2ee6ea, 0x9070ff, 0xff8a5c, 0xffa634],
   /** Mist drifting between the stalks. */
-  mist: [0x23707a, 0x433889, 0x5e4262, 0xa0603a],
+  mist: [0x1b5c66, 0x433889, 0x5e4262, 0xa0603a],
 } as const satisfies Record<string, Bands>;
 
 const vec3Of = (hex: number) => {
