@@ -86,14 +86,22 @@ const MONOSPACE_ADVANCE_EM = 0.62;
 const WIDE_METER_CHARS = 8;
 const WALL_METER_CHARS = 3;
 
-export function meterBox(screen: ScreenSize, viewport: ColumnViewport): MeterBox {
+/** The screen edges a notch, status bar, or home indicator covers, in CSS pixels. */
+export interface MeterInsets {
+  readonly top: number;
+  readonly right: number;
+}
+
+const NO_INSETS: MeterInsets = { top: 0, right: 0 };
+
+export function meterBox(screen: ScreenSize, viewport: ColumnViewport, insets: MeterInsets = NO_INSETS): MeterBox {
   const tilePx = screen.width / viewport.visibleWidth;
   const columnRight = (screen.width + COLUMN_WIDTH * tilePx) / 2;
-  const top = viewport.letterbox.top + METER_MARGIN_PX;
+  const top = Math.max(viewport.letterbox.top, insets.top) + METER_MARGIN_PX;
   const wideWidth = WIDE_METER_CHARS * METER_FONT_PX * MONOSPACE_ADVANCE_EM;
-  if (screen.width - columnRight >= wideWidth + 2 * METER_MARGIN_PX) {
+  if (screen.width - insets.right - columnRight >= wideWidth + 2 * METER_MARGIN_PX) {
     return { left: columnRight + METER_MARGIN_PX, top, width: wideWidth, fontPx: METER_FONT_PX, placement: 'gutter' };
   }
   const fontPx = Math.min(METER_FONT_PX, Math.floor(tilePx / (WALL_METER_CHARS * MONOSPACE_ADVANCE_EM)));
-  return { left: columnRight - tilePx, top, width: tilePx, fontPx, placement: 'wall' };
+  return { left: Math.min(columnRight, screen.width - insets.right) - tilePx, top, width: tilePx, fontPx, placement: 'wall' };
 }
