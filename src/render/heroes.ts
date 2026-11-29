@@ -49,6 +49,7 @@ uniform float shade;
 uniform float fog;
 uniform float glowAmount;
 uniform float rim;
+uniform float depth;
 varying vec2 vUv;
 varying vec2 vWorld;
 ${BANDS_GLSL}
@@ -64,6 +65,9 @@ void main() {
   // Gill light saturates toward the band's glow rather than white. It cuts through the haze further than the
   // bodies do, so even far giants keep a faint glow, and it falls on the haze below the cap as well as the cap.
   vec3 light = glowAt(h) * (1.0 - exp(-10.0 * card.g * card.g)) * 1.1 * glowAmount * breathe * (1.0 - fog * 0.6);
+  // Seen through the column, the gills dim, so Umbo's spots stay the brightest colour near Umbo.
+  float across = (vWorld.x - cameraPosition.x) * cameraPosition.z / (cameraPosition.z - depth);
+  light *= 1.0 - 0.6 * (1.0 - smoothstep(${(COLUMN_WIDTH / 2 - 1).toFixed(1)}, ${(COLUMN_WIDTH / 2).toFixed(1)}, abs(across)));
   // The stipe's foot dissolves into the mist below.
   float foot = smoothstep(0.0, 0.3, vUv.y);
   gl_FragColor = vec4((color * card.b + light) * foot, card.b * foot);
@@ -117,6 +121,7 @@ export function heroLayer(layer: HeroLayer, atlas: Texture, bottom: number, top:
       fog: { value: layer.fog },
       glowAmount: { value: layer.glow },
       rim: { value: layer.rim },
+      depth: { value: layer.z },
     },
     transparent: true,
     premultipliedAlpha: true,
