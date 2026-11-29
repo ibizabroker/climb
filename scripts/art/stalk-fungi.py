@@ -1,6 +1,7 @@
 """Render the near stalks as packed cards for the scenery.
 
 blender --background --python scripts/art/stalk-fungi.py -- src/art/fungi
+then `node scripts/art/webp.mjs` and `node scripts/art/stalk-half.mjs`, for the half-size atlases quality low loads.
 
 Two atlases, packed like `heroes.png` (red = haze light, green = glow light, blue = coverage, alpha opaque):
   stalk-stipe.png: stipe variants side by side, each seen side on, a window exactly one period of its length tall,
