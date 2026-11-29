@@ -1,4 +1,4 @@
-import { BufferGeometry, DoubleSide, Float32BufferAttribute, LinearFilter, Mesh, ShaderMaterial, TextureLoader, type Texture } from 'three';
+import { BufferGeometry, DoubleSide, Float32BufferAttribute, LinearMipmapLinearFilter, Mesh, ShaderMaterial, TextureLoader, type Texture } from 'three';
 import atlasUrl from '../art/fungi/heroes.webp';
 import { BANDS_GLSL, NOISE } from './glsl';
 import { HERO_CARDS, type PlacedHero } from './hero-placement';
@@ -55,7 +55,10 @@ varying float vPhase;
 ${NOISE}
 ${BANDS_GLSL}
 void main() {
-  vec4 card = texture2D(atlas, vUv);
+  vec4 card = textureLod(atlas, vUv, 0.0);
+  // The lit gill plates end in a hard, toothed edge that a phone's column draws large and bright, so there the gill
+  // light comes from a coarser level, two to three texels wide, and the teeth soften into a glow.
+  float gills = textureLod(atlas, vUv, 1.5 * columnFill).g;
   float h = clamp(vWorld.y / span, 0.0, 1.0);
   vec3 sky = skyAt(h);
   vec3 haze = hazeAt(h);
@@ -77,7 +80,7 @@ void main() {
     mote *= (0.5 + 0.5 * sin(time * 1.7 + hash12(floor(drift) + 7.0) * 30.0)) * smoothstep(0.03, 0.15, cone);
     cone *= (0.75 + 0.25 * sin(t * 0.41)) * (0.45 + 1.1 * streak) * 1.6 + mote * 1.5;
   }
-  float g = card.g * card.b * flicker + cone;
+  float g = gills * card.b * flicker + cone;
   // Gill light saturates toward the band's glow rather than white. It cuts through the haze further than the
   // bodies do, so even far giants keep a faint glow, and it falls on the haze below the cap as well as the cap.
   vec3 light = glowAt(h) * (1.0 - exp(-10.0 * g * g)) * 1.1 * glowAmount * (1.0 - fog * 0.6);
@@ -91,13 +94,13 @@ void main() {
 }`;
 
 /**
- * The hero atlas, loaded once for every layer. No mipmaps: even the farthest card draws at 0.7 or more of its
- * texels on a 720-pixel-tall screen, and without them no cell's coarse levels blend in its neighbours' edges.
+ * The hero atlas, loaded once for every layer. Cards read only its full-resolution level, since even the farthest
+ * draws at 0.7 or more of its texels on a 720-pixel-tall screen. The mipmaps serve the softened gill light on phones,
+ * at levels fine enough that no cell blends in its neighbours' edges.
  */
 export function heroAtlas(): Texture {
   const atlas = new TextureLoader().load(atlasUrl);
-  atlas.generateMipmaps = false;
-  atlas.minFilter = LinearFilter;
+  atlas.minFilter = LinearMipmapLinearFilter;
   return atlas;
 }
 
