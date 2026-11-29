@@ -1,4 +1,4 @@
-import { meterBox, type ColumnViewport, type MeterBox } from './layout';
+import { meterBox, type ColumnViewport, type MeterBox, type MeterInsets } from './layout';
 
 export interface HudFrame {
   readonly height: number;
@@ -28,7 +28,14 @@ export function createHud(container: HTMLElement): Hud {
   curtain.id = 'fade';
   curtain.style.cssText =
     'position:absolute;inset:0;background:#000;opacity:0;pointer-events:none';
-  container.append(meter, curtain);
+  const insetProbe = document.createElement('div');
+  insetProbe.style.cssText =
+    'position:absolute;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) 0 0';
+  container.append(meter, curtain, insetProbe);
+  const insets = (): MeterInsets => {
+    const style = getComputedStyle(insetProbe);
+    return { top: Number.parseFloat(style.paddingTop) || 0, right: Number.parseFloat(style.paddingRight) || 0 };
+  };
 
   let text = '';
   let placement: MeterBox['placement'] = 'gutter';
@@ -39,7 +46,7 @@ export function createHud(container: HTMLElement): Hud {
     update({ height, best, fade, viewport }) {
       if (viewport !== placedFor) {
         placedFor = viewport;
-        const box = meterBox({ width: container.clientWidth, height: container.clientHeight }, viewport);
+        const box = meterBox({ width: container.clientWidth, height: container.clientHeight }, viewport, insets());
         placement = box.placement;
         meter.style.left = `${box.left}px`;
         meter.style.top = `${box.top}px`;
