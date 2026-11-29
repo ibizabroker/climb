@@ -101,6 +101,8 @@ class Cap:
     gill_depth: float = 0.08
     ragged: float = 0.3
     pores: bool = False
+    # Radial grooves running in from the rim, as fine as `striate` times the radius deep.
+    striate: float = 0.0
 
 
 def cap_parts(name, rng, cap, frame, stipe_r):
@@ -118,6 +120,8 @@ def cap_parts(name, rng, cap, frame, stipe_r):
 
     def top(t, a):
         r, z = local(t, a)
+        groove = math.sin(a * cap.gills / 4 + 3 * n3(math.cos(a) * 3, math.sin(a) * 3, t * 2, off)) ** 2
+        z -= cap.striate * cap.radius * min(1.0, t * 8) * (1 - t) ** 2 * groove
         return frame @ Vector((r * math.cos(a), r * math.sin(a), z))
 
     def under(r, a):
@@ -219,6 +223,18 @@ def blob(name, at, size, squash=0.5, rot=None):
     return obj
 
 
+def warts(name, rng, cap, count, size, reach=(0.15, 0.85)):
+    """Warts, scales or torn veil on a cap's grid (`cap_parts`), between `reach` fractions from rim to apex. They break
+    the cap's outline as well as its surface, so the cap reads rough even where the card shows only its silhouette."""
+    rows, segs = 110, 400
+    out = []
+    for k in range(count):
+        v = cap.data.vertices[int(rng.uniform(*reach) * (rows - 1)) * segs + rng.randrange(segs)]
+        at = v.co + v.normal * size * 0.25
+        out.append(blob(f"{name}-wart{k}", at, size * rng.uniform(0.5, 1.3), rng.uniform(0.35, 0.6), v.normal.to_track_quat("Z", "Y").to_euler()))
+    return out
+
+
 def frame_at(centre, tilt=(0, 0)):
     return Matrix.Translation(Vector(centre)) @ Matrix.Rotation(tilt[0], 4, "X") @ Matrix.Rotation(tilt[1], 4, "Y")
 
@@ -247,7 +263,7 @@ def parasol(seed):
     """Tall and slender: a wide flat cap with a central knob, coarse scales, a fringed rim, and a ring."""
     rng = random.Random(seed)
     knob = lambda t: (1 - t + 1e-3, 0.62 * (1 - (1 - t) ** 2) ** 0.5 + 0.4 * math.exp(-(((1 - t) / 0.2) ** 2)) - 0.12 * (1 - t) ** 6)
-    cap = Cap(1.05, 0.34, knob, attach=0.02, tear=ragged_rim(rng, 0.07, 6), gills=320, ragged=0.4)
+    cap = Cap(1.05, 0.34, knob, attach=0.02, tear=ragged_rim(rng, 0.07, 6), gills=320, ragged=0.4, striate=0.03)
     hero, top, path = mushroom("parasol", rng, (0, 0, 0), cap, (0.02, 0, 2.78), (0.03, -0.04), 0.075, bulb=1.4, bend=(0.12, 0), bands=0.05)
     displace(top, "VORONOI", 0.085, 0.05, mid=0.35)
     hero.parts.append(skirt("parasol-ring", rng, path(0.74), 0.075 * 0.95))
@@ -272,10 +288,12 @@ def cluster(seed):
     hero = Hero()
     root = (0.05, 0.05, 0)
     for i, (cx, cy, cz, r, tilt) in enumerate([(-0.52, 0.05, 2.42, 0.56, (0.08, -0.32)), (0.55, -0.12, 1.92, 0.46, (-0.05, 0.36)), (0.1, 0.3, 2.95, 0.38, (0.15, 0.08)), (0.32, -0.28, 0.72, 0.2, (0, 0.3))]):
-        cap = Cap(r, r * 0.75, dome(1.7, 0.18), attach=0.03 * r / 0.5, tear=ragged_rim(rng, 0.04, 2), gills=200, ragged=0.6)
+        cap = Cap(r, r * 0.75, dome(1.7, 0.18), attach=0.03 * r / 0.5, tear=ragged_rim(rng, 0.04, 2), gills=200, ragged=0.6, striate=0.04)
         base = (root[0] + cx * 0.15, root[1] + cy * 0.15, 0)
         part, top, _ = mushroom(f"cluster{i}", rng, base, cap, (cx, cy, cz), tilt, 0.055 + 0.07 * r, bulb=0.6, bend=(-cx * 0.15, 0))
-        displace(top, "CLOUDS", 0.06, 0.03 * r)
+        displace(top, "VORONOI", 0.07 * r, 0.035 * r, mid=0.6, crackle=True)
+        displace(top, "CLOUDS", 0.06, 0.02 * r)
+        hero.parts += warts(f"cluster{i}", rng, top, int(40 * r), 0.07 * r, (0.3, 0.95))
         if r < 0.3:
             # The youngster at the foot is not a cap the game frames.
             part.caps.clear()
@@ -364,7 +382,9 @@ def bracket(seed):
     shelves = [(2.3, math.pi + 0.2, 0.85, 0.22), (1.75, 0.15, 0.98, 0.26), (1.25, math.pi - 0.2, 0.62, 0.16), (0.85, -0.3, 0.7, 0.2), (2.05, -1.2, 0.45, 0.14), (0.42, math.pi + 0.4, 0.5, 0.15)]
     for i, (z, side, reach, thick) in enumerate(shelves):
         shape = lambda a, side=side: 0.06 + 0.94 * ((1 + math.cos(a - side)) / 2) ** 2.2
-        cap = Cap(reach, thick, lambda t: (1 - t + 1e-3, (1 - (1 - t) ** 1.6) ** 0.6), attach=0.06, lobes=shape, pores=True)
+        # Growth zones: concentric ridges, one for each flush of growth, like a turkey tail's.
+        zoned = lambda t: (1 - t + 1e-3, (1 - (1 - t) ** 1.6) ** 0.6 + 0.12 * math.sin(t * 30) * (1 - t))
+        cap = Cap(reach, thick, zoned, attach=0.06, lobes=shape, pores=True)
         centre = (sr * 0.55 * math.cos(side), sr * 0.55 * math.sin(side), z)
         part, top, _ = cap_parts(f"bracket{i}", rng, cap, frame_at(centre, (0.1 * math.sin(side), -0.12 * math.cos(side))), sr * 0.5)
         displace(top, "CLOUDS", 0.04, 0.025)
@@ -398,7 +418,7 @@ def aged(seed):
     rough = ragged_rim(rng, 0.06, 5)
     tear = lambda a: rough(a) + 0.55 * bump(a, math.pi - 0.35, 0.4)
     sag = lambda a: 0.42 * bump(a, 0.1, 1.2) - 0.1 * bump(a, 2.2, 0.8)
-    cap = Cap(1.0, 0.46, dome(2.6, 0.06), attach=0.04, tear=tear, sag=sag, gills=280, gill_depth=0.05, ragged=0.5)
+    cap = Cap(1.0, 0.46, dome(2.6, 0.06), attach=0.04, tear=tear, sag=sag, gills=280, gill_depth=0.05, ragged=0.5, striate=0.03)
     hero, top, path = mushroom("aged", rng, (-0.15, 0, 0), cap, (0.12, 0, 2.55), (-0.06, 0.36), 0.11, bulb=1.0, bend=(-0.32, 0), fibres=1.6)
     displace(top, "VORONOI", 0.2, 0.07, mid=0.6, crackle=True)
     displace(top, "CLOUDS", 0.04, 0.015)
