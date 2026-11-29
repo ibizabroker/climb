@@ -4,6 +4,7 @@ import type { SharedUniforms } from './glsl';
 import { momentOf } from './moments';
 import { createPuffs } from './puffs';
 import type { QualityProfile } from './quality';
+import type { Umbo } from './umbo';
 
 export interface Life {
   /** What the world puts in the gameplay scene. */
@@ -14,9 +15,9 @@ export interface Life {
   readonly frame: (now: number) => void;
 }
 
-/** The world reacting to Umbo: spores puffed by its landings and kicks. Render-only. */
-export function createLife(body: Body, quality: QualityProfile, uniforms: SharedUniforms, pointScale: { value: number }): Life {
-  const puffs = createPuffs(quality.puffs, uniforms, pointScale);
+/** The world reacting to Umbo: spores puffed by its landings and kicks, and its cap spots flashing as it jumps. Render-only. */
+export function createLife(body: Body, umbo: Umbo, quality: QualityProfile, uniforms: SharedUniforms, pointScale: { value: number }): Life {
+  const puffs = createPuffs(quality.puffs, uniforms, pointScale, umbo.setSpark);
   return {
     objects: [puffs.points],
     step(previous, current, now) {
