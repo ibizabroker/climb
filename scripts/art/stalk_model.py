@@ -51,9 +51,10 @@ def grid_faces(rows, cols, wrap):
     return faces
 
 
-def stipe(seed, radius, period, rows=900, segments=900):
+def stipe(seed, radius, period, rows=1100, segments=1200):
     """A stipe from z = -0.2 to 1.2 periods: bundles of fibres meandering along it, split by deep grooves, with lumps.
-    Every term wraps once a period, so the window from 0 to one period tiles."""
+    Every term wraps once a period, so the window from 0 to one period tiles. Returns the mesh and `surface`, which
+    gives the radius and the fibres' twist at any angle and height, for laying things on the bark."""
     rng = random.Random(seed)
     fibres = Periodic(rng, 130, 5, 2)
     strands = Periodic(rng, 38, 3, 2)
@@ -61,27 +62,89 @@ def stipe(seed, radius, period, rows=900, segments=900):
     lumps = Periodic(rng, 5, 2, 2)
     tone = Periodic(rng, 9, 4, 3)
     phase = [rng.random() * 6.28 for _ in range(4)]
+
+    def surface(a, z):
+        w = np.asarray(z) / period
+        # Fibres twist one way then back, so they read as grown rather than combed straight.
+        twist = 0.12 * np.sin(2 * math.pi * w + phase[0]) + 0.05 * np.sin(4 * math.pi * w + phase[1])
+        u = ((np.asarray(a) + twist) / (2 * math.pi)) % 1
+        groove = 1 - np.abs(2 * bundles(u, w) - 1)
+        r = radius * (1 + 0.04 * np.sin(2 * math.pi * w + phase[2]) + 0.02 * np.sin(6 * math.pi * w + phase[3])
+                      + 0.18 * (lumps(u, w) - 0.5) - 0.035 * np.abs(2 * fibres(u, w) - 1)
+                      - 0.05 * np.abs(2 * strands(u, w) - 1) ** 0.6 - 0.16 * groove ** 4)
+        return r, twist, u, w, groove
+
     z = np.linspace(-0.2, 1.2, rows) * period
     a = np.linspace(0, 2 * math.pi, segments, endpoint=False)
     A, Z = np.meshgrid(a, z)
-    w = Z / period
-    # Fibres twist one way then back, so they read as grown rather than combed straight.
-    twist = 0.12 * np.sin(2 * math.pi * w + phase[0]) + 0.05 * np.sin(4 * math.pi * w + phase[1])
-    u = ((A + twist) / (2 * math.pi)) % 1
-    groove = 1 - np.abs(2 * bundles(u, w) - 1)
-    r = radius * (1 + 0.04 * np.sin(2 * math.pi * w + phase[2]) + 0.02 * np.sin(6 * math.pi * w + phase[3])
-                  + 0.18 * (lumps(u, w) - 0.5) - 0.035 * np.abs(2 * fibres(u, w) - 1)
-                  - 0.05 * np.abs(2 * strands(u, w) - 1) ** 0.6 - 0.16 * groove ** 4)
+    r, _, u, w, groove = surface(A, Z)
     sway = 0.02 * radius * np.sin(4 * math.pi * w + phase[1])
     verts = np.stack([r * np.cos(A) + sway, r * np.sin(A), Z], axis=-1).reshape(-1, 3)
     colors = (0.5 + 0.7 * tone(u, w) - 0.4 * groove ** 2).reshape(-1)
-    return mesh_object("stipe", verts, grid_faces(rows, segments, True), colors)
+
+    def at(a, z, lift=0.0):
+        """The point on the bark at angle a and height z, raised by lift."""
+        r = surface(np.array([a]), np.array([z]))[0][0]
+        sw = 0.02 * radius * math.sin(4 * math.pi * z / period + phase[1])
+        return Vector(((r + lift) * math.cos(a) + sw, (r + lift) * math.sin(a), z))
+
+    return mesh_object("stipe", verts, grid_faces(rows, segments, True), colors), surface, at
 
 
-def shelf(name, rng, origin, depth, width, thick, droop, rows=56, cols=48):
+def hyphae(rng, surface, at, period, count, width):
+    """Threads of mycelium running along the bark's face with the fibres, now and then branching, beaded with
+    brighter knots and fading at their ends. Returns, for each of the glow levels, the lines that glow at it.
+    Each line is placed three times, a period apart, so the window wraps."""
+    levels = [[] for _ in range(4)]
+    step = period / 260
+
+    def run(a, z, length, wander, strength):
+        n = max(3, int(length / step))
+        knots = rng.uniform(4, 9)
+        pts, glow = [], []
+        for k in range(n):
+            t = k / (n - 1)
+            pts.append((a, z))
+            glow.append(strength * math.sin(math.pi * t) ** 0.6 * (0.6 + 0.4 * math.sin(t * knots * math.pi) ** 8))
+            twist0 = surface(np.array([a]), np.array([z]))[1][0]
+            z += step
+            a += surface(np.array([a]), np.array([z]))[1][0] - twist0 + rng.gauss(wander, 0.003)
+            if rng.random() < 0.006 and length > period * 0.15:
+                run(a, z, length * rng.uniform(0.15, 0.35), rng.choice((-1, 1)) * rng.uniform(0.008, 0.02), strength * 0.7)
+        level = lambda k: -1 if min(glow[k], glow[k + 1]) < 0.08 else min(3, int((glow[k] + glow[k + 1]) * 2))
+        k = 0
+        while k < n - 1:
+            j = k
+            while j + 1 < n - 1 and level(j + 1) == level(k):
+                j += 1
+            if level(k) >= 0:
+                for wrap in (-period, 0, period):
+                    levels[level(k)].append([at(a_, z_ + wrap, width) for a_, z_ in pts[k:j + 2]])
+            k = j + 1
+
+    for _ in range(count):
+        a = -math.pi / 2 + rng.gauss(0, 0.45)
+        run(a, rng.uniform(0, period), period * rng.uniform(0.15, 0.6), rng.gauss(0, 0.002), rng.uniform(0.35, 1.0))
+    return levels
+
+
+def lichen(rng, at, period, patches):
+    """Rosettes of tiny glowing specks on the bark, a few to a patch. Returns (position, radius, bright) per speck."""
+    specks = []
+    for _ in range(patches):
+        a0, z0 = -math.pi / 2 + rng.gauss(0, 0.5), rng.uniform(0, period)
+        spread = rng.uniform(0.02, 0.05)
+        for _ in range(rng.randint(6, 22)):
+            a, z = a0 + rng.gauss(0, spread), z0 + rng.gauss(0, spread * 1.4)
+            for wrap in (-period, 0, period):
+                specks.append((at(a, z + wrap), rng.uniform(0.003, 0.007), rng.random() < 0.15))
+    return specks
+
+
+def shelf(name, rng, origin, depth, width, thick, droop, zones=None, rows=56, cols=48):
     """A bracket growing out of the trunk's plane at x = origin.x: concentric growth zones on top, flat pores below,
     and a fuzz of mycelium where it meets the trunk. Only a thin band of pores at the margin glows, with a hard edge."""
-    zones = rng.uniform(5, 9)
+    zones = zones or rng.uniform(5, 9)
     lean = rng.uniform(-0.15, 0.15)
     lobes = rng.uniform(3, 7)
 
