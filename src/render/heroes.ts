@@ -1,7 +1,7 @@
 import { BufferGeometry, DoubleSide, Float32BufferAttribute, Mesh, ShaderMaterial, TextureLoader, type Texture } from 'three';
 import atlasUrl from '../art/fungi/heroes.png';
 import { seeded } from './fungi';
-import { BANDS_GLSL } from './glsl';
+import { BANDS_GLSL, NOISE } from './glsl';
 import { COLUMN_WIDTH } from './layout';
 
 /**
@@ -32,10 +32,13 @@ export interface HeroLayer {
 }
 
 const VERTEX = `
+attribute float phase;
 varying vec2 vUv;
 varying vec2 vWorld;
+varying float vPhase;
 void main() {
   vUv = uv;
+  vPhase = phase;
   vec4 world = modelMatrix * vec4(position, 1.0);
   vWorld = world.xy;
   gl_Position = projectionMatrix * viewMatrix * world;
@@ -52,22 +55,36 @@ uniform float rim;
 uniform float depth;
 varying vec2 vUv;
 varying vec2 vWorld;
+varying float vPhase;
+${NOISE}
 ${BANDS_GLSL}
 void main() {
   vec4 card = texture2D(atlas, vUv);
   float h = clamp(vWorld.y / span, 0.0, 1.0);
   vec3 sky = skyAt(h);
   vec3 haze = hazeAt(h);
-  float breathe = 0.85 + 0.15 * sin(time * 0.5 + vWorld.x * 0.05);
+  float t = time + vPhase * 37.0;
   vec3 color = sky * shade + haze * card.r * card.r * rim;
   // Nothing in the scenery is as dark as the terrain fill, so the column checks can tell them apart.
   color = mix(max(color, sky * 0.3 + 0.035), haze * 0.8, fog);
+  // The gills flicker like bioluminescence: slow swells that ripple across the gills, each giant on its own beat.
+  float flicker = 0.84 + 0.1 * sin(t * 0.9 + vUv.x * 30.0) + 0.06 * sin(t * 2.3 + vUv.x * 11.0);
+  // The cone below the cap breathes, and dust streaks drift down it, swaying more at its foot than at the cap.
+  vec2 dustUv = vWorld * 32.0 / -depth;
+  float sway = (sin(t * 0.23) * 1.6 + sin(t * 0.57) * 0.7) * (1.0 - vUv.y);
+  float streak = vnoise(vec2((dustUv.x + sway) * 0.45 + vPhase * 9.0, dustUv.y * 0.05 + time * 0.09));
+  vec2 cell = floor(dustUv * 0.9 + vec2(0.0, time * 0.35));
+  float mote = step(0.94, hash12(cell + vPhase)) * (1.0 - smoothstep(0.05, 0.22, length(fract(dustUv * 0.9 + vec2(0.0, time * 0.35)) - 0.5)));
+  mote *= 0.5 + 0.5 * sin(time * 1.7 + hash12(cell + 7.0) * 30.0);
+  float cone = card.g * (1.0 - card.b);
+  cone *= (0.75 + 0.25 * sin(t * 0.41)) * (0.45 + 1.1 * streak) * 1.6 + mote * smoothstep(0.03, 0.15, cone) * 1.5;
+  float g = card.g * card.b * flicker + cone;
   // Gill light saturates toward the band's glow rather than white. It cuts through the haze further than the
   // bodies do, so even far giants keep a faint glow, and it falls on the haze below the cap as well as the cap.
-  vec3 light = glowAt(h) * (1.0 - exp(-10.0 * card.g * card.g)) * 1.1 * glowAmount * breathe * (1.0 - fog * 0.6);
-  // Seen through the column, the gills dim, so Umbo's spots stay the brightest colour near Umbo.
+  vec3 light = glowAt(h) * (1.0 - exp(-10.0 * g * g)) * 1.1 * glowAmount * (1.0 - fog * 0.6);
+  // Seen through the column, the gills and cones all but go out, so Umbo's spots stay the brightest colour near Umbo.
   float across = (vWorld.x - cameraPosition.x) * cameraPosition.z / (cameraPosition.z - depth);
-  light *= 1.0 - 0.6 * (1.0 - smoothstep(${(COLUMN_WIDTH / 2 - 1).toFixed(1)}, ${(COLUMN_WIDTH / 2).toFixed(1)}, abs(across)));
+  light *= 1.0 - 0.85 * (1.0 - smoothstep(${(COLUMN_WIDTH / 2 - 1).toFixed(1)}, ${(COLUMN_WIDTH / 2).toFixed(1)}, abs(across)));
   // The stipe's foot dissolves into the mist below.
   float foot = smoothstep(0.0, 0.3, vUv.y);
   gl_FragColor = vec4((color * card.b + light) * foot, card.b * foot);
@@ -110,6 +127,9 @@ export function heroLayer(layer: HeroLayer, atlas: Texture, bottom: number, top:
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
   geometry.setAttribute('uv', new Float32BufferAttribute(uvs, 2));
+  // Six vertices per hero, each hero its own phase, so their lights never pulse in step.
+  const phases = Array.from({ length: positions.length / 3 }, (_, vertex) => (Math.floor(vertex / 6) * 0.618) % 1);
+  geometry.setAttribute('phase', new Float32BufferAttribute(phases, 1));
   const material = new ShaderMaterial({
     vertexShader: VERTEX,
     fragmentShader: FRAGMENT,
