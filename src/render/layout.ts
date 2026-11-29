@@ -1,6 +1,14 @@
 export const COLUMN_WIDTH = 18;
 export const COLUMN_BASE_HEIGHT = 32;
 export const COLUMN_MAX_HEIGHT = 42;
+/** The camera's vertical field of view over the column. */
+export const FOV_DEGREES = 40;
+
+/** How many tiles tall a landscape screen shows at depth z, the column standing at z = 0. */
+export function screenHeightAt(z: number): number {
+  const distance = COLUMN_BASE_HEIGHT / 2 / Math.tan((FOV_DEGREES * Math.PI) / 360);
+  return (COLUMN_BASE_HEIGHT * (distance - z)) / distance;
+}
 
 const BASE_ASPECT = COLUMN_WIDTH / COLUMN_BASE_HEIGHT;
 const MAX_HEIGHT_ASPECT = COLUMN_WIDTH / COLUMN_MAX_HEIGHT;
