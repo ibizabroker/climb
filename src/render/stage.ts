@@ -12,7 +12,7 @@ import {
   WebGLRenderer,
 } from 'three';
 import { createGlow, type Glow } from './glow';
-import { rgb, sharedUniforms, type SharedUniforms } from './glsl';
+import { BANDS_GLSL, sharedUniforms, type SharedUniforms } from './glsl';
 import { motes } from './motes';
 import type { QualityProfile } from './quality';
 import type { Umbo } from './umbo';
@@ -39,14 +39,12 @@ export interface Stage {
   /** Triangles of the last render. */
   triangles: () => number;
   readonly uniforms: SharedUniforms;
-  /** Makes Umbo the light source: its light follows it, and its emissive parts bloom. */
-  setUmbo: (umbo: Umbo) => void;
+  /** Tracks Umbo, whose presence wakes the world around it. With `bloom`, its emissive parts glow softly. */
+  setUmbo: (umbo: Umbo, bloom: boolean) => void;
 }
 
-/** Umbo's light sits at its chest, this far above the feet in tiles, and breathes this much. */
-const LIGHT_LIFT = 0.45;
-const LIGHT_INTENSITY = 1.15;
-const LIGHT_BREATH = 0.08;
+/** Umbo's chest, where its presence is centred, this far above the feet in tiles. */
+const CHEST = 0.45;
 
 /** The frame straddles the column's edge, so it draws last, over the gameplay that covers its inner half. */
 function buildFrame(scene: Scene, columnHeight: number): void {
@@ -70,21 +68,24 @@ void main() {
 
 const VIGNETTE_FRAGMENT = `
 uniform vec4 column;
-uniform vec3 color;
+uniform float camera;
+uniform float span;
+${BANDS_GLSL}
 void main() {
+  vec3 color = skyAt(clamp(camera / span, 0.0, 1.0)) * 0.45;
   float outside = max(max(column.x - gl_FragCoord.x, gl_FragCoord.x - column.x - column.z), 0.0);
   float fade = smoothstep(0.0, column.z * 1.1, outside);
   gl_FragColor = vec4(color, 0.22 + 0.6 * fade);
 }`;
 
-/** Darkens the scenery beside the column towards deep blue, more with distance, so the eye stays on the lit column. */
-function vignette(column: Vector4): Mesh {
+/** Darkens the scenery beside the column towards the sky's own colour, more with distance, so the eye stays on the column. */
+function vignette(column: Vector4, uniforms: SharedUniforms): Mesh {
   const mesh = new Mesh(
     new PlaneGeometry(1, 1),
     new ShaderMaterial({
       vertexShader: VIGNETTE_VERTEX,
       fragmentShader: VIGNETTE_FRAGMENT,
-      uniforms: { column: { value: column }, color: { value: rgb(0x0a1a2e) } },
+      uniforms: { column: { value: column }, camera: uniforms.camera, span: uniforms.span },
       transparent: true,
       depthTest: false,
       depthWrite: false,
@@ -98,8 +99,8 @@ function vignette(column: Vector4): Mesh {
 export function createStage(
   container: HTMLElement,
   columnHeight: number,
-  lightColor: string,
   quality: QualityProfile,
+  marks: SharedUniforms['marks'],
 ): Stage {
   const renderer = new WebGLRenderer({ antialias: false });
   renderer.setClearColor(0x000000);
@@ -111,13 +112,13 @@ export function createStage(
   canvas.style.top = '0';
   container.appendChild(canvas);
 
-  const uniforms = sharedUniforms(lightColor);
+  const uniforms = sharedUniforms(columnHeight, marks);
   const pixelRatio = { value: 1 };
   const columnPx = new Vector4();
   let umbo: Umbo | null = null;
   let glow: Glow | null = null;
   const scenery = new Scene();
-  scenery.add(createScenery(columnHeight, uniforms, quality, pixelRatio), vignette(columnPx));
+  scenery.add(createScenery(columnHeight, uniforms, quality, pixelRatio), vignette(columnPx, uniforms));
   const frame = new Scene();
   buildFrame(frame, columnHeight);
   const scene = new Scene();
@@ -164,13 +165,13 @@ export function createStage(
   return {
     scene,
     uniforms,
-    setUmbo(next) {
+    setUmbo(next, bloom) {
       umbo = next;
+      if (!bloom) return;
       glow = createGlow(next, uniforms, quality);
-      glow.pool.renderOrder = -10;
       // Between the terrain and Umbo: the bloom glows over the rock but leaves Umbo's own pixels crisp.
       glow.bloom.renderOrder = 0;
-      scene.add(glow.pool, glow.bloom);
+      scene.add(glow.bloom);
     },
     render() {
       const time = performance.now() / 1000;
@@ -178,7 +179,7 @@ export function createStage(
       uniforms.camera.value = cameraY;
       if (umbo) {
         const { x, y } = umbo.object.position;
-        uniforms.light.value.set(x, y + LIGHT_LIFT, LIGHT_INTENSITY * (1 + LIGHT_BREATH * Math.sin(time * 2.1)));
+        uniforms.light.value.set(x, y + CHEST, 1);
       }
       renderer.info.reset();
       glow?.render(renderer, scene);

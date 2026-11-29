@@ -77,7 +77,7 @@ uniform sampler2D field;
 uniform vec4 fieldRect;
 uniform float time;
 uniform vec3 light;
-uniform vec3 lightColor;
+uniform float span;
 uniform vec3 base;
 uniform vec3 skyRim;
 varying vec2 vWorld;
@@ -113,13 +113,8 @@ void main() {
   if (alpha <= 0.0) discard;
   float depth = max(-shape, 0.0);
   float rim = exp(-depth * 14.0) + exp(-depth * 4.0) * 0.2;
-  vec2 toLight = light.xy - p;
-  float dist = length(toLight);
-  float reach = light.z / (1.0 + dist * dist * 0.16) * (1.0 - smoothstep(5.0, 9.0, dist));
-  float facing = clamp(dot(n, toLight / max(dist, 0.001)) * 0.6 + 0.4, 0.0, 1.0);
   vec3 body = base * (0.85 + 0.45 * vnoise(p * 0.55 + vec2(0.0, p.x * 0.3)));
-  vec3 color = body + lightColor * (rim * facing + 0.05 * exp(-depth * 1.2)) * reach
-    + skyRim * rim * smoothstep(0.3, 1.0, n.y);
+  vec3 color = body + skyRim * rim * smoothstep(0.3, 1.0, n.y);
   gl_FragColor = vec4(color, alpha);
 }`;
 
