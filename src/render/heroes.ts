@@ -1,7 +1,7 @@
 import { BufferGeometry, DoubleSide, Float32BufferAttribute, LinearMipmapLinearFilter, Mesh, ShaderMaterial, TextureLoader, type Texture } from 'three';
 import atlasUrl from '../art/fungi/heroes.webp';
 import { BANDS_GLSL, NOISE } from './glsl';
-import { HERO_GRID, type PlacedHero } from './hero-placement';
+import { HERO_CARDS, HERO_GRID, type PlacedHero } from './hero-placement';
 import { COLUMN_WIDTH } from './layout';
 
 /** One depth of hero mushrooms. */
@@ -26,17 +26,26 @@ export interface HeroLayer {
   readonly rim: number;
 }
 
+/**
+ * How much each species' light cone is scaled, so every cone reads about as bright as the others. The baked cones
+ * differ by species; `node scripts/art/cone-balance.mjs` measures them and prints these gains.
+ */
+const CONE_GAIN: Readonly<Record<string, number>> = { parasol: 1.25, bolete: 0.47, cluster: 1, funnel: 1.67, bracket: 0.61, buttons: 1.05, aged: 0.77 };
+
 const VERTEX = `
 attribute float phase;
 attribute vec2 atlasUv;
+attribute float coneGain;
 varying vec2 vUv;
 varying vec2 vAtlas;
 varying vec2 vWorld;
 varying float vPhase;
+varying float vConeGain;
 void main() {
   vUv = uv;
   vAtlas = atlasUv;
   vPhase = phase;
+  vConeGain = coneGain;
   vec4 world = modelMatrix * vec4(position, 1.0);
   vWorld = world.xy;
   gl_Position = projectionMatrix * viewMatrix * world;
@@ -56,6 +65,7 @@ varying vec2 vUv;
 varying vec2 vAtlas;
 varying vec2 vWorld;
 varying float vPhase;
+varying float vConeGain;
 ${NOISE}
 ${BANDS_GLSL}
 void main() {
@@ -70,32 +80,41 @@ void main() {
   vec3 color = sky * shade + haze * card.r * card.r * rim;
   // Nothing in the scenery is as dark as the terrain fill, so the column checks can tell them apart.
   color = mix(max(color, sky * 0.3 + 0.035), haze * 0.8, fog);
-  // The gills flicker like bioluminescence: slow swells that ripple across the gills, each giant on its own beat.
-  float flicker = 0.84 + 0.1 * sin(t * 0.9 + vUv.x * 4.3) + 0.06 * sin(t * 2.3 + vUv.x * 1.6);
-  // The cone below the cap breathes, and dust streaks drift down it, swaying more at its foot than at the cap.
-  // Most of each card holds no cone, so only the lit part pays for the noise.
-  float cone = card.g * (1.0 - card.b);
-  if (cone > 0.004) {
+  // Gills and cone are one light: the gills glow on the body, the cone is their light scattered in the haze below.
+  // Both share one treatment, which hands over from the cone's to the gills' over a few texels around the cap's rim
+  // (the coverage at a coarse mip level), so no hard edge shows where the body ends.
+  float lit = gills * card.b + card.g * (1.0 - card.b);
+  float g = 0.0;
+  if (lit > 0.004) {
+    float body = textureLod(atlas, vAtlas, 3.5).b;
     // The light curve below is quadratic for faint light, so at a phone's in-column dimming the cones all but vanished.
-    // There faint cones are lifted ahead of the curve and bright ones stay, so none burns out, and they keep the gills'
-    // dimming, so no seam shows at the cap's rim.
-    cone = mix(cone, max(cone, sqrt(cone * 0.5)), columnFill);
+    // There faint cones are lifted ahead of the curve and bright ones stay, so none burns out.
+    lit = mix(lit, max(lit, sqrt(lit * 0.5)), columnFill * (1.0 - body));
+    // The gills flicker like bioluminescence: slow swells that ripple across the gills, each giant on its own beat,
+    // and a glint now and then runs along them.
+    float flicker = 0.84 + 0.1 * sin(t * 0.9 + vUv.x * 4.3) + 0.06 * sin(t * 2.3 + vUv.x * 1.6);
+    flicker += 0.5 * pow(vnoise(vec2(vUv.x * 6.6 - t * 1.3, vUv.y * 9.0 + t * 0.2)), 4.0);
+    // The cone breathes. Long streaks and finer dust fall through it, swaying more at its foot than at the cap, and
+    // just under the gills the light shimmers like heat over water.
     vec2 dustUv = vWorld * 32.0 / -depth;
     float sway = (sin(t * 0.23) * 1.6 + sin(t * 0.57) * 0.7) * (1.0 - vUv.y);
-    float streak = vnoise(vec2((dustUv.x + sway) * 0.45 + vPhase * 9.0, dustUv.y * 0.05 + time * 0.09));
-    vec2 drift = dustUv * 0.9 + vec2(0.0, time * 0.35);
-    float mote = step(0.94, hash12(floor(drift) + vPhase)) * (1.0 - smoothstep(0.05, 0.22, length(fract(drift) - 0.5)));
-    mote *= (0.5 + 0.5 * sin(time * 1.7 + hash12(floor(drift) + 7.0) * 30.0)) * smoothstep(0.03, 0.15, cone);
-    cone *= (0.75 + 0.25 * sin(t * 0.41)) * (0.45 + 1.1 * streak) * 1.6 + mote * 1.5;
+    float across = (dustUv.x + sway) * 0.45 + vPhase * 9.0;
+    float streak = vnoise(vec2(across, dustUv.y * 0.05 + time * 0.12)) * 0.6 + vnoise(vec2(across * 2.7 + 3.0, dustUv.y * 0.16 + time * 0.55)) * 0.4;
+    streak = smoothstep(0.25, 0.8, streak);
+    vec2 drift = dustUv * 0.9 + vec2(sin(dustUv.y * 0.4 + t * 0.7) * 0.3, time * 0.6);
+    float mote = step(0.93, hash12(floor(drift) + vPhase)) * (1.0 - smoothstep(0.04, 0.2, length(fract(drift) - 0.5)));
+    mote *= (0.5 + 0.5 * sin(time * 1.7 + hash12(floor(drift) + 7.0) * 30.0)) * smoothstep(0.03, 0.15, lit);
+    float shimmer = 1.0 + 0.7 * body * (1.0 - card.b) * sin(vUv.x * 12.9 + t * 2.6 + 4.0 * vnoise(vec2(vUv.x * 1.7, t * 0.5)));
+    float cone = (0.75 + 0.25 * sin(t * 0.41)) * (0.4 + 1.2 * streak) * 1.6 * vConeGain * shimmer;
+    g = lit * mix(cone, flicker, smoothstep(0.35, 0.9, body)) + mote * 1.5 * (1.0 - body);
   }
-  float g = gills * card.b * flicker + cone;
   // Gill light saturates toward the band's glow rather than white. It cuts through the haze further than the
   // bodies do, so even far giants keep a faint glow, and it falls on the haze below the cap as well as the cap.
   vec3 light = glowAt(h) * (1.0 - exp(-10.0 * g * g)) * 1.1 * glowAmount * (1.0 - fog * 0.6);
   // Seen through the column, the gills and cones all but go out, so Umbo's spots stay the brightest colour near Umbo.
   // A phone shows nothing but the column, so there they only dim.
-  float across = (vWorld.x - cameraPosition.x) * cameraPosition.z / (cameraPosition.z - depth);
-  light *= 1.0 - mix(0.85, 0.35, columnFill) * (1.0 - smoothstep(${(COLUMN_WIDTH / 2 - 1).toFixed(1)}, ${(COLUMN_WIDTH / 2).toFixed(1)}, abs(across)));
+  float aside = (vWorld.x - cameraPosition.x) * cameraPosition.z / (cameraPosition.z - depth);
+  light *= 1.0 - mix(0.85, 0.35, columnFill) * (1.0 - smoothstep(${(COLUMN_WIDTH / 2 - 1).toFixed(1)}, ${(COLUMN_WIDTH / 2).toFixed(1)}, abs(aside)));
   // The stipe's foot dissolves into the mist below.
   float foot = smoothstep(0.0, 0.3, vUv.y);
   gl_FragColor = vec4((color * card.b + light) * foot, card.b * foot);
@@ -149,6 +168,8 @@ export function heroLayer(layer: HeroLayer, heroes: readonly PlacedHero[], atlas
   // Six vertices per hero, each hero its own phase, so their lights never pulse in step.
   const phases = Array.from({ length: positions.length / 3 }, (_, vertex) => (Math.floor(vertex / 6) * 0.618) % 1);
   geometry.setAttribute('phase', new Float32BufferAttribute(phases, 1));
+  const coneGains = heroes.flatMap(({ card }) => Array<number>(6).fill(CONE_GAIN[HERO_CARDS[card]?.name ?? ''] ?? 1));
+  geometry.setAttribute('coneGain', new Float32BufferAttribute(coneGains, 1));
   const material = new ShaderMaterial({
     vertexShader: VERTEX,
     fragmentShader: FRAGMENT,
