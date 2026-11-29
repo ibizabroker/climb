@@ -35,7 +35,7 @@ SAMPLES = int(ARGS[ARGS.index("--samples") + 1]) if "--samples" in ARGS else 48
 CELL = (512, 768)
 CELL_TALL = 3.45
 BOTTOM = -0.1
-HAZE_DENSITY = 0.5
+HAZE_DENSITY = 0.25
 
 # Atlas order, with each species' seed.
 HEROES = [("parasol", 3), ("bolete", 11), ("cluster", 23), ("funnel", 5), ("bracket", 17), ("buttons", 29), ("aged", 31)]
@@ -172,7 +172,7 @@ def hero(name, seed):
     model = SPECIES[name](seed)
     cam = setup_scene()
     band = cap_band(cam, model.caps)
-    body, dark, glow = material("body", 0), material("underside", 0, 0.12), material("glow", 1.2)
+    body, dark, glow = material("body", 0), material("underside", 0, 0.12), material("glow", model.glow)
     for obj in model.parts:
         obj.data.materials.append(body)
     # Gills and pores sit in the cap's shadow, so the haze barely lights them; their colour comes from the glow pass.
@@ -197,14 +197,17 @@ def hero(name, seed):
     ambient(0)
     for obj in model.glowing:
         obj.data.materials[0] = glow
+    # The glow pass renders onto black, not a transparent film: a PNG stores straight colour, which clips wherever
+    # thin haze has little alpha, so the haze light came out dimmer beside a body than in front of it.
+    bpy.context.scene.render.film_transparent = False
     haze_volume()
     render(OUT / f"_{name}-glow.png")
 
     haze_px, w, h = pixels(OUT / f"_{name}-haze.png")
     glow_px, _, _ = pixels(OUT / f"_{name}-glow.png")
     lum = lambda p: p[..., 0] * 0.3 + p[..., 1] * 0.55 + p[..., 2] * 0.15
-    # Glow is premultiplied by its own alpha, so the light scattered in the haze below the cap adds onto the scene.
-    packed = np.stack([lum(haze_px), lum(glow_px) * glow_px[..., 3], haze_px[..., 3], np.ones((h, w), np.float32)], axis=-1)
+    # Glow is light added onto the scene, so the light scattered in the haze below the cap counts there too.
+    packed = np.stack([lum(haze_px), lum(glow_px), haze_px[..., 3], np.ones((h, w), np.float32)], axis=-1)
     (OUT / f"_{name}-haze.png").unlink()
     (OUT / f"_{name}-glow.png").unlink()
     return packed, band

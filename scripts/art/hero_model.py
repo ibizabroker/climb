@@ -17,6 +17,9 @@ class Hero:
     dark: list = field(default_factory=list)
     glowing: list = field(default_factory=list)
     caps: list = field(default_factory=list)
+    # Emission of the glowing parts. A cap whose gills face the camera edge to edge needs less, or its underside
+    # saturates to a flat band in the game.
+    glow: float = 1.2
 
     def add(self, other):
         for name in ("parts", "dark", "glowing", "caps"):
@@ -248,6 +251,7 @@ def parasol(seed):
     hero, top, path = mushroom("parasol", rng, (0, 0, 0), cap, (0.02, 0, 2.78), (0.03, -0.04), 0.075, bulb=1.4, bend=(0.12, 0), bands=0.05)
     displace(top, "VORONOI", 0.085, 0.05, mid=0.35)
     hero.parts.append(skirt("parasol-ring", rng, path(0.74), 0.075 * 0.95))
+    hero.glow = 0.5
     return hero
 
 
