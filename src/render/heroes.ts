@@ -77,8 +77,8 @@ void main() {
   // Nothing in the scenery is as dark as the terrain fill, so the column checks can tell them apart.
   color = mix(max(color, sky * 0.3 + 0.035), haze * 0.8, fog);
   // Gills and cone are one light: the gills glow on the body, the cone is their light scattered in the haze below.
-  // Both share one treatment, which hands over from the cone's to the gills' over a few texels around the cap's rim
-  // (the coverage at a coarse mip level), so no hard edge shows where the body ends.
+  // Below the rim the cone's treatment hands over to the gills' across a few texels (the coverage at a coarse mip
+  // level), so no hard edge shows where the body ends.
   float lit = gills * card.b + card.g * (1.0 - card.b);
   float g = 0.0;
   if (lit > 0.004) {
@@ -102,7 +102,7 @@ void main() {
     mote *= (0.5 + 0.5 * sin(time * 1.7 + hash12(floor(drift) + 7.0) * 30.0)) * smoothstep(0.03, 0.15, lit);
     float shimmer = 1.0 + 0.7 * body * (1.0 - card.b) * sin(vUv.x * 90.0 + t * 2.6 + 4.0 * vnoise(vec2(vUv.x * 12.0, t * 0.5)));
     float cone = (0.75 + 0.25 * sin(t * 0.41)) * (0.4 + 1.2 * streak) * 1.6 * vConeGain * shimmer;
-    g = lit * mix(cone, flicker, smoothstep(0.35, 0.9, body)) + mote * 1.5 * (1.0 - body);
+    g = lit * mix(cone, flicker, max(card.b, smoothstep(0.35, 0.9, body))) + mote * 1.5 * (1.0 - body);
   }
   // Gill light saturates toward the band's glow rather than white. It cuts through the haze further than the
   // bodies do, so even far giants keep a faint glow, and it falls on the haze below the cap as well as the cap.
