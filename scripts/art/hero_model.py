@@ -368,4 +368,40 @@ def bracket(seed):
     return hero
 
 
-SPECIES = {f.__name__: f for f in (parasol, bolete, cluster, funnel, bracket)}
+def buttons(seed):
+    """A young pair: two closed, egg-shaped caps on stout stipes, flecked with torn veil."""
+    rng = random.Random(seed)
+    egg = lambda t: (math.sin(2.15 * (1 - t)) + 1e-3, math.cos(2.15 * (1 - t)))
+    hero = Hero()
+    for i, (x, y, cz, r, tilt) in enumerate([(-0.33, 0.0, 1.72, 0.68, (0.05, -0.08)), (0.5, -0.15, 1.02, 0.45, (-0.06, 0.2))]):
+        rim_z = r * 0.95 * math.cos(2.15)
+        cap = Cap(r, r * 0.95, egg, attach=rim_z + 0.05 * r, tear=ragged_rim(rng, 0.03, 2), gills=160, gill_depth=0.05)
+        part, top, _ = mushroom(f"button{i}", rng, (x * 0.8, y, 0), cap, (x, y, cz), tilt, r * 0.33, bulb=0.5, sharp=5, taper=0.15, bend=(x * 0.1, 0))
+        displace(top, "VORONOI", 0.09 * r, 0.03 * r, mid=0.6, crackle=True)
+        hero.add(part)
+        frame = frame_at((x, y, cz), tilt)
+        for k in range(22):
+            a = rng.uniform(0, 2 * math.pi)
+            th = 2.15 * (1 - rng.uniform(0.25, 0.95))
+            p = frame @ Vector((r * math.sin(th) * math.cos(a), r * math.sin(th) * math.sin(a), r * 0.95 * math.cos(th)))
+            hero.parts.append(blob(f"wart{i}-{k}", p, r * rng.uniform(0.06, 0.13), 0.6, (-th * math.sin(a), th * math.cos(a), 0)))
+    return hero
+
+
+def aged(seed):
+    """Old and broken: a bent stipe, the cap tipped over with a chunk torn out, one side sagging, the skin crazed."""
+    rng = random.Random(seed)
+    rough = ragged_rim(rng, 0.06, 5)
+    tear = lambda a: rough(a) + 0.55 * bump(a, math.pi - 0.35, 0.4)
+    sag = lambda a: 0.42 * bump(a, 0.1, 1.2) - 0.1 * bump(a, 2.2, 0.8)
+    cap = Cap(1.0, 0.46, dome(2.6, 0.06), attach=0.04, tear=tear, sag=sag, gills=280, gill_depth=0.05, ragged=0.5)
+    hero, top, path = mushroom("aged", rng, (-0.15, 0, 0), cap, (0.12, 0, 2.55), (-0.06, 0.36), 0.11, bulb=1.0, bend=(-0.32, 0), fibres=1.6)
+    displace(top, "VORONOI", 0.2, 0.07, mid=0.6, crackle=True)
+    displace(top, "CLOUDS", 0.04, 0.015)
+    ring = skirt("aged-ring", rng, path(0.7), 0.11, drop=0.35)
+    displace(ring, "CLOUDS", 0.05, 0.03)
+    hero.parts.append(ring)
+    return hero
+
+
+SPECIES = {f.__name__: f for f in (parasol, bolete, cluster, funnel, bracket, buttons, aged)}
