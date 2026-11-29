@@ -3,12 +3,13 @@ import type { Body, Player, Rect } from '../sim/types';
 import type { SharedUniforms } from './glsl';
 import { momentOf } from './moments';
 import { createMoths } from './moths';
+import { createPeepers, peeperSites } from './peepers';
 import { createPuffs } from './puffs';
 import type { QualityProfile } from './quality';
 import type { Umbo } from './umbo';
 
 export interface Life {
-  /** The puffs and creatures, to add to the gameplay scene. */
+  /** The puffs, moths and peepers, to add to the gameplay scene. */
   readonly objects: readonly Object3D[];
   /** Reads one simulation step for the moments the world answers. */
   readonly step: (previous: Player, current: Player, now: number) => void;
@@ -31,8 +32,9 @@ export function createLife(
 ): Life {
   const puffs = createPuffs(quality.puffs, uniforms, pointScale, umbo.setSpark);
   const moths = createMoths(quality.moths, solids, height, uniforms, pointScale);
+  const peepers = createPeepers(peeperSites(solids, quality.peepers, 9), uniforms, pointScale);
   return {
-    objects: [puffs.points, moths.points],
+    objects: [puffs.points, moths.points, peepers.points],
     step(previous, current, now) {
       const moment = momentOf(previous, current, body);
       if (moment) puffs.react(moment, now);
@@ -40,6 +42,7 @@ export function createLife(
     frame(x, y, now) {
       puffs.update(now);
       moths.update(x, y + body.height * 0.5, now);
+      peepers.update(x, y + body.height, now);
     },
   };
 }
