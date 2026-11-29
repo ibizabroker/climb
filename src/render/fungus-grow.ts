@@ -11,17 +11,6 @@ export function thread(out: Shapes, random: Random, x: number, y: number, length
   out.sector(PART.bead, tx, ty, width * 2.6, width * 3.2, 0, Math.PI * 2, 8);
 }
 
-/** A sagging strand of mycelium slung between two stalks, beaded with dew that catches the light. */
-export function web(out: Shapes, random: Random, a: Point, b: Point, width: number): void {
-  const sag = Math.hypot(b[0] - a[0], b[1] - a[1]) * (0.08 + random() * 0.12);
-  const at = (t: number): Point => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - sag * Math.sin(Math.PI * t)];
-  out.strip(PART.thread, at, () => width, () => 0.35, 14);
-  for (let i = 0; i < 3; i++) {
-    const [bx, by] = at(0.15 + random() * 0.7);
-    out.sector(PART.bead, bx, by, width * 2, width * 2.4, 0, Math.PI * 2, 6);
-  }
-}
-
 /** Cap profiles: dome height and squareness as fractions of the radius, rim flare, and a bump at the crown. */
 const PROFILES = [
   { height: 0.55, power: 2.2, flare: 0.08, bump: 0 },
@@ -90,92 +79,6 @@ export function brackets(out: Shapes, random: Random, x: number, y: number, side
     const by = y + i * size * 0.45;
     out.sector(PART.pores, x, by - s * 0.05, s * 0.96, s * 0.12, side > 0 ? Math.PI * 1.5 : Math.PI, side > 0 ? Math.PI * 2 : Math.PI * 1.5, 8);
     out.sector(PART.shelf, x, by, s, s * 0.45, from, from + Math.PI, 14);
-  }
-}
-
-/** A stipe from `base` up `height`, bulbous at the foot and tapering, with a cup at its base and maybe a ring. */
-function stipe(out: Shapes, random: Random, at: (t: number) => Point, w: number, height: number): void {
-  out.seed = random();
-  out.size = w;
-  const half = (t: number) => w * (1 + 0.45 * Math.exp(-t * 9)) * (1 - 0.2 * t);
-  out.strip(PART.stipe, at, half, (t) => (1 - t) * height, Math.max(5, Math.round(height / 2)));
-  const [bx, by] = at(0);
-  out.strip(PART.volva, (t) => [bx, by - w * 0.3 + t * w * 1.3], (t) => w * (1.55 + t * 0.3), (t) => t, 3);
-  if (random() < 0.6) {
-    const ring = 0.72 + random() * 0.14;
-    const [rx, ry] = at(ring);
-    const skirt = w * (0.9 + random() * 0.8);
-    out.strip(PART.ring, (t) => [rx + t * w * 0.1, ry - t * skirt], (t) => half(ring) * (1.05 + t * 0.55), (t) => t, 3);
-  }
-}
-
-/** A young button pushing up through the earth, still wrapped in its veil. */
-function button(out: Shapes, random: Random, x: number, y: number, size: number): void {
-  out.seed = random();
-  out.size = size;
-  out.sector(PART.cap, x, y + size * 0.9, size * 0.8, size, 0, Math.PI * 2, 14);
-  out.strip(PART.volva, (t) => [x, y + t * size * 0.9], (t) => size * (0.95 - t * 0.1), (t) => t, 2);
-}
-
-/** One whole mushroom, stipe to cap. Returns a point midway up its stipe, for webs to hang from. */
-function mushroom(out: Shapes, random: Random, x: number, y: number, w: number, height: number, lean: number, detail: boolean): Point {
-  const at = (t: number): Point => [x + Math.sin(t * Math.PI) * lean * height * 0.15 + lean * t * height * 0.2, y + t * height];
-  stipe(out, random, at, w, height);
-  if (detail) {
-    for (let s = 0; s < random() * 2.5; s++) {
-      const [sx, sy] = at(0.15 + random() * 0.5);
-      const side = random() < 0.5 ? -1 : 1;
-      brackets(out, random, sx + side * w * 0.8, sy, side, w * (1.2 + random() * 1.4));
-    }
-  }
-  const [capX, capY] = at(1);
-  cap(out, random, capX, capY, w * (3 + random() * 5), detail);
-  return at(0.3 + random() * 0.4);
-}
-
-/** The earth a cluster grows from, a dark lump with a flat underside and roots trailing below it. */
-function mound(out: Shapes, random: Random, x: number, y: number, w: number): void {
-  out.seed = random();
-  out.size = w * 4;
-  const rx = w * (3 + random() * 2.5);
-  out.sector(PART.mound, x, y, rx, w * (0.7 + random() * 0.5), 0, Math.PI, 18);
-  out.sector(PART.mound, x, y, rx, w * 2.5, Math.PI, Math.PI * 2, 18);
-  for (let i = 0; i < 2 + random() * 4; i++) {
-    thread(out, random, x + (random() - 0.5) * w * 6, y - w, 1 + random() * w * 3, 0.05);
-  }
-}
-
-/**
- * Clusters of giant mushrooms climbing the tower, each on its own lump of earth: a tall one, smaller
- * siblings leaning away from it, and buttons coming up at its foot. Returns points on the stipes for webs.
- */
-export function colony(out: Shapes, random: Random, x: number, bottom: number, top: number, width: number, detail: boolean): Point[] {
-  const anchors: Point[] = [];
-  let y = bottom;
-  let cx = x;
-  while (y < top) {
-    const w = width * (0.6 + random() * 0.7);
-    const height = w * (9 + random() * 16);
-    mound(out, random, cx, y, w);
-    for (let i = 0; i < random() * 2.4; i++) {
-      const side = random() < 0.5 ? -1 : 1;
-      const sw = w * (0.35 + random() * 0.3);
-      mushroom(out, random, cx + side * w * (1.5 + random() * 2.5), y, sw, sw * (6 + random() * 10), side * (0.2 + random() * 0.4), false);
-    }
-    anchors.push(mushroom(out, random, cx, y, w, height, (random() - 0.5) * 0.25, detail));
-    for (let i = 0; i < random() * 3.5; i++) button(out, random, cx + (random() - 0.5) * w * 7, y + w * 0.3, w * (0.3 + random() * 0.5));
-    y += height * (0.75 + random() * 0.6);
-    cx = x + (random() - 0.5) * w * 8;
-  }
-  return anchors;
-}
-
-/** Strands of mycelium slung between stalks at about the same height. */
-export function webs(out: Shapes, random: Random, anchors: readonly Point[], reach: number): void {
-  for (const a of anchors) {
-    if (random() > 0.45) continue;
-    const b = anchors.find((other) => Math.abs(other[0] - a[0]) > 5 && Math.abs(other[0] - a[0]) < reach && Math.abs(other[1] - a[1]) < 10);
-    if (b) web(out, random, a, b, 0.05);
   }
 }
 

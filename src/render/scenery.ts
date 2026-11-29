@@ -14,9 +14,7 @@ const HEROES: readonly HeroLayer[] = [
   { seed: 1, z: -75, width: 75, spacing: 75, offset: [15, 55], shade: 0.8, fog: 0.4, glow: 0.6, rim: 1 },
   { seed: 3, z: -32, width: 55, spacing: 55, offset: [20, 30], shade: 0.35, fog: 0.05, glow: 1, rim: 0.3 },
 ];
-const FOREGROUND: FungusLayer = {
-  seed: 4, z: 8, halfWidth: 60, stalks: 0, width: 1.4, clear: 13.5, shade: 0.4, fog: 0, glow: 0.9, blur: 5, keepOut: 9.5, detail: true, wall: true,
-};
+const FOREGROUND: FungusLayer = { seed: 4, z: 8, width: 1.4, clear: 13.5, shade: 0.4, fog: 0, glow: 0.9, blur: 5, keepOut: 9.5 };
 
 /**
  * The world behind and beside the column: a glowing sky, layered giant mushrooms fading into mist, light shafts,
