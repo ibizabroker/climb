@@ -1,4 +1,4 @@
-import { meterBox, type ColumnViewport, type MeterBox, type MeterInsets } from './layout';
+import { METER_FONT_PX, meterBox, type ColumnViewport, type MeterInsets } from './layout';
 
 export interface HudFrame {
   readonly height: number;
@@ -18,6 +18,7 @@ export function createHud(container: HTMLElement): Hud {
     'position:absolute',
     'font-family:ui-monospace,monospace',
     'font-weight:600',
+    `font-size:${METER_FONT_PX}px`,
     'line-height:1.3',
     'color:#d8d8e0',
     'pointer-events:none',
@@ -38,7 +39,6 @@ export function createHud(container: HTMLElement): Hud {
   };
 
   let text = '';
-  let placement: MeterBox['placement'] = 'gutter';
   let placedFor: ColumnViewport | null = null;
   let opacity = 0;
 
@@ -47,14 +47,12 @@ export function createHud(container: HTMLElement): Hud {
       if (viewport !== placedFor) {
         placedFor = viewport;
         const box = meterBox({ width: container.clientWidth, height: container.clientHeight }, viewport, insets());
-        placement = box.placement;
         meter.style.left = `${box.left}px`;
         meter.style.top = `${box.top}px`;
         meter.style.width = `${box.width}px`;
-        meter.style.fontSize = `${box.fontPx}px`;
-        meter.style.textAlign = box.placement === 'wall' ? 'center' : 'left';
+        meter.style.textAlign = box.align;
       }
-      const next = placement === 'wall' ? `${height}\n${best}` : `${height} m\nbest ${best}`;
+      const next = `${height} m\nbest ${best}`;
       if (next !== text) {
         text = next;
         meter.textContent = next;
