@@ -188,11 +188,11 @@ export function stalkWall(out: Shapes, random: Random, x: number, side: number, 
   for (let y = bottom + 40 + random() * 50; y < top; y += 70 + random() * 50) caps.push(y);
   const below = (y: number) => (caps.find((capY) => capY > y) ?? y + 200) - y;
   const edge = (y: number) => x + side * (Math.sin(y * 0.031) * width * 1.4 + Math.sin(y * 0.13 + x) * width * 0.2);
-  const thick = (y: number) => width * (2.6 + 1.2 * Math.sin(y * 0.023 + 1));
+  const thick = (y: number) => width * (2.8 + 1.2 * Math.sin(y * 0.023 + 1));
   out.seed = random();
   out.size = width * 3;
   for (let y = bottom; y < top; y += 2) {
-    const row = (v: number) => [[edge(v), v, 1, below(v), 1], [edge(v) + side * thick(v), v, 0.15, below(v), 0]] as const;
+    const row = (v: number) => [[edge(v), v, 1, below(v), 1], [edge(v) + side * thick(v), v, -1, below(v), 0]] as const;
     const [a, b] = row(y);
     const [d, c] = row(y + 2);
     out.quad(PART.stipe, a, b, c, d);

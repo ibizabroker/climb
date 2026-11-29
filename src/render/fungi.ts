@@ -200,7 +200,7 @@ ${NOISE}
 ${BANDS_GLSL}
 void main() {
   float across = 1.0 - vCone.x * vCone.x;
-  float down = (1.0 - vCone.y) * (1.0 - vCone.y);
+  float down = (1.0 - vCone.y) * (1.0 - vCone.y) * smoothstep(0.0, 0.12, vCone.y);
   float streaks = 0.55 + 0.45 * vnoise(vec2(vCone.x * 5.0 + vWorld.x * 0.05, vCone.y * 0.8 - time * 0.03));
   gl_FragColor = vec4(glowAt(clamp(vWorld.y / span, 0.0, 1.0)) * across * down * streaks * 0.2 * glowAmount, 1.0);
 }`;
