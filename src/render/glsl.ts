@@ -1,4 +1,4 @@
-import { Vector3 } from 'three';
+import { Vector3, type Vector4 } from 'three';
 
 /** A hex colour as raw sRGB, for shaders that write display colours directly. */
 export function rgb(hex: number): Vector3 {
@@ -9,19 +9,23 @@ export function rgb(hex: number): Vector3 {
 export interface SharedUniforms {
   /** Seconds since the page loaded. */
   readonly time: { value: number };
-  /** Umbo's light: x and y in tiles, z its intensity. */
+  /** Where Umbo is: x and y in tiles at its chest, z how strongly its presence wakes the world. */
   readonly light: { value: Vector3 };
-  readonly lightColor: { value: Vector3 };
   /** Height in tiles of the view's centre. */
   readonly camera: { value: number };
+  /** Height of the climb in tiles, for the colour bands. */
+  readonly span: { value: number };
+  /** The wake's marks: where Umbo has been, when, and how strongly. */
+  readonly marks: { value: Vector4[] };
 }
 
-export function sharedUniforms(lightColor: string): SharedUniforms {
+export function sharedUniforms(span: number, marks: { value: Vector4[] }): SharedUniforms {
   return {
     time: { value: 0 },
     light: { value: new Vector3(0, -100, 0) },
-    lightColor: { value: rgb(parseInt(lightColor.slice(1), 16)) },
     camera: { value: 0 },
+    span: { value: span },
+    marks,
   };
 }
 
@@ -54,7 +58,7 @@ export const BANDS = {
   /** Light wells in the sky. */
   haze: [0x2a8a8c, 0x5a3fa0, 0xa04a86, 0xe0883a],
   /** Gills, spores, and anything that glows. */
-  glow: [0x5fe8d0, 0xa98cff, 0xff8fc0, 0xffc36a],
+  glow: [0x3fe6c8, 0x9468ff, 0xff63ae, 0xffae3a],
   /** Mist drifting between the stalks. */
   mist: [0x2f8a92, 0x4a3a8e, 0x7a3a74, 0xb0663a],
 } as const satisfies Record<string, Bands>;

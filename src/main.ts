@@ -18,6 +18,7 @@ import { paletteNamed } from './render/umbo-atlas';
 import { createStage } from './render/stage';
 import { qualityNamed } from './render/quality';
 import { createTerrain } from './render/terrain';
+import { createWake } from './render/wake';
 import { createAnimator } from './rig/animator';
 import { PLAYER_BODY, spawnPlayer, stepPlayer } from './sim/player';
 import { playReplay, recordReplay, type Replay, type ReplayRecorder } from './sim/replay';
@@ -37,11 +38,12 @@ const tuning: { -readonly [K in keyof Tuning]: Tuning[K] } = { ...loadTuning() }
 const query = new URLSearchParams(location.search);
 const quality = qualityNamed(query.get('quality'));
 const palette = paletteNamed(query.get('palette'));
-const stage = createStage(container, columnDrawHeight(world.height), palette.light, quality);
+const wake = createWake(PLAYER_BODY);
+const stage = createStage(container, columnDrawHeight(world.height), quality, wake.marks);
 const hud = createHud(container);
 stage.scene.add(createTerrain(world.solids, world.height, columnDrawHeight(world.height), stage.uniforms, quality));
 const playerView = createPlayerView(stage.scene, PLAYER_BODY, palette);
-stage.setUmbo(playerView.umbo);
+stage.setUmbo(playerView.umbo, false);
 const intents = createIntents();
 bindKeyboard(window, intents);
 const inputScript = createInputScript(intents);
@@ -204,6 +206,7 @@ const loop = createLoop({
     } else {
       animator.step(previous, current, animated.input, animated.tuning);
     }
+    wake.step(previous, current, performance.now() / 1000);
     camera = followCamera(camera, current, viewOf());
     best = Math.max(best, meterHeight(current, world));
     tick++;
