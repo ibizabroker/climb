@@ -57,13 +57,22 @@ float vnoise(vec2 p) {
 /**
  * Height bands of the climb, bottom to top: deep teal, violet, a muted dusk, then warm amber spore light near the top.
  * Each band holds its own colours through most of its height, so it reads as its own place, and hands over to the
- * next across a short stretch around each edge, about a screen and a half. Each band keeps to about three hues: a dark
- * sky, a lit haze, and one glowing accent. The dusk's glow has already turned warm, so violet turns to amber without a
+ * next while the player climbs between the screens where a climb rests: spawn (column height 0 to 35), about 113 m
+ * (91 to 130), about 178 m (157 to 196), 224 m (201 to 241) and the top. Those ranges are the tallest phone view
+ * around the measured camera heights, out of a span of 283 tiles, so each of those screens shows one band. The dusk
+ * band is short and its neighbours close, so its handovers are quick. Each band keeps to about three hues: a dark sky,
+ * a lit haze, and one glowing accent. The dusk's glow has already turned warm, so violet turns to amber without a
  * loud rose between them.
  */
-export const BAND_EDGES = [0.2, 0.5, 0.8] as const;
-/** Half the height, as a fraction of the climb, over which one band hands over to the next. */
-const BAND_BLEND = 0.06;
+export const BAND_EDGES = [
+  { at: 0.223, half: 0.06 },
+  { at: 0.507, half: 0.042 },
+  { at: 0.704, half: 0.017 },
+] as const;
+
+/** GLSL for how far height fraction `h` has crossed one band edge, 0 below it to 1 above it. */
+export const bandEdgeGlsl = ({ at, half }: (typeof BAND_EDGES)[number]) =>
+  `smoothstep(${(at - half).toFixed(3)}, ${(at + half).toFixed(3)}, h)`;
 
 /** One colour per height band, as hex, bottom to top. */
 export type Bands = readonly [number, number, number, number];
@@ -87,8 +96,7 @@ const vec3Of = (hex: number) => {
 /** A GLSL function `vec3 <name>(float h)` that blends the bands at height fraction `h`. */
 export function bandGlsl(name: string, bands: Bands): string {
   const [c0, c1, c2, c3] = bands.map(vec3Of);
-  const step = (edge: number) => `smoothstep(${(edge - BAND_BLEND).toFixed(2)}, ${(edge + BAND_BLEND).toFixed(2)}, h)`;
-  const [e1, e2, e3] = BAND_EDGES.map(step);
+  const [e1, e2, e3] = BAND_EDGES.map(bandEdgeGlsl);
   return `
 vec3 ${name}(float h) {
   return mix(mix(mix(${c0}, ${c1}, ${e1}), ${c2}, ${e2}), ${c3}, ${e3});
@@ -119,6 +127,6 @@ export function bandAt(bands: Bands, h: number, out: Vector3): Vector3 {
   let colors = bandColors.get(bands);
   if (!colors) bandColors.set(bands, (colors = bands.map(rgb) as [Vector3, Vector3, Vector3, Vector3]));
   const [c0, c1, c2, c3] = colors;
-  const [e1, e2, e3] = BAND_EDGES.map((edge) => smoothstep(edge - BAND_BLEND, edge + BAND_BLEND, h));
+  const [e1, e2, e3] = BAND_EDGES.map(({ at, half }) => smoothstep(at - half, at + half, h));
   return out.copy(c0).lerp(c1, e1 ?? 0).lerp(c2, e2 ?? 0).lerp(c3, e3 ?? 0);
 }
