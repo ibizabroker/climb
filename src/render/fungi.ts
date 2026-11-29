@@ -111,7 +111,7 @@ void main() {
     edge = abs(u);
     float facing = sqrt(max(0.0, 1.0 - u * u));
     float fibres = fbm(vec2(u * size * 2.5 + s, q.y * 0.25)) * 0.6 + vnoise(vec2(u * size * 9.0 + s, q.y * 0.9)) * 0.4 * resolve(fwidth(u * size * 9.0));
-    float ridges = 0.5 + 0.5 * sin(u * size * 11.0 + fbm(vec2(u * 2.0 + s, q.y * 0.06)) * 5.0);
+    float ridges = 0.5 + 0.5 * sin(u * size * (9.0 + 4.0 * vnoise(vec2(s, q.y * 0.02))) + fbm(vec2(u * 2.0 + s, q.y * 0.06)) * 7.0);
     ridges = mix(0.5, ridges, resolve(fwidth(u * size * 1.8)));
     color = body * (0.5 + 0.35 * facing) * (0.7 + 0.6 * fibres) * (0.75 + 0.5 * ridges);
     color += haze * (0.25 + shade * 0.4) * pow(edge, 6.0);
@@ -154,7 +154,8 @@ void main() {
   } else if (kind == ${PART.shelf}) {
     float r = length(q);
     float zones = 0.85 + 0.15 * sin(r * size * 4.0 + fbm(q * 3.0 + s) * 4.0) * resolve(fwidth(r * size * 0.7));
-    color = body * (0.7 + 0.5 * q.y) * zones + haze * (0.15 + shade * 0.3) * smoothstep(0.7, 1.0, r) * (0.5 + 0.5 * q.y);
+    // A pale growing margin, and the top catching the haze from above.
+    color = body * (0.8 + 0.6 * q.y) * zones + haze * (0.3 + shade * 0.4) * (smoothstep(0.78, 0.97, r) * 0.6 + pow(max(q.y, 0.0), 3.0) * 0.4);
   } else if (kind == ${PART.pores}) {
     color = mix(body * 0.5, light * 0.8, 0.2 + 0.6 * length(q));
   } else if (kind == ${PART.thread}) {
