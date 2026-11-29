@@ -346,19 +346,22 @@ async function frameRows(page, state) {
       };
 
       // An upscaled canvas (DPR above the pixel-ratio cap) blends the edge line into its neighbours, and the
-      // near-black terrain beside the floor line pulls the blend about 50 away from the frame grey.
+      // near-black terrain beside the floor line pulls the blend about 50 away from the frame grey. Upscaled 2x
+      // (low's 1.5 on a DPR 3 screen) the 1 px line spreads over 2 device rows about 100 away, so finding the
+      // line takes a looser match than counting stray frame pixels in the bars.
       const nearFrame = (i) => near(i, colors.frame, scale > 1 ? 60 : 16);
+      const onFrameLine = (i) => near(i, colors.frame, scale > 1.5 ? 120 : scale > 1 ? 60 : 16);
       const slack = Math.ceil(scale);
       const grown = { left: rect.left - slack, right: rect.right + slack, top: rect.top - slack, bottom: rect.bottom + slack };
       const outside = { solid: 0, player: 0, frame: 0, umbo: 0, umboNear: 0 };
       const reachPx = { left: reach.left * dpr, right: reach.right * dpr, top: reach.top * dpr, bottom: reach.bottom * dpr };
-      const frameRowsAt = [];
+      const rowCounts = [];
       const frameColumnsAt = [];
       for (let y = 0; y < image.height; y++) {
         let frameCount = 0;
         for (let x = 0; x < image.width; x++) {
           const i = (y * image.width + x) * 4;
-          if (nearFrame(i)) frameCount++;
+          if (onFrameLine(i)) frameCount++;
           if (x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom) continue;
           const nearEdge = x >= grown.left && x < grown.right && y >= grown.top && y < grown.bottom;
           if (nearFrame(i) && !nearEdge) outside.frame++;
@@ -370,11 +373,18 @@ async function frameRows(page, state) {
           if (near(i, colors.solid)) outside.solid++;
           if (near(i, colors.player)) outside.player++;
         }
-        if (frameCount > (rect.right - rect.left) / 2) frameRowsAt.push(y);
+        rowCounts.push(frameCount);
       }
+      // A line row is mostly frame grey and stands out from the rows a few pixels away, so a band of haze in the
+      // frame's hue does not count as the line.
+      const half = (rect.right - rect.left) / 2;
+      const gap = Math.ceil(2 * scale);
+      const frameRowsAt = rowCounts.flatMap((count, y) =>
+        count > half && !((rowCounts[y - gap] ?? 0) > half && (rowCounts[y + gap] ?? 0) > half) ? [y] : [],
+      );
       for (let x = 0; x < image.width; x++) {
         let count = 0;
-        for (let y = rect.top; y < rect.bottom; y++) if (nearFrame((y * image.width + x) * 4)) count++;
+        for (let y = rect.top; y < rect.bottom; y++) if (onFrameLine((y * image.width + x) * 4)) count++;
         if (count > (rect.bottom - rect.top) / 2) frameColumnsAt.push(x);
       }
       const within = (lines, edge) => lines.some((line) => Math.abs(line - edge) <= 2 * scale);
