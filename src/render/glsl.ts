@@ -46,7 +46,11 @@ float vnoise(vec2 p) {
   return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
 }`;
 
-/** Height bands of the climb, bottom to top: deep teal, violet, then warm amber spore light near the top. */
+/**
+ * Height bands of the climb, bottom to top: deep teal, violet, then warm amber spore light near the top. Each band
+ * keeps its sky and haze to one hue and its glow to one accent. The third stop is a muted dusk whose glow has
+ * already turned warm, so violet turns to amber without a loud rose between them.
+ */
 export const BAND_STOPS = [0, 0.38, 0.7, 1] as const;
 
 /** One colour per height band, as hex, bottom to top. */
@@ -54,13 +58,13 @@ export type Bands = readonly [number, number, number, number];
 
 export const BANDS = {
   /** The far sky. */
-  sky: [0x0a3540, 0x1c1a4a, 0x3a1a46, 0x5a2a1c],
+  sky: [0x072a33, 0x1a1844, 0x2c1f38, 0x46241a],
   /** Light wells in the sky. */
-  haze: [0x2a8a8c, 0x5a3fa0, 0xa04a86, 0xe0883a],
+  haze: [0x1a646c, 0x56409c, 0x7c5070, 0xc8783c],
   /** Gills, spores, and anything that glows. */
-  glow: [0x3fe6c8, 0x9468ff, 0xff63ae, 0xffae3a],
+  glow: [0x30d8d8, 0x9070ff, 0xff8a5c, 0xffa634],
   /** Mist drifting between the stalks. */
-  mist: [0x2f8a92, 0x4a3a8e, 0x7a3a74, 0xb0663a],
+  mist: [0x23707a, 0x433889, 0x5e4262, 0xa0603a],
 } as const satisfies Record<string, Bands>;
 
 const vec3Of = (hex: number) => {

@@ -41,7 +41,6 @@ export function createScenery(
     ...mistNear,
     motes({ count: quality.motesBack, near: -6, far: -90, seed: 5 }, uniforms, pixelRatio),
     fungusLayer(FOREGROUND, bottom, top, uniforms.time, columnHeight),
-    motes({ count: quality.motesBack / 6, near: 26, far: 12, seed: 8, size: 5 }, uniforms, pixelRatio),
   ];
   const scenery = new Group();
   scenery.name = 'scenery';
