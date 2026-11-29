@@ -10,22 +10,16 @@ export const PART = {
   cap: 1,
   /** The gills under a cap as an ellipse: u, v the unit ellipse, centred on the stipe. */
   gill: 2,
-  /** The annulus skirt: u across, v down it, 0 to 1. */
-  ring: 3,
-  /** The cup at a stipe's base: u across, v up it, 0 to 1. */
-  volva: 4,
   /** A bracket's top: u, v the unit ellipse, centred where it meets the stipe. */
-  shelf: 5,
+  shelf: 3,
   /** A bracket's glowing pore surface, a thin crescent under its rim. */
-  pores: 6,
+  pores: 4,
   /** A hanging thread: u across, v from where it hangs, 0, to its tip, 1. */
-  thread: 7,
+  thread: 5,
   /** A glowing bead at a thread's tip, as the unit disc. */
-  bead: 8,
+  bead: 6,
   /** A raised wart or scale on a cap, as the unit disc. */
-  wart: 9,
-  /** The earth a cluster grows from: u, v the unit ellipse. */
-  mound: 10,
+  wart: 7,
 } as const;
 export type Part = (typeof PART)[keyof typeof PART];
 

@@ -1,6 +1,6 @@
 import { AdditiveBlending, BufferGeometry, DoubleSide, Float32BufferAttribute, Group, Mesh, ShaderMaterial } from 'three';
-import { colony, stalkWall, webs } from './fungus-grow';
-import { PART, Shapes, type Point } from './fungus-shapes';
+import { stalkWall } from './fungus-grow';
+import { PART, Shapes } from './fungus-shapes';
 import { BANDS_GLSL, NOISE } from './glsl';
 import { COLUMN_WIDTH } from './layout';
 
@@ -15,29 +15,24 @@ export function seeded(seed: number): () => number {
   };
 }
 
+/** The giant stalks either side of the column, too near to see whole. */
 export interface FungusLayer {
   readonly seed: number;
   readonly z: number;
-  /** Stalks across this half-width either side of the column's centre. */
-  readonly halfWidth: number;
-  readonly stalks: number;
+  /** Ridge and bracket scale, in tiles. */
   readonly width: number;
-  /** Keep stalks this far from the column's centre, so near layers frame the column instead of crossing it. */
+  /** How far each stalk's inner edge stands from the column's centre. */
   readonly clear: number;
   /** How much of the sky colour at its height the layer takes, so nearer layers are darker. */
   readonly shade: number;
   /** How far the layer fades into the haze colour, 0 to 1: atmospheric perspective. */
   readonly fog: number;
-  /** How bright the gills of this layer glow, 0 to 1. Far layers glow dimmer, lost in mist. */
+  /** How bright the gills of this layer glow, 0 to 1. */
   readonly glow: number;
   /** How soft its silhouettes are, in pixels, as if out of focus. */
   readonly blur: number;
   /** Nothing of this layer draws within this many tiles of the column's centre, where it would project inside the column. */
   readonly keepOut: number;
-  /** Brackets on the stalks, threads from the caps, and webs between stalks. */
-  readonly detail: boolean;
-  /** One giant stalk either side, climbing the whole tower, instead of colonies of whole mushrooms. */
-  readonly wall?: boolean;
 }
 
 const VERTEX = `
@@ -144,13 +139,6 @@ void main() {
     lines = mix(0.7, lines, resolve(fwidth(a * n)));
     float through = 0.15 + 0.85 * smoothstep(0.1, 1.0, r);
     color = mix(body * 0.45, light * (0.7 + 0.7 * r * r), through) * (0.45 + 0.55 * lines);
-  } else if (kind == ${PART.ring}) {
-    float folds = 0.6 + 0.4 * sin(q.x * 9.0 + vnoise(vec2(q.y * 3.0, s)) * 3.0);
-    edge = max(abs(q.x), smoothstep(0.55, 1.0, q.y + (vnoise(vec2(q.x * 6.0, s)) - 0.5) * 0.4));
-    color = body * (0.7 + 0.5 * (1.0 - q.y)) * folds + light * (1.0 - q.y) * 0.25;
-  } else if (kind == ${PART.volva}) {
-    edge = max(abs(q.x), smoothstep(0.55, 1.0, q.y + (vnoise(vec2(q.x * 5.0, s)) - 0.5) * 0.5));
-    color = body * (0.45 + 0.25 * sqrt(max(0.0, 1.0 - q.x * q.x))) * (0.7 + 0.5 * fbm(vec2(q.x * 4.0, q.y * 2.0 + s)));
   } else if (kind == ${PART.shelf}) {
     float r = length(q);
     float zones = 0.85 + 0.15 * sin(r * size * 4.0 + fbm(q * 3.0 + s) * 4.0) * resolve(fwidth(r * size * 0.7));
@@ -163,20 +151,15 @@ void main() {
     color = mix(body, light, 0.25 + 0.55 * q.y);
   } else if (kind == ${PART.bead}) {
     color = light * (1.25 - 0.6 * edge);
-  } else if (kind == ${PART.wart}) {
-    color = mix(body * 1.6, haze * shade * 1.2, 0.3) * (0.8 + 0.4 * q.y);
   } else {
-    edge = max(edge, smoothstep(0.7, 1.0, edge + (fbm(q * size * 1.5 + s) - 0.5) * 0.5) * step(0.0, q.y));
-    color = body * (0.3 + 0.25 * fbm(q * size * 0.8 + s)) * (0.7 + 0.3 * q.y) + light * smoothstep(0.3, 1.0, q.y) * 0.1;
+    color = mix(body * 1.6, haze * shade * 1.2, 0.3) * (0.8 + 0.4 * q.y);
   }
   // Nothing in the scenery is as dark as the terrain fill, so the column checks can tell them apart.
   color = max(color, sky * 0.3 + 0.035);
   float mist = smoothstep(0.35, 0.9, vnoise(vec2(vWorld.x * 0.02 + time * 0.01 + layerSeed, vWorld.y * 0.045)));
   color = mix(color, haze * 0.8, clamp(fog * (0.75 + 0.5 * mist), 0.0, 1.0));
   float inside = (1.0 - edge) / max(fwidth(edge), 1e-4);
-  // Earth fades into the mist below it rather than ending in a hard underside.
-  float fade = kind == ${PART.mound} ? smoothstep(-1.0, 0.3, q.y) : 1.0;
-  gl_FragColor = vec4(color, clamp(inside / blur, 0.0, 1.0) * fade);
+  gl_FragColor = vec4(color, clamp(inside / blur, 0.0, 1.0));
 }`;
 
 const SPILL_VERTEX = `
@@ -228,20 +211,12 @@ function spillMesh(out: Shapes, z: number, glowAmount: number, span: number, tim
   return mesh;
 }
 
-/** One depth of giant mushrooms as one mesh, shaded part by part, and one more for the light their gills cast. */
+/** The near stalks as one mesh, shaded part by part, and one more for the light their caps' gills cast. */
 export function fungusLayer(layer: FungusLayer, bottom: number, top: number, time: { value: number }, span: number): Group {
   const random = seeded(layer.seed);
   const out = new Shapes();
   const cx = COLUMN_WIDTH / 2;
-  if (layer.wall) {
-    for (const side of [-1, 1]) stalkWall(out, random, cx + side * layer.clear, side, bottom, top, layer.width);
-  }
-  const anchors: Point[] = [];
-  for (let i = 0; i < (layer.wall ? 0 : layer.stalks); i++) {
-    const offset = layer.clear + ((i + random() * 0.8) / layer.stalks) * (layer.halfWidth - layer.clear);
-    anchors.push(...colony(out, random, cx + (i % 2 === 0 ? -offset : offset), bottom - random() * 30, top, layer.width, layer.detail));
-  }
-  if (layer.detail) webs(out, random, anchors, 30);
+  for (const side of [-1, 1]) stalkWall(out, random, cx + side * layer.clear, side, bottom, top, layer.width);
   const positions: number[] = [];
   for (let i = 0; i < out.position.length; i += 2) positions.push(out.position[i] ?? 0, out.position[i + 1] ?? 0, layer.z);
   const geometry = new BufferGeometry();
