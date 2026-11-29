@@ -48,6 +48,7 @@ uniform float fog;
 uniform float glowAmount;
 uniform float rim;
 uniform float depth;
+uniform float columnFill;
 varying vec2 vUv;
 varying vec2 vWorld;
 varying float vPhase;
@@ -81,8 +82,9 @@ void main() {
   // bodies do, so even far giants keep a faint glow, and it falls on the haze below the cap as well as the cap.
   vec3 light = glowAt(h) * (1.0 - exp(-10.0 * g * g)) * 1.1 * glowAmount * (1.0 - fog * 0.6);
   // Seen through the column, the gills and cones all but go out, so Umbo's spots stay the brightest colour near Umbo.
+  // A phone shows nothing but the column, so there they only dim.
   float across = (vWorld.x - cameraPosition.x) * cameraPosition.z / (cameraPosition.z - depth);
-  light *= 1.0 - 0.85 * (1.0 - smoothstep(${(COLUMN_WIDTH / 2 - 1).toFixed(1)}, ${(COLUMN_WIDTH / 2).toFixed(1)}, abs(across)));
+  light *= 1.0 - mix(0.85, 0.35, columnFill) * (1.0 - smoothstep(${(COLUMN_WIDTH / 2 - 1).toFixed(1)}, ${(COLUMN_WIDTH / 2).toFixed(1)}, abs(across)));
   // The stipe's foot dissolves into the mist below.
   float foot = smoothstep(0.0, 0.3, vUv.y);
   gl_FragColor = vec4((color * card.b + light) * foot, card.b * foot);
@@ -103,7 +105,7 @@ export function heroAtlas(): Texture {
  * One depth of giant mushrooms, each a card from the atlas (`scripts/art/hero-fungi.py`: red is haze light, green
  * glow light, blue coverage), placed by `placeHeroes`.
  */
-export function heroLayer(layer: HeroLayer, heroes: readonly PlacedHero[], atlas: Texture, span: number, time: { value: number }): Mesh {
+export function heroLayer(layer: HeroLayer, heroes: readonly PlacedHero[], atlas: Texture, span: number, time: { value: number }, columnFill: { value: number }): Mesh {
   const positions: number[] = [];
   const uvs: number[] = [];
   for (const { x, y, width, height, card, flip } of heroes) {
@@ -134,6 +136,7 @@ export function heroLayer(layer: HeroLayer, heroes: readonly PlacedHero[], atlas
       atlas: { value: atlas },
       span: { value: span },
       time,
+      columnFill,
       shade: { value: layer.shade },
       fog: { value: layer.fog },
       glowAmount: { value: layer.glow },
