@@ -124,7 +124,7 @@ void main() {
     vec2 p = vec2(u, v * 0.5) * size;
     vec2 cell = cells(p * (style < 0.33 ? 1.1 : 0.55) + s);
     float sharp = resolve(fwidth(p.x * 1.1));
-    float grain = style < 0.33 ? mix(1.0, smoothstep(0.0, 0.25, cell.y) * 0.4 + 0.6, sharp)
+    float grain = style < 0.33 ? 1.0 + (1.0 - smoothstep(0.12, 0.3, cell.x)) * 0.5 * sharp * smoothstep(0.1, 0.5, v)
       : style < 0.66 ? 1.0 - (1.0 - smoothstep(0.0, 0.06, cell.y)) * smoothstep(0.4, 0.85, v) * 0.45 * sharp
       : 0.85 + 0.15 * sin(atan(v + 0.3, u) * size * 10.0 + fbm(vec2(u * 3.0, s)) * 6.0) * resolve(fwidth(u * size * 3.0));
     float mottled = fbm(vec2(u * 3.0 + s, v * 2.0));

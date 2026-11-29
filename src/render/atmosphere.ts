@@ -104,6 +104,7 @@ function mistTexture(): DataTexture {
 
 const MIST_FRAGMENT = `
 uniform sampler2D noise;
+${NOISE}
 uniform float time;
 uniform float strength;
 uniform float drift;
@@ -115,7 +116,13 @@ void main() {
   vec2 uv = vec2(vWorld.x / 60.0 + time * drift, vWorld.y / 28.0);
   float n = texture2D(noise, uv).r * 0.65 + texture2D(noise, uv * 2.3 + vec2(-time * drift * 1.7, 0.3)).r * 0.35;
   float band = 0.55 + 0.45 * sin(vWorld.y * 0.09 + n * 2.0);
-  gl_FragColor = vec4(color, smoothstep(0.38, 0.85, n) * band * strength);
+  float cloud = smoothstep(0.38, 0.85, n) * band;
+  // Spores hanging in the thicker cloud catch the light and twinkle.
+  vec2 grain = floor(vWorld * 2.0);
+  float dot = 1.0 - smoothstep(0.05, 0.3, length(fract(vWorld * 2.0) - 0.5));
+  float spore = step(0.99, hash12(grain)) * dot * (0.5 + 0.5 * sin(time * 2.0 + hash12(grain + 3.0) * 40.0));
+  color += glowAt(clamp(vWorld.y / span, 0.0, 1.0)) * spore * smoothstep(0.45, 0.8, n) * 2.0;
+  gl_FragColor = vec4(color, max(cloud * strength, spore * smoothstep(0.45, 0.8, n)));
 }`;
 
 /** Drifting sheets of mist at the given depths, thicker far away. */
@@ -159,9 +166,12 @@ uniform float span;
 varying vec2 vUv;
 varying vec3 vRay;
 varying float vY;
+${NOISE}
 ${BANDS_GLSL}
 void main() {
-  vec3 color = hazeAt(clamp(vY / span, 0.0, 1.0)) * 0.55;
+  // Dust drifting through the shaft breaks it into streaks.
+  float dust = 0.55 + 0.7 * vnoise(vec2(vUv.x * 5.0 + vRay.x, vY * 0.06 - time * 0.04));
+  vec3 color = hazeAt(clamp(vY / span, 0.0, 1.0)) * 0.7 * dust;
   float across = sin(vUv.x * 3.14159);
   float along = smoothstep(0.0, 0.15, vUv.y) * (1.0 - smoothstep(0.35, 1.0, vUv.y));
   float shimmer = 0.65 + 0.35 * sin(time * vRay.y + vRay.x);
