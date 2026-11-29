@@ -11,7 +11,7 @@ import {
   ShaderMaterial,
   UnsignedByteType,
 } from 'three';
-import { seeded } from './forest';
+import { seeded } from './fungi';
 import { BANDS_GLSL, NOISE, type SharedUniforms } from './glsl';
 import { COLUMN_WIDTH } from './layout';
 
