@@ -19,7 +19,9 @@ void main() {
   float wrap = 50.0 + abs(p.z) * 1.4;
   p.y = mod(p.y * wrap + time * mote.y - camera + wrap * 0.5, wrap) + camera - wrap * 0.5;
   vGlow = mote.w * (0.55 + 0.45 * sin(time * (1.0 + mote.y) + mote.x * 3.0));
-  vColor = glowAt(clamp(p.y / span, 0.0, 1.0));
+  // About a third of the motes take the band's haze hue instead of its glow, so each band holds more than one light.
+  float h = clamp(p.y / span, 0.0, 1.0);
+  vColor = mix(glowAt(h), hazeAt(h) * 1.7, step(0.66, fract(mote.x * 1.37)) * 0.75);
   vec4 view = modelViewMatrix * vec4(p, 1.0);
   gl_Position = projectionMatrix * view;
   // Spores near Umbo on screen wake: they brighten and swell as it passes.
