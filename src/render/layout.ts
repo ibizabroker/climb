@@ -58,6 +58,35 @@ export function columnViewport(screen: ScreenSize): ColumnViewport {
   };
 }
 
+/**
+ * How fully the column spans the screen: 0 on a landscape screen with scenery beside it, 1 on a portrait phone
+ * where the column is all there is. Scenery lights that go out inside the column on a wide screen stay partly lit
+ * as it rises, or a phone would show none of them.
+ */
+export function columnFill(screen: ScreenSize): number {
+  const share = COLUMN_WIDTH / columnViewport(screen).visibleWidth;
+  const t = Math.min(1, Math.max(0, (share - 0.5) / 0.5));
+  return t * t * (3 - 2 * t);
+}
+
+const cameraDistance = (viewport: ColumnViewport): number =>
+  viewport.visibleHeight / 2 / Math.tan((FOV_DEGREES * Math.PI) / 360);
+const halfWidthAt = (viewport: ColumnViewport, z: number): number =>
+  ((viewport.visibleWidth / 2) * (cameraDistance(viewport) - z)) / cameraDistance(viewport);
+const WIDESCREEN = columnViewport({ width: 16, height: 9 });
+
+/**
+ * How far toward the column scenery at depth z moves on a screen the column spans, so a giant that stands beside
+ * the column on a 16:9 screen still frames it on a phone: its distance from the column's centre is scaled by this.
+ * The square root keeps the stipes near the screen's edges, so the middle of the climb stays clear. 1 on any
+ * screen with scenery beside the column.
+ */
+export function sceneryPull(screen: ScreenSize, z: number): number {
+  const viewport = columnViewport(screen);
+  if (viewport.visibleWidth > COLUMN_WIDTH) return 1;
+  return Math.sqrt(halfWidthAt(viewport, z) / halfWidthAt(WIDESCREEN, z));
+}
+
 export interface CanvasView {
   readonly visibleWidth: number;
   readonly visibleHeight: number;

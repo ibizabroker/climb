@@ -4,6 +4,7 @@ import { heroAtlas, heroLayer, type HeroLayer } from './heroes';
 import { placeHeroes } from './hero-placement';
 import type { SharedUniforms } from './glsl';
 import { motes } from './motes';
+import { COLUMN_WIDTH, sceneryPull, type ScreenSize } from './layout';
 import type { QualityProfile } from './quality';
 import { stalks, type StalkLayer } from './stalks';
 
@@ -27,17 +28,21 @@ export function createScenery(
   uniforms: SharedUniforms,
   quality: QualityProfile,
   pixelRatio: { value: number },
+  screen: ScreenSize,
 ): Object3D {
   const bottom = -MARGIN;
   const top = columnHeight + MARGIN;
   const atlas = heroAtlas();
-  const placed = placeHeroes(HEROES, bottom, top);
-  const [farthest, far, near] = HEROES.map((layer, i) => heroLayer(layer, placed[i] ?? [], atlas, columnHeight, uniforms.time));
+  const placed = placeHeroes(HEROES, bottom, top).map((heroes, i) => {
+    const pull = sceneryPull(screen, HEROES[i]?.z ?? 0);
+    return heroes.map((hero) => ({ ...hero, x: COLUMN_WIDTH / 2 + (hero.x - COLUMN_WIDTH / 2) * pull }));
+  });
+  const [farthest, far, near] = HEROES.map((layer, i) => heroLayer(layer, placed[i] ?? [], atlas, columnHeight, uniforms.time, uniforms.columnFill));
   const [mistFar, ...mistNear] = mistSheets(quality.mistDepths, columnHeight, uniforms);
   const layers: Object3D[] = [
     sky(columnHeight),
     ...[farthest, mistFar, far].filter((layer) => layer !== undefined),
-    ...(quality.godRays ? [godRays(columnHeight, uniforms.time)] : []),
+    ...(quality.godRays ? [godRays(columnHeight, uniforms.time, uniforms.columnFill)] : []),
     ...(near ? [near] : []),
     ...mistNear,
     motes({ count: quality.motesBack, near: -6, far: -90, seed: 5 }, uniforms, pixelRatio),
