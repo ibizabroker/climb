@@ -15,6 +15,7 @@ import { TEST_TOWER } from './level/chunks/test-tower';
 import { createHud } from './render/hud';
 import { createPlayerView } from './render/player-view';
 import { paletteNamed } from './render/umbo-atlas';
+import { lookNamed } from './render/umbo-look';
 import { createStage } from './render/stage';
 import { qualityNamed } from './render/quality';
 import { createTerrain } from './render/terrain';
@@ -37,13 +38,14 @@ const tuning: { -readonly [K in keyof Tuning]: Tuning[K] } = { ...loadTuning() }
 
 const query = new URLSearchParams(location.search);
 const quality = qualityNamed(query.get('quality'));
-const palette = paletteNamed(query.get('palette'));
+const look = lookNamed(query.get('umbo'));
+const palette = paletteNamed(query.get('palette') ?? look.palette);
 const wake = createWake(PLAYER_BODY);
 const stage = createStage(container, columnDrawHeight(world.height), quality, wake.marks);
 const hud = createHud(container);
 stage.scene.add(createTerrain(world.solids, world.height, columnDrawHeight(world.height), stage.uniforms, quality));
-const playerView = createPlayerView(stage.scene, PLAYER_BODY, palette);
-stage.setUmbo(playerView.umbo, false);
+const playerView = createPlayerView(stage.scene, PLAYER_BODY, palette, look);
+stage.setUmbo(playerView.umbo, look.emissive.size > 0);
 const intents = createIntents();
 bindKeyboard(window, intents);
 const inputScript = createInputScript(intents);

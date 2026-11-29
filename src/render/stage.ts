@@ -12,7 +12,7 @@ import {
   WebGLRenderer,
 } from 'three';
 import { createGlow, type Glow } from './glow';
-import { BANDS_GLSL, sharedUniforms, type SharedUniforms } from './glsl';
+import { BANDS, BANDS_GLSL, bandAt, sharedUniforms, type SharedUniforms } from './glsl';
 import { motes } from './motes';
 import type { QualityProfile } from './quality';
 import type { Umbo } from './umbo';
@@ -117,6 +117,7 @@ export function createStage(
   const columnPx = new Vector4();
   let umbo: Umbo | null = null;
   let glow: Glow | null = null;
+  const rimColor = new Vector3();
   const scenery = new Scene();
   scenery.add(createScenery(columnHeight, uniforms, quality, pixelRatio), vignette(columnPx, uniforms));
   const frame = new Scene();
@@ -180,6 +181,7 @@ export function createStage(
       if (umbo) {
         const { x, y } = umbo.object.position;
         uniforms.light.value.set(x, y + CHEST, 1);
+        umbo.setRimColor(bandAt(BANDS.glow, y / columnHeight, rimColor));
       }
       renderer.info.reset();
       glow?.render(renderer, scene);

@@ -84,3 +84,15 @@ vec3 ${name}(float h) {
 export const BANDS_GLSL = Object.entries(BANDS)
   .map(([name, bands]) => bandGlsl(`${name}At`, bands))
   .join('\n');
+
+const smoothstep = (a: number, b: number, x: number) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+
+/** The same blend as `bandGlsl`, on the CPU, written into `out`. */
+export function bandAt(bands: Bands, h: number, out: Vector3): Vector3 {
+  const [s0, s1, s2, s3] = BAND_STOPS;
+  const [c0, c1, c2, c3] = bands.map(rgb) as [Vector3, Vector3, Vector3, Vector3];
+  return out.copy(c0).lerp(c1, smoothstep(s0, s1, h)).lerp(c2, smoothstep(s1, s2, h)).lerp(c3, smoothstep(s2, s3, h));
+}

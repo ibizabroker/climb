@@ -3,6 +3,7 @@ import type { Pose } from '../rig/pose';
 import type { Body, Player } from '../sim/types';
 import { createUmbo, type Umbo } from './umbo';
 import type { UmboPalette } from './umbo-atlas';
+import { LOOKS, type UmboLook } from './umbo-look';
 
 /** A colour nothing else draws, so a screenshot can find the outline. */
 export const COLLISION_BOX_COLOR = 0xff00ff;
@@ -34,8 +35,8 @@ function collisionBox({ halfWidth, height }: Body): LineLoop {
 }
 
 /** Draws Umbo in `palette`. If Umbo cannot be drawn, logs why and draws the collision box in its place. */
-export function createPlayerView(scene: Scene, body: Body, palette: UmboPalette): PlayerView {
-  const umbo = createUmbo(palette);
+export function createPlayerView(scene: Scene, body: Body, palette: UmboPalette, look: UmboLook = LOOKS.ink): PlayerView {
+  const umbo = createUmbo(palette, look);
   const outline = collisionBox(body);
   scene.add(umbo.object, outline);
   let umboFailed = false;

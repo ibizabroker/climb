@@ -1,23 +1,33 @@
-import { DoubleSide, ShaderMaterial, type Texture } from 'three';
+import { DoubleSide, ShaderMaterial, Vector3, type Texture } from 'three';
+import { ATLAS_SIZE } from './umbo-atlas';
 
 const VERTEX = `
-attribute vec2 light;
+attribute vec3 flags;
 varying vec2 vUv;
-varying vec2 vLight;
+varying vec3 vFlags;
 void main() {
   vUv = uv;
-  vLight = light;
+  vFlags = flags;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }`;
 
 const FRAGMENT = `
 uniform sampler2D atlas;
 uniform float emissiveOnly;
+uniform float rim;
+uniform vec3 rimColor;
 varying vec2 vUv;
-varying vec2 vLight;
+varying vec3 vFlags;
 void main() {
-  vec4 texel = texture2D(atlas, vUv) * mix(1.0, vLight.y, emissiveOnly);
-  gl_FragColor = vec4(texel.rgb, texel.a * (1.0 - vLight.x));
+  vec4 texel = texture2D(atlas, vUv);
+  // Where the alpha falls off nearby, the part's edge catches the world's glow behind it.
+  float step = ${(6 / ATLAS_SIZE).toFixed(5)};
+  float around = min(min(texture2D(atlas, vUv + vec2(step, 0.0)).a, texture2D(atlas, vUv - vec2(step, 0.0)).a),
+    min(texture2D(atlas, vUv + vec2(0.0, step)).a, texture2D(atlas, vUv - vec2(0.0, step)).a));
+  float edge = clamp(texel.a - around, 0.0, 1.0) * vFlags.z * rim;
+  vec3 color = texel.rgb + rimColor * edge * texel.a;
+  vec4 lit = vec4(color, texel.a) * mix(1.0, vFlags.y, emissiveOnly);
+  gl_FragColor = lit * (1.0 - vFlags.x);
 }`;
 
 export interface UmboMaterial {
@@ -26,15 +36,16 @@ export interface UmboMaterial {
 }
 
 /**
- * Draws the atlas, premultiplied, with two flags per vertex in `light`: x makes a part add its light to what is
- * behind it, and y marks it emissive. Setting the `emissiveOnly` uniform to 1 draws only the emissive parts.
+ * Draws the atlas, premultiplied, with three flags per vertex in `flags`: x hides a part, y marks it emissive,
+ * and z lets its edges catch the world's glow, `rim` strong in `rimColor`. Setting the `emissiveOnly` uniform
+ * to 1 draws only the emissive parts.
  */
-export function createUmboMaterial(): UmboMaterial {
+export function createUmboMaterial(rim: number): UmboMaterial {
   const atlas: { value: Texture | null } = { value: null };
   const material = new ShaderMaterial({
     vertexShader: VERTEX,
     fragmentShader: FRAGMENT,
-    uniforms: { atlas, emissiveOnly: { value: 0 } },
+    uniforms: { atlas, emissiveOnly: { value: 0 }, rim: { value: rim }, rimColor: { value: new Vector3(1, 1, 1) } },
     transparent: true,
     premultipliedAlpha: true,
     depthWrite: false,
