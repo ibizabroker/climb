@@ -45,6 +45,8 @@ export interface Stage {
   readonly uniforms: SharedUniforms;
   /** The renderer's pixel ratio, for point sizes. */
   readonly pixelRatio: { value: number };
+  /** Drawing-buffer pixels per tile at one tile from the camera, so a point `size` tiles wide at depth `d` is `size * pointScale / d` pixels. */
+  readonly pointScale: { value: number };
   /** Tracks Umbo, whose presence wakes the world around it. With `bloom`, its emissive parts glow softly. */
   setUmbo: (umbo: Umbo, bloom: boolean) => void;
 }
@@ -137,6 +139,7 @@ export function createStage(
 
   const uniforms = sharedUniforms(columnHeight);
   const pixelRatio = { value: 1 };
+  const pointScale = { value: 1 };
   const columnPx = new Vector4();
   let umbo: Umbo | null = null;
   let glow: Glow | null = null;
@@ -196,6 +199,7 @@ export function createStage(
     camera.aspect = width / height;
     camera.position.set(COLUMN_CENTER_X, cameraY, distance);
     camera.updateProjectionMatrix();
+    pointScale.value = canvasPx.y / 2 / Math.tan((camera.fov * Math.PI) / 360);
   }
 
   resize();
@@ -205,6 +209,7 @@ export function createStage(
     scene,
     uniforms,
     pixelRatio,
+    pointScale,
     setUmbo(next, bloom) {
       umbo = next;
       if (!bloom) return;

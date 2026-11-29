@@ -37,6 +37,8 @@ export interface Umbo {
   readonly setEmissiveOnly: (on: boolean) => void;
   /** The colour of the world's glow behind Umbo, which its edges catch, as raw sRGB. */
   readonly setRimColor: (color: Vector3) => void;
+  /** Brightens the emissive parts only, 0 for none, so a cap spot can flash without Umbo glowing. */
+  readonly setSpark: (amount: number) => void;
   readonly look: UmboLook;
 }
 
@@ -85,6 +87,10 @@ export function createUmbo(palette: UmboPalette, look: UmboLook): Umbo {
     look,
     setRimColor(color) {
       material.uniforms.rimColor?.value.copy(color);
+    },
+    setSpark(amount) {
+      const uniform = material.uniforms.spark;
+      if (uniform) uniform.value = amount;
     },
     setEmissiveOnly(on) {
       const uniform = material.uniforms.emissiveOnly;
