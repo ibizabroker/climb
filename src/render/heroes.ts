@@ -28,9 +28,10 @@ export interface HeroLayer {
 
 /**
  * How much each species' light cone is scaled, so every cone reads about as bright as the others. The baked cones
- * differ by species; `node scripts/art/cone-balance.mjs` measures them and prints these gains.
+ * differ by species; `node scripts/art/cone-balance.mjs` measures them and prints these gains, capped here at 2 so
+ * the faintest cones are lifted without their streaks burning out.
  */
-const CONE_GAIN: Readonly<Record<string, number>> = { parasol: 1.25, bolete: 0.47, cluster: 1, funnel: 1.67, bracket: 0.61, buttons: 1.05, aged: 0.77 };
+const CONE_GAIN: Readonly<Record<string, number>> = { parasol: 1.64, bolete: 0.42, cluster: 1, funnel: 1.5, bracket: 0.55, buttons: 1, aged: 0.82, inkcap: 2, bonnets: 2, leaner: 2 };
 
 const VERTEX = `
 attribute float phase;
