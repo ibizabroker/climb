@@ -137,6 +137,13 @@ void main() {
   float hang = min(max(across, d - len), bead) + step(len, 0.05);
   shape = min(shape, hang);
   fungus = max(fungus, step(hang, 0.0) * (smoothstep(0.0, -0.02, bead) + 0.4 * clamp(d / max(len, 0.01), 0.0, 1.0)));
+  // A fringe of mycelium hairs along every face, longer here and there, their tips glowing faintly.
+  vec2 tangent = vec2(-n.y, n.x);
+  float hairAlong = dot(p, tangent) * 7.0;
+  float hairLength = 0.03 + 0.12 * pow(hash12(vec2(floor(hairAlong), 21.0)), 3.0);
+  float hair = max(abs(fract(hairAlong) - 0.5) / 7.0 - 0.018 * (1.0 - d / hairLength), d - hairLength);
+  shape = min(shape, hair);
+  fungus = max(fungus, step(hair, 0.0) * smoothstep(0.4, 1.0, d / hairLength) * 0.5);
 #endif
   float aa = length(fwidth(p)) * 0.6;
   float alpha = 1.0 - smoothstep(-aa, aa, shape);
@@ -144,11 +151,16 @@ void main() {
   float depth = max(-shape, 0.0);
   float h = clamp(p.y / span, 0.0, 1.0);
   vec3 glow = glowAt(h);
-  // Mycelium: thin ridged-noise veins through the rock, faint until Umbo wakes them.
-  vec2 trunk = veins(p * vec2(1.0, 0.7) + vec2(vnoise(p * 1.7) * 0.6, 0.0));
-  vec2 branch = veins(p * 1.9 + 7.0);
-  float vein = (trunk.x + branch.x * 0.7 * smoothstep(0.1, 0.8, trunk.y)) * smoothstep(0.02, 0.15, depth);
-  float veinHalo = (trunk.y * 0.35 + branch.y * 0.1) * smoothstep(0.02, 0.15, depth);
+  // Mycelium: roots running through the rock along its faces, wandering and branching, faint until Umbo
+  // wakes them. Stretched along the nearest face, so they follow the rock rather than scribble across it.
+  float along = dot(p, normalize(vec2(-n.y, n.x) + 1e-5));
+  vec2 rootQ = vec2(along * 0.55, depth * 2.2 + vnoise(vec2(along * 0.4, 3.0)) * 1.6);
+  vec2 trunk = veins(rootQ + vec2(vnoise(p * 1.3) * 0.5, 0.0));
+  vec2 branch = veins(vec2(along * 1.4, depth * 4.0) + vnoise(p * 2.1) * 0.8 + 7.0);
+  // Where the nearest face turns, at corners and down a thin ledge's middle, the roots' frame jumps: hide them there.
+  float inRock = smoothstep(0.02, 0.12, depth) * (1.0 - smoothstep(0.08, 0.2, fwidth(along)));
+  float vein = (trunk.x + branch.x * 0.6 * smoothstep(0.1, 0.8, trunk.y)) * inRock;
+  float veinHalo = (trunk.y * 0.4 + branch.y * 0.12) * inRock;
   float wake = 0.0;
   float flare = 0.0;
   for (int i = 0; i < ${MARKS}; i++) {
