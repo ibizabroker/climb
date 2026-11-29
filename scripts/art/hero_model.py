@@ -262,4 +262,110 @@ def bolete(seed):
     return hero
 
 
-SPECIES = {f.__name__: f for f in (parasol, bolete)}
+def cluster(seed):
+    """Three caps and a youngster from one root, leaning apart, their rims split."""
+    rng = random.Random(seed)
+    hero = Hero()
+    root = (0.05, 0.05, 0)
+    for i, (cx, cy, cz, r, tilt) in enumerate([(-0.52, 0.05, 2.42, 0.56, (0.08, -0.32)), (0.55, -0.12, 1.92, 0.46, (-0.05, 0.36)), (0.1, 0.3, 2.95, 0.38, (0.15, 0.08)), (0.32, -0.28, 0.72, 0.2, (0, 0.3))]):
+        cap = Cap(r, r * 0.75, dome(1.7, 0.18), attach=0.03 * r / 0.5, tear=ragged_rim(rng, 0.04, 2), gills=200, ragged=0.6)
+        base = (root[0] + cx * 0.15, root[1] + cy * 0.15, 0)
+        part, top, _ = mushroom(f"cluster{i}", rng, base, cap, (cx, cy, cz), tilt, 0.055 + 0.07 * r, bulb=0.6, bend=(-cx * 0.15, 0))
+        displace(top, "CLOUDS", 0.06, 0.03 * r)
+        if r < 0.3:
+            # The youngster at the foot is not a cap the game frames.
+            part.caps.clear()
+        hero.add(part)
+    hero.parts.append(blob("cluster-root", (0.06, 0.06, 0.05), 0.3, 0.45))
+    return hero
+
+
+def funnel(seed):
+    """An inverted trumpet: a wavy, lobed rim lifted high, glowing ridges running down its outside onto the stipe."""
+    rng = random.Random(seed)
+    off = Vector((rng.random() * 90, 0, 0))
+    sr, rim_z, low_z, join_z, radius = 0.13, 2.92, 2.5, 1.9, 1.0
+    lobes = lambda a: radius * (1 + 0.09 * math.sin(5 * a + 1.3) + 0.06 * n3(math.cos(a) * 3, math.sin(a) * 3, 0, off))
+    wave = lambda a: rim_z + 0.09 * math.sin(4 * a + 0.4) + 0.04 * n3(math.cos(a) * 5, math.sin(a) * 5, 1, off)
+
+    def inner(t, a):
+        r = lobes(a) * (1 - t) + 1e-3
+        z = low_z + (wave(a) - low_z) * (1 - t) ** 1.7 + 0.012 * math.sin(r * 38)
+        return Vector((r * math.cos(a), r * math.sin(a), z))
+
+    def outer_rz(f, a):
+        r = sr * 1.2 + (lobes(a) - sr * 1.2) * f
+        return r, join_z + (wave(a) - join_z) * f ** 1.9
+
+    def outer(t, a):
+        r, z = outer_rz(1 - t, a)
+        return Vector((r * math.cos(a), r * math.sin(a), z))
+
+    hero = Hero()
+    top = grid("funnel-inner", 110, 400, inner)
+    displace(top, "CLOUDS", 0.05, 0.02)
+    hero.parts.append(top)
+    hero.caps.append(top)
+    hero.dark.append(grid("funnel-outer", 60, 400, outer))
+    verts, faces, weights = [], [], []
+    count = 120
+    for g in range(count):
+        bright = rng.uniform(0.35, 1)
+        a0 = 2 * math.pi * (g + rng.uniform(-0.3, 0.3)) / count
+        start = 0.0 if g % 2 == 0 else rng.uniform(0.3, 0.6)
+        base, steps = len(verts), 20
+        for s in range(steps + 1):
+            f = start + (0.97 - start) * s / steps
+            a = a0 + 0.04 * math.sin(f * 7 + g)
+            r, z = outer_rz(f, a)
+            r2, z2 = outer_rz(min(1, f + 0.01), a)
+            # Ridges stand out along the outer surface's normal.
+            nr, nz = -(z2 - z), (r2 - r)
+            ln = math.hypot(nr, nz) or 1
+            d = 0.035 * math.sin(math.pi * min(1, f) ** 0.6) * (1 + 0.5 * n3(f * 12, g * 0.3, 0, off)) + 0.003
+            p = Vector((r * math.cos(a), r * math.sin(a), z))
+            q = p + Vector((nr / ln * math.cos(a), nr / ln * math.sin(a), nz / ln)) * -d
+            verts += [tuple(p), tuple(q)]
+            weights += [f**1.5 * bright, f**1.5 * bright]
+        for s in range(steps):
+            i = base + 2 * s
+            faces.append((i, i + 2, i + 3, i + 1))
+    hero.glowing.append(mesh_object("funnel-ridges", verts, faces, weights))
+    stem, _ = stipe("funnel-stipe", rng, (0, 0, 0), (0, 0, join_z + 0.02), sr, bulb=0.8, sharp=10, taper=0.1, bend=(-0.1, 0))
+    hero.parts.append(stem)
+    return hero
+
+
+def bracket(seed):
+    """A broken giant stipe, snapped off high, with shelf brackets stacked up both sides."""
+    rng = random.Random(seed)
+    off = Vector((rng.random() * 90, 0, 0))
+    sr, height = 0.3, 3.0
+
+    def trunk(t, a):
+        snap = 0.32 * abs(n3(math.cos(a) * 2.5, math.sin(a) * 2.5, 0, off)) + 0.18 * bump(a, 1.0, 0.5)
+        z = t * (height - snap)
+        r = sr * (1 + 0.7 * math.exp(-t * 9)) * (1.05 - 0.15 * t)
+        r *= 1 + 0.08 * n3(math.cos(a) * 9, math.sin(a) * 9, z * 0.5, off) + 0.05 * math.sin(a * 17 + 3 * n3(z, 0, 0, off)) ** 2
+        return Vector((r * math.cos(a), r * math.sin(a), z))
+
+    def lid(t, a):
+        p = trunk(1, a)
+        return Vector((p.x * (1 - t), p.y * (1 - t), p.z - 0.15 * t * (1 + n3(math.cos(a) * 3, math.sin(a) * 3, t, off))))
+
+    hero = Hero()
+    stump = grid("bracket-trunk", 120, 200, trunk)
+    displace(stump, "VORONOI", 0.11, 0.03, mid=0.55, crackle=True)
+    hero.parts += [stump, grid("bracket-snap", 8, 200, lid)]
+    shelves = [(2.3, math.pi + 0.2, 0.85, 0.22), (1.75, 0.15, 0.98, 0.26), (1.25, math.pi - 0.2, 0.62, 0.16), (0.85, -0.3, 0.7, 0.2), (2.05, -1.2, 0.45, 0.14), (0.42, math.pi + 0.4, 0.5, 0.15)]
+    for i, (z, side, reach, thick) in enumerate(shelves):
+        shape = lambda a, side=side: 0.06 + 0.94 * ((1 + math.cos(a - side)) / 2) ** 2.2
+        cap = Cap(reach, thick, lambda t: (1 - t + 1e-3, (1 - (1 - t) ** 1.6) ** 0.6), attach=0.06, lobes=shape, pores=True)
+        centre = (sr * 0.55 * math.cos(side), sr * 0.55 * math.sin(side), z)
+        part, top, _ = cap_parts(f"bracket{i}", rng, cap, frame_at(centre, (0.1 * math.sin(side), -0.12 * math.cos(side))), sr * 0.5)
+        displace(top, "CLOUDS", 0.04, 0.025)
+        hero.add(part)
+    return hero
+
+
+SPECIES = {f.__name__: f for f in (parasol, bolete, cluster, funnel, bracket)}
