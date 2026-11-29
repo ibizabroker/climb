@@ -1,10 +1,10 @@
 import { Group, type Object3D } from 'three';
 import { godRays, mistSheets, sky } from './atmosphere';
-import { fungusLayer, type FungusLayer } from './fungi';
 import { heroAtlas, heroLayer, type HeroLayer } from './heroes';
 import type { SharedUniforms } from './glsl';
 import { motes } from './motes';
 import type { QualityProfile } from './quality';
+import { stalks, type StalkLayer } from './stalks';
 
 const MARGIN = 120;
 
@@ -14,7 +14,7 @@ const HEROES: readonly HeroLayer[] = [
   { seed: 1, z: -75, width: 75, spacing: 95, offset: [15, 55], shade: 0.8, fog: 0.4, glow: 0.6, rim: 1 },
   { seed: 3, z: -32, width: 55, spacing: 55, offset: [20, 30], shade: 0.35, fog: 0.05, glow: 1, rim: 0.3 },
 ];
-const FOREGROUND: FungusLayer = { seed: 4, z: 8, width: 1.4, clear: 13.5, shade: 0.4, fog: 0, glow: 0.9, blur: 5, keepOut: 9.5 };
+const FOREGROUND: StalkLayer = { seed: 4, z: 8, width: 6.5, clear: 13.5, shade: 0.25, rim: 1.5, glow: 0.9, blur: 0.5, keepOut: 9.5 };
 
 /**
  * The world behind and beside the column: a glowing sky, layered giant mushrooms fading into mist, light shafts,
@@ -39,7 +39,7 @@ export function createScenery(
     ...(near ? [near] : []),
     ...mistNear,
     motes({ count: quality.motesBack, near: -6, far: -90, seed: 5 }, uniforms, pixelRatio),
-    fungusLayer(FOREGROUND, bottom, top, uniforms.time, columnHeight),
+    stalks(FOREGROUND, bottom, top, columnHeight, uniforms.time),
   ];
   const scenery = new Group();
   scenery.name = 'scenery';
