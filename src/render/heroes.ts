@@ -31,7 +31,7 @@ export interface HeroLayer {
  * differ by species; `node scripts/art/cone-balance.mjs` measures them and prints these gains, capped here at 2 so
  * the faintest cones are lifted without their streaks burning out.
  */
-const CONE_GAIN: Readonly<Record<string, number>> = { parasol: 1.64, bolete: 0.42, cluster: 1, funnel: 1.5, bracket: 0.55, buttons: 1, aged: 0.82, inkcap: 2, bonnets: 2, leaner: 2 };
+const CONE_GAIN: Readonly<Record<string, number>> = { parasol: 1.66, bolete: 0.42, cluster: 1, funnel: 1.54, bracket: 0.54, buttons: 1, aged: 0.82, inkcap: 2, bonnets: 2, leaner: 2 };
 
 const VERTEX = `
 attribute float phase;
@@ -74,6 +74,8 @@ void main() {
   // The lit gill plates end in a hard, toothed edge that a phone's column draws large and bright, so there the gill
   // light comes from a coarser level, two to three texels wide, and the teeth soften into a glow.
   float gills = textureLod(atlas, vAtlas, 1.5 * columnFill).g;
+  // Glow light is stored square-rooted, so the cones' faint tails keep enough levels for a phone's lift below.
+  gills *= gills;
   float h = clamp(seenHeight(vWorld.y, depth) / span, 0.0, 1.0);
   vec3 sky = skyAt(h);
   vec3 haze = hazeAt(h);
@@ -84,7 +86,7 @@ void main() {
   // Gills and cone are one light: the gills glow on the body, the cone is their light scattered in the haze below.
   // Below the rim the cone's treatment hands over to the gills' across a few texels (the coverage at a coarse mip
   // level), so no hard edge shows where the body ends.
-  float lit = gills * card.b + card.g * (1.0 - card.b);
+  float lit = gills * card.b + card.g * card.g * (1.0 - card.b);
   float g = 0.0;
   if (lit > 0.004) {
     float body = textureLod(atlas, vAtlas, 3.5).b;
