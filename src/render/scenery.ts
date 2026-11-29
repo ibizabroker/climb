@@ -16,7 +16,7 @@ export const HEROES: readonly HeroLayer[] = [
   { seed: 1, z: -75, width: 75, spacing: 95, offset: [15, 55], shade: 0.8, fog: 0.4, glow: 0.6, rim: 1 },
   { seed: 3, z: -32, width: 55, spacing: 50, capGap: 26, offset: [20, 30], shade: 0.35, fog: 0.05, glow: 1, rim: 0.3 },
 ];
-const FOREGROUND: StalkLayer = { seed: 4, z: 8, width: 6.5, clear: 13.5, brackets: [5, 9], shade: 0.25, rim: 1.5, glow: 0.9, blur: 0.5, keepOut: 9.5 };
+const FOREGROUND: StalkLayer = { seed: 4, z: 8, width: 6.5, clear: 13.5, brackets: [3.6, 6.5], shade: 0.25, rim: 1.5, glow: 0.9, blur: 0.5, keepOut: 9.5 };
 
 /**
  * The world behind and beside the column: a glowing sky, layered giant mushrooms fading into mist, light shafts,
