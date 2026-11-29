@@ -434,12 +434,6 @@ def aged(seed):
     return hero
 
 
-def glowing(obj, weight):
-    """Gives a mesh one glow weight everywhere, so it renders with the glowing parts."""
-    obj.data.attributes.new("glow", "FLOAT", "POINT").data.foreach_set("value", [weight] * len(obj.data.vertices))
-    return obj
-
-
 def inkcap(seed):
     """Shaggy ink caps: tall, closed bullet caps on slender stipes, torn into upturned scales, the rims dripping ink."""
     rng = random.Random(seed)
@@ -453,10 +447,11 @@ def inkcap(seed):
         part.parts += warts(f"ink{i}", rng, top, int(110 * r), 0.06 * r, (0.08, 0.8))
         frame = frame_at((x, y, cz), tilt)
         for k in range(int(26 * r / 0.34)):
-            # Ink gathering at the rim and running off it in drops that catch the gills' light.
-            a = rng.uniform(0, 2 * math.pi)
+            # Black ink gathering at the rim and running off it at the cap's sides, where the drops break its outline.
+            # Glowing drops drew as hollow rings on phones, and dark ones in front of the lit gills read as holes.
+            a = rng.choice((0, math.pi)) + rng.uniform(-0.6, 0.6)
             p = frame @ Vector((r * 1.06 * math.cos(a), r * 1.06 * math.sin(a), -rng.uniform(0.02, 0.06) * r))
-            part.glowing.append(glowing(blob(f"ink{i}-drop{k}", p, r * rng.uniform(0.03, 0.06), rng.uniform(1.8, 2.8)), rng.uniform(0.2, 0.5)))
+            part.parts.append(blob(f"ink{i}-drop{k}", p, r * rng.uniform(0.03, 0.06), rng.uniform(1.8, 2.8)))
         if i == 2:
             part.caps.clear()
         hero.add(part)
