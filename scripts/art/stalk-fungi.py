@@ -34,6 +34,8 @@ STIPE_WIDE = 2.6
 PERIOD = STIPE_WIDE * STIPE_CELL[1] / STIPE_CELL[0]
 CARD = 320
 CARD_WIDE = 1.8
+# How far from the root, in model units, a cluster fades in.
+ROOT_FEATHER = 0.22
 
 # seed, shelves, size of the lowest shelf
 CLUSTERS = [(5, 3, 0.8), (9, 2, 0.65), (14, 1, 0.95), (21, 4, 0.6), (33, 2, 0.85), (41, 3, 0.7)]
@@ -216,7 +218,12 @@ def card_cell(seed, shelves, size):
     for obj in body:
         assign([obj], shelf if obj.type == "MESH" else strand)
     assign(glowing, material("pores", albedo=0.3))
-    return render_pair(f"card{seed}", glowing, lambda: haze_volume((CARD_WIDE / 2, 0, -0.3), (2.6, 2.6, 2.6), True))
+    cell = render_pair(f"card{seed}", glowing, lambda: haze_volume((CARD_WIDE / 2, 0, -0.3), (2.6, 2.6, 2.6), True))
+    # The cluster's root is a flat cut. It fades out over the stalk it grows from, so no straight edge shows.
+    x = (np.arange(CARD) + 0.5) / CARD * CARD_WIDE - 0.06
+    t = np.clip(x / ROOT_FEATHER, 0, 1)
+    cell[..., 1:3] *= (t * t * (3 - 2 * t))[None, :, None]
+    return cell
 
 
 def save(name, pixels):
