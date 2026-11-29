@@ -102,9 +102,12 @@ void main() {
     float across = (dustUv.x + sway) * 0.45 + vPhase * 9.0;
     float streak = vnoise(vec2(across, dustUv.y * 0.05 + time * 0.12)) * 0.6 + vnoise(vec2(across * 2.7 + 3.0, dustUv.y * 0.16 + time * 0.55)) * 0.4;
     streak = smoothstep(0.25, 0.8, streak);
+    // On a phone the cones fill the column behind the ledges and the scenery draws at half resolution, so the streaks
+    // calm down there and the dust, a grain of a few pixels at that size, is left out.
+    streak = mix(streak, 0.5, 0.6 * columnFill);
     vec2 drift = dustUv * 0.9 + vec2(sin(dustUv.y * 0.4 + t * 0.7) * 0.3, time * 0.6);
     float mote = step(0.93, hash12(floor(drift) + vPhase)) * (1.0 - smoothstep(0.04, 0.2, length(fract(drift) - 0.5)));
-    mote *= (0.5 + 0.5 * sin(time * 1.7 + hash12(floor(drift) + 7.0) * 30.0)) * smoothstep(0.03, 0.15, lit);
+    mote *= (0.5 + 0.5 * sin(time * 1.7 + hash12(floor(drift) + 7.0) * 30.0)) * smoothstep(0.03, 0.15, lit) * (1.0 - columnFill);
     float shimmer = 1.0 + 0.7 * body * (1.0 - card.b) * sin(vUv.x * 12.9 + t * 2.6 + 4.0 * vnoise(vec2(vUv.x * 1.7, t * 0.5)));
     float cone = (0.75 + 0.25 * sin(t * 0.41)) * (0.4 + 1.2 * streak) * 1.6 * vConeGain * shimmer;
     g = lit * mix(cone, flicker, max(card.b, smoothstep(0.35, 0.9, body))) + mote * 1.5 * (1.0 - body);
