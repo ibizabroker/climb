@@ -17,7 +17,16 @@ import { createPlayerView } from './render/player-view';
 import { paletteNamed } from './render/umbo-atlas';
 import { lookNamed } from './render/umbo-look';
 import { createStage } from './render/stage';
-import { qualityNamed } from './render/quality';
+import {
+  chooseQuality,
+  loadQuality,
+  PROBE_FRAMES,
+  PROBE_WARMUP_FRAMES,
+  probedQuality,
+  QUALITY,
+  readDevice,
+  saveQuality,
+} from './render/quality';
 import { createTerrain } from './render/terrain';
 import { createSpores } from './render/spores';
 import { createWake } from './render/wake';
@@ -38,7 +47,13 @@ const parseMs = performance.now() - parseStarted;
 const tuning: { -readonly [K in keyof Tuning]: Tuning[K] } = { ...loadTuning() };
 
 const query = new URLSearchParams(location.search);
-const quality = qualityNamed(query.get('quality'));
+const qualityChoice = chooseQuality(query.get('quality'), loadQuality(), readDevice());
+if (qualityChoice.source !== 'stored') saveQuality(qualityChoice.quality);
+const quality = QUALITY[qualityChoice.quality];
+// A first launch the device rated high times its own warm-up and remembers low for the next launch if it is slow.
+// Automated browsers draw in software, so their frame gaps say nothing about the device.
+let probeGaps: number[] | null =
+  qualityChoice.source === 'device' && quality.quality === 'high' && !navigator.webdriver ? [] : null;
 const look = lookNamed(query.get('umbo'));
 const palette = paletteNamed(query.get('palette') ?? look.palette);
 const wake = createWake(PLAYER_BODY);
@@ -154,6 +169,8 @@ const recorder = installDebugHook({
     drawCalls: stage.drawCalls(),
     triangles: stage.triangles(),
     quality: quality.quality,
+    qualitySource: qualityChoice.source,
+    pixelRatio: stage.pixelRatio.value,
     body: PLAYER_BODY,
     world,
     tuning,
@@ -254,6 +271,10 @@ function onFrame(): void {
   const finished = performance.now();
   const stepMs = steps > 0 ? (batchEnd - batchStart) / steps : 0;
   recorder.recordFrame(started - lastFrameAt, finished - started, steps, stepMs);
+  if (probeGaps && probeGaps.push(started - lastFrameAt) === PROBE_WARMUP_FRAMES + PROBE_FRAMES) {
+    saveQuality(probedQuality(probeGaps.slice(PROBE_WARMUP_FRAMES)));
+    probeGaps = null;
+  }
   lastFrameAt = started;
   requestAnimationFrame(onFrame);
 }
