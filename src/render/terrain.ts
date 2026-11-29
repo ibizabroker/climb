@@ -10,7 +10,8 @@ import {
   type Object3D,
 } from 'three';
 import type { Rect } from '../sim/types';
-import { NOISE, rgb, type SharedUniforms } from './glsl';
+import { BANDS_GLSL, NOISE, rgb, type SharedUniforms } from './glsl';
+import { MARKS } from './wake';
 import { COLUMN_WIDTH } from './layout';
 import type { QualityProfile } from './quality';
 
@@ -76,14 +77,21 @@ const FRAGMENT = `
 uniform sampler2D field;
 uniform vec4 fieldRect;
 uniform float time;
-uniform vec3 light;
 uniform float span;
+uniform vec3 light;
+uniform vec4 marks[${MARKS}];
 uniform vec3 base;
-uniform vec3 skyRim;
 varying vec2 vWorld;
 ${NOISE}
+${BANDS_GLSL}
 float distanceAt(vec2 p) {
   return (texture2D(field, (p - fieldRect.xy) / fieldRect.zw).r * 2.0 - 1.0) * ${REACH.toFixed(2)};
+}
+/** Thin lines of even pixel width where the noise crosses one half, and a soft halo around them. */
+vec2 veins(vec2 q) {
+  float f = vnoise(q) - 0.5;
+  float px = abs(f) / max(fwidth(f), 1e-4);
+  return vec2(1.0 - smoothstep(0.4, 1.3, px), exp(-px * 0.25));
 }
 void main() {
   vec2 p = vWorld;
@@ -91,34 +99,82 @@ void main() {
   if (d > 1.0) discard;
   vec2 e = vec2(0.15, 0.0);
   vec2 n = normalize(vec2(distanceAt(p + e.xy) - distanceAt(p - e.xy), distanceAt(p + e.yx) - distanceAt(p - e.yx)) + 1e-5);
-  float shape = d - (vnoise(p * 1.6) * 0.17 - 0.05);
+  float shape = d - (vnoise(p * 1.6) * 0.15 - 0.05);
+  // Fungi grow on the faces: caps on tops, brackets on walls, threads under ledges. "fungus" is how much of
+  // the pixel is a glowing gill.
+  float fungus = 0.0;
 #ifdef DETAIL
-  shape -= (vnoise(p * 4.7) - 0.5) * 0.08;
+  shape -= (vnoise(p * 4.7) - 0.5) * 0.07;
   float up = smoothstep(0.6, 0.95, n.y);
-  float bend = sin(time * 1.3 + p.x * 0.7) * 0.06 * max(d, 0.0);
-  float u = (p.x + bend) * 9.0 + vnoise(p * 0.9) * 2.0;
-  float blade = hash12(vec2(floor(u), 3.0));
-  float tri = 1.0 - abs(fract(u) - 0.5) * 2.0;
-  shape = min(shape, d - up * (0.05 + 0.15 * blade) * pow(tri, 1.6));
+  float u = p.x * 2.4;
+  float cell = floor(u);
+  float pick = hash12(vec2(cell, 3.0));
+  float size = 0.55 + 0.45 * hash12(vec2(cell, 5.0));
+  float fx = (fract(u) - 0.5) / 2.4 + (hash12(vec2(cell, 9.0)) - 0.5) * 0.12;
+  float tall = 0.2 * size;
+  float stem = max(abs(fx) - 0.022 * size, d - tall);
+  vec2 capQ = vec2(fx / (0.15 * size), (d - tall) / (0.08 * size));
+  float capD = max((length(capQ) - 1.0) * 0.06 * size, tall - 0.012 - d);
+  float mushroom = min(stem, capD) + (1.0 - up) + step(pick, 0.35);
+  shape = min(shape, mushroom);
+  fungus = max(fungus, step(mushroom, 0.0) * (smoothstep(0.03, 0.0, d - tall) * step(tall - 0.02, d) + 0.25 * step(tall, d)));
+  float side = smoothstep(0.6, 0.95, abs(n.x));
+  float v = p.y * 0.9;
+  float row = floor(v);
+  float bracket = hash12(vec2(row, floor(p.x * 0.5) + 11.0));
+  float by = (fract(v) - 0.5) / 0.9;
+  float reach = 0.36 * (0.6 + 0.4 * hash12(vec2(row, 13.0)));
+  float t = (by + 0.1) / 0.3;
+  float shelf = d - reach * sqrt(max(0.0, 1.0 - t * t)) + step(t, 0.0) + step(1.0, t) + (1.0 - side) + step(bracket, 0.6);
+  shape = min(shape, shelf);
+  fungus = max(fungus, step(shelf, 0.0) * smoothstep(-0.08, 0.02, d) * (smoothstep(0.3, 0.0, t) + 0.3));
   float down = smoothstep(0.6, 0.95, -n.y);
   float r = p.x * 2.6;
-  float root = hash12(vec2(floor(r), 7.0));
-  float len = down * max(0.0, root - 0.45) * 1.4;
-  float wob = sin(d * 5.0 + floor(r) * 2.0) * 0.04;
-  float across = abs((fract(r) - 0.5) / 2.6 + wob) - 0.035 * (1.0 - d / max(len, 0.01));
-  shape = min(shape, max(across, d - len));
+  float thread = hash12(vec2(floor(r), 7.0));
+  float len = down * max(0.0, thread - 0.4) * 1.2;
+  float across = abs((fract(r) - 0.5) / 2.6 + sin(d * 4.0 + floor(r) * 2.0 + time * 0.8) * 0.03) - 0.012;
+  float bead = length(vec2((fract(r) - 0.5) / 2.6 + sin(len * 4.0 + floor(r) * 2.0 + time * 0.8) * 0.03, d - len)) - 0.035;
+  float hang = min(max(across, d - len), bead) + step(len, 0.05);
+  shape = min(shape, hang);
+  fungus = max(fungus, step(hang, 0.0) * (smoothstep(0.0, -0.02, bead) + 0.4 * clamp(d / max(len, 0.01), 0.0, 1.0)));
 #endif
   float aa = length(fwidth(p)) * 0.6;
   float alpha = 1.0 - smoothstep(-aa, aa, shape);
   if (alpha <= 0.0) discard;
   float depth = max(-shape, 0.0);
-  float rim = exp(-depth * 14.0) + exp(-depth * 4.0) * 0.2;
+  float h = clamp(p.y / span, 0.0, 1.0);
+  vec3 glow = glowAt(h);
+  // Mycelium: thin ridged-noise veins through the rock, faint until Umbo wakes them.
+  vec2 trunk = veins(p * vec2(1.0, 0.7) + vec2(vnoise(p * 1.7) * 0.6, 0.0));
+  vec2 branch = veins(p * 1.9 + 7.0);
+  float vein = (trunk.x + branch.x * 0.7 * smoothstep(0.1, 0.8, trunk.y)) * smoothstep(0.02, 0.15, depth);
+  float veinHalo = (trunk.y * 0.35 + branch.y * 0.1) * smoothstep(0.02, 0.15, depth);
+  float wake = 0.0;
+  float flare = 0.0;
+  for (int i = 0; i < ${MARKS}; i++) {
+    vec4 m = marks[i];
+    float age = time - m.z;
+    float dist = length(p - m.xy);
+    float fade = exp(-age * 0.11) * smoothstep(0.0, 0.25, age + 0.05);
+    wake += m.w * fade * exp(-dist * dist * 0.18);
+    float ring = exp(-pow(dist - age * 4.0, 2.0) * 1.5) * exp(-age * 0.9);
+    wake += step(1.5, m.w) * ring * 1.5;
+    flare += step(1.5, m.w) * m.w * exp(-dist * dist * 0.25) * exp(-age * 2.2);
+  }
+  float near = exp(-dot(p - light.xy, p - light.xy) * 0.25) * light.z;
+  wake = 1.0 - exp(-(wake * 0.45 + near * 0.6));
+  float breathe = 0.85 + 0.15 * sin(time * 0.9 + p.x * 0.4 + p.y * 0.25);
   vec3 body = base * (0.85 + 0.45 * vnoise(p * 0.55 + vec2(0.0, p.x * 0.3)));
-  vec3 color = body + skyRim * rim * smoothstep(0.3, 1.0, n.y);
+  float rim = exp(-depth * 14.0) + exp(-depth * 4.0) * 0.2;
+  vec3 color = body
+    + glow * vein * (0.07 + wake * 1.1)
+    + glow * veinHalo * wake * 0.35
+    + glow * fungus * (0.5 * breathe + flare * 1.6 + near * 0.8)
+    + hazeAt(h) * rim * (0.22 * smoothstep(0.3, 1.0, n.y) + 0.08 + wake * 0.25);
   gl_FragColor = vec4(color, alpha);
 }`;
 
-/** The solids drawn as one organic silhouette: lumpy rock edges, grass on tops, roots under ledges, a rim where Umbo's light reaches. */
+/** The solids drawn as one organic silhouette: lumpy rock with mycelium veins, fungi on its faces, and the wake Umbo leaves lighting both. */
 export function createTerrain(
   solids: readonly Rect[],
   height: number,
@@ -139,7 +195,6 @@ export function createTerrain(
       field: { value: texture },
       fieldRect: { value: new Vector4(-PAD, -PAD, COLUMN_WIDTH + 2 * PAD, height + 2 * PAD) },
       base: { value: rgb(TERRAIN_COLOR) },
-      skyRim: { value: rgb(0x1a4652) },
     },
     transparent: true,
     depthWrite: false,
