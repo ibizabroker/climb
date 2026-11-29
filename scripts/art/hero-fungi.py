@@ -38,7 +38,7 @@ BOTTOM = -0.1
 HAZE_DENSITY = 0.25
 
 # Atlas order, with each species' seed.
-HEROES = [("parasol", 3), ("bolete", 11), ("cluster", 23), ("funnel", 5), ("bracket", 17), ("buttons", 29), ("aged", 31)]
+HEROES = [("parasol", 3), ("bolete", 11), ("cluster", 23), ("funnel", 5), ("bracket", 17), ("buttons", 29), ("aged", 31), ("inkcap", 37), ("bonnets", 41), ("leaner", 43)]
 
 
 def material(name, emit, albedo=0.6):

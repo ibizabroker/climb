@@ -434,4 +434,79 @@ def aged(seed):
     return hero
 
 
-SPECIES = {f.__name__: f for f in (parasol, bolete, cluster, funnel, bracket, buttons, aged)}
+def glowing(obj, weight):
+    """Gives a mesh one glow weight everywhere, so it renders with the glowing parts."""
+    obj.data.attributes.new("glow", "FLOAT", "POINT").data.foreach_set("value", [weight] * len(obj.data.vertices))
+    return obj
+
+
+def inkcap(seed):
+    """Shaggy ink caps: tall, closed bullet caps on slender stipes, torn into upturned scales, the rims dripping ink."""
+    rng = random.Random(seed)
+    # Nearly straight sides rounding into a blunt top, the rim flaring a little as it starts to dissolve.
+    bullet = lambda t: ((1 - t**3) ** 0.5 * (1 - 0.12 * t) + 0.12 * (1 - t) ** 8 + 1e-3, t)
+    hero = Hero()
+    for i, (x, y, cz, r, h, tilt) in enumerate([(-0.28, 0.05, 2.05, 0.34, 1.05, (0.04, -0.08)), (0.42, -0.1, 1.3, 0.25, 0.8, (-0.03, 0.16)), (0.05, 0.25, 0.42, 0.13, 0.42, (0.05, 0.1))]):
+        cap = Cap(r, h, bullet, attach=h * 0.55, tear=ragged_rim(rng, 0.05, 3), gills=160, gill_depth=0.12, ragged=0.7, striate=0.05)
+        part, top, _ = mushroom(f"ink{i}", rng, (x * 0.9, y, 0), cap, (x, y, cz), tilt, r * 0.24, bulb=0.7, sharp=8, taper=0.2, bend=(x * 0.12, 0))
+        displace(top, "VORONOI", 0.06 * r / 0.34, 0.03 * r / 0.34, mid=0.3)
+        part.parts += warts(f"ink{i}", rng, top, int(110 * r), 0.06 * r, (0.08, 0.8))
+        frame = frame_at((x, y, cz), tilt)
+        for k in range(int(26 * r / 0.34)):
+            # Ink gathering at the rim and running off it in drops that catch the gills' light.
+            a = rng.uniform(0, 2 * math.pi)
+            p = frame @ Vector((r * 1.06 * math.cos(a), r * 1.06 * math.sin(a), -rng.uniform(0.02, 0.06) * r))
+            part.glowing.append(glowing(blob(f"ink{i}-drop{k}", p, r * rng.uniform(0.03, 0.06), rng.uniform(1.8, 2.8)), rng.uniform(0.2, 0.5)))
+        if i == 2:
+            part.caps.clear()
+        hero.add(part)
+    hero.parts.append(blob("ink-root", (0.05, 0.05, 0.03), 0.32, 0.35))
+    hero.glow = 1.0
+    return hero
+
+
+def bonnets(seed):
+    """A troop of bonnets: small striate bells on long, hair-thin stipes fanning out of a fallen log, their rims lit."""
+    rng = random.Random(seed)
+    bell = lambda t: ((1 - t) ** 0.8 + 1e-3, (1 - (1 - t) ** 1.4) ** 0.8)
+    hero = Hero()
+    log_axis = lambda u: Vector((-0.95 + 1.6 * u, 0.1, 0.16 + 0.05 * math.sin(u * 3)))
+    for i, (u, cx, cz, r, tilt) in enumerate([(0.15, -0.7, 2.15, 0.26, (0.1, -0.45)), (0.35, -0.15, 3.0, 0.22, (0.05, -0.1)), (0.5, 0.25, 2.5, 0.28, (-0.06, 0.25)), (0.7, 0.68, 1.6, 0.2, (0.05, 0.55)), (0.42, -0.35, 1.25, 0.17, (-0.1, -0.3))]):
+        cap = Cap(r, r * 0.9, bell, attach=r * 0.3, tear=ragged_rim(rng, 0.03, 1), gills=90, gill_depth=0.1, ragged=0.3, striate=0.06)
+        base = log_axis(u) + Vector((0, 0, 0.08))
+        part, top, _ = mushroom(f"bonnet{i}", rng, tuple(base), cap, (cx, 0.1, cz), tilt, 0.022 + 0.04 * r, bulb=0.8, sharp=20, taper=0.1, bend=((base.x - cx) * 0.6, 0), fibres=0.5)
+        displace(top, "CLOUDS", 0.05, 0.012 * r)
+        hero.add(part)
+    # A mossy mound of rotten wood they all grow from.
+    for k, u in enumerate((0.05, 0.3, 0.5, 0.75)):
+        at = log_axis(u) + Vector((0, rng.uniform(-0.1, 0.25), -0.12))
+        hero.parts.append(blob(f"bonnet-mound{k}", at, rng.uniform(0.3, 0.42), rng.uniform(0.3, 0.45)))
+    hero.glow = 1.0
+    return hero
+
+
+def leaner(seed):
+    """An old giant leaning far over on a long S-curved stipe, beside the snapped stump of another."""
+    rng = random.Random(seed)
+    off = Vector((rng.random() * 90, 0, 0))
+    sag = lambda a: 0.18 * bump(a, 0.0, 1.4)
+    cap = Cap(0.82, 0.3, dome(2.2, 0.08), attach=0.03, tear=ragged_rim(rng, 0.06, 3), sag=sag, gills=260, ragged=0.5, striate=0.03)
+    hero, top, path = mushroom("leaner", rng, (-0.72, 0, 0), cap, (0.42, 0, 2.7), (0.0, 0.15), 0.09, bulb=1.2, sharp=10, bend=(-0.55, 0), fibres=1.4)
+    displace(top, "VORONOI", 0.12, 0.05, mid=0.6, crackle=True)
+    hero.parts += warts("leaner", rng, top, 30, 0.05, (0.3, 0.9))
+
+    def snapped(t, a):
+        snap = 0.25 * abs(n3(math.cos(a) * 2.5, math.sin(a) * 2.5, 0, off)) + 0.2 * bump(a, 2.5, 0.6)
+        z = t * (1.05 - snap)
+        r = 0.2 * (1 + 0.9 * math.exp(-t * 7)) * (1 + 0.07 * n3(math.cos(a) * 6, math.sin(a) * 6, z, off))
+        return Vector((-0.2 + r * math.cos(a), 0.3 + r * math.sin(a), z))
+
+    stump = grid("leaner-stump", 50, 160, snapped)
+    displace(stump, "VORONOI", 0.08, 0.025, mid=0.55, crackle=True)
+    hero.parts.append(stump)
+    hero.parts.append(blob("leaner-foot", (-0.55, 0.1, 0.03), 0.36, 0.35))
+    hero.glow = 0.35
+    return hero
+
+
+SPECIES = {f.__name__: f for f in (parasol, bolete, cluster, funnel, bracket, buttons, aged, inkcap, bonnets, leaner)}
