@@ -1,4 +1,4 @@
-import type { Body, Contacts, Rect, Side, Vec2 } from './types';
+import type { Body, Contacts, Player, Rect, Side, Vec2 } from './types';
 
 export interface MoveResult {
   readonly pos: Vec2;
@@ -138,4 +138,22 @@ export function isBesideWall(
     const gap = side === 1 ? grownLeft(s, body) - pos.x : pos.x - grownRight(s, body);
     return gap >= 0 && gap <= reach;
   });
+}
+
+const NO_CONTACTS: Contacts = { below: false, above: false, left: false, right: false };
+
+/**
+ * The faces the player touched as the step ended, and only those it bore on: the floor under a grounded or
+ * jumping player, and the wall a wall slide or a wall jump leaves. A buffered jump fires on the step that
+ * lands, and a wall jump on the step that touches, so the mode alone never shows either contact.
+ */
+export function touchedAt(player: Player, body: Body, solids: readonly Rect[]): Contacts {
+  const { mode } = player;
+  const wall = (side: Side, contacts: Contacts): Contacts => (side === 1 ? { ...NO_CONTACTS, right: contacts.right } : { ...NO_CONTACTS, left: contacts.left });
+  if (mode.kind === 'wallSlide') return wall(mode.side, contactsAt(player.pos, body, solids));
+  if (mode.kind === 'grounded') return { ...NO_CONTACTS, below: contactsAt(player.pos, body, solids).below };
+  if (mode.kind !== 'airborne' || mode.steps !== 0) return NO_CONTACTS;
+  if (mode.origin.via === 'jump') return { ...NO_CONTACTS, below: contactsAt(player.pos, body, solids).below };
+  if (mode.origin.via === 'wallJump') return wall(mode.origin.from, contactsAt(player.pos, body, solids));
+  return NO_CONTACTS;
 }

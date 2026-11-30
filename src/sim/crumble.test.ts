@@ -5,6 +5,7 @@ import { runEvents } from './events';
 import { PLAYER_BODY } from './player';
 import { DYING_STEPS } from './run';
 import { NEW_CLIMB, startRun, withStateAt, type CrumblerState, type RunState } from './run-types';
+import { activeWorld } from './solids';
 import { PIT, script, simulateRun } from './testkit';
 import type { Player } from './types';
 
@@ -116,3 +117,40 @@ describe('landing on a crumbler', () => {
     expect(events).toContain('landed');
   });
 });
+
+describe('leaving a crumbler by jumping', () => {
+  it('starts the shake for a jump buffered just before touchdown, which goes air to air', () => {
+    const start = startRun(PIT, { ...NEW_CLIMB, spawn: { x: 15.5, y: rect.top + 0.3 } });
+    const trace = simulateRun(start, script({ steps: 3 }, { steps: 3, jump: true }, { steps: 20 }), PIT);
+    const launched = trace.findIndex((run) => run.player.mode.kind === 'airborne' && run.player.mode.steps === 0 && run.player.mode.origin.via === 'jump');
+    expect(launched).toBeGreaterThanOrEqual(0);
+    expect(stateOf(trace[launched]!)).toEqual({ kind: 'shaking', steps: 0 });
+  });
+
+  it('cannot be bounced on forever: pressing jump at any cadence drops it', () => {
+    for (let gap = 0; gap < 40; gap++) {
+      const presses = Array.from({ length: 200 }, () => [{ steps: 1, jump: true }, { steps: gap }]).flat().filter((frame) => frame.steps > 0);
+      const trace = simulateRun(onTop(), script(...presses), PIT);
+      expect(kinds(trace), `gap ${gap}`).toContain('gone');
+    }
+  });
+
+  it('starts the shake for a wall jump pressed as the player meets its face', () => {
+    const trace = simulateRun(beside(), script({ steps: 30, move: -1, jump: true }), PIT);
+    const jumped = trace.findIndex((run) => run.player.mode.kind === 'airborne' && run.player.mode.origin.via === 'wallJump');
+    expect(jumped).toBeGreaterThanOrEqual(0);
+    expect(stateOf(trace[jumped]!)).toEqual({ kind: 'shaking', steps: 0 });
+  });
+});
+
+describe('the shared active solids', () => {
+  it('survive a runEvents call made while the step still holds them', () => {
+    const held = activeWorld(onTop(), PIT);
+    const before = [...held.solids];
+    const fallen = withCrumbler(onTop(), { kind: 'gone', steps: 0 });
+    runEvents(fallen, { ...fallen, player: { ...fallen.player, pos: { x: 15.5, y: 1 } } }, PIT);
+    expect(held.solids).toEqual(before);
+    expect(held.solids).toContain(rect);
+  });
+});
+
