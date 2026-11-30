@@ -101,6 +101,8 @@ export interface Crumblers {
   readonly objects: readonly Mesh[];
   /** Draws every crumbler as `run` has it. `now` is seconds, and times the fade back in. */
   frame(run: RunState, now: number): void;
+  /** Forgets which crumblers fell, for a run that was just placed: a respawn or a replay start restores them with no fade. */
+  reset(): void;
 }
 
 /** Quads for the cracks of every crumbler, rebuilt only for a crumbler whose look changed. */
@@ -164,6 +166,10 @@ export function createCrumblers(crumblers: readonly Crumbler[], pieces: readonly
   const cracks = createCracks(crumblers);
   return {
     objects: crumblers.length > 0 ? [cracks.mesh] : [],
+    reset() {
+      wasGone.fill(false);
+      returnedAt.fill(null);
+    },
     frame(run, now) {
       crumblers.forEach(({ index, rect }, i) => {
         const piece = pieces[i]!;
