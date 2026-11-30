@@ -10,7 +10,6 @@ const BINDINGS: Readonly<Record<string, Button>> = {
   Space: 'jump',
   KeyZ: 'jump',
   KeyX: 'dash',
-  ShiftLeft: 'dash',
 };
 
 export function bindKeyboard(target: Window, intents: Intents): void {
