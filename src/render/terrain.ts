@@ -14,6 +14,7 @@ import { BANDS_GLSL, NOISE, rgb, type SharedUniforms } from './glsl';
 import { MARKS } from './wake';
 import { WAKE_REACH } from './marks';
 import { COLUMN_WIDTH } from './layout';
+import { ROCK_GLSL } from './rock';
 import type { QualityProfile } from './quality';
 
 /** The terrain's flat fill. Nothing in the scenery is this dark, so a screenshot can tell gameplay from backdrop. */
@@ -86,6 +87,7 @@ uniform int markRings;
 uniform vec3 base;
 varying vec2 vWorld;
 ${NOISE}
+${ROCK_GLSL}
 ${BANDS_GLSL}
 float distanceAt(vec2 p) {
   return (texture2D(field, (p - fieldRect.xy) / fieldRect.zw).r * 2.0 - 1.0) * ${REACH.toFixed(2)};
@@ -135,7 +137,7 @@ void main() {
   // The mean of the cross keeps straight faces where they are and rounds the corners: convex ones in, inner ones filled.
   float rounded = dot(cross, vec4(0.25));
   // Lumpy rock, flatter where Umbo stands and droopier underneath, never far past the collision edge.
-  float shape = rounded - (vnoise(p * 1.6) - 0.4) * (0.07 + 0.09 * (1.0 - up) + 0.05 * down);
+  float shape = rounded - rockLumps(p, up, down);
   // A felt of mycelium on every top face, a little proud of the rock, wrapping over the corners.
   float matEdge = (vnoise(p * vec2(5.0, 2.0)) - 0.5) * 0.14;
   float matZone = distanceAt(p + vec2(0.0, 0.22)) + 0.03 + matEdge;
@@ -146,7 +148,7 @@ void main() {
   // much of the pixel is a glowing gill.
   float fungus = 0.0;
 #ifdef DETAIL
-  shape -= (vnoise(p * 4.7) - 0.5) * 0.05 * (1.0 - up);
+  shape -= rockFineLumps(p, up);
   float v = p.y * 1.3;
   float row = floor(v);
   float by = (fract(v) - 0.5) / 1.3;
