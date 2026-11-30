@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { shoot } from './movement.mjs';
+import { getState, scriptInput, shoot } from './movement.mjs';
 
 const STEP_HZ = 120;
 const DYING_STEPS = 0.4 * STEP_HZ;
@@ -97,4 +97,94 @@ async function deathReplay({ page }, { outDir, device }) {
   };
 }
 
-export const runScenarios = { 'death-replay': deathReplay };
+/** One input event per change of a button between the frames of a version 1 replay. */
+function buttonEvents(frames) {
+  const events = [];
+  let held = { left: false, right: false, jump: false };
+  frames.forEach((frame, step) => {
+    const now = { left: frame.move === -1, right: frame.move === 1, jump: frame.jumpHeld };
+    if (frame.jumpPressed && held.jump) events.push({ step, button: 'jump', down: false });
+    for (const button of ['left', 'right', 'jump']) {
+      const rePressed = button === 'jump' && frame.jumpPressed && held.jump;
+      if (now[button] !== held[button] || rePressed) events.push({ step, button, down: now[button] });
+    }
+    held = now;
+  });
+  for (const button of ['left', 'right', 'jump']) if (held[button]) events.push({ step: frames.length, button, down: false });
+  return events;
+}
+
+const clickPanel = (page, label) =>
+  page.evaluate((text) => [...document.querySelectorAll('.lil-gui button')].find((b) => b.textContent === text).click(), label);
+
+const atRest = (page, mode, afterStep, timeout) =>
+  page.waitForFunction(
+    ({ mode, afterStep }) => {
+      const { replay, player, run } = window.__climb.getState();
+      const moved = replay.mode !== 'recording' || replay.step > afterStep;
+      return replay.mode === mode && moved && run.phase.kind === 'playing' && player.mode.kind === 'grounded' && player.vel.x === 0;
+    },
+    { mode, afterStep },
+    { polling: 'raf', timeout },
+  );
+
+const FALL_AND_RESPAWN_STEPS = 360;
+const AFTER_STEPS = [
+  { steps: 50, button: 'right' },
+  { steps: 30, button: 'jump' },
+];
+
+/** Records the climb to the shaft top, the fall, the death, the respawn, and a hop, then replays it twice. */
+async function recordDeath({ page }, { outDir, device }) {
+  const climb = JSON.parse(replayText('test-tower-shaft-edge')).frames;
+  const events = buttonEvents(climb);
+  let step = climb.length + FALL_AND_RESPAWN_STEPS;
+  for (const { steps, button } of AFTER_STEPS) {
+    events.push({ step, button, down: true }, { step: step + steps, button, down: false });
+    step += steps;
+  }
+  const timeout = 4 * (step / STEP_HZ) * 1000 + 60_000;
+
+  await page.goto(`${new URL(page.url()).origin}/?debug`);
+  await page.waitForFunction(() => window.__climb !== undefined);
+  await watchRun(page);
+  await clickPanel(page, 'Record');
+  await scriptInput(page, events);
+  await atRest(page, 'recording', step, timeout);
+  await clickPanel(page, 'Stop');
+  const recorded = (await getState(page)).player;
+  const watched = await stopWatching(page);
+  const json = await page.evaluate(() => window.__climb.lastReplay());
+  const file = JSON.parse(json);
+
+  await clickPanel(page, 'Replay last');
+  await atRest(page, 'live', 0, timeout);
+  const replayed = (await getState(page)).player;
+  await page.evaluate((text) => window.__climb.loadReplay(text), json);
+  await atRest(page, 'live', 0, timeout);
+  const loaded = (await getState(page)).player;
+  const screenshot = await shoot(page, outDir, `record-death-${device}`);
+
+  const same = (player) => JSON.stringify(player) === JSON.stringify(recorded);
+  const checks = {
+    diedOnce: count(watched.events, 'died') === 1,
+    respawnedOnce: count(watched.events, 'respawned') === 1,
+    movedAfterRespawn: recorded.pos.x !== (await getState(page)).world.spawn.x,
+    version2: file.version === 2 && file.world === 'test-tower' && file.frames.every((row) => row.length === 6),
+    replayButtonSameFinal: same(replayed),
+    loadReplaySameFinal: same(loaded),
+  };
+  return {
+    screenshot,
+    seconds: file.frames.reduce((sum, [steps]) => sum + steps, 0) / STEP_HZ,
+    rows: file.frames.length,
+    bytes: json.length,
+    recordedFinal: recorded.pos,
+    replayedFinal: replayed.pos,
+    loadedFinal: loaded.pos,
+    checks,
+    pass: Object.values(checks).every(Boolean),
+  };
+}
+
+export const runScenarios = { 'death-replay': deathReplay, 'record-death': recordDeath };
