@@ -3,10 +3,12 @@ import type { ChunkStack } from './biome';
 import { isTileChar, TILES, type Chunk, type Tile } from './chunk';
 import type { WorldSource } from './worlds';
 
-/** Most tiles of climb from one checkpoint (the spawn or a lantern) to the next, or to the top (decision 8). */
+/** Most tiles of climb from one checkpoint (the spawn or a lantern) to the next, or to the top. */
 export const LANTERN_GAP_TILES = 90;
-/** How far below a lantern, shrine, or potion the floor may be, and how near a lantern thorns may grow. */
-const NEAR_TILES = 2;
+/** How far below a lantern, shrine, or potion the floor may be. */
+const FLOOR_BELOW_TILES = 2;
+/** How near a lantern thorns may grow, so a respawn never lands beside them. */
+const THORN_CLEARANCE_TILES = 2;
 
 export interface CheckLimits {
   /** The tallest world the renderer draws, or null while it has no limit. */
@@ -60,12 +62,12 @@ function placement(grid: Grid): string[] {
   for (const { x, y, tile } of grid.tiles()) {
     const kind = grid.kind(x, y)!;
     if (STANDING.has(kind) && grid.kind(x, y + 1) === 'solid') problems.push(grid.at(x, y, `'${tile}' overlaps a solid above it`));
-    const floored = Array.from({ length: NEAR_TILES }, (_, d) => grid.kind(x, y - 1 - d)).includes('solid');
-    if (ON_FLOOR.has(kind) && !floored) problems.push(grid.at(x, y, `'${tile}' has no floor within ${NEAR_TILES} tiles below`));
+    const floored = Array.from({ length: FLOOR_BELOW_TILES }, (_, d) => grid.kind(x, y - 1 - d)).includes('solid');
+    if (ON_FLOOR.has(kind) && !floored) problems.push(grid.at(x, y, `'${tile}' has no floor within ${FLOOR_BELOW_TILES} tiles below`));
     if (kind !== 'lantern') continue;
-    for (let dy = -NEAR_TILES; dy <= NEAR_TILES; dy++) {
-      for (let dx = -NEAR_TILES; dx <= NEAR_TILES; dx++) {
-        if (grid.kind(x + dx, y + dy) === 'thorns') problems.push(grid.at(x + dx, y + dy, `thorns within ${NEAR_TILES} tiles of the lantern at column ${x}`));
+    for (let dy = -THORN_CLEARANCE_TILES; dy <= THORN_CLEARANCE_TILES; dy++) {
+      for (let dx = -THORN_CLEARANCE_TILES; dx <= THORN_CLEARANCE_TILES; dx++) {
+        if (grid.kind(x + dx, y + dy) === 'thorns') problems.push(grid.at(x + dx, y + dy, `thorns within ${THORN_CLEARANCE_TILES} tiles of the lantern at column ${x}`));
       }
     }
   }
@@ -86,7 +88,7 @@ function pacing(grid: Grid, chunks: ChunkStack): string[] {
   return problems;
 }
 
-/** Every problem in one world, each naming the chunk, row, and column to fix. An empty list passes. */
+/** Every problem in one world, each naming where to fix it. An empty list passes. */
 export function checkWorld(source: WorldSource, limits: CheckLimits): string[] {
   const tooTall = (height: number) =>
     limits.maxHeight !== null && height > limits.maxHeight ? [`${height} tiles tall, over the render limit of ${limits.maxHeight}`] : [];
