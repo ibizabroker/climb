@@ -1,7 +1,7 @@
 import { AdditiveBlending, BufferAttribute, BufferGeometry, DynamicDrawUsage, Points, ShaderMaterial } from 'three';
 import type { Rect } from '../sim/types';
 import { seeded } from './fungi';
-import { BANDS_GLSL, type SharedUniforms } from './glsl';
+import { BANDS_GLSL, bandUniforms, type SharedUniforms } from './glsl';
 import { COLUMN_WIDTH } from './layout';
 
 /** Width of a moth's sprite in tiles; its open wings span about seven tenths of it. */
@@ -35,7 +35,6 @@ void main() {
 }`;
 
 const FRAGMENT = `
-uniform float span;
 varying float vOpen;
 varying float vAlarm;
 varying float vHue;
@@ -46,7 +45,7 @@ varying vec2 vTurn;
 ${BANDS_GLSL}
 void main() {
   vec2 q = vec2(gl_PointCoord.x - 0.5, 0.5 - gl_PointCoord.y);
-  float h = clamp(vY / span, 0.0, 1.0);
+  float h = vY;
   vec3 color = mix(glowAt(h), hazeAt(h) * 1.8, vHue);
   if (vTrail > 0.0) {
     float g = max(0.0, 1.0 - dot(q, q) * 4.0);
@@ -122,7 +121,7 @@ export function createMoths(count: number, solids: readonly Rect[], height: numb
   const points = new Points(geometry, new ShaderMaterial({
     vertexShader: VERTEX,
     fragmentShader: FRAGMENT,
-    uniforms: { pointScale, span: uniforms.span },
+    uniforms: { pointScale, ...bandUniforms(uniforms) },
     transparent: true,
     depthTest: false,
     depthWrite: false,

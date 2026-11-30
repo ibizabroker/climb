@@ -1,6 +1,6 @@
 import { BufferGeometry, DoubleSide, Float32BufferAttribute, LinearMipmapLinearFilter, Mesh, ShaderMaterial, TextureLoader, type Texture } from 'three';
 import atlasUrl from '../art/fungi/heroes.webp';
-import { AURORA_GLSL, BANDS_GLSL, NOISE } from './glsl';
+import { AURORA_GLSL, BANDS_GLSL, bandUniforms, NOISE, type BandUniforms } from './glsl';
 import { HERO_CARDS, HERO_GRID, type PlacedHero } from './hero-placement';
 import { COLUMN_WIDTH } from './layout';
 import { windowQuads } from './window';
@@ -58,7 +58,6 @@ void main() {
 
 const FRAGMENT = `
 uniform sampler2D atlas;
-uniform float span;
 uniform float time;
 uniform float shade;
 uniform float fog;
@@ -82,7 +81,7 @@ void main() {
   float gills = textureLod(atlas, vAtlas, 1.5 * columnFill).g;
   // Glow light is stored square-rooted, so the cones' faint tails keep enough levels for a phone's lift below.
   gills *= gills;
-  float h = clamp(seenHeight(vWorld.y, depth) / span, 0.0, 1.0);
+  float h = seenHeight(vWorld.y, depth);
   vec3 sky = skyAt(h);
   vec3 haze = hazeAt(h);
   float t = time + vPhase * 37.0;
@@ -168,7 +167,7 @@ export function heroAtlas(): Texture {
  * One depth of giant mushrooms, each a card from the atlas (`scripts/art/hero-fungi.py`: red is haze light, green
  * glow light, blue coverage), placed by `placeHeroes`.
  */
-export function heroLayer(layer: HeroLayer, heroes: readonly PlacedHero[], atlas: Texture, span: number, time: { value: number }, columnFill: { value: number }): Mesh {
+export function heroLayer(layer: HeroLayer, heroes: readonly PlacedHero[], atlas: Texture, bands: BandUniforms, time: { value: number }, columnFill: { value: number }): Mesh {
   const positions: number[] = [];
   const uvs: number[] = [];
   const atlasUvs: number[] = [];
@@ -209,7 +208,7 @@ export function heroLayer(layer: HeroLayer, heroes: readonly PlacedHero[], atlas
     fragmentShader: FRAGMENT,
     uniforms: {
       atlas: { value: atlas },
-      span: { value: span },
+      ...bandUniforms(bands),
       time,
       columnFill,
       shade: { value: layer.shade },

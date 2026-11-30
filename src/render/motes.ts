@@ -1,6 +1,6 @@
 import { AdditiveBlending, BufferGeometry, Float32BufferAttribute, Points, ShaderMaterial } from 'three';
 import { seeded } from './fungi';
-import { BANDS_GLSL, type SharedUniforms } from './glsl';
+import { BANDS_GLSL, bandUniforms, type SharedUniforms } from './glsl';
 import { COLUMN_WIDTH } from './layout';
 
 const VERTEX = `
@@ -9,7 +9,6 @@ uniform float time;
 uniform float camera;
 uniform float pixelRatio;
 uniform vec3 light;
-uniform float span;
 varying float vGlow;
 varying vec3 vColor;
 ${BANDS_GLSL}
@@ -20,7 +19,7 @@ void main() {
   p.y = mod(p.y * wrap + time * mote.y - camera + wrap * 0.5, wrap) + camera - wrap * 0.5;
   vGlow = mote.w * (0.55 + 0.45 * sin(time * (1.0 + mote.y) + mote.x * 3.0));
   // About a third of the motes take the band's haze hue instead of its glow, so each band holds more than one light.
-  float h = clamp(p.y / span, 0.0, 1.0);
+  float h = p.y;
   vColor = mix(glowAt(h), hazeAt(h) * 1.7, step(0.66, fract(mote.x * 1.37)) * 0.75);
   vec4 view = modelViewMatrix * vec4(p, 1.0);
   gl_Position = projectionMatrix * view;
@@ -66,7 +65,7 @@ export function motes(field: MoteField, uniforms: SharedUniforms, pixelRatio: { 
   const material = new ShaderMaterial({
     vertexShader: VERTEX,
     fragmentShader: FRAGMENT,
-    uniforms: { time: uniforms.time, camera: uniforms.camera, pixelRatio, light: uniforms.light, span: uniforms.span },
+    uniforms: { time: uniforms.time, camera: uniforms.camera, pixelRatio, light: uniforms.light, ...bandUniforms(uniforms) },
     transparent: true,
     depthTest: false,
     depthWrite: false,

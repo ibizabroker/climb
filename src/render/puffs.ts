@@ -1,6 +1,6 @@
 import { AdditiveBlending, BufferAttribute, BufferGeometry, DynamicDrawUsage, Points, ShaderMaterial } from 'three';
 import { UMBO } from '../art/umbo/spec';
-import { BANDS_GLSL, rgb, type SharedUniforms } from './glsl';
+import { BANDS_GLSL, bandUniforms, rgb, type SharedUniforms } from './glsl';
 import type { Moment } from './moments';
 
 const VERTEX = `
@@ -19,7 +19,6 @@ void main() {
 }`;
 
 const FRAGMENT = `
-uniform float span;
 uniform vec3 spot;
 varying float vGlow;
 varying float vKind;
@@ -30,7 +29,7 @@ void main() {
   float g = max(0.0, 1.0 - dot(q, q) * 4.0);
   float cap = step(0.5, vKind) * step(vKind, 1.5);
   float cloud = step(1.5, vKind);
-  vec3 color = mix(glowAt(clamp(vY / span, 0.0, 1.0)), spot, cap);
+  vec3 color = mix(glowAt(vY), spot, cap);
   float shape = mix(g * g * 0.8 + pow(g, 10.0) * 0.9, g * g * 0.2, cloud);
   gl_FragColor = vec4(color * shape * vGlow, 1.0);
 }`;
@@ -71,7 +70,7 @@ export function createPuffs(count: number, uniforms: SharedUniforms, pointScale:
   const points = new Points(geometry, new ShaderMaterial({
     vertexShader: VERTEX,
     fragmentShader: FRAGMENT,
-    uniforms: { pointScale, span: uniforms.span, spot: { value: rgb(Number.parseInt(UMBO.palettes.cap.spot.slice(1), 16)) } },
+    uniforms: { pointScale, ...bandUniforms(uniforms), spot: { value: rgb(Number.parseInt(UMBO.palettes.cap.spot.slice(1), 16)) } },
     transparent: true,
     depthTest: false,
     depthWrite: false,
