@@ -1,9 +1,9 @@
-import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Mesh, type Object3D, type Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Mesh, type Object3D, type Texture, type Vector3 } from 'three';
 import { UMBO } from '../art/umbo/spec';
 import type { Pose } from '../rig/pose';
 import { apply, partTransforms, type PartId } from '../rig/transforms';
 import { ATLAS_SIZE, atlasSvg, packAtlas, rasteriseAtlas, type UmboPalette } from './umbo-atlas';
-import { createUmboMaterial } from './umbo-material';
+import { createSilhouetteMaterial, createUmboMaterial } from './umbo-material';
 import { HIDDEN, type UmboLook } from './umbo-look';
 
 /** Parts whose edges catch the world's glow. Eyes and spots sit inside other parts, so their edges stay dark. */
@@ -40,6 +40,8 @@ export interface Umbo {
   /** Brightens the emissive parts only, 0 for none, so a cap spot can flash without Umbo glowing. */
   readonly setSpark: (amount: number) => void;
   readonly look: UmboLook;
+  /** A mesh of Umbo's shape in one flat colour, raw sRGB, sharing its pose: wherever it is placed, it holds the pose Umbo holds now. */
+  readonly silhouette: (color: Vector3) => { readonly mesh: Mesh; readonly setOpacity: (opacity: number) => void };
 }
 
 /** Every part as one quad of one mesh, in draw order, so Umbo costs a single draw call. */
@@ -76,8 +78,12 @@ export function createUmbo(palette: UmboPalette, look: UmboLook): Umbo {
   mesh.frustumCulled = false;
   mesh.visible = false;
 
+  const silhouettes: ((texture: Texture) => void)[] = [];
+  let atlas: Texture | null = null;
   const ready = rasteriseAtlas(atlasSvg(drawingsById(), layout, palette)).then((texture) => {
     setAtlas(texture);
+    atlas = texture;
+    for (const set of silhouettes) set(texture);
     mesh.visible = true;
   });
 
@@ -95,6 +101,20 @@ export function createUmbo(palette: UmboPalette, look: UmboLook): Umbo {
     setEmissiveOnly(on) {
       const uniform = material.uniforms.emissiveOnly;
       if (uniform) uniform.value = on ? 1 : 0;
+    },
+    silhouette(color) {
+      const flat = createSilhouetteMaterial(color);
+      if (atlas) flat.setAtlas(atlas);
+      else silhouettes.push(flat.setAtlas);
+      const ghost = new Mesh(geometry, flat.material);
+      ghost.frustumCulled = false;
+      return {
+        mesh: ghost,
+        setOpacity(opacity) {
+          const uniform = flat.material.uniforms.opacity;
+          if (uniform) uniform.value = opacity;
+        },
+      };
     },
     setPose(pose) {
       const maps = partTransforms(pose);
