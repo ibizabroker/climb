@@ -1,0 +1,74 @@
+import { describe, expect, it } from 'vitest';
+import { createResolutionController, RESOLUTION_SCALES, SLOW_FRAME_MS } from './resolution';
+
+const AT_60 = 1000 / 60;
+const MISSED = 2000 / 60;
+
+interface Frame {
+  readonly at: number;
+  readonly gap: number;
+  readonly scale: number;
+}
+
+function run(seconds: number, gapAt: (scale: number, at: number) => number, controller = createResolutionController()): Frame[] {
+  const frames: Frame[] = [];
+  let scale = 1;
+  for (let at = 0; at < seconds * 1000; ) {
+    const gap = gapAt(scale, at);
+    at += gap;
+    scale = controller.scaleFor(gap);
+    frames.push({ at, gap, scale });
+  }
+  return frames;
+}
+
+const changes = (frames: readonly Frame[]): Frame[] => frames.filter((frame, i) => i > 0 && frame.scale !== frames[i - 1]?.scale);
+const lastScale = (frames: readonly Frame[]): number | undefined => frames.at(-1)?.scale;
+
+describe('createResolutionController', () => {
+  it('keeps full resolution at a steady 60 or 120 fps', () => {
+    expect(changes(run(60, () => AT_60))).toEqual([]);
+    expect(changes(run(60, () => 1000 / 120))).toEqual([]);
+  });
+
+  it('ignores the slow boot frames, a hitch a second, and a hidden tab', () => {
+    expect(changes(run(30, (_, at) => (at < 1500 ? 60 : AT_60)))).toEqual([]);
+    expect(changes(run(30, (_, at) => (Math.floor(at / 1000) !== Math.floor((at + AT_60) / 1000) ? 90 : AT_60)))).toEqual([]);
+    expect(changes(run(30, (_, at) => (at > 2050 && at < 2080 ? 10_000 : AT_60)))).toEqual([]);
+  });
+
+  it('steps down one level at a time, about a second apart, to the floor while every frame misses', () => {
+    const frames = run(20, () => MISSED);
+    const steps = changes(frames);
+    expect(steps.map((step) => step.scale)).toEqual(RESOLUTION_SCALES.slice(1));
+    steps.slice(1).forEach((step, i) => expect(step.at - (steps[i]?.at ?? 0)).toBeGreaterThanOrEqual(1000));
+    expect(lastScale(frames)).toBe(RESOLUTION_SCALES.at(-1));
+  });
+
+  it('climbs back to full resolution once the load is gone', () => {
+    const controller = createResolutionController();
+    run(10, () => MISSED, controller);
+    expect(lastScale(run(30, () => AT_60, controller))).toBe(1);
+  });
+
+  it('holds a lowered level while frames are marginal, neither slow enough to drop nor clear enough to climb', () => {
+    const controller = createResolutionController();
+    run(4, () => MISSED, controller);
+    let frame = 0;
+    const marginal = run(60, () => (++frame % 20 === 0 ? MISSED : AT_60), controller).filter((f) => f.at > 2000);
+    expect(marginal[0]?.scale).toBeLessThan(1);
+    expect(changes(marginal)).toEqual([]);
+  });
+
+  it('settles where frames fit and probes upward less and less often', () => {
+    const fitsAt = RESOLUTION_SCALES[2];
+    const frames = run(180, (scale) => (scale > fitsAt ? MISSED : AT_60));
+    const settled = frames.filter((frame) => frame.at > 10_000);
+    const slowShare = settled.filter((frame) => frame.gap > SLOW_FRAME_MS).length / settled.length;
+    expect(slowShare).toBeLessThan(0.05);
+    const probes = changes(settled).filter((step) => step.scale > fitsAt);
+    const intervals = probes.slice(1).map((probe, i) => probe.at - (probes[i]?.at ?? 0));
+    intervals.slice(1).forEach((interval, i) => expect(interval).toBeGreaterThanOrEqual((intervals[i] ?? 0) - 100));
+    expect(changes(frames.filter((frame) => frame.at > 120_000)).length).toBeLessThanOrEqual(6);
+  });
+});
