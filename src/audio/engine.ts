@@ -2,9 +2,9 @@ import type { RunEvent } from '../sim/events';
 import { createAmbience, type Ambience } from './ambience';
 import { createAscent } from './ascent';
 import { cueFor, DUCKS, SLIDE } from './cues';
-import type { MusicKey } from './music';
+import type { MusicKey, StreamId } from './music';
 import { createReverb } from './reverb';
-import { createScore, type Score } from './score';
+import { createScore, type Score, type StreamDebug } from './score';
 import { noiseLoop, playSound, SILENCE, TAIL, whiteNoise, type Stage } from './synth';
 import { createVoicePool, MAX_VOICES } from './voices';
 
@@ -15,6 +15,9 @@ export interface AudioDebug {
   rms: number;
   music: MusicKey | null;
   notes: number;
+  /** Score notes scheduled or sounding now; they bypass the cue voice pool. */
+  live: number;
+  streams: Record<StreamId, StreamDebug> | null;
   buses: Record<Bus, number>;
   duck: number;
 }
@@ -39,6 +42,7 @@ export interface AudioEngine {
 const DEFAULT_VOLUME = 0.8;
 const GESTURES = ['pointerup', 'touchend', 'keydown'] as const;
 const DUCK = { gain: 0.5, hold: 0.5, fall: 0.05, rise: 0.3 } as const;
+const VOLUME_RAMP = 0.03;
 
 interface Graph {
   readonly ctx: AudioContext;
@@ -184,9 +188,15 @@ export function createAudio(target: Window): AudioEngine {
     },
     setVolumes({ music, sfx }) {
       Object.assign(volumes, { music, sfx });
-      if (graph) {
-        graph.music.gain.value = music;
-        graph.sfx.gain.value = sfx;
+      if (!graph) return;
+      const now = graph.ctx.currentTime;
+      for (const [bus, to] of [
+        [graph.music, music],
+        [graph.sfx, sfx],
+      ] as const) {
+        bus.gain.cancelScheduledValues(now);
+        bus.gain.setValueAtTime(bus.gain.value, now);
+        bus.gain.linearRampToValueAtTime(to, now + VOLUME_RAMP);
       }
     },
     setScene(scene) {
@@ -196,7 +206,7 @@ export function createAudio(target: Window): AudioEngine {
       graph.ambience.update(scene.height);
     },
     debug() {
-      if (!graph) return { state: 'none', voices: 0, cuesPlayed: { ...cuesPlayed }, rms: 0, music: null, notes: 0, buses: { ...volumes }, duck: 1 };
+      if (!graph) return { state: 'none', voices: 0, cuesPlayed: { ...cuesPlayed }, rms: 0, music: null, notes: 0, live: 0, streams: null, buses: { ...volumes }, duck: 1 };
       graph.analyser.getFloatTimeDomainData(graph.samples);
       let sum = 0;
       for (const sample of graph.samples) sum += sample * sample;
@@ -207,6 +217,8 @@ export function createAudio(target: Window): AudioEngine {
         rms: Math.sqrt(sum / graph.samples.length),
         music: graph.score.key,
         notes: graph.score.notes,
+        live: graph.score.live,
+        streams: graph.score.streams(),
         buses: { master: graph.master.gain.value, music: graph.music.gain.value, sfx: graph.sfx.gain.value },
         duck: graph.duck.gain.value,
       };

@@ -40,6 +40,7 @@ interface Band {
   readonly startedAt: number;
   scheduledUntil: number;
   readonly out: GainNode;
+  readonly send: GainNode;
   readonly pad: {
     readonly oscs: readonly OscillatorNode[];
     readonly filter: BiquadFilterNode;
@@ -48,10 +49,19 @@ interface Band {
   readonly streams: Readonly<Record<StreamId, GainNode>>;
 }
 
+export interface StreamDebug {
+  readonly gain: number;
+  /** Notes scheduled or sounding now. */
+  readonly live: number;
+}
+
 export interface Score {
   update(key: MusicKey | null): void;
   readonly key: MusicKey | null;
   readonly notes: number;
+  /** Notes scheduled or sounding now, across every stream. */
+  readonly live: number;
+  streams(): Record<StreamId, StreamDebug> | null;
 }
 
 const glide = (param: AudioParam, to: number, now: number) => {
@@ -63,6 +73,7 @@ const glide = (param: AudioParam, to: number, now: number) => {
 export function createScore(ctx: BaseAudioContext, dry: AudioNode, wet: AudioNode): Score {
   let band: Band | null = null;
   let notes = 0;
+  const live = Object.fromEntries((Object.keys(STREAMS) as StreamId[]).map((id) => [id, 0])) as Record<StreamId, number>;
 
   const begin = (key: MusicKey, now: number): Band => {
     const out = ctx.createGain();
@@ -106,6 +117,7 @@ export function createScore(ctx: BaseAudioContext, dry: AudioNode, wet: AudioNod
       startedAt: now,
       scheduledUntil: now,
       out,
+      send,
       pad: { oscs, filter, gain: padGain },
       streams,
     };
@@ -124,7 +136,9 @@ export function createScore(ctx: BaseAudioContext, dry: AudioNode, wet: AudioNod
     b.out.gain.setValueAtTime(b.out.gain.value, now);
     b.out.gain.linearRampToValueAtTime(0, now + STOP_FADE);
     for (const osc of b.pad.oscs) osc.stop(now + STOP_FADE + TAIL);
-    b.pad.oscs[0]!.onended = () => b.out.disconnect();
+    b.pad.oscs[0]!.onended = () => {
+      for (const node of [b.out, b.send, b.pad.filter, b.pad.gain, ...Object.values(b.streams)]) node.disconnect();
+    };
   };
 
   const play = (b: Band, note: Note) => {
@@ -142,6 +156,11 @@ export function createScore(ctx: BaseAudioContext, dry: AudioNode, wet: AudioNod
     envelope.connect(b.streams[note.stream]);
     osc.start(at);
     osc.stop(end + TAIL);
+    osc.onended = () => {
+      live[note.stream]--;
+      envelope.disconnect();
+    };
+    live[note.stream]++;
     notes++;
   };
 
@@ -167,6 +186,14 @@ export function createScore(ctx: BaseAudioContext, dry: AudioNode, wet: AudioNod
     },
     get notes() {
       return notes;
+    },
+    get live() {
+      return Object.values(live).reduce((sum, n) => sum + n, 0);
+    },
+    streams() {
+      if (!band) return null;
+      const { streams } = band;
+      return Object.fromEntries((Object.keys(streams) as StreamId[]).map((id) => [id, { gain: streams[id].gain.value, live: live[id] }])) as Record<StreamId, StreamDebug>;
     },
   };
 }
