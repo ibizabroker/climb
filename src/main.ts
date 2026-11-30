@@ -244,7 +244,9 @@ const loop = createLoop({
     }
     // The step that finds the replay over leaves the run where the replay's last frame put it.
     if (!ended) current = stepRun(current, input, world, stepTuning);
-    if (runEvents(previous, current, world).some((event) => event.kind === 'respawned')) place(current);
+    const events = runEvents(previous, current, world);
+    recorder.recordEvents(tick, events);
+    if (events.some((event) => event.kind === 'respawned')) place(current);
     else animator.step(previous.player, current.player, input, stepTuning);
     wake.step(previous.player, current.player, performance.now() / 1000);
     life.step(previous.player, current.player, performance.now() / 1000);
