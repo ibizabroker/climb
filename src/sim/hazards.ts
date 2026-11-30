@@ -1,4 +1,27 @@
+import { PLAYER_BODY } from './player';
 import type { SystemStep } from './run-types';
+import type { Player, Rect } from './types';
 
-/** Kills the player a hazard touches. Nothing kills yet. */
-export const stepHazards: SystemStep = (run) => run;
+/**
+ * Each side of a thorn rectangle that does not kill, in tiles, so a graze that looks safe is safe. The
+ * deadliest a thorn gets is one 1-tile bed, 0.7 tiles deep, and no step moves the body 0.2 tiles, so a
+ * check after the move cannot skip a bed.
+ */
+export const THORN_INSET = 0.15;
+
+function overlapsInset(player: Player, rect: Rect): boolean {
+  const { x, y } = player.pos;
+  return (
+    x + PLAYER_BODY.halfWidth > rect.left + THORN_INSET &&
+    x - PLAYER_BODY.halfWidth < rect.right - THORN_INSET &&
+    y + PLAYER_BODY.height > rect.bottom + THORN_INSET &&
+    y < rect.top - THORN_INSET
+  );
+}
+
+/** Kills the player whose body overlaps a thorn rectangle shrunk by `THORN_INSET`. Thorns are not solid, so the body is inside when it dies. */
+export const stepHazards: SystemStep = (run, { world }) => {
+  const hit = world.entities.hazards.some((hazard) => hazard.kind === 'thorns' && overlapsInset(run.player, hazard.rect));
+  if (!hit) return run;
+  return { ...run, player: { pos: run.player.pos, vel: { x: 0, y: 0 }, mode: { kind: 'dead', cause: 'thorns' } } };
+};
