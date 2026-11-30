@@ -119,7 +119,7 @@ It alternates the game page and a control page for `--runs` runs (default 5). Th
 
 Flags are strict. An unknown flag, or a flag glued to its value as one argument (`"--cpu-throttle 4"`), exits 2 with a message.
 
-On a real phone, open the page with `?perf` for an on-screen readout of frame gap p50 and p95 and work p95 over the last 5 seconds.
+On a real phone, open the page with `?perf` for an on-screen readout over the last 5 seconds: fps, frame gap p50 and p95, work p95, the quality tier with what chose it, and the pixel ratio. `drive.mjs perf-readout` proves the readout shows with `?perf` and is absent without it.
 
 Bundle size: `npm run build` prints the gzipped JavaScript size.
 
