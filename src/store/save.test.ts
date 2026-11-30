@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { worldOf } from '../sim/world';
 import { startRun, HARDCORE_START, NEW_CLIMB, type RunState } from '../sim/run-types';
 import type { World } from '../sim/world';
-import { bestSteps, completion, parseBests, parseSave, saveOf, withFinish, type Save } from './save';
+import { bestSteps, changesSave, completion, parseBests, parseSave, saveOf, withFinish, type Save } from './save';
 
 const room = (id: string, spawn: boolean) => ({
   id,
@@ -35,6 +35,7 @@ const save = (over: Partial<Save> = {}): Save => ({
   y: upper.base.y,
   powers: { dash: true },
   taken: [seeds[0]!.id],
+  takenAt: [[seeds[0]!.pos.x, seeds[0]!.pos.y]],
   steps: 500,
   ...over,
 });
@@ -82,15 +83,44 @@ describe('save', () => {
     expect(between).toBe(lower.index);
   });
 
+  it('ignores an id that now names a lantern at another height', () => {
+    expect(parse(save({ lanternId: upper.id, y: lower.base.y + 0.5 }))?.start.checkpoint).toBe(lower.index);
+    expect(parse(save({ lanternId: lower.id, y: upper.base.y }))?.start.checkpoint).toBe(upper.index);
+  });
+
+  it('drops a seed whose id now names another position, and trusts the id of an older save', () => {
+    const moved = parse(save({ taken: [seeds[0]!.id], takenAt: [[seeds[1]!.pos.x, seeds[1]!.pos.y]] }));
+    expect(moved?.start.taken).toEqual([]);
+    const old = parse({ ...save(), takenAt: undefined });
+    expect(old?.start.taken).toEqual([seeds[0]!.index]);
+  });
+
   it('is no save when no lantern is at or below the saved height', () => {
     expect(parse(save({ lanternId: 'gone:9', y: lower.base.y - 1 }))).toBeNull();
     expect(parse({ ...save(), lanternId: 'gone:9', y: undefined })).toBeNull();
   });
 
   it('defaults a missing or corrupt power to locked, and drops a seed the world lacks', () => {
-    const read = parse({ ...save(), powers: 7, taken: [seeds[1]!.id, 'gone:1'] });
+    const read = parse({ ...save(), powers: 7, taken: [seeds[1]!.id, 'gone:1'], takenAt: [[seeds[1]!.pos.x, seeds[1]!.pos.y], [0, 0]] });
     expect(read?.start.powers).toEqual({ dash: false });
     expect(read?.start.taken).toEqual([seeds[1]!.index]);
+  });
+});
+
+describe('progress after the lantern', () => {
+  it('writes later steps and the seeds taken since, with the checkpoint lantern unchanged', () => {
+    const lit = { ...normal(lower.index), step: 100 };
+    const later = { ...normal(lower.index, [seeds[1]!.index]), step: 700 };
+    const first = saveOf(lit, world, 'w', 50)!;
+    const second = saveOf(later, world, 'w', 50)!;
+    expect([first.steps, second.steps]).toEqual([150, 750]);
+    expect(second.lanternId).toBe(first.lanternId);
+    expect(second.taken).toEqual([seeds[1]!.id]);
+  });
+
+  it.each(['lanternLit', 'seedTaken', 'powerUnlocked'])('saves on %s and not on other events', (kind) => {
+    expect(changesSave([{ kind } as never])).toBe(true);
+    expect(changesSave([{ kind: 'respawned' } as never])).toBe(false);
   });
 });
 
