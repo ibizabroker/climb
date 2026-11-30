@@ -1,0 +1,71 @@
+import { stepCrumblers } from './crumble';
+import { stepDash } from './dash';
+import { stepHazards } from './hazards';
+import { stepLanterns } from './lanterns';
+import { stepPickups } from './pickups';
+import { stepPlayer } from './player';
+import { effectiveTuning, stepPotions } from './potions';
+import { HARDCORE_START, startRun, type RunPhase, type RunState, type StepContext, type SystemStep } from './run-types';
+import { activeWorld } from './solids';
+import { msToSteps, type Tuning } from './tuning';
+import type { InputFrame } from './types';
+import type { World } from './world';
+
+/** The screen fades out for this long after a death, then the player respawns. */
+export const DYING_STEPS = msToSteps(400);
+/** The screen fades in for this long after a respawn. The player already moves. */
+export const ARRIVING_STEPS = msToSteps(200);
+
+const PLAYING: RunPhase = { kind: 'playing' };
+
+/**
+ * Each sees what the ones before it did in the same step, and none runs for a dead player.
+ * Lanterns come before hazards, so a lantern touched on the step that kills is the respawn point.
+ * Hazards come before the rest, so a player they kill shakes no crumbler and takes nothing.
+ * Pickups come before potions, so a potion's first step is the one after it was taken.
+ */
+const SYSTEMS: readonly SystemStep[] = [stepLanterns, stepHazards, stepCrumblers, stepPickups, stepPotions];
+
+/** A respawn is a fresh start from what a death keeps: lit lanterns, the checkpoint, powers, seeds, and the finish. */
+function respawned(run: RunState, world: World): RunState {
+  const phase: RunPhase = { kind: 'arriving', steps: 0 };
+  if (run.mode === 'hardcore') return { ...startRun(world, HARDCORE_START), phase };
+  const fresh = startRun(world, { mode: 'normal', checkpoint: run.checkpoint, powers: run.powers, taken: [] });
+  return { ...fresh, step: run.step + 1, phase, lit: run.lit, taken: run.taken, finishedAt: run.finishedAt };
+}
+
+function phaseAfter(phase: Exclude<RunPhase, { kind: 'dying' }>, dead: boolean): RunPhase {
+  if (dead) return { kind: 'dying', steps: 0 };
+  if (phase.kind === 'playing') return phase;
+  return phase.steps + 1 < ARRIVING_STEPS ? { kind: 'arriving', steps: phase.steps + 1 } : PLAYING;
+}
+
+/**
+ * Advances the run by one fixed step. The result depends only on the four arguments, so a replay, a save,
+ * and live play all share this one function.
+ *
+ * The order inside a step is fixed. The potion changes the tuning first, because the player moves with it.
+ * The dash reads the input next, because a dash press changes this step's move. The player then moves
+ * against the solids that stand as the step begins. The systems in `SYSTEMS` follow and read where the
+ * player ended up. The phase is last, because a death on this step starts the fade on this step.
+ *
+ * Under the fade out nothing moves. The respawn at its end resets everything a death does not keep.
+ */
+export function stepRun(run: RunState, input: InputFrame, world: World, tuning: Tuning): RunState {
+  const { phase } = run;
+  if (phase.kind === 'dying') {
+    if (phase.steps + 1 >= DYING_STEPS) return respawned(run, world);
+    return { ...run, step: run.step + 1, phase: { kind: 'dying', steps: phase.steps + 1 } };
+  }
+
+  const step: StepContext = { before: run, input, world, tuning: effectiveTuning(tuning, run.potion) };
+  const dashed = stepDash(run, step);
+  const player = stepPlayer(dashed.player, input, activeWorld(dashed, world), step.tuning);
+  let next: RunState = { ...dashed, step: run.step + 1, player };
+  for (const system of SYSTEMS) {
+    if (next.player.mode.kind === 'dead') break;
+    next = system(next, step);
+  }
+  const after = phaseAfter(phase, next.player.mode.kind === 'dead');
+  return after === phase ? next : { ...next, phase: after };
+}

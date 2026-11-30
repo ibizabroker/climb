@@ -1,5 +1,7 @@
 import { entitiesOf } from '../level/entities';
 import { stepPlayer } from './player';
+import { stepRun } from './run';
+import type { RunState } from './run-types';
 import { DEFAULT_TUNING, type Tuning } from './tuning';
 import type { InputFrame, Player } from './types';
 import { TEST_TOWER } from '../level/chunks/test-tower';
@@ -46,6 +48,22 @@ export function simulate(
   for (const frame of frames) {
     player = stepPlayer(player, frame, world, tuning);
     trace.push(player);
+  }
+  return trace;
+}
+
+/** Runs the frames from `start`. `trace[i]` is the run after frame `i`. */
+export function simulateRun(
+  start: RunState,
+  frames: readonly InputFrame[],
+  world: World,
+  tuning: Tuning = DEFAULT_TUNING,
+): RunState[] {
+  const trace: RunState[] = [];
+  let run = start;
+  for (const frame of frames) {
+    run = stepRun(run, frame, world, tuning);
+    trace.push(run);
   }
   return trace;
 }
