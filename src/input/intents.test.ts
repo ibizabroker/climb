@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { IDLE_FRAME } from '../sim/types';
+import { spawnPlayer, stepPlayer } from '../sim/player';
+import { DEFAULT_TUNING } from '../sim/tuning';
+import { IDLE_FRAME, STEP_SECONDS } from '../sim/types';
+import { TEST_ROOM } from '../sim/world';
 import { createIntents } from './intents';
 
 describe('createIntents', () => {
@@ -207,5 +210,40 @@ describe('createIntents', () => {
     expect(intents.sampleFrame(10).move).toBe(0);
     expect(intents.sampleFrame(20).move).toBe(0);
     expect(intents.sampleFrame(30).move).toBe(-1);
+  });
+
+  it('keeps a kept button held through releaseAll and drops the rest', () => {
+    const intents = createIntents();
+    intents.hold('right', 'KeyD', 1);
+    intents.hold('jump', 'Space', 2);
+    expect(intents.sampleFrame(5)).toEqual({ ...IDLE_FRAME, move: 1, jumpHeld: true, jumpPressed: true });
+
+    intents.releaseAll(6, ['jump']);
+    expect(intents.sampleFrame(10)).toEqual({ ...IDLE_FRAME, jumpHeld: true });
+
+    intents.release('jump', 'Space', 11);
+    expect(intents.sampleFrame(20)).toEqual(IDLE_FRAME);
+  });
+
+  it('flies the same jump through a pause when the jump key stays down', () => {
+    const STEP_MS = STEP_SECONDS * 1000;
+    const fly = (pauseAfter: number | null) => {
+      const intents = createIntents();
+      let player = spawnPlayer(TEST_ROOM);
+      intents.hold('jump', 'Space', 0);
+      const trace = [];
+      for (let step = 1; step <= 40; step++) {
+        if (step === pauseAfter) {
+          intents.releaseAll(step * STEP_MS, ['jump']);
+          intents.sampleFrame(step * STEP_MS);
+        }
+        player = stepPlayer(player, intents.sampleFrame(step * STEP_MS), TEST_ROOM, DEFAULT_TUNING);
+        trace.push(player);
+      }
+      return trace;
+    };
+    const unpaused = fly(null);
+    expect(unpaused[20]?.vel.y).toBeGreaterThan(0);
+    expect(fly(10)).toEqual(unpaused);
   });
 });
