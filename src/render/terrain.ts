@@ -24,47 +24,84 @@ const TEXELS_PER_TILE = 4;
 const REACH = 1.5;
 const PAD = 2;
 
-/** Signed distance to the nearest solid edge, negative inside, as bytes. Outside the column counts as solid. */
-function distanceField(solids: readonly Rect[], height: number): { data: Uint8Array; width: number; height: number } {
-  const w = (COLUMN_WIDTH + 2 * PAD) * TEXELS_PER_TILE;
-  const h = (height + 2 * PAD) * TEXELS_PER_TILE;
-  const solid = new Uint8Array(w * h);
-  for (let j = 0; j < h; j++) {
-    for (let i = 0; i < w; i++) {
-      const x = (i + 0.5) / TEXELS_PER_TILE - PAD;
-      const y = (j + 0.5) / TEXELS_PER_TILE - PAD;
-      solid[j * w + i] = x < 0 || x > COLUMN_WIDTH || y < 0 ? 1 : 0;
+const RADIUS = Math.ceil(REACH * TEXELS_PER_TILE);
+/** The length of a texel offset by its squared length: the bake compares whole squared lengths and looks the length up once. */
+const OFFSET_LENGTH: number[] = [];
+for (let dy = -RADIUS; dy <= RADIUS; dy++) {
+  for (let dx = -RADIUS; dx <= RADIUS; dx++) {
+    const length = Math.hypot(dx, dy);
+    OFFSET_LENGTH[dx * dx + dy * dy] = Math.min(length, OFFSET_LENGTH[dx * dx + dy * dy] ?? length);
+  }
+}
+
+/**
+ * A window of the level's distance field: `width` x `height` texels, `TEXELS_PER_TILE` to a tile, the first one's
+ * corner at (`left`, `bottom`) in tiles. A texel holds the signed distance to the nearest solid edge, negative inside,
+ * as a byte. A texel's value depends only on the solids, never on the window, so two windows agree wherever they overlap.
+ */
+export interface Field {
+  readonly data: Uint8Array;
+  readonly width: number;
+  readonly height: number;
+  readonly left: number;
+  readonly bottom: number;
+}
+
+/** Bakes one window of the field. Outside the column's walls and below its floor counts as solid. `left` and `bottom` are whole texels. */
+export function bakeField(solids: readonly Rect[], left: number, bottom: number, width: number, height: number): Field {
+  // The mask reaches RADIUS texels past the window, so every texel's whole search lies inside it.
+  const mw = width + 2 * RADIUS;
+  const mh = height + 2 * RADIUS;
+  const maskLeft = left - RADIUS / TEXELS_PER_TILE;
+  const maskBottom = bottom - RADIUS / TEXELS_PER_TILE;
+  const solid = new Uint8Array(mw * mh);
+  for (let b = 0; b < mh; b++) {
+    for (let a = 0; a < mw; a++) {
+      const x = maskLeft + (a + 0.5) / TEXELS_PER_TILE;
+      const y = maskBottom + (b + 0.5) / TEXELS_PER_TILE;
+      solid[b * mw + a] = x < 0 || x > COLUMN_WIDTH || y < 0 ? 1 : 0;
     }
   }
-  for (const { left, right, bottom, top } of solids) {
-    for (let j = (bottom + PAD) * TEXELS_PER_TILE; j < (top + PAD) * TEXELS_PER_TILE; j++) {
-      for (let i = (left + PAD) * TEXELS_PER_TILE; i < (right + PAD) * TEXELS_PER_TILE; i++) solid[j * w + i] = 1;
+  for (const rect of solids) {
+    const a1 = Math.min(mw, (rect.right - maskLeft) * TEXELS_PER_TILE);
+    const b1 = Math.min(mh, (rect.top - maskBottom) * TEXELS_PER_TILE);
+    for (let b = Math.max(0, (rect.bottom - maskBottom) * TEXELS_PER_TILE); b < b1; b++) {
+      for (let a = Math.max(0, (rect.left - maskLeft) * TEXELS_PER_TILE); a < a1; a++) solid[b * mw + a] = 1;
     }
   }
-  const radius = Math.ceil(REACH * TEXELS_PER_TILE);
-  const offsets: [number, number, number][] = [];
-  for (let dy = -radius; dy <= radius; dy++) {
-    for (let dx = -radius; dx <= radius; dx++) offsets.push([dx, dy, Math.hypot(dx, dy)]);
+  // How far up or down each texel's column the nearest texel of the other kind is, capped past RADIUS. With it the
+  // nearest edge is a search along one row, not over a square.
+  const far = RADIUS + 1;
+  const vertical = new Uint8Array(mw * mh);
+  for (let a = 0; a < mw; a++) {
+    let run = far;
+    for (let b = 1; b < mh; b++) {
+      run = solid[b * mw + a] === solid[(b - 1) * mw + a] ? Math.min(far, run + 1) : 1;
+      vertical[b * mw + a] = run;
+    }
+    vertical[a] = run = far;
+    for (let b = mh - 2; b >= 0; b--) {
+      run = solid[b * mw + a] === solid[(b + 1) * mw + a] ? Math.min(far, run + 1) : 1;
+      vertical[b * mw + a] = Math.min(vertical[b * mw + a] ?? far, run);
+    }
   }
-  offsets.sort((a, b) => a[2] - b[2]);
-  const data = new Uint8Array(w * h);
-  for (let j = 0; j < h; j++) {
-    for (let i = 0; i < w; i++) {
-      const here = solid[j * w + i];
-      let nearest = radius + 0.5;
-      for (const [dx, dy, length] of offsets) {
-        const x = Math.min(w - 1, Math.max(0, i + dx));
-        const y = Math.min(h - 1, Math.max(0, j + dy));
-        if (solid[y * w + x] !== here) {
-          nearest = length - 0.5;
-          break;
-        }
+  const data = new Uint8Array(width * height);
+  for (let j = 0; j < height; j++) {
+    for (let i = 0; i < width; i++) {
+      const at = (j + RADIUS) * mw + i + RADIUS;
+      const here = solid[at];
+      let nearest = far * far;
+      for (let dx = -RADIUS; dx <= RADIUS; dx++) {
+        const dy = solid[at + dx] === here ? (vertical[at + dx] ?? far) : 0;
+        if (dy <= RADIUS) nearest = Math.min(nearest, dx * dx + dy * dy);
       }
-      const tiles = Math.min(REACH, nearest / TEXELS_PER_TILE) * (here ? -1 : 1);
-      data[j * w + i] = Math.round((tiles / REACH) * 127.5 + 127.5);
+      // No offset is `far` long, so a texel with no edge within RADIUS reads as one past it.
+      const texels = (OFFSET_LENGTH[nearest] ?? far) - 0.5;
+      const tiles = Math.min(REACH, texels / TEXELS_PER_TILE) * (here ? -1 : 1);
+      data[j * width + i] = Math.round((tiles / REACH) * 127.5 + 127.5);
     }
   }
-  return { data, width: w, height: h };
+  return { data, width, height, left, bottom };
 }
 
 const VERTEX = `
@@ -254,7 +291,7 @@ export function createTerrain(
   uniforms: SharedUniforms,
   quality: QualityProfile,
 ): Object3D {
-  const field = distanceField(solids, height);
+  const field = bakeField(solids, -PAD, -PAD, (COLUMN_WIDTH + 2 * PAD) * TEXELS_PER_TILE, (height + 2 * PAD) * TEXELS_PER_TILE);
   const texture = new DataTexture(field.data, field.width, field.height, RedFormat, UnsignedByteType);
   texture.minFilter = texture.magFilter = LinearFilter;
   texture.needsUpdate = true;
