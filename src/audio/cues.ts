@@ -38,8 +38,7 @@ export interface Sound {
 
 export type Cue =
   | { readonly kind: 'sound'; readonly sound: Sound }
-  | { readonly kind: 'slide'; readonly on: boolean }
-  | { readonly kind: 'silent' };
+  | { readonly kind: 'slide'; readonly on: boolean };
 
 /** The looped wall-slide hiss. */
 export const SLIDE = {
