@@ -16,6 +16,8 @@ export interface TouchControls {
   setSettings: (settings: TouchSettings) => void;
   /** Shows Dash once the dash is unlocked, fading in with one pulse, and hides it again when the run loses it. */
   showDash: (shown: boolean) => void;
+  /** One brief ring of light on Dash, as its charge comes back. */
+  glintDash: () => void;
   destroy: () => void;
 }
 
@@ -252,9 +254,17 @@ export function createTouchControls(
     }
   }
 
+  function glintDash(): void {
+    if (dashButton.hidden) return;
+    dashButton.classList.remove('glint');
+    void dashButton.offsetWidth;
+    dashButton.classList.add('glint');
+  }
+
   return {
     setSettings,
     showDash,
+    glintDash,
     destroy() {
       releaseEverything(performance.now());
       window.removeEventListener('blur', onBlur);
