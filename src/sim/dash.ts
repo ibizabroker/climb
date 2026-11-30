@@ -1,5 +1,7 @@
-import { fallStart, isInputLocked } from './player';
+import { contactsAt } from './collide';
+import { fallStart, isInLedgeGrace, isInputLocked, PLAYER_BODY } from './player';
 import { DASH_CHARGES, type Powers, type RunState, type SystemStep } from './run-types';
+import { activeWorld } from './solids';
 import { touchesBase } from './triggers';
 import { msToSteps, type Tuning } from './tuning';
 import type { InputFrame, Player, Side } from './types';
@@ -22,19 +24,37 @@ function powersAfter(powers: Powers, player: Player, world: World): Powers {
 }
 
 /** A dash off a wall slide leaves the wall, since the stick still presses into it. */
-function startDash(player: Player, facing: Side, tuning: Tuning): Player {
+function dashSide(player: Player, facing: Side): Side {
+  const { mode } = player;
+  return mode.kind === 'wallSlide' ? (mode.side === 1 ? -1 : 1) : facing;
+}
+
+/** A press that launches a jump this step wins over a dash on the same step, so it keeps the charge. */
+function jumpsNow(player: Player, input: InputFrame, tuning: Tuning): boolean {
+  const { mode } = player;
+  return input.jumpPressed && (mode.kind === 'grounded' || mode.kind === 'wallSlide' || isInLedgeGrace(mode, msToSteps(tuning.coyoteMs)));
+}
+
+function startDash(player: Player, side: Side, tuning: Tuning): Player {
   const { mode, pos } = player;
-  const side = mode.kind === 'wallSlide' ? (mode.side === 1 ? -1 : 1) : facing;
   return {
     pos,
     vel: { x: side * tuning.dashSpeed, y: 0 },
-    mode: { kind: 'dash', side, steps: 0, sinceGround: mode.kind === 'grounded' ? 0 : null, bufferedJump: mode.kind === 'airborne' ? mode.bufferedJump : null, fallFrom: fallStart(mode, pos.y) },
+    mode: {
+      kind: 'dash',
+      side,
+      steps: 0,
+      sinceGround: mode.kind === 'grounded' ? 0 : null,
+      bufferedJump: mode.kind === 'airborne' ? mode.bufferedJump : null,
+      fallFrom: fallStart(mode, pos.y),
+    },
   };
 }
 
 /**
  * Runs before the player moves, so a dash press moves the player on its own step. It reads the player as the
- * last step left it: the floor or a wall slide refills the charge, and the dash shrine grants the dash.
+ * last step left it: the floor or a wall slide refills the charge, and the dash shrine grants the dash. A dash
+ * into a wall the body already touches would not move, so it does not start.
  */
 export const stepDash: SystemStep = (run, { input, world, tuning }) => {
   const { player } = run;
@@ -44,9 +64,13 @@ export const stepDash: SystemStep = (run, { input, world, tuning }) => {
   const charges = touching ? DASH_CHARGES : run.dash.charges;
   const cooldown = Math.max(0, run.dash.cooldown - 1);
   const free = player.mode.kind !== 'dash' && player.mode.kind !== 'dead';
-  if (input.dashPressed && powers.dash && charges > 0 && cooldown === 0 && free) {
-    const dash = { charges: charges - 1, cooldown: msToSteps(tuning.dashCooldownMs) };
-    return { ...run, facing, powers, dash, player: startDash(player, facing, tuning) };
+  if (input.dashPressed && powers.dash && charges > 0 && cooldown === 0 && free && !jumpsNow(player, input, tuning)) {
+    const side = dashSide(player, facing);
+    const contacts = contactsAt(player.pos, PLAYER_BODY, activeWorld(run, world).solids);
+    if (!(side === 1 ? contacts.right : contacts.left)) {
+      const dash = { charges: charges - 1, cooldown: msToSteps(tuning.dashCooldownMs) };
+      return { ...run, facing: side, powers, dash, player: startDash(player, side, tuning) };
+    }
   }
   if (facing === run.facing && powers === run.powers && charges === run.dash.charges && cooldown === run.dash.cooldown) return run;
   return { ...run, facing, powers, dash: { charges, cooldown } };
