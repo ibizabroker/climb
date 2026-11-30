@@ -32,6 +32,7 @@ export function meterHeight(player: Player, world: World): number {
 
 export function worldOf(chunk: Chunk): World {
   const level = parseChunk(chunk);
+  if (!level.spawn) throw new Error(`chunk ${chunk.id}: no spawn`);
   return {
     solids: [...level.solids, ...closeColumnAbove(level.height, chunk.width)],
     spawn: level.spawn,

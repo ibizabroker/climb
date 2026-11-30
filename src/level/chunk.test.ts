@@ -10,16 +10,12 @@ describe('parseChunk', () => {
     expect(() => parseChunk({ id: 't', width: 4, rows: ['....', '...', '#S##'] })).toThrow(/row 1/);
   });
 
-  it('rejects a chunk with no spawn', () => {
-    expect(() => parse(['....', '####'])).toThrow(/no spawn/);
-  });
-
   it('rejects a chunk with two spawns', () => {
     expect(() => parse(['S..S', '####'])).toThrow(/more than one spawn/);
   });
 
   it('rejects an unknown tile', () => {
-    expect(() => parse(['S.x.', '####'])).toThrow(/unknown tile/);
+    expect(() => parse(['S.x.', '####'])).toThrow(/unknown tile 'x' at row 0, column 2/);
   });
 
   it('puts the spawn at the bottom centre of the S tile with y up', () => {
@@ -60,5 +56,59 @@ describe('parseChunk', () => {
   it('merges a solid block into one rectangle', () => {
     const level = parse(['S...', '####', '####']);
     expect(level.solids).toEqual([{ left: 0, bottom: 0, right: 4, top: 2 }]);
+  });
+
+  it('reads a chunk without a spawn as one with a null spawn', () => {
+    expect(parse(['....', '####']).spawn).toBeNull();
+  });
+
+  it('merges thorns into rectangles exactly like solids', () => {
+    const rows = ['.^^..', '.^^.^', '#####'];
+    const { solids, drafts } = parse(rows);
+    const asSolids = parse(rows.map((row) => row.replaceAll('#', '.').replaceAll('^', '#')));
+    expect(drafts.hazards.map((h) => h.rect)).toEqual(asSolids.solids);
+    expect(drafts.hazards.every((h) => h.kind === 'thorns')).toBe(true);
+    expect(solids).toEqual([{ left: 0, bottom: 0, right: 5, top: 1 }]);
+  });
+
+  it('makes each horizontal run of = one crumbler and never merges two rows', () => {
+    const { drafts, solids } = parse(['===.=', '===..', '#####']);
+    expect(drafts.crumblers.map((c) => c.rect)).toEqual([
+      { left: 0, bottom: 2, right: 3, top: 3 },
+      { left: 4, bottom: 2, right: 5, top: 3 },
+      { left: 0, bottom: 1, right: 3, top: 2 },
+    ]);
+    expect(solids).toHaveLength(1);
+  });
+
+  it('makes each horizontal run of h one hidden platform', () => {
+    expect(parse(['.hhh.', '#####']).drafts.hidden).toEqual([{ rect: { left: 1, bottom: 1, right: 4, top: 2 } }]);
+  });
+
+  it('stands lanterns and shrines on the bottom of their tile', () => {
+    const { drafts } = parse(['..C.', 'L.D.', '####']);
+    expect(drafts.lanterns).toEqual([{ id: 't:0', base: { x: 0.5, y: 1 } }]);
+    expect(drafts.shrines).toEqual([
+      { kind: 'power', power: 'dash', base: { x: 2.5, y: 1 } },
+      { kind: 'crown', base: { x: 2.5, y: 2 } },
+    ]);
+  });
+
+  it('floats each potion and seed at the centre of its tile', () => {
+    const { drafts } = parse(['fewu*', '#####']);
+    expect(drafts.potions.map((p) => [p.kind, p.pos])).toEqual([
+      ['feather', { x: 0.5, y: 1.5 }],
+      ['ember', { x: 1.5, y: 1.5 }],
+      ['wisp', { x: 2.5, y: 1.5 }],
+      ['lumen', { x: 3.5, y: 1.5 }],
+    ]);
+    expect(drafts.seeds).toEqual([{ id: 't:0', pos: { x: 4.5, y: 1.5 } }]);
+  });
+
+  it('numbers lanterns bottom up, so editing a row above them keeps their ids', () => {
+    const before = parse(['....', '.L..', 'L...', '####']).drafts.lanterns;
+    const after = parse(['..##', '#.#.', '.L..', 'L...', '####']).drafts.lanterns;
+    expect(after.map((l) => l.id)).toEqual(['t:0', 't:1']);
+    expect(after).toEqual(before);
   });
 });
