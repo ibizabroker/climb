@@ -1,5 +1,5 @@
-// Measures each hero card's light cone (green light where the card has no body) and prints the gain that brings
-// every species' cone to the median brightness. Run after the hero atlas changes, and copy the gains into
+// Measures each hero card's light cone (green light where the card has no body) and prints the gain, capped at 2,
+// that brings every species' cone to one target brightness. Run after the hero atlas changes, and copy the gains into
 // CONE_GAIN in src/render/heroes.ts: `node scripts/art/cone-balance.mjs`. Needs `dwebp` (brew install webp).
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -30,7 +30,9 @@ const stats = cards.map(({ name }, i) => {
   const core = lit[Math.floor(lit.length * 0.9)] ?? 0;
   return { name, texels: lit.length, mean: lit.reduce((s, v) => s + v, 0) / (lit.length || 1), core };
 });
-const median = [...stats.map((s) => s.core)].sort((a, b) => a - b)[Math.floor(stats.length / 2)] ?? 1;
+// The median core of the pass-8 atlas. A fixed target, not this atlas's median, so dimming one species' cone doesn't
+// dim every other species' cone with it.
+const TARGET = 0.07;
 for (const { name, texels, mean, core } of stats) {
-  console.log(`${name.padEnd(9)} texels ${String(texels).padStart(7)}  mean ${mean.toFixed(3)}  p90 ${core.toFixed(3)}  gain ${(median / core).toFixed(2)}`);
+  console.log(`${name.padEnd(9)} texels ${String(texels).padStart(7)}  mean ${mean.toFixed(3)}  p90 ${core.toFixed(3)}  gain ${Math.min(2, TARGET / core).toFixed(2)}`);
 }
