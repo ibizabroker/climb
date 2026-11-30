@@ -110,8 +110,10 @@ const BLINK_SEED = 1;
 
 const audio = createAudio(window);
 
-/** Where a new climb and a recording begin. In development `?start=<lantern id>` begins at that lantern, lit. */
-const start: RunStart = (import.meta.env.DEV ? startAtLantern(world, query.get('start')) : null) ?? NEW_CLIMB;
+/** Where a Normal climb begins. In development `?start=<lantern id>` begins at that lantern, lit. */
+const devStart: RunStart = (import.meta.env.DEV ? startAtLantern(world, query.get('start')) : null) ?? NEW_CLIMB;
+/** How the current run began: a Restart and a recording both begin it again, so a Hardcore run stays Hardcore. */
+let start: RunStart = devStart;
 
 let tick = 0;
 let previous: RunState = startRun(world, start);
@@ -183,7 +185,8 @@ function dispatch(action: AppAction): void {
   if (state === app) return;
   const at = performance.now();
   if (effect) {
-    place(startRun(world, effect.kind === 'start' && effect.mode === 'hardcore' ? HARDCORE_START : start));
+    if (effect.kind === 'start') start = effect.mode === 'hardcore' ? HARDCORE_START : devStart;
+    place(startRun(world, start));
     session = { kind: 'live' };
   }
   // A jump still physically down stays held across a pause, so resuming mid-jump does not cut it short.
