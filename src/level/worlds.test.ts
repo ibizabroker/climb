@@ -79,12 +79,12 @@ describe('biome 1 placeholders', () => {
 });
 
 describe('proving worlds', () => {
-  it('lantern stair climbs to the upper lantern, and the drop beside it kills', () => {
+  it('lantern ledges climb to the upper lantern, and the drop beside the lower one kills', () => {
     const world = loadWorld('proving-lanterns');
-    const upper = world.entities.lanterns[1]!;
+    const [lower, upper] = world.entities.lanterns;
     const { highest, player } = climb(world, 120 * 30);
-    expect(highest).toBe(upper.base.y);
-    let falling = { ...player, pos: { x: 3, y: upper.base.y } };
+    expect(highest).toBe(upper!.base.y);
+    let falling = { ...player, pos: { x: 9.5, y: lower!.base.y } };
     for (let step = 0; step < 600 && falling.mode.kind !== 'dead'; step++) falling = stepPlayer(falling, IDLE_FRAME, world, DEFAULT_TUNING);
     expect(falling.mode.kind).toBe('dead');
   });
