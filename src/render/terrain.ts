@@ -156,6 +156,7 @@ uniform vec4 fieldRect;
 uniform float time;
 uniform vec3 light;
 uniform vec3 lamps[${LAMPS}];
+uniform int lampCount;
 uniform vec4 marks[${MARKS}];
 uniform int markCount;
 uniform int markRings;
@@ -307,7 +308,10 @@ void main() {
     }
   }
   float near = exp(-dot(vWorld - light.xy, vWorld - light.xy) * 0.25) * light.z;
-  for (int i = 0; i < ${LAMPS}; i++) near += exp(-dot(vWorld - lamps[i].xy, vWorld - lamps[i].xy) * 0.09) * lamps[i].z;
+  for (int i = 0; i < ${LAMPS}; i++) {
+    if (i >= lampCount) break;
+    near += exp(-dot(vWorld - lamps[i].xy, vWorld - lamps[i].xy) * 0.09) * lamps[i].z;
+  }
   wake = 1.0 - exp(-(wake * 0.45 + near * 0.6));
   float breathe = 0.85 + 0.15 * sin(time * 0.9 + p.x * 0.4 + p.y * 0.25);
   // Haze from above catches the top lips and the rounded upper edges; undersides take a little of the gills' light.

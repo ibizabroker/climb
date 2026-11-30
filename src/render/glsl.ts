@@ -30,6 +30,8 @@ export interface SharedUniforms extends BandUniforms {
   readonly light: { value: Vector3 };
   /** The lit lanterns that light the rock: x and y in tiles at the cap, z how strongly. A lamp with z 0 is off. */
   readonly lamps: { value: Vector3[] };
+  /** How many of `lamps` are on, the first ones: the terrain skips its lamp loop when none is. */
+  readonly lampCount: { value: number };
   /** Height in tiles of the view's centre. */
   readonly camera: { value: number };
   /** The wake's marks that can light the view this frame, the first `markCount` of them, the `markRings` with a running ring first. */
@@ -45,6 +47,7 @@ export function sharedUniforms(heights: BandHeights): SharedUniforms {
     time: { value: 0 },
     light: { value: new Vector3(0, -100, 0) },
     lamps: { value: Array.from({ length: LAMPS }, () => new Vector3(0, -100, 0)) },
+    lampCount: { value: 0 },
     camera: { value: 0 },
     bandLow: { value: new Vector3(...heights.edges.map(({ at, half }) => at - half)) },
     bandHigh: { value: new Vector3(...heights.edges.map(({ at, half }) => at + half)) },
