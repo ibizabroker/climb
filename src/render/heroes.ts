@@ -87,12 +87,14 @@ void main() {
   float t = time + vPhase * 37.0;
   // A portrait phone shows the near giants only through the column, where a dark body would sit under the ledges and
   // take their contrast. There they stand in the haze like the far giants.
+  float veil = mix(fog, max(fog, 0.75), columnFill);
   vec3 color = sky * mix(shade, max(shade, 0.8), columnFill) + haze * card.r * card.r * rim;
   // Nothing in the scenery is as dark as the terrain fill, so the column checks can tell them apart.
-  color = mix(max(color, sky * 0.3 + 0.035), haze * 0.8, mix(fog, max(fog, 0.75), columnFill));
+  color = mix(max(color, sky * 0.3 + 0.035), haze * 0.8, veil);
   // The aurora lights the haze between the eye and the far giants, so they don't cut dark holes in it. On a phone,
-  // where giants hide most of the sky, they carry it. The near giants stand in front of that haze.
-  if (fog > 0.1) color = aurora(color, vWorld, depth, h, fog * mix(0.7, 2.0, columnFill), columnFill);
+  // where giants hide most of the sky, they carry it, the near ones too. On a wide screen the near giants stand in
+  // front of that haze.
+  if (veil > 0.1) color = aurora(color, vWorld, depth, h, veil * mix(0.7, 2.0, columnFill), columnFill);
   // Gills and cone are one light: the gills glow on the body, the cone is their light scattered in the haze below.
   // Below the rim the cone's treatment hands over to the gills' across a few texels (the coverage at a coarse mip
   // level), so no hard edge shows where the body ends.
