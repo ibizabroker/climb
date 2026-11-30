@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest';
 import type { PotionKind } from '../level/entities';
 import { loadWorld } from '../level/worlds';
 import { runEvents } from './events';
-import { effectiveTuning, POTIONS, SPOT_RETURN_STEPS } from './potions';
+import { effectiveTuning, POTIONS, SPOT_RETURN_STEPS, stepPotions } from './potions';
 import { NEW_CLIMB, startRun, stateAt, withStateAt, type ActivePotion, type RunState } from './run-types';
 import { activeWorld } from './solids';
 import { script, simulateRun, type Segment } from './testkit';
 import { DEFAULT_TUNING, msToSteps } from './tuning';
-import { STEP_HZ, type Player } from './types';
+import { IDLE_FRAME, STEP_HZ, type Player } from './types';
 
 const world = loadWorld('proving-potions');
 const FLOOR = 35;
@@ -149,6 +149,15 @@ describe('Lumen', () => {
     expect(solid(trace[239]!)).toBe(true);
     expect(trace.at(-1)!.player.pos.y).toBe(FLOOR);
     expect(solid(trace.at(-1)!)).toBe(false);
+  });
+
+  it('holds the ledge under the feet in any mode, not only a grounded one', () => {
+    const before = onLedge(1);
+    const sliding = { ...before, player: { ...before.player, mode: { kind: 'airborne', origin: { via: 'drop' }, steps: 0, bufferedJump: null, fallFrom: LEDGE_TOP } } } as const;
+    const after = stepPotions(sliding, { before, input: IDLE_FRAME, tuning: DEFAULT_TUNING, world });
+    expect(after.potion).toBeNull();
+    expect(stateAt(after.held, ledge.index)).toBe(true);
+    expect(solid(after)).toBe(true);
   });
 
   it('does not hold a ledge the player is not standing on when it ends', () => {
