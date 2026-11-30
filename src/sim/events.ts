@@ -2,7 +2,8 @@ import { POWERS, sectionAt, type EntityIndex, type EntityKind, type PotionKind, 
 import { contactsAt } from './collide';
 import { PLAYER_BODY } from './player';
 import { POTION_ENDING_STEPS, stateAt, type PerEntity, type RunState } from './run-types';
-import type { DeathCause, Player } from './types';
+import { activeWorld } from './solids';
+import type { DeathCause, Player, Rect } from './types';
 import type { World } from './world';
 
 export type RunEvent =
@@ -30,18 +31,18 @@ export type RunEvent =
  * A buffered jump fires on the step that lands, so the mode goes from air to air and only the floor under
  * the launch shows the landing. A coyote jump leaves from the air and has no floor under it.
  */
-function landed(before: Player, after: Player, world: World): boolean {
+function landed(before: Player, after: Player, solids: readonly Rect[]): boolean {
   if (before.mode.kind !== 'airborne' && before.mode.kind !== 'wallSlide') return false;
   if (after.mode.kind === 'grounded') return true;
   const jumped = after.mode.kind === 'airborne' && after.mode.steps === 0 && after.mode.origin.via === 'jump';
-  return jumped && contactsAt(after.pos, PLAYER_BODY, world.solids).below;
+  return jumped && contactsAt(after.pos, PLAYER_BODY, solids).below;
 }
 
-function movementEvents(before: Player, after: Player, world: World, events: RunEvent[]): void {
+function movementEvents(before: Player, after: Player, solids: readonly Rect[], events: RunEvent[]): void {
   const was = before.mode;
   const now = after.mode;
   if (was.kind === 'wallSlide' && now.kind !== 'wallSlide') events.push({ kind: 'wallSlideEnded' });
-  if (landed(before, after, world)) events.push({ kind: 'landed', speed: Math.max(0, -before.vel.y) });
+  if (landed(before, after, solids)) events.push({ kind: 'landed', speed: Math.max(0, -before.vel.y) });
   if (now.kind === 'airborne' && now.steps === 0) {
     if (now.origin.via === 'jump') events.push({ kind: 'jumped' });
     if (now.origin.via === 'wallJump') events.push({ kind: 'wallJumped' });
@@ -112,7 +113,8 @@ function worldEvents(prev: RunState, next: RunState, world: World, respawned: bo
  */
 export function runEvents(prev: RunState, next: RunState, world: World): RunEvent[] {
   const events: RunEvent[] = [];
-  if (prev.player !== next.player) movementEvents(prev.player, next.player, world, events);
+  // The step moved the player against the solids that stood as it began.
+  if (prev.player !== next.player) movementEvents(prev.player, next.player, activeWorld(prev, world).solids, events);
   // A dash sets the cooldown and nothing else raises it. Charges can't show a dash on the step a landing refills it.
   if (next.dash.cooldown > prev.dash.cooldown) events.push({ kind: 'dashed' });
   const respawned = prev.phase.kind === 'dying' && next.phase.kind !== 'dying';
