@@ -41,7 +41,7 @@ export function createScenery(
   const [mistFar, ...mistNear] = mistSheets(quality.mistDepths, columnHeight, uniforms);
   // Each layer's name is its label in the render check, so it must stay stable and unique.
   const layers: [string, Object3D | undefined][] = [
-    ['sky', sky(columnHeight, uniforms.time)],
+    ['sky', sky(columnHeight, uniforms.time, uniforms.columnFill)],
     ['heroes-farthest', farthest],
     ['mist-far', mistFar],
     ['heroes-far', far],
