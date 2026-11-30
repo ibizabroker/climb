@@ -3,10 +3,11 @@ import type { Hazard } from '../level/entities';
 import type { Rect } from '../sim/types';
 import { BANDS_GLSL, bandUniforms, type SharedUniforms } from './glsl';
 
-/** How far a spine reaches out of its face, in tiles. The sim's deadly box ends 0.15 inside the tile, so the longest spine is the deadly reach. */
+/** How far every spine reaches out of its face, in tiles: exactly the sim's deadly reach (the tile minus its 0.15 inset), so a graze that looks safe is safe. Spines vary in lean and width, never in height. */
 const REACH = 0.85;
 const SPINES_PER_TILE = 3;
 const SPINE_HALF_WIDTH = 0.17;
+const LEAN = 0.3;
 
 interface Direction {
   readonly dx: number;
@@ -58,11 +59,11 @@ varying float vPhase;
 ${BANDS_GLSL}
 void main() {
   float side = min(vBary.y, vBary.z);
-  float rim = 1.0 - smoothstep(0.0, max(0.14, 2.0 * fwidth(side)), side);
-  rim *= 0.5 + 0.5 * vBary.x;
+  float rim = 1.0 - smoothstep(0.0, max(0.24, 2.5 * fwidth(side)), side);
+  rim *= 0.7 + 0.3 * vBary.x;
   float pulse = 0.78 + 0.22 * sin(time * 1.6 + vPhase);
   vec3 chitin = vec3(0.022, 0.028, 0.038) + glowAt(vY) * 0.03 * vBary.x;
-  gl_FragColor = vec4(chitin + glowAt(vY) * rim * 0.3 * pulse, 1.0);
+  gl_FragColor = vec4(chitin + glowAt(vY) * rim * 0.6 * pulse, 1.0);
 }`;
 
 /** Spines of each thorn tile of every bed, as one mesh. Each spine is a triangle with a leaning tip. */
@@ -77,10 +78,10 @@ function spineGeometry(hazards: readonly Hazard[], solids: readonly Rect[]): Buf
         const baseY = ty + 0.5 - dy * 0.5;
         for (let k = 0; k < SPINES_PER_TILE; k++) {
           const across = (k - (SPINES_PER_TILE - 1) / 2) * 0.32 + (hash(tx, ty, k) - 0.5) * 0.06;
-          const height = REACH * (0.62 + 0.38 * hash(tx, ty, k + 10));
-          const lean = (hash(tx, ty, k + 20) - 0.5) * 0.2;
+          const halfWidth = SPINE_HALF_WIDTH * (0.8 + 0.4 * hash(tx, ty, k + 10));
+          const lean = (hash(tx, ty, k + 20) - 0.5) * LEAN;
           const point = (u: number, v: number): [number, number] => [baseX + dx * v - dy * u, baseY + dy * v + dx * u];
-          positions.push(...point(across + lean, height), 0.02, ...point(across - SPINE_HALF_WIDTH, -0.02), 0.02, ...point(across + SPINE_HALF_WIDTH, -0.02), 0.02);
+          positions.push(...point(across + lean, REACH), 0.02, ...point(across - halfWidth, -0.02), 0.02, ...point(across + halfWidth, -0.02), 0.02);
           bary.push(1, 0, 0, 0, 1, 0, 0, 0, 1);
         }
       }
