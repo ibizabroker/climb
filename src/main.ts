@@ -23,6 +23,7 @@ import { createLanterns } from './render/lanterns';
 import { createCrumblers } from './render/crumblers';
 import { createLife } from './render/life';
 import { createPlayerView } from './render/player-view';
+import { createPotions } from './render/potions';
 import { paletteNamed } from './render/umbo-atlas';
 import { lookNamed } from './render/umbo-look';
 import { bandHeights } from './render/glsl';
@@ -90,6 +91,8 @@ stage.scene.add(...terrain.strips, ...terrain.pieces.slice(0, crumblerRects.leng
 const hiddenLedges = createHiddenLedges(world.entities.hidden, terrain.pieces);
 // A level with no hidden ledge has no mesh, and three.js logs an error for an `add` given nothing.
 for (const mesh of hiddenLedges.meshes) stage.scene.add(mesh);
+const potions = createPotions(world.entities, stage.uniforms);
+stage.scene.add(potions.mesh);
 const playerView = createPlayerView(stage.scene, PLAYER_BODY, palette, look);
 stage.setUmbo(playerView.umbo, look.emissive.size > 0);
 const dashTrail = createDashTrail(playerView.umbo, palette.light);
@@ -344,6 +347,7 @@ const loop = createLoop({
     life.frame(playerView.umbo.object.position.x, playerView.umbo.object.position.y, performance.now() / 1000);
     crumblers.frame(current, performance.now() / 1000);
     hiddenLedges.frame(current, performance.now() / 1000);
+    potions.frame(current);
     stage.setCameraY(camera.y);
     hud.update({
       height: meterHeight(current.player, world),
