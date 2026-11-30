@@ -6,7 +6,7 @@ import { THORN_INSET } from './hazards';
 import { script, simulateRun } from './testkit';
 import { DEFAULT_TUNING } from './tuning';
 import { IDLE_FRAME } from './types';
-import { FALL_LIMIT_TILES, TEST_ROOM, type World } from './world';
+import { TEST_ROOM, type World } from './world';
 
 /** A floor at y 1, and a one-tile thorn bed whose top is 1 tile above a pit on the right. */
 const BED = { left: 6, bottom: 1, right: 7, top: 2 };
@@ -35,11 +35,12 @@ describe('stepHazards', () => {
   });
 
   it('kills a body falling at max speed through a 1-tile bed', () => {
-    const world: World = { ...WORLD, solids: [{ left: 0, bottom: 0, right: 18, top: 1 }] };
-    const start = at(1 + FALL_LIMIT_TILES / 2, world);
+    const world: World = { ...WORLD, solids: [] };
+    const start = at(BED.top + 6, world);
     const falling = { ...start, player: { ...start.player, mode: { kind: 'airborne', origin: { via: 'drop' }, steps: 0, bufferedJump: null, fallFrom: start.player.pos.y } as const } };
     const trace = simulateRun(falling, script({ steps: 200 }), world);
-    expect(trace.some((run) => run.player.mode.kind === 'dead' && run.player.mode.cause === 'thorns')).toBe(true);
+    const death = trace.find((run) => run.player.mode.kind === 'dead');
+    expect(death?.player.mode).toEqual({ kind: 'dead', cause: 'thorns' });
     expect(Math.max(...trace.map((run) => -run.player.vel.y))).toBeCloseTo(DEFAULT_TUNING.maxFallSpeed);
   });
 

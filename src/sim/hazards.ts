@@ -3,9 +3,10 @@ import type { SystemStep } from './run-types';
 import type { Player, Rect } from './types';
 
 /**
- * Each side of a thorn rectangle that does not kill, in tiles, so a graze that looks safe is safe. The
- * deadliest a thorn gets is one 1-tile bed, 0.7 tiles deep, and no step moves the body 0.2 tiles, so a
- * check after the move cannot skip a bed.
+ * Each side of a thorn rectangle that does not kill, in tiles, so a graze that looks safe is safe. A check
+ * after the move cannot skip a 1-tile bed: the deadly box is 0.7 tiles deep and the body is 0.75 wide and
+ * 0.875 tall, so a step must carry the body over about 1.45 tiles sideways or 1.575 tiles down to clear it.
+ * That is far beyond any tuning panel maximum plus a dash.
  */
 export const THORN_INSET = 0.15;
 
