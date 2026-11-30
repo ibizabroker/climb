@@ -1,0 +1,69 @@
+import type { RunMode } from '../sim/run-types';
+
+/** Which screen the app shows. The world draws behind every one of them, and the sim steps only in `playing`. */
+export type AppState =
+  | { readonly kind: 'title' }
+  /** New Climb's choice between Normal and Hardcore. */
+  | { readonly kind: 'newClimb' }
+  | { readonly kind: 'playing' }
+  | { readonly kind: 'paused' }
+  | { readonly kind: 'settings'; readonly from: 'title' | 'paused' };
+
+export type AppAction =
+  | { readonly kind: 'newClimb' }
+  | { readonly kind: 'start'; readonly mode: RunMode }
+  | { readonly kind: 'pause' }
+  | { readonly kind: 'resume' }
+  | { readonly kind: 'restart' }
+  | { readonly kind: 'quit' }
+  | { readonly kind: 'settings' }
+  | { readonly kind: 'back' };
+
+/** What the game does to the run on a transition. */
+export type RunEffect =
+  | { readonly kind: 'start'; readonly mode: RunMode }
+  | { readonly kind: 'restart' }
+  | { readonly kind: 'quit' };
+
+export interface Transition {
+  readonly state: AppState;
+  readonly effect?: RunEffect;
+}
+
+export const TITLE: AppState = { kind: 'title' };
+export const PLAYING: AppState = { kind: 'playing' };
+
+export const simSteps = (state: AppState): boolean => state.kind === 'playing';
+
+/** An action the current screen does not offer leaves the state as it is. */
+export function transition(state: AppState, action: AppAction): Transition {
+  const stay = { state };
+  switch (state.kind) {
+    case 'title':
+      if (action.kind === 'newClimb') return { state: { kind: 'newClimb' } };
+      if (action.kind === 'settings') return { state: { kind: 'settings', from: 'title' } };
+      return stay;
+    case 'newClimb':
+      if (action.kind === 'start') return { state: PLAYING, effect: { kind: 'start', mode: action.mode } };
+      if (action.kind === 'back') return { state: TITLE };
+      return stay;
+    case 'playing':
+      return action.kind === 'pause' ? { state: { kind: 'paused' } } : stay;
+    case 'paused':
+      switch (action.kind) {
+        case 'resume':
+        case 'back':
+          return { state: PLAYING };
+        case 'restart':
+          return { state: PLAYING, effect: { kind: 'restart' } };
+        case 'quit':
+          return { state: TITLE, effect: { kind: 'quit' } };
+        case 'settings':
+          return { state: { kind: 'settings', from: 'paused' } };
+        default:
+          return stay;
+      }
+    case 'settings':
+      return action.kind === 'back' ? { state: state.from === 'title' ? TITLE : { kind: 'paused' } } : stay;
+  }
+}

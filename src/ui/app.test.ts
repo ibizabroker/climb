@@ -1,0 +1,60 @@
+import { describe, expect, it } from 'vitest';
+import { simSteps, transition, type AppAction, type AppState } from './app';
+
+const STATES: readonly AppState[] = [
+  { kind: 'title' },
+  { kind: 'newClimb' },
+  { kind: 'playing' },
+  { kind: 'paused' },
+  { kind: 'settings', from: 'title' },
+  { kind: 'settings', from: 'paused' },
+];
+
+const ACTIONS: readonly AppAction[] = [
+  { kind: 'newClimb' },
+  { kind: 'start', mode: 'normal' },
+  { kind: 'start', mode: 'hardcore' },
+  { kind: 'pause' },
+  { kind: 'resume' },
+  { kind: 'restart' },
+  { kind: 'quit' },
+  { kind: 'settings' },
+  { kind: 'back' },
+];
+
+const label = (s: AppState) => (s.kind === 'settings' ? `settings<${s.from}` : s.kind);
+
+/** Every state and action pair, written out, so a new transition has to show up here. */
+const EXPECTED: Record<string, Partial<Record<string, string>>> = {
+  title: { newClimb: 'newClimb', settings: 'settings<title' },
+  newClimb: { 'start:normal': 'playing +start:normal', 'start:hardcore': 'playing +start:hardcore', back: 'title' },
+  playing: { pause: 'paused' },
+  paused: {
+    resume: 'playing',
+    back: 'playing',
+    restart: 'playing +restart',
+    quit: 'title +quit',
+    settings: 'settings<paused',
+  },
+  'settings<title': { back: 'title' },
+  'settings<paused': { back: 'paused' },
+};
+
+describe('transition', () => {
+  for (const state of STATES) {
+    for (const action of ACTIONS) {
+      const key = action.kind === 'start' ? `start:${action.mode}` : action.kind;
+      it(`${label(state)} on ${key}`, () => {
+        const { state: next, effect } = transition(state, action);
+        const got = `${label(next)}${effect ? ` +${effect.kind}${effect.kind === 'start' ? `:${effect.mode}` : ''}` : ''}`;
+        expect(got).toBe(EXPECTED[label(state)]?.[key] ?? label(state));
+      });
+    }
+  }
+});
+
+describe('simSteps', () => {
+  it('steps the sim only while playing', () => {
+    expect(STATES.filter(simSteps).map(label)).toEqual(['playing']);
+  });
+});
