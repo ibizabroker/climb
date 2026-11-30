@@ -49,6 +49,13 @@ export function HIDDEN_TAB_EMULATION() {
 }
 
 /** A software-GL host shared with other runs can take minutes to load the page; a slow load is not a failure. */
+/**
+ * Headless Chromium falls back to SwiftShader software GL unless told to use the GPU, and SwiftShader takes seconds
+ * per frame here, which turns every real-time scenario into a load test. On macOS these flags give ANGLE on Metal,
+ * the path a Mac user's Chrome takes. Elsewhere Chromium ignores them and keeps its default.
+ */
+export const CHROMIUM_GPU_ARGS = process.platform === 'darwin' ? ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] : [];
+
 export const NAVIGATION_TIMEOUT_MS = 180_000;
 
 export const DEVICE_NAMES = Object.keys(PRESETS);
@@ -92,7 +99,7 @@ export async function openPage({ device, port, video, outDir, cpuThrottle, initS
   const context = { ...preset.context };
   if (video) context.recordVideo = { dir: outDir, size: context.viewport };
 
-  const browser = await preset.engine.launch();
+  const browser = await preset.engine.launch(preset.engine === chromium ? { args: CHROMIUM_GPU_ARGS } : {});
   const ctx = await browser.newContext(context);
   ctx.setDefaultNavigationTimeout(NAVIGATION_TIMEOUT_MS);
   if (initScript) await ctx.addInitScript(initScript);
