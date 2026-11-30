@@ -125,6 +125,8 @@ describe('runEvents, from the run', () => {
     ['a seed taken', {}, { taken: withStateAt(start.taken, seed, true) }, [{ kind: 'seedTaken', seed }]],
     ['a dash spending its charge', {}, { dash: { charges: 0, cooldown: 30 } }, [{ kind: 'dashed' }]],
     ['a dash charge refilling', { dash: { charges: 0, cooldown: 0 } }, {}, []],
+    ['a dash on the step a landing refills its charge', { dash: { charges: 0, cooldown: 0 } }, { dash: { charges: 0, cooldown: 30 } }, [{ kind: 'dashed' }]],
+    ['a dash cooldown running down', { dash: { charges: 0, cooldown: 30 } }, { dash: { charges: 0, cooldown: 29 } }, []],
     ['a fade-out going on', { phase: { kind: 'dying', steps: 46 } }, dying, []],
     ['a respawn', dying, { phase: { kind: 'arriving', steps: 0 } }, [{ kind: 'respawned' }]],
     ['a climb into the next section', {}, above, [{ kind: 'sectionEntered', section: 'high' }]],

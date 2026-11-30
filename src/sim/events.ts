@@ -107,7 +107,8 @@ function worldEvents(prev: RunState, next: RunState, world: World, events: RunEv
 export function runEvents(prev: RunState, next: RunState, world: World): RunEvent[] {
   const events: RunEvent[] = [];
   if (prev.player !== next.player) movementEvents(prev.player, next.player, world, events);
-  if (next.dash.charges < prev.dash.charges) events.push({ kind: 'dashed' });
+  // A dash sets the cooldown and nothing else raises it. Charges can't show a dash on the step a landing refills it.
+  if (next.dash.cooldown > prev.dash.cooldown) events.push({ kind: 'dashed' });
   if (prev.phase.kind === 'dying' && next.phase.kind !== 'dying') events.push({ kind: 'respawned' });
   worldEvents(prev, next, world, events);
   return events;
