@@ -180,7 +180,8 @@ function dispatch(action: AppAction): void {
     restartAt(world.spawn);
     session = { kind: 'live' };
   }
-  intents.releaseAll(at);
+  // A jump still physically down stays held across a pause, so resuming mid-jump does not cut it short.
+  intents.releaseAll(at, ['jump']);
   // Drains a press latched while a menu was open, so the tap that confirms Resume never reaches the sim as a jump.
   if (simSteps(state)) intents.sampleFrame(at);
   app = state;
