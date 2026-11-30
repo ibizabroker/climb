@@ -24,7 +24,7 @@ from pathlib import Path
 import bpy
 import numpy as np
 from bpy_extras.object_utils import world_to_camera_view
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).parent))
@@ -108,6 +108,28 @@ def haze_volume():
     links.new(density.outputs["Value"], scatter.inputs["Density"])
     links.new(scatter.outputs["Volume"], nodes["Material Output"].inputs["Volume"])
     box.data.materials.append(mat)
+    return box
+
+
+def cone_lights(caps, box, energy):
+    """A disc of light under each cap that lights only the haze, so a cap whose gills are dim or face away still casts
+    a cone as bright as the other species'. Nothing but the haze shadows it: a stipe's straight shadow cut the cone
+    into ruled edges."""
+    haze_only = bpy.data.collections.new("haze-only")
+    haze_only.objects.link(box)
+    for k, cap in enumerate(caps):
+        radius = cap["cone_radius"]
+        light = bpy.data.lights.new(f"cone{k}", "AREA")
+        light.shape = "DISK"
+        light.size = radius * 1.1
+        light.spread = math.radians(90)
+        # By the cap's area, so a small cap of a troop casts a smaller cone than a giant's.
+        light.energy = energy * radius * radius
+        obj = bpy.data.objects.new(light.name, light)
+        obj.matrix_world = Matrix([cap["cone_at"][i:i + 4] for i in range(0, 16, 4)])
+        obj.light_linking.receiver_collection = haze_only
+        obj.light_linking.blocker_collection = haze_only
+        bpy.context.scene.collection.objects.link(obj)
 
 
 def ambient(level):
@@ -218,7 +240,9 @@ def hero(name, seed):
     # The cones fade out over a few levels of an 8-bit PNG, and the game lifts faint light on phones, so the glow
     # pass keeps 16 bits until it is packed.
     bpy.context.scene.render.image_settings.color_depth = "16"
-    haze_volume()
+    box = haze_volume()
+    if model.cone:
+        cone_lights(model.caps, box, model.cone)
     render(OUT / f"_{name}-glow.png")
 
     haze_px, w, h = pixels(OUT / f"_{name}-haze.png")
