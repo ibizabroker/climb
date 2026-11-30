@@ -40,6 +40,12 @@ describe('startRun', () => {
     expect(run).toMatchObject({ checkpoint: high, lit: [false, true], taken: [false, true], powers: { dash: true } });
   });
 
+  it('starts where a start names a spawn, and at the lantern when it names both', () => {
+    const spawn = { x: 14, y: 1 };
+    expect(startRun(GARDEN, { ...NEW_CLIMB, spawn }).player).toMatchObject({ pos: spawn, mode: { kind: 'grounded' } });
+    expect(startRun(GARDEN, { ...NEW_CLIMB, spawn, checkpoint: high! }).player.pos).toEqual({ x: 9, y: 15 });
+  });
+
   it('starts hardcore at the spawn with no lantern state at all', () => {
     const run = startRun(GARDEN, HARDCORE_START);
     expect(run.mode).toBe('hardcore');
