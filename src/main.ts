@@ -43,6 +43,7 @@ import { createThorns } from './render/thorns';
 import { createSpores } from './render/spores';
 import { createWake } from './render/wake';
 import { createDashTrail } from './render/dash-trail';
+import { createShrines } from './render/shrine';
 import { createAnimator } from './rig/animator';
 import { runEvents } from './sim/events';
 import { PLAYER_BODY } from './sim/player';
@@ -87,6 +88,8 @@ const playerView = createPlayerView(stage.scene, PLAYER_BODY, palette, look);
 stage.setUmbo(playerView.umbo, look.emissive.size > 0);
 const dashTrail = createDashTrail(playerView.umbo, palette.light);
 stage.scene.add(dashTrail.object);
+const shrines = createShrines(world.entities.shrines);
+stage.scene.add(shrines.object);
 let stuck = 0;
 const spores = look.spores
   ? createSpores(world.solids, stage.uniforms, stage.pixelRatio, (x, y, now) => {
@@ -324,6 +327,7 @@ const loop = createLoop({
     }
     playerView.draw(previous.player, current.player, alpha, animator.pose());
     dashTrail.draw(playerView.umbo.object.position.x, playerView.umbo.object.position.y, alpha);
+    shrines.frame(current.powers, playerView.umbo.object.position.x, playerView.umbo.object.position.y, performance.now() / 1000);
     if (spores) {
       const { x, y } = playerView.umbo.object.position;
       spores.update(x, y + 0.75, Math.hypot(current.player.vel.x, current.player.vel.y), sporeBurst, performance.now() / 1000);
