@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { POTION_KINDS, type EntityIndex } from '../level/entities';
 import type { RunEvent } from '../sim/events';
 import { cueFor, soundLength, type Cue, type Layer } from './cues';
+import { ROOT, SCALE } from './music';
 
 const index = <K extends 'lantern' | 'crumbler' | 'seed'>(n: number) => n as EntityIndex<K>;
 
@@ -58,6 +59,15 @@ describe('cueFor', () => {
     for (const event of [SAMPLES.potionEnding, SAMPLES.potionEnded, SAMPLES.seedTaken]) expect(cueFor(event).kind).toBe('sound');
     const taken = POTION_KINDS.map((potion) => JSON.stringify(cueFor({ kind: 'potionTaken', potion })));
     expect(new Set(taken).size).toBe(POTION_KINDS.length);
+  });
+
+  it('plays the unlock, the section chime, and the crown in the score\'s scale', () => {
+    const pitchClass = (freq: number) => (((Math.round(69 + 12 * Math.log2(freq / 440)) - ROOT) % 12) + 12) % 12;
+    for (const event of [SAMPLES.powerUnlocked, SAMPLES.sectionEntered, SAMPLES.biomeFinished]) {
+      for (const layer of layersOf(cueFor(event))) {
+        if (layer.kind === 'tone') expect(SCALE, event.kind).toContain(pitchClass(layer.freq.from));
+      }
+    }
   });
 
   it('makes the two deaths sound different', () => {
