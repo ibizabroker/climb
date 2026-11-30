@@ -19,11 +19,20 @@ export interface ReplayGolden {
   readonly path: string;
 }
 
+const FIELDS = ['steps', 'x', 'y', 'vx', 'vy', 'mode', 'deaths', 'highest', 'path'] as const satisfies readonly (keyof ReplayGolden)[];
+
 const scratch = new DataView(new ArrayBuffer(8));
 
 export function floatBits(value: number): string {
   scratch.setFloat64(0, value);
   return scratch.getBigUint64(0).toString(16).padStart(16, '0');
+}
+
+function shown(field: keyof ReplayGolden, value: unknown): string {
+  const isFloat = field !== 'path' && typeof value === 'string' && /^[0-9a-f]{16}$/.test(value);
+  if (!isFloat) return JSON.stringify(value) ?? 'nothing';
+  scratch.setBigUint64(0, BigInt(`0x${value}`));
+  return `${value} (${scratch.getFloat64(0)})`;
 }
 
 /** Two chained 32-bit FNV-1a hashes, one fed the high word of each float and one the low word. */
@@ -65,4 +74,25 @@ export function goldenOf(json: string): ReplayGolden {
     highest: floatBits(highest),
     path: digest(trace.flatMap(({ pos, vel }) => [pos.x, pos.y, vel.x, vel.y])),
   };
+}
+
+type Goldens = Readonly<Record<string, Readonly<Record<string, unknown>>>>;
+
+/** One line per replay that drifted, naming the replay and its first differing field. Empty when every replay ends at its golden. */
+export function goldenDrift(goldens: Goldens, replays: Readonly<Record<string, string>>): string[] {
+  const drift: string[] = [];
+  for (const name of Object.keys(goldens)) {
+    if (!(name in replays)) drift.push(`${name}: has a golden and no replay file`);
+  }
+  for (const [name, json] of Object.entries(replays)) {
+    const golden = goldens[name];
+    if (!golden) {
+      drift.push(`${name}: has no golden`);
+      continue;
+    }
+    const now = goldenOf(json);
+    const field = FIELDS.find((key) => golden[key] !== now[key]);
+    if (field) drift.push(`${name}: ${field} is ${shown(field, now[field])}, and the golden has ${shown(field, golden[field])}`);
+  }
+  return drift;
 }
