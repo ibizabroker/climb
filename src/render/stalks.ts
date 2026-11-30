@@ -8,6 +8,7 @@ import { seeded } from './fungi';
 import { BANDS_GLSL } from './glsl';
 import { COLUMN_WIDTH } from './layout';
 import type { QualityProfile } from './quality';
+import { windowQuads } from './window';
 
 /**
  * Rendered by `scripts/art/stalk-fungi.py` and packed like the hero atlas: red is haze light, green glow light,
@@ -104,7 +105,9 @@ void main() {
   gl_FragColor = vec4(color * card.b + light, card.b);
 }`;
 
-function layerMesh(atlas: Texture, positions: number[], uvs: number[], layer: StalkLayer, span: number, time: { value: number }, defines: Record<string, string> = {}): Mesh {
+function layerMesh(atlas: Texture, quads: readonly Quad[], layer: StalkLayer, span: number, time: { value: number }, defines: Record<string, string> = {}): Mesh {
+  const positions = quads.flatMap((q) => q.positions);
+  const uvs = quads.flatMap((q) => q.uvs);
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
   geometry.setAttribute('uv', new Float32BufferAttribute(uvs, 2));
@@ -130,17 +133,34 @@ function layerMesh(atlas: Texture, positions: number[], uvs: number[], layer: St
   });
   const mesh = new Mesh(geometry, material);
   mesh.frustumCulled = false;
+  windowQuads(mesh, layer.z, quads.map(({ bottom, top }) => [bottom, top]));
   return mesh;
 }
 
-/** Push a quad with corners in tiles and their texture coordinates, counter-clockwise from bottom left. */
-function quad(positions: number[], uvs: number[], z: number, corners: readonly (readonly [number, number, number, number])[]): void {
+interface Quad {
+  readonly positions: number[];
+  readonly uvs: number[];
+  readonly bottom: number;
+  readonly top: number;
+  readonly centre: number;
+}
+
+/** A quad with corners in tiles and their texture coordinates, counter-clockwise from bottom left. */
+function quad(z: number, corners: readonly (readonly [number, number, number, number])[]): Quad {
+  const positions: number[] = [];
+  const uvs: number[] = [];
   for (const k of [0, 1, 2, 0, 2, 3]) {
     const [x, y, u, v] = corners[k] ?? [0, 0, 0, 0];
     positions.push(x, y, z);
     uvs.push(u, v);
   }
+  const ys = corners.map((corner) => corner[1]);
+  const [bottom, top] = [Math.min(...ys), Math.max(...ys)];
+  return { positions, uvs, bottom, top, centre: (bottom + top) / 2 };
 }
+
+/** The two sides' quads in one run ordered by height, so a window of heights is a contiguous range; each side keeps its own order. */
+const byHeight = (sides: readonly (readonly Quad[])[]): Quad[] => sides.flat().sort((a, b) => a.centre - b.centre);
 
 /**
  * The two near stalks: each a strip of the repeating stipe following a slow curve that now and then leans out of
@@ -152,8 +172,8 @@ export function stalks(layer: StalkLayer, size: QualityProfile['stalkAtlas'], bo
   const stipe = new TextureLoader().load(ATLASES[size].stipe);
   stipe.wrapT = RepeatWrapping;
   const cards = new TextureLoader().load(ATLASES[size].cards);
-  const strip = { positions: [] as number[], uvs: [] as number[] };
-  const ornaments = { positions: [] as number[], uvs: [] as number[] };
+  const strips: Quad[][] = [];
+  const ornaments: Quad[][] = [];
   const period = layer.width * STIPE_ASPECT;
   for (const [variant, side] of [-1, 1].entries()) {
     const x = COLUMN_WIDTH / 2 + side * layer.clear;
@@ -168,12 +188,14 @@ export function stalks(layer: StalkLayer, size: QualityProfile['stalkAtlas'], bo
       const outer = inner + side * thick(y);
       return [Math.min(inner, outer), Math.max(inner, outer)];
     };
+    const strip: Quad[] = [];
+    const cluster: Quad[] = [];
     for (let y = bottom; y < top; y += 1) {
       const [a0, a1] = across(y);
       const [b0, b1] = across(y + 1);
       const v0 = (y + phase) / period;
       const v1 = (y + 1 + phase) / period;
-      quad(strip.positions, strip.uvs, layer.z, [[a0, y, s0, v0], [a1, y, s1, v0], [b1, y + 1, s1, v1], [b0, y + 1, s0, v1]]);
+      strip.push(quad(layer.z, [[a0, y, s0, v0], [a1, y, s1, v0], [b1, y + 1, s1, v1], [b0, y + 1, s0, v1]]));
     }
     for (let y = bottom + random() * 8; y < top; y += 7 + random() * 14) {
       const [small, large] = layer.brackets;
@@ -189,12 +211,14 @@ export function stalks(layer: StalkLayer, size: QualityProfile['stalkAtlas'], bo
       if (span.some((at) => side * (edge(at) + side * thick(at) - root) < 0)) continue;
       const x0 = root + side * size * cardRoot;
       const x1 = x0 - side * size;
-      quad(ornaments.positions, ornaments.uvs, layer.z, [[x0, y - size / 2, u0, v0], [x1, y - size / 2, u1, v0], [x1, y + size / 2, u1, v1], [x0, y + size / 2, u0, v1]]);
+      cluster.push(quad(layer.z, [[x0, y - size / 2, u0, v0], [x1, y - size / 2, u1, v0], [x1, y + size / 2, u1, v1], [x0, y + size / 2, u0, v1]]));
     }
+    strips.push(strip);
+    ornaments.push(cluster);
   }
   const group = new Group();
-  const stipeMesh = layerMesh(stipe, strip.positions, strip.uvs, layer, span, time, { STIPE: '', SEAM: '0.12' });
-  const cardMesh = layerMesh(cards, ornaments.positions, ornaments.uvs, layer, span, time);
+  const stipeMesh = layerMesh(stipe, byHeight(strips), layer, span, time, { STIPE: '', SEAM: '0.12' });
+  const cardMesh = layerMesh(cards, byHeight(ornaments), layer, span, time);
   stipeMesh.name = 'stipe';
   cardMesh.name = 'cards';
   group.add(stipeMesh, cardMesh);
