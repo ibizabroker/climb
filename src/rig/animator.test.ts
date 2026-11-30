@@ -3,7 +3,7 @@ import { UMBO } from '../art/umbo/spec';
 import { spawnPlayer, stepPlayer } from '../sim/player';
 import { script, simulate } from '../sim/testkit';
 import { DEFAULT_TUNING } from '../sim/tuning';
-import type { Player } from '../sim/types';
+import { IDLE_FRAME, type Player } from '../sim/types';
 import { TEST_ROOM } from '../sim/world';
 import { createAnimator } from './animator';
 import { animate } from './testkit';
@@ -57,7 +57,7 @@ describe('Umbo animated from a run', () => {
     const start = spawnPlayer(TEST_ROOM);
     const dead: Player = { ...start, mode: { kind: 'dead' } };
     const animator = createAnimator(1, start, DEFAULT_TUNING);
-    for (let i = 0; i < 90; i++) animator.step(i === 0 ? start : dead, dead, { move: 0, jumpHeld: false, jumpPressed: false }, DEFAULT_TUNING);
+    for (let i = 0; i < 90; i++) animator.step(i === 0 ? start : dead, dead, IDLE_FRAME, DEFAULT_TUNING);
     const { cap, eye } = animator.pose();
     expect(cap.lift).toBeGreaterThan(M.cap.lift.float + 1);
     expect(eye.wide).toBeGreaterThan(0.9);

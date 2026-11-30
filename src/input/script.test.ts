@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createLoop, STEP_SECONDS } from '../game/loop';
 import { script } from '../sim/testkit';
-import type { InputFrame } from '../sim/types';
+import { IDLE_FRAME, type InputFrame } from '../sim/types';
 import { createIntents } from './intents';
 import { createInputScript, type ScriptedInput } from './script';
 
@@ -87,7 +87,7 @@ describe('createInputScript', () => {
     inputScript.schedule([{ step: 0, button: 'jump', down: true }], 0);
 
     inputScript.feed(0, STEP_MS);
-    expect(intents.sampleFrame(STEP_MS)).toEqual({ move: 0, jumpHeld: true, jumpPressed: true });
+    expect(intents.sampleFrame(STEP_MS)).toEqual({ ...IDLE_FRAME, jumpHeld: true, jumpPressed: true });
     expect(intents.sampleFrame(STEP_MS * 2).move).toBe(1);
   });
 

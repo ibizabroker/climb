@@ -4,7 +4,7 @@ import { parseReplay } from '../debug/replay-json';
 import { PLAYER_BODY, stepPlayer } from '../sim/player';
 import { playReplay } from '../sim/replay';
 import { TOWER } from '../sim/testkit';
-import { STEP_HZ } from '../sim/types';
+import { IDLE_FRAME, STEP_HZ } from '../sim/types';
 import { cameraView, followCamera, type CameraState } from './camera';
 
 const load = (name: string) => parseReplay(readFileSync(`scripts/replays/${name}.json`, 'utf8'), TOWER);
@@ -40,7 +40,7 @@ describe('the committed tower replays', () => {
     let slideSteps = 0;
     for (let step = 0; step < 10 * STEP_HZ && player.mode.kind !== 'grounded' && player.mode.kind !== 'dead'; step++) {
       const move = slideSteps === 0 && player.pos.y < brushBelow ? -1 : 0;
-      player = stepPlayer(player, { move, jumpHeld: false, jumpPressed: false }, TOWER, edge.tuning);
+      player = stepPlayer(player, { ...IDLE_FRAME, move, jumpHeld: false, jumpPressed: false }, TOWER, edge.tuning);
       if (player.mode.kind === 'wallSlide') slideSteps++;
     }
     expect(slideSteps).toBe(1);

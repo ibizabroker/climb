@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { spawnPlayer, stepPlayer } from './player';
 import { playReplay, recordReplay } from './replay';
 import { DEFAULT_TUNING } from './tuning';
-import type { InputFrame } from './types';
+import { IDLE_FRAME, type InputFrame } from './types';
 import { TOWER } from './testkit';
 import { TEST_ROOM } from './world';
 
@@ -27,7 +27,7 @@ function fuzzFrames(seed: number, count: number): InputFrame[] {
     if (random() < 0.05) move = (Math.floor(random() * 3) - 1) as -1 | 0 | 1;
     const wasHeld = held;
     if (random() < 0.08) held = !held;
-    frames.push({ move, jumpHeld: held, jumpPressed: held && !wasHeld });
+    frames.push({ ...IDLE_FRAME, move, jumpHeld: held, jumpPressed: held && !wasHeld });
   }
   return frames;
 }

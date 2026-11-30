@@ -21,7 +21,18 @@ export interface InputFrame {
   readonly move: -1 | 0 | 1;
   readonly jumpHeld: boolean;
   readonly jumpPressed: boolean;
+  readonly dashHeld: boolean;
+  /** True on the one step that follows a dash press, like `jumpPressed`. */
+  readonly dashPressed: boolean;
 }
+
+export const IDLE_FRAME: InputFrame = {
+  move: 0,
+  jumpHeld: false,
+  jumpPressed: false,
+  dashHeld: false,
+  dashPressed: false,
+};
 
 /** A collision box positioned by its feet, the bottom-centre point. */
 export interface Body {

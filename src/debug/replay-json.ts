@@ -12,16 +12,32 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 const isFiniteNumber = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value);
 
+/** A frame recorded before the dash existed has no dash fields, and no dash was pressed in it. */
+function parseDash(value: unknown): boolean | null {
+  if (value === undefined) return false;
+  return typeof value === 'boolean' ? value : null;
+}
+
 function parseFrame(value: unknown, index: number): InputFrame {
+  const dashHeld = isRecord(value) ? parseDash(value['dashHeld']) : null;
+  const dashPressed = isRecord(value) ? parseDash(value['dashPressed']) : null;
   if (
     !isRecord(value) ||
     (value['move'] !== -1 && value['move'] !== 0 && value['move'] !== 1) ||
     typeof value['jumpHeld'] !== 'boolean' ||
-    typeof value['jumpPressed'] !== 'boolean'
+    typeof value['jumpPressed'] !== 'boolean' ||
+    dashHeld === null ||
+    dashPressed === null
   ) {
     throw new Error(`replay frame ${index} is not an input frame`);
   }
-  return { move: value['move'], jumpHeld: value['jumpHeld'], jumpPressed: value['jumpPressed'] };
+  return {
+    move: value['move'],
+    jumpHeld: value['jumpHeld'],
+    jumpPressed: value['jumpPressed'],
+    dashHeld,
+    dashPressed,
+  };
 }
 
 /** Strict, unlike stored tuning: a defaulted field would silently change the run. */

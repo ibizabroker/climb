@@ -4,7 +4,7 @@ import { TEST_TOWER, TEST_TOWER_BANDS } from '../level/chunks/test-tower';
 import { script, simulate, TOWER } from './testkit';
 import { TALLEST_TUNING } from './feel';
 import { DEFAULT_TUNING as T } from './tuning';
-import { STEP_HZ, STEP_SECONDS as DT, type InputFrame, type Player, type Rect } from './types';
+import { IDLE_FRAME, STEP_HZ, STEP_SECONDS as DT, type InputFrame, type Player, type Rect } from './types';
 import { FALL_LIMIT_TILES, SKY_TILES, TEST_ROOM, type World } from './world';
 
 const FLOOR: Rect = { left: 0, bottom: 0, right: 40, top: 1 };
@@ -289,7 +289,7 @@ describe('wall slide and wall jump', () => {
   });
 
   describe('wall grace away from the wall', () => {
-    const press: InputFrame = { move: 1, jumpHeld: true, jumpPressed: true };
+    const press: InputFrame = { ...IDLE_FRAME, move: 1, jumpHeld: true, jumpPressed: true };
     const justLeft = (pos: Player['pos']): Player => ({
       pos,
       vel: { x: 0, y: -T.wallSlideSpeed },
@@ -410,7 +410,7 @@ describe('corner correction', () => {
 describe('dead', () => {
   it('stays put', () => {
     const dead: Player = { ...spawnPlayer(FLAT), mode: { kind: 'dead' } };
-    const next = stepPlayer(dead, { move: 1, jumpHeld: true, jumpPressed: true }, FLAT, T);
+    const next = stepPlayer(dead, { ...IDLE_FRAME, move: 1, jumpHeld: true, jumpPressed: true }, FLAT, T);
     expect(next).toBe(dead);
   });
 });
@@ -535,12 +535,12 @@ describe('random input', () => {
     };
 
     let player = spawnPlayer(world);
-    let frame: InputFrame = { move: 0, jumpHeld: false, jumpPressed: false };
+    let frame: InputFrame = IDLE_FRAME;
     for (let step = 0; step < 30 * STEP_HZ; step++) {
       if (step % 6 === 0) {
         const jumpHeld = random() < 0.5;
         const move = random() < 0.4 ? -1 : random() < 0.66 ? 1 : 0;
-        frame = { move, jumpHeld, jumpPressed: jumpHeld && !frame.jumpHeld };
+        frame = { ...IDLE_FRAME, move, jumpHeld, jumpPressed: jumpHeld && !frame.jumpHeld };
       } else {
         frame = { ...frame, jumpPressed: false };
       }
@@ -564,16 +564,16 @@ describe('the test room', () => {
       const inAir = mode.kind !== 'grounded';
       let frame: InputFrame;
       if (!inAir && pos.x < 15) {
-        frame = { move: 1, jumpHeld: false, jumpPressed: false };
+        frame = { ...IDLE_FRAME, move: 1, jumpHeld: false, jumpPressed: false };
       } else if (!inAir) {
-        frame = { move: 1, jumpHeld: true, jumpPressed: true };
+        frame = { ...IDLE_FRAME, move: 1, jumpHeld: true, jumpPressed: true };
       } else if (pos.x === shaftRight) {
-        frame = { move: -1, jumpHeld: true, jumpPressed: true };
+        frame = { ...IDLE_FRAME, move: -1, jumpHeld: true, jumpPressed: true };
       } else if (pos.x === shaftLeft && pos.y < topLedge - 1) {
-        frame = { move: 1, jumpHeld: true, jumpPressed: true };
+        frame = { ...IDLE_FRAME, move: 1, jumpHeld: true, jumpPressed: true };
       } else {
         const heading = player.vel.x < 0 ? -1 : 1;
-        frame = { move: heading, jumpHeld: true, jumpPressed: false };
+        frame = { ...IDLE_FRAME, move: heading, jumpHeld: true, jumpPressed: false };
       }
       player = stepPlayer(player, frame, TEST_ROOM, T);
       reachedTop = player.mode.kind === 'grounded' && player.pos.y === topLedge;
@@ -594,7 +594,7 @@ describe('the test tower', () => {
       expect(player.mode.kind).toBe('grounded');
       let widest = { left: player.pos.x, right: player.pos.x };
       for (let step = 0; step < 30 * STEP_HZ; step++) {
-        player = stepPlayer(player, { move: 1, jumpHeld: true, jumpPressed: step % 30 === 0 }, world, tuning);
+        player = stepPlayer(player, { ...IDLE_FRAME, move: 1, jumpHeld: true, jumpPressed: step % 30 === 0 }, world, tuning);
         widest = { left: Math.min(widest.left, player.pos.x), right: Math.max(widest.right, player.pos.x) };
       }
       expect(widest.left - PLAYER_BODY.halfWidth).toBeGreaterThanOrEqual(1);
