@@ -1,0 +1,190 @@
+/* Lavender is Umbo's body, the dark violet its cap, and mint its spots: the mark of what the player can use. */
+#app {
+  --menu-ink: #cfc9db;
+  --menu-cap: rgb(36 28 77 / 0.78);
+  --menu-cap-solid: #241c4d;
+  --menu-mint: #52ffc6;
+  --glow: #ffb43c;
+  --glow-spot: #52ffc6;
+}
+
+#menu {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  padding-bottom: var(--touch-zone-height, 0px);
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(ellipse at 50% 45%, rgb(5 6 10 / 0.2), rgb(5 6 10 / 0.72) 75%);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+#menu[data-screen='title'] {
+  background: radial-gradient(ellipse at 50% 45%, rgb(5 6 10 / 0), rgb(5 6 10 / 0.55) 80%);
+}
+
+#app:not([data-app='playing']) #meter {
+  visibility: hidden;
+}
+
+/* Settings shows the touch buttons undimmed above the overlay, so their size and opacity change in view. */
+#app[data-app='settings'] .touch-controls {
+  z-index: 21;
+}
+
+#menu[hidden] {
+  display: none;
+}
+
+#app:not([data-app='playing']):not([data-app='settings']) .touch-controls {
+  visibility: hidden;
+}
+
+#app:not([data-app='playing']) .touch-controls {
+  pointer-events: none;
+}
+
+.menu-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  padding: 40px 48px;
+  background: radial-gradient(closest-side, rgb(5 6 10 / 0.6), rgb(5 6 10 / 0.35) 60%, transparent);
+}
+
+.menu-emblem {
+  width: 132px;
+  margin-bottom: 18px;
+  filter: drop-shadow(0 6px 18px rgb(5 6 10 / 0.8));
+}
+
+.menu-row {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+
+.menu-button,
+.menu-pause {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  border: 2px solid rgb(207 201 219 / 0.35);
+  background: var(--menu-cap);
+  color: var(--menu-ink);
+  cursor: pointer;
+  outline: none;
+  box-shadow: 0 4px 14px rgb(5 6 10 / 0.6);
+  transition:
+    transform 120ms ease-out,
+    border-color 120ms,
+    box-shadow 120ms,
+    color 120ms;
+}
+
+.menu-button.primary {
+  width: 88px;
+  height: 88px;
+}
+
+.menu-button .menu-icon {
+  width: 52%;
+  height: 52%;
+}
+
+.menu-button.selected {
+  background: rgb(71 57 127 / 0.95);
+  border-color: rgb(207 201 219 / 0.8);
+}
+
+.menu-button.focused,
+.menu-slider.focused .menu-track {
+  border-color: var(--menu-mint);
+  box-shadow:
+    0 0 0 3px rgb(82 255 198 / 0.18),
+    0 0 18px rgb(82 255 198 / 0.35);
+}
+
+.menu-button.focused {
+  --glow-spot: var(--menu-cap-solid);
+  color: var(--menu-mint);
+  transform: scale(1.06);
+}
+
+.menu-button:active {
+  transform: scale(0.96);
+}
+
+.menu-slider {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: var(--menu-ink);
+  outline: none;
+  cursor: pointer;
+  touch-action: none;
+  padding: 6px 0;
+}
+
+.menu-slider .menu-icon {
+  width: 26px;
+  height: 26px;
+  flex: none;
+}
+
+.menu-slider.focused {
+  color: var(--menu-mint);
+}
+
+.menu-track {
+  box-sizing: border-box;
+  position: relative;
+  width: min(176px, 52vw);
+  height: 22px;
+  border-radius: 11px;
+  border: 2px solid rgb(207 201 219 / 0.35);
+  background: var(--menu-cap);
+  overflow: hidden;
+}
+
+.menu-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: linear-gradient(90deg, rgb(82 255 198 / 0.35), rgb(82 255 198 / 0.8));
+}
+
+.menu-pause {
+  position: absolute;
+  z-index: 20;
+  width: 44px;
+  height: 44px;
+  left: calc(max(var(--column-left, 0px), env(safe-area-inset-left, 0px)) + 12px);
+  top: calc(max(var(--letterbox-top, 0px), env(safe-area-inset-top, 0px)) + 8px);
+  opacity: 0.75;
+}
+
+.menu-pause .menu-icon {
+  width: 50%;
+  height: 50%;
+}
+
+.menu-pause[hidden],
+#app:not([data-app='playing']) .menu-pause {
+  display: none;
+}
+
+@media (pointer: fine) {
+  .menu-pause {
+    display: none;
+  }
+}
