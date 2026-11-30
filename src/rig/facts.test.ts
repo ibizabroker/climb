@@ -1,8 +1,9 @@
+import { UMBO } from '../art/umbo/spec';
 import { describe, expect, it } from 'vitest';
 import { spawnPlayer } from '../sim/player';
 import { script, simulate, type Segment } from '../sim/testkit';
 import { DEFAULT_TUNING, msToSteps } from '../sim/tuning';
-import type { Player, Side } from '../sim/types';
+import { IDLE_FRAME, type Player, type Side } from '../sim/types';
 import { TEST_ROOM } from '../sim/world';
 import { readFacts, type RigFacts } from './facts';
 
@@ -93,5 +94,17 @@ describe('readFacts', () => {
     const { facts, trace } = traced({ steps: off + 3, move: 1 }, { steps: 5, move: 1, jump: true });
     expect(trace[off + 3]!.mode).toMatchObject({ kind: 'airborne', steps: 0, origin: { via: 'jump' } });
     expect(facts[off + 3]!.events).toEqual([{ kind: 'takeoff' }]);
+  });
+
+  it('reads a dash as its own motion that faces the way it goes, whatever the stick says', () => {
+    const at = spawnPlayer(TEST_ROOM);
+    const dashing: Player = { ...at, vel: { x: -22, y: 0 }, mode: { kind: 'dash', side: -1, steps: 3, sinceGround: 0, fallFrom: at.pos.y } };
+    const facts = readFacts(1, at, dashing, { ...IDLE_FRAME, move: 1 }, DEFAULT_TUNING);
+    expect(facts).toMatchObject({ facing: -1, forward: 22, rise: 0, motion: { kind: 'dash' }, events: [] });
+  });
+
+  it("dashes at the Umbo spec's speed for its time by default", () => {
+    expect(DEFAULT_TUNING.dashSpeed).toBe(UMBO.motion.dash.speedTilesPerSec);
+    expect(DEFAULT_TUNING.dashMs).toBe(UMBO.motion.dash.durationMs);
   });
 });

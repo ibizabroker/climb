@@ -5,7 +5,8 @@ import type { InputFrame, Player, Side } from '../sim/types';
 export type RigMotion =
   | { readonly kind: 'ground' }
   | { readonly kind: 'air'; /** Tiles fallen from the highest point of this fall. */ readonly fallTiles: number }
-  | { readonly kind: 'wall' };
+  | { readonly kind: 'wall' }
+  | { readonly kind: 'dash' };
 
 export type RigEvent =
   | { readonly kind: 'takeoff' }
@@ -25,7 +26,7 @@ export interface RigFacts {
 
 function facingAfter(last: Side, previous: Player, current: Player, input: InputFrame, tuning: Tuning): Side {
   const { mode } = current;
-  if (mode.kind === 'wallSlide') return mode.side;
+  if (mode.kind === 'wallSlide' || mode.kind === 'dash') return mode.side;
   if (mode.kind === 'airborne' && mode.origin.via === 'wallJump' && mode.steps === 0) {
     return mode.origin.from === 1 ? -1 : 1;
   }
@@ -84,6 +85,8 @@ export function readFacts(
       };
     case 'wallSlide':
       return { facing, forward: 0, rise: vel.y, motion: { kind: 'wall' }, events };
+    case 'dash':
+      return { facing, forward: vel.x * facing, rise: 0, motion: { kind: 'dash' }, events };
     case 'dead':
       return {
         facing,

@@ -1,6 +1,7 @@
 import { contactsAt, isBesideWall, moveAndCollide } from './collide';
 import { msToSteps, type Tuning } from './tuning';
 import {
+  STEP_HZ,
   STEP_SECONDS,
   type Body,
   type Contacts,
@@ -78,6 +79,7 @@ function isWallCatch(slide: Extract<PlayerMode, { kind: 'wallSlide' }>): boolean
 function fallStart(mode: PlayerMode, y: number): number {
   switch (mode.kind) {
     case 'airborne':
+    case 'dash':
       return mode.fallFrom;
     case 'wallSlide':
       return isWallCatch(mode) ? y : mode.fallFrom;
@@ -113,6 +115,14 @@ function keepFalling(
       return {
         ...previous,
         steps: previous.steps + 1,
+        bufferedJump: jumpBuffer,
+        fallFrom: highest,
+      };
+    case 'dash':
+      return {
+        kind: 'airborne',
+        origin: previous.sinceGround === null ? { via: 'drop' } : { via: 'ledge' },
+        steps: previous.sinceGround ?? 0,
         bufferedJump: jumpBuffer,
         fallFrom: highest,
       };
@@ -184,6 +194,40 @@ function wallLeftInGrace(
   return isBesideWall(pos, PLAYER_BODY, world.solids, from, reach) ? from : null;
 }
 
+/** The steps a dash moves on. The last moves only what is left of `dashMs`, so the distance is the speed times the time. */
+export function dashSteps(tuning: Tuning): number {
+  return Math.ceil((tuning.dashMs / 1000) * STEP_HZ - 1e-9);
+}
+
+function launchJump(pos: Vec2, vx: number, highest: number, tuning: Tuning): Player {
+  return {
+    pos,
+    vel: { x: vx, y: tuning.jumpVelocity },
+    mode: { kind: 'airborne', origin: { via: 'jump' }, steps: 0, bufferedJump: null, fallFrom: highest },
+  };
+}
+
+/**
+ * One step of a dash. A jump press while on the floor or in coyote time turns it into a jump. A wall or the
+ * end of `dashMs` ends it, and it leaves at no more than run speed, so steering works again at once.
+ */
+function stepDashing(player: Player, mode: Extract<PlayerMode, { kind: 'dash' }>, input: InputFrame, world: World, tuning: Tuning): Player {
+  const seconds = Math.min(STEP_SECONDS, tuning.dashMs / 1000 - mode.steps * STEP_SECONDS);
+  const { pos, contacts } = moveAndCollide(player.pos, PLAYER_BODY, { x: mode.side * tuning.dashSpeed * seconds, y: 0 }, world.solids, 0);
+  const sinceGround = contacts.below ? 0 : mode.sinceGround === null ? null : mode.sinceGround + 1;
+  const coyoteSteps = msToSteps(tuning.coyoteMs);
+  const highest = Math.max(mode.fallFrom, pos.y);
+  const leaving = mode.side * Math.min(tuning.dashSpeed, tuning.runSpeed);
+  if (input.jumpPressed && sinceGround !== null && sinceGround <= coyoteSteps) return launchJump(pos, leaving, highest, tuning);
+
+  const hitWall = mode.side === 1 ? contacts.right : contacts.left;
+  const moved: PlayerMode = { ...mode, steps: mode.steps + 1, sinceGround };
+  if (!hitWall && moved.steps < dashSteps(tuning)) return { pos, vel: { x: mode.side * tuning.dashSpeed, y: 0 }, mode: moved };
+  const jumpBuffer = input.jumpPressed ? 0 : null;
+  const next = classify(moved, contacts, input.move, 0, jumpBuffer, coyoteSteps, highest);
+  return { pos, vel: { x: hitWall ? 0 : leaving, y: 0 }, mode: next };
+}
+
 /**
  * Advances the player by one fixed step. The result depends only on the four
  * arguments. Every jump launches after the move, from the mode and contacts the
@@ -197,6 +241,7 @@ export function stepPlayer(
 ): Player {
   const previous = player.mode;
   if (previous.kind === 'dead') return player;
+  if (previous.kind === 'dash') return stepDashing(player, previous, input, world, tuning);
 
   const locked = isInputLocked(previous, tuning);
   const move = locked ? 0 : input.move;
@@ -236,19 +281,7 @@ export function stepPlayer(
   }
 
   if (wantsJump) {
-    if (mode.kind === 'grounded' || isInLedgeGrace(mode, coyoteSteps)) {
-      return {
-        pos,
-        vel: { x: vx, y: tuning.jumpVelocity },
-        mode: {
-          kind: 'airborne',
-          origin: { via: 'jump' },
-          steps: 0,
-          bufferedJump: null,
-          fallFrom: highest,
-        },
-      };
-    }
+    if (mode.kind === 'grounded' || isInLedgeGrace(mode, coyoteSteps)) return launchJump(pos, vx, highest, tuning);
 
     const before = contactsAt(player.pos, PLAYER_BODY, world.solids);
     const wall =
