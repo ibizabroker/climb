@@ -1,6 +1,8 @@
 import type { EntityIndex, EntityKind, PotionKind, Power } from '../level/entities';
+import { spawnPlayer } from './player';
 import { msToSteps } from './tuning';
 import type { Player, Side } from './types';
+import type { World } from './world';
 
 /** One state per entity of kind `K`, in the order of the world's list. Read it with `stateAt` and change it with `withStateAt`. */
 export type PerEntity<K extends EntityKind, T> = readonly T[] & { readonly __per: K };
@@ -105,3 +107,51 @@ type RunProgress =
 
 /** Everything the run step reads and writes besides the world, the tuning, and the input. */
 export type RunState = RunCommon & RunProgress;
+export type NormalRun = Extract<RunState, { readonly mode: 'normal' }>;
+
+/** Where a run begins. A replay and a save each hold one. Hardcore always begins at the level spawn with nothing. */
+export type RunStart =
+  | {
+      readonly mode: 'normal';
+      /** The lantern to start at, lit, or null for the level spawn. */
+      readonly checkpoint: EntityIndex<'lantern'> | null;
+      readonly powers: Powers;
+      readonly taken: readonly EntityIndex<'seed'>[];
+    }
+  | { readonly mode: 'hardcore' };
+
+export const NEW_CLIMB = { mode: 'normal', checkpoint: null, powers: NO_POWERS, taken: [] } satisfies RunStart;
+export const HARDCORE_START: RunStart = { mode: 'hardcore' };
+
+const READY: PotionSpotState = { kind: 'ready' };
+const STANDING: CrumblerState = { kind: 'standing' };
+
+export function startRun(world: World, start: Extract<RunStart, { readonly mode: 'normal' }>): NormalRun;
+export function startRun(world: World, start: RunStart): RunState;
+export function startRun(world: World, start: RunStart): RunState {
+  const { lanterns, seeds, potions, crumblers } = world.entities;
+  const normal = start.mode === 'normal' ? start : null;
+  const checkpoint = normal?.checkpoint ?? null;
+  const at = checkpoint === null ? null : lanterns[checkpoint];
+  if (at === undefined) throw new RangeError('the checkpoint is from another world');
+  const common: RunCommon = {
+    step: 0,
+    player: spawnPlayer(at ? { ...world, spawn: at.base } : world),
+    facing: 1,
+    phase: { kind: 'playing' },
+    taken: perEntity(seeds, (seed) => normal?.taken.includes(seed.index) ?? false),
+    potionSpots: perEntity(potions, () => READY),
+    crumblers: perEntity(crumblers, () => STANDING),
+    powers: normal?.powers ?? NO_POWERS,
+    dash: { charges: DASH_CHARGES, cooldown: 0 },
+    potion: null,
+    finishedAt: null,
+  };
+  if (!normal) return { ...common, mode: 'hardcore' };
+  return {
+    ...common,
+    mode: 'normal',
+    checkpoint,
+    lit: perEntity(lanterns, (lantern) => lantern === at),
+  };
+}

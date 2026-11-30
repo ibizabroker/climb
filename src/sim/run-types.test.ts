@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { perEntity, stateAt, withStateAt } from './run-types';
-import { GARDEN } from './testkit';
+import { spawnPlayer } from './player';
+import { HARDCORE_START, NEW_CLIMB, perEntity, startRun, stateAt, withStateAt, type RunState } from './run-types';
+import { GARDEN, TOWER } from './testkit';
 
 const [low, high] = GARDEN.entities.lanterns.map((lantern) => lantern.index);
+const [, farSeed] = GARDEN.entities.seeds.map((seed) => seed.index);
 
 describe('per-entity state', () => {
   const lit = perEntity(GARDEN.entities.lanterns, () => false);
@@ -19,5 +21,43 @@ describe('per-entity state', () => {
 
   it('throws on an index from a bigger world', () => {
     expect(() => stateAt(perEntity([], () => false), low!)).toThrow(RangeError);
+  });
+});
+
+describe('startRun', () => {
+  it('starts a new climb at the spawn with nothing lit, taken, or unlocked', () => {
+    const run = startRun(GARDEN, NEW_CLIMB);
+    expect(run).toMatchObject({ step: 0, mode: 'normal', checkpoint: null, lit: [false, false], taken: [false, false] });
+    expect(run).toMatchObject({ phase: { kind: 'playing' }, powers: { dash: false }, potion: null, finishedAt: null });
+    expect(run.player).toEqual(spawnPlayer(GARDEN));
+    expect(run.crumblers).toEqual([{ kind: 'standing' }]);
+    expect(run.potionSpots).toEqual([{ kind: 'ready' }]);
+  });
+
+  it('starts at a lantern, standing on its base with that lantern lit, and keeps the powers and seeds given', () => {
+    const run = startRun(GARDEN, { mode: 'normal', checkpoint: high!, powers: { dash: true }, taken: [farSeed!] });
+    expect(run.player).toMatchObject({ pos: { x: 9, y: 15 }, mode: { kind: 'grounded' } });
+    expect(run).toMatchObject({ checkpoint: high, lit: [false, true], taken: [false, true], powers: { dash: true } });
+  });
+
+  it('starts hardcore at the spawn with no lantern state at all', () => {
+    const run = startRun(GARDEN, HARDCORE_START);
+    expect(run.mode).toBe('hardcore');
+    expect(run).not.toHaveProperty('lit');
+    expect(run).not.toHaveProperty('checkpoint');
+    expect(run.player).toEqual(spawnPlayer(GARDEN));
+  });
+
+  it('rejects a checkpoint from a world with more lanterns', () => {
+    expect(() => startRun(TOWER, { ...NEW_CLIMB, checkpoint: high! })).toThrow(RangeError);
+  });
+
+  it('works in a world without entities', () => {
+    expect(startRun(TOWER, NEW_CLIMB)).toMatchObject({ checkpoint: null, lit: [], taken: [], crumblers: [] });
+  });
+  it('keeps a run assignable after a spread in either mode', () => {
+    const stepped = (run: RunState): RunState => ({ ...run, step: run.step + 1 });
+    expect(stepped(startRun(GARDEN, NEW_CLIMB)).step).toBe(1);
+    expect(stepped(startRun(GARDEN, HARDCORE_START)).mode).toBe('hardcore');
   });
 });
