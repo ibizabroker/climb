@@ -15,7 +15,7 @@ import {
   type Texture,
 } from 'three';
 import { createGlow, type Glow } from './glow';
-import { BANDS, BANDS_GLSL, bandAt, sharedUniforms, type SharedUniforms } from './glsl';
+import { BANDS, BANDS_GLSL, bandAt, bandUniforms, sharedUniforms, type BandHeights, type SharedUniforms } from './glsl';
 import { cullMarks, type LiveMarks } from './marks';
 import { motes } from './motes';
 import type { QualityProfile } from './quality';
@@ -78,10 +78,9 @@ void main() {
 const VIGNETTE_FRAGMENT = `
 uniform vec4 column;
 uniform float camera;
-uniform float span;
 ${BANDS_GLSL}
 void main() {
-  vec3 color = skyAt(clamp(camera / span, 0.0, 1.0)) * 0.45;
+  vec3 color = skyAt(camera) * 0.45;
   float outside = max(max(column.x - gl_FragCoord.x, gl_FragCoord.x - column.x - column.z), 0.0);
   float fade = smoothstep(0.0, column.z * 1.1, outside);
   gl_FragColor = vec4(color, 0.22 + 0.6 * fade);
@@ -130,7 +129,7 @@ function vignette(column: Vector4, uniforms: SharedUniforms): Mesh {
     new ShaderMaterial({
       vertexShader: VIGNETTE_VERTEX,
       fragmentShader: VIGNETTE_FRAGMENT,
-      uniforms: { column: { value: column }, camera: uniforms.camera, span: uniforms.span },
+      uniforms: { column: { value: column }, camera: uniforms.camera, ...bandUniforms(uniforms) },
       transparent: true,
       depthTest: false,
       depthWrite: false,
@@ -145,6 +144,7 @@ function vignette(column: Vector4, uniforms: SharedUniforms): Mesh {
 export function createStage(
   container: HTMLElement,
   columnHeight: number,
+  bands: BandHeights,
   quality: QualityProfile,
   marks: { readonly value: readonly Vector4[] },
 ): Stage {
@@ -158,7 +158,7 @@ export function createStage(
   canvas.style.top = '0';
   container.appendChild(canvas);
 
-  const uniforms = sharedUniforms(columnHeight);
+  const uniforms = sharedUniforms(bands);
   const pixelRatio = { value: 1 };
   const pointScale = { value: 1 };
   const columnPx = new Vector4();
@@ -255,7 +255,7 @@ export function createStage(
       if (umbo) {
         const { x, y } = umbo.object.position;
         uniforms.light.value.set(x, y + CHEST, 1);
-        umbo.setRimColor(bandAt(BANDS.glow, y / columnHeight, rimColor));
+        umbo.setRimColor(bandAt(BANDS.glow, y, bands, rimColor));
       }
       renderer.info.reset();
       glow?.render(renderer, scene);

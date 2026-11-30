@@ -21,6 +21,7 @@ import { createLife } from './render/life';
 import { createPlayerView } from './render/player-view';
 import { paletteNamed } from './render/umbo-atlas';
 import { lookNamed } from './render/umbo-look';
+import { bandHeights } from './render/glsl';
 import { createStage } from './render/stage';
 import type { ColumnViewport } from './render/layout';
 import {
@@ -65,7 +66,7 @@ let probeGaps: number[] | null =
 const look = lookNamed(query.get('umbo'));
 const palette = paletteNamed(query.get('palette') ?? look.palette);
 const wake = createWake(PLAYER_BODY);
-const stage = createStage(container, columnDrawHeight(world.height), quality, wake.marks);
+const stage = createStage(container, columnDrawHeight(world.height), bandHeights(world.height), quality, wake.marks);
 const hud = createHud(container);
 const terrain = createTerrain(world.solids, world.height, columnDrawHeight(world.height), stage.uniforms, quality);
 terrain.name = 'terrain';

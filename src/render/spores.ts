@@ -1,6 +1,6 @@
 import { AdditiveBlending, BufferAttribute, BufferGeometry, DynamicDrawUsage, Points, ShaderMaterial } from 'three';
 import type { Rect } from '../sim/types';
-import { BANDS_GLSL, type SharedUniforms } from './glsl';
+import { BANDS_GLSL, bandUniforms, type SharedUniforms } from './glsl';
 
 const COUNT = 90;
 /** Seconds a spore glows once it sticks, and how long one drifts before it fades unstuck. */
@@ -21,7 +21,6 @@ void main() {
 }`;
 
 const FRAGMENT = `
-uniform float span;
 varying float vGlow;
 varying float vY;
 ${BANDS_GLSL}
@@ -29,7 +28,7 @@ void main() {
   vec2 q = gl_PointCoord - 0.5;
   float r = dot(q, q) * 4.0;
   float g = max(0.0, 1.0 - r);
-  gl_FragColor = vec4(glowAt(clamp(vY / span, 0.0, 1.0)) * (g * g * 0.8 + pow(g, 8.0)) * vGlow, 1.0);
+  gl_FragColor = vec4(glowAt(vY) * (g * g * 0.8 + pow(g, 8.0)) * vGlow, 1.0);
 }`;
 
 interface Spore {
@@ -58,7 +57,7 @@ export function createSpores(solids: readonly Rect[], uniforms: SharedUniforms, 
   const points = new Points(geometry, new ShaderMaterial({
     vertexShader: VERTEX,
     fragmentShader: FRAGMENT,
-    uniforms: { pixelRatio, span: uniforms.span },
+    uniforms: { pixelRatio, ...bandUniforms(uniforms) },
     transparent: true,
     depthTest: false,
     depthWrite: false,
