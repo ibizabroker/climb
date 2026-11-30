@@ -116,14 +116,15 @@ async function climbCopy(page, outDir, prefix, copy, holds) {
 /** Screenshots the resting screens of every tower copy in the world, with draw calls, triangles and GL memory. */
 async function holds({ page }, { outDir, device }) {
   // The paused clock starts performance.now at the real milliseconds between Playwright's install and pauseAt calls,
-  // which vary by run, and the loop takes its step phase from it. Rebased, the first frame is one long gap the loop
-  // drops, so every run steps alike.
-  await page.evaluate(() => {
+  // which vary by run, and it fires animation frames on multiples of 16 of that clock. Rebased so the next frame reads
+  // 1000, every run draws its frames at the same times; that first frame is one long gap the loop drops.
+  const toFrame = await page.evaluate(() => {
     const now = performance.now.bind(performance);
-    const loaded = now();
-    performance.now = () => now() - loaded + 1000;
+    const frame = now() + 16 - (now() % 16);
+    performance.now = () => now() - frame + 1000;
+    return frame - now();
   });
-  await page.clock.runFor(FRAME_MS);
+  await page.clock.runFor(toFrame);
   const { world, parseMs, quality } = await getState(page);
   const worldId = new URL(page.url()).searchParams.get('world') ?? 'test-tower';
   const copies = Math.max(1, Math.floor(world.height / COPY_HEIGHT));
