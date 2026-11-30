@@ -320,7 +320,7 @@ const loop = createLoop({
     if (!ended) current = stepRun(current, input, world, stepTuning);
     const events = runEvents(previous, current, world);
     recorder.recordEvents(tick, events);
-    audio.play(events);
+    audio.play(events, current.player.pos.y / world.height);
     if (events.some((event) => event.kind === 'respawned')) place(current);
     else animator.step(previous.player, current.player, input, stepTuning);
     dashTrail.step(current.player);
