@@ -49,10 +49,30 @@ const cutoff = (speed: number) => {
   return noise ? noise.freq.from : NaN;
 };
 
+/** Events whose mechanic's PR has not landed. That PR adds the cue and takes its event off this list. */
+const PENDING: readonly RunEvent['kind'][] = [
+  'lanternLit',
+  'crumbleStarted',
+  'crumbled',
+  'restored',
+  'dashed',
+  'powerUnlocked',
+  'potionTaken',
+  'potionEnding',
+  'potionEnded',
+  'seedTaken',
+];
+
 describe('cueFor', () => {
   it('gives every run event a cue and sounds the movement ones', () => {
     for (const event of Object.values(SAMPLES)) expect(cueFor(event)).toBeDefined();
     for (const event of MOVEMENT) expect(cueFor(event).kind).not.toBe('silent');
+  });
+
+  it('sounds every event except those whose mechanic is still pending, which stay silent until it lands', () => {
+    for (const event of Object.values(SAMPLES)) {
+      expect(cueFor(event).kind === 'silent', event.kind).toBe(PENDING.includes(event.kind));
+    }
   });
 
   it('turns the wall slide loop on and off', () => {

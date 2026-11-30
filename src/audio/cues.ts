@@ -86,6 +86,38 @@ const SPORE_BLOOM = sound(
   { kind: 'tone', wave: 'sine', freq: { from: 588, to: 588 }, gain: 0.1, attack: 0.3, release: 1.2, delay: 0.08 },
 );
 
+/** D minor pentatonic, the score's scale, so the cues that mark progress sit inside the music. */
+const D3 = 146.83;
+const A3 = 220;
+const D4 = 293.66;
+const F4 = 349.23;
+const A4 = 440;
+const C5 = 523.25;
+const D5 = 587.33;
+
+const bell = (freq: number, gain: number, delay: number, release: number): Layer => ({
+  kind: 'tone',
+  wave: 'sine',
+  freq: { from: freq, to: freq },
+  gain,
+  attack: 0.02,
+  release,
+  delay,
+});
+
+/** A quiet rising fifth as a new stretch of the climb begins. */
+const SECTION_CHIME = sound(0.8, bell(A4, 0.07, 0, 1.4), bell(D5, 0.06, 0.2, 1.8));
+
+/** The crown: the root chord blooming up from the bass, slow enough to sit over the pad. */
+const CROWN_BLOOM = sound(
+  0.9,
+  { kind: 'tone', wave: 'triangle', freq: { from: D3, to: D3 }, gain: 0.12, attack: 0.4, release: 3.5 },
+  bell(A3, 0.09, 0.15, 3.4),
+  bell(D4, 0.08, 0.3, 3.3),
+  bell(F4, 0.07, 0.45, 3.2),
+  bell(C5, 0.05, 0.6, 3),
+);
+
 /** A padded thump that gets louder and brighter the harder the fall, and stays well under clipping. */
 function landing(speed: number): Cue {
   const hardness = 1 - Math.exp(-speed / 8);
@@ -120,6 +152,10 @@ export function cueFor(event: RunEvent): Cue {
       return event.cause === 'fall' ? FALL_DEATH : THORN_DEATH;
     case 'respawned':
       return SPORE_BLOOM;
+    case 'sectionEntered':
+      return SECTION_CHIME;
+    case 'biomeFinished':
+      return CROWN_BLOOM;
     case 'dashed':
     case 'lanternLit':
     case 'potionTaken':
@@ -130,8 +166,6 @@ export function cueFor(event: RunEvent): Cue {
     case 'restored':
     case 'powerUnlocked':
     case 'seedTaken':
-    case 'sectionEntered':
-    case 'biomeFinished':
       return SILENT;
     default: {
       const unhandled: never = event;
