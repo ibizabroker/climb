@@ -101,6 +101,7 @@ type Session =
 const BLINK_SEED = 1;
 
 const audio = createAudio(window);
+audio.setVolumes(settings);
 
 /** Where a new climb and a recording begin. */
 const start: RunStart = NEW_CLIMB;
@@ -194,6 +195,7 @@ const menu = createMenu({
     settings = next;
     saveSettings(settings);
     touchControls.setSettings(settings.touch);
+    audio.setVolumes(settings);
   },
   onQuality: () => location.reload(),
 });
