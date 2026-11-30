@@ -1,0 +1,79 @@
+import { describe, expect, it } from 'vitest';
+import { PLAYER_BODY, spawnPlayer, stepPlayer } from '../sim/player';
+import { DEFAULT_TUNING } from '../sim/tuning';
+import { IDLE_FRAME, type InputFrame, type Player, type Rect } from '../sim/types';
+import type { World } from '../sim/world';
+import { DEFAULT_WORLD, loadWorld, WORLDS, worldIdOf, type WorldId } from './worlds';
+
+const HALF = PLAYER_BODY.halfWidth;
+const JUMP_FROM = 2;
+const REACH = 3.5;
+
+function under(player: Player, world: World): Rect | undefined {
+  const { x, y } = player.pos;
+  return world.solids.find((r) => r.top === y && r.left < x + HALF && r.right > x - HALF);
+}
+
+/** The highest ledge within one jump that is not overhead. */
+function nextLedge(from: Rect, x: number, world: World): Rect | undefined {
+  return world.solids
+    .filter((r) => r.top > from.top && r.top <= from.top + REACH && r.bottom === r.top - 1 && (r.left >= x + HALF || r.right <= x - HALF))
+    .sort((a, b) => b.top - a.top)[0];
+}
+
+/** Climbs ledge to ledge with running full jumps. Returns the highest ledge it stood on and the last state. */
+function climb(world: World, steps: number): { highest: number; player: Player } {
+  let player = spawnPlayer(world);
+  let target: Rect | undefined;
+  let highest = player.pos.y;
+  for (let step = 0; step < steps && player.mode.kind !== 'dead'; step++) {
+    const floor = player.mode.kind === 'grounded' ? under(player, world) : undefined;
+    if (floor) target = nextLedge(floor, player.pos.x, world);
+    if (!target) break;
+    const toward = target.left >= player.pos.x ? 1 : -1;
+    const gap = toward === 1 ? target.left - (player.pos.x + HALF) : player.pos.x - HALF - target.right;
+    const jump = Boolean(floor) && gap <= JUMP_FROM;
+    const frame: InputFrame = { ...IDLE_FRAME, move: toward, jumpHeld: player.mode.kind !== 'grounded' || jump, jumpPressed: jump };
+    player = stepPlayer(player, frame, world, DEFAULT_TUNING);
+    if (player.mode.kind === 'grounded') highest = Math.max(highest, player.pos.y);
+  }
+  return { highest, player };
+}
+
+describe('the world registry', () => {
+  it('loads every world it names', () => {
+    for (const id of Object.keys(WORLDS) as WorldId[]) expect(loadWorld(id).height).toBeGreaterThan(0);
+  });
+
+  it('reads only registered ids and keeps the test tower as the default', () => {
+    expect(worldIdOf('biome-1')).toBe('biome-1');
+    expect(worldIdOf('toString')).toBeNull();
+    expect(worldIdOf(null)).toBeNull();
+    expect(DEFAULT_WORLD).toBe('test-tower');
+  });
+});
+
+describe('biome 1 placeholders', () => {
+  const world = loadWorld('biome-1');
+
+  it('stacks five sections into 700 tiles', () => {
+    expect(world.entities.sections.map((s) => [s.id, s.bottom, s.top])).toEqual([
+      ['a-floor', 0, 130],
+      ['b-hollow', 130, 270],
+      ['c-shrine', 270, 400],
+      ['d-roots', 400, 560],
+      ['e-crown', 560, 700],
+    ]);
+  });
+
+  it('puts the dash shrine near 340 and the crown shrine at the top', () => {
+    expect(world.entities.shrines).toEqual([
+      { kind: 'power', power: 'dash', base: { x: 13.5, y: 340 } },
+      { kind: 'crown', base: { x: 3.5, y: 697 } },
+    ]);
+  });
+
+  it('climbs from the spawn to the crown with plain jumps', () => {
+    expect(climb(world, 120 * 240).highest).toBeGreaterThanOrEqual(697);
+  });
+});
