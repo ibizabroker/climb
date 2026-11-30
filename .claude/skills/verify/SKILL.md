@@ -98,7 +98,7 @@ Read state with `await page.evaluate(() => window.__climb.getState())`, which re
 
 ### Scripted input
 
-`window.__climb.scriptInput(events)` schedules input by simulation step and returns the tick that step 0 counts from. Each event is `{ step, button, down }`, where `button` is `left`, `right`, `jump`, or `dash`, and step 0 is the next step to run. A `dash` reaches the input frame as `dashHeld` and `dashPressed`, and the simulation ignores it until the dash exists. The event at step `k` shows first in the state at tick `base + k + 1`. The events go through the same intents as key events. Use it when a check depends on which step an input lands on, because key events sent from Node land on steps that depend on host speed.
+`window.__climb.scriptInput(events)` schedules input by simulation step and returns the tick that step 0 counts from. Each event is `{ step, button, down }`, where `button` is `left`, `right`, `jump`, or `dash`, and step 0 is the next step to run. A `dash` reaches the input frame as `dashHeld` and `dashPressed`, and dashes once the run has the dash power. See `features/dash.md`. The event at step `k` shows first in the state at tick `base + k + 1`. The events go through the same intents as key events. Use it when a check depends on which step an input lands on, because key events sent from Node land on steps that depend on host speed.
 
 ### Replay goldens
 
