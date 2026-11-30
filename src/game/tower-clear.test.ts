@@ -7,11 +7,12 @@ import { TOWER } from '../sim/testkit';
 import { IDLE_FRAME, STEP_HZ } from '../sim/types';
 import { cameraView, followCamera, type CameraState } from './camera';
 
-const load = (name: string) => parseReplay(readFileSync(`scripts/replays/${name}.json`, 'utf8'), TOWER);
+const load = (name: string) => parseReplay(readFileSync(`scripts/replays/${name}.json`, 'utf8'), () => TOWER).replay;
+const play = (name: string) => playReplay(load(name), TOWER).map((run) => run.player);
 
 describe('the committed tower replays', () => {
   const clearReplay = load('test-tower-clear');
-  const clear = playReplay(clearReplay, TOWER);
+  const clear = playReplay(clearReplay, TOWER).map((run) => run.player);
 
   it('climb from spawn to the top row without dying', () => {
     expect(clear.some((p) => p.mode.kind === 'dead')).toBe(false);
@@ -28,14 +29,14 @@ describe('the committed tower replays', () => {
 
   it('stop the moment the player steps off the stair top and the shaft top', () => {
     for (const [name, top] of [['test-tower-stairs-edge', 69], ['test-tower-shaft-edge', 169]] as const) {
-      const last = playReplay(load(name), TOWER).at(-1)!;
+      const last = play(name).at(-1)!;
       expect(last.mode).toMatchObject({ kind: 'airborne', fallFrom: top });
     }
   });
 
   it('kill the fall off the shaft top that brushes the shaft wall once, 20 tiles down', () => {
     const edge = load('test-tower-shaft-edge');
-    let player = playReplay(edge, TOWER).at(-1)!;
+    let player = playReplay(edge, TOWER).at(-1)!.player;
     const brushBelow = player.pos.y - 20;
     let slideSteps = 0;
     for (let step = 0; step < 10 * STEP_HZ && player.mode.kind !== 'grounded' && player.mode.kind !== 'dead'; step++) {
@@ -48,7 +49,7 @@ describe('the committed tower replays', () => {
   });
 
   it('climb the corner band alone, from standing on the shaft top', () => {
-    const corner = playReplay(load('test-tower-corner'), TOWER);
+    const corner = play('test-tower-corner');
     expect(corner.some((p) => p.mode.kind === 'dead')).toBe(false);
     expect([corner.at(-1)?.mode.kind, corner.at(-1)?.pos.y]).toEqual(['grounded', TOWER.height]);
   });

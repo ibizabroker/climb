@@ -1,73 +1,143 @@
 import { describe, expect, it } from 'vitest';
-import { parseReplay } from './replay-json';
+import { parseReplay, stringifyReplay } from './replay-json';
+import { playReplay, type Replay } from '../sim/replay';
+import { stepRun } from '../sim/run';
+import { HARDCORE_START, NEW_CLIMB, startRun, type RunState } from '../sim/run-types';
+import { GARDEN, PIT, script, TOWER } from '../sim/testkit';
 import { IDLE_FRAME } from '../sim/types';
 import { DEFAULT_TUNING, TUNING_RANGES, type Tuning } from '../sim/tuning';
-import { TEST_ROOM } from '../sim/world';
+import type { World } from '../sim/world';
 
-const valid = {
-  tuning: DEFAULT_TUNING,
-  spawn: { x: 2.5, y: 3 },
-  frames: [{ move: 1, jumpHeld: true, jumpPressed: true, dashHeld: true, dashPressed: false }],
-};
+const WORLDS: Readonly<Record<string, World>> = { 'test-tower': TOWER, garden: GARDEN, pit: PIT };
+const worldNamed = (id: string) => WORLDS[id];
+const parse = (value: unknown) => parseReplay(JSON.stringify(value), worldNamed).replay;
 
-describe('parseReplay', () => {
-  it('round-trips a replay', () => {
-    expect(parseReplay(JSON.stringify(valid), TEST_ROOM)).toEqual(valid);
+const [, high] = GARDEN.entities.lanterns;
+const [, farSeed] = GARDEN.entities.seeds;
+const frames = script({ steps: 3, move: 1 }, { steps: 2, move: 1, jump: true }, { steps: 1, dash: true });
+const start = { mode: 'normal', checkpoint: 'room:1', powers: { dash: true }, taken: ['room:1'] };
+const v2 = { version: 2, world: 'garden', tuning: DEFAULT_TUNING, start, frames: [[3, 1, 0, 0, 0, 0], [1, 1, 1, 1, 0, 0], [1, 1, 1, 0, 0, 0], [1, 0, 0, 0, 1, 1]] };
+const v1 = { tuning: DEFAULT_TUNING, spawn: { x: 6, y: 169 }, frames: [{ move: 1, jumpHeld: true, jumpPressed: true, dashHeld: true, dashPressed: false }] };
+
+describe('parseReplay, version 2', () => {
+  it('reads the world, the frames, and a start that names its lantern and seeds by id', () => {
+    expect(parse(v2)).toEqual({
+      world: 'garden',
+      tuning: DEFAULT_TUNING,
+      start: { mode: 'normal', checkpoint: high!.index, powers: { dash: true }, taken: [farSeed!.index] },
+      frames,
+    });
+    expect(parseReplay(JSON.stringify(v2), worldNamed).world).toBe(GARDEN);
+  });
+
+  it('reads a hardcore start and a start at the spawn', () => {
+    expect(parse({ ...v2, start: { mode: 'hardcore' } }).start).toEqual(HARDCORE_START);
+    expect(parse({ ...v2, start: { ...start, checkpoint: null, taken: [] } }).start).toMatchObject({ checkpoint: null, taken: [] });
+  });
+
+  it('writes what it reads', () => {
+    const { replay, world } = parseReplay(JSON.stringify(v2), worldNamed);
+    expect(JSON.parse(stringifyReplay(replay, world))).toEqual(v2);
+    const hardcore: Replay = { ...replay, start: HARDCORE_START };
+    expect(parse(JSON.parse(stringifyReplay(hardcore, world)))).toEqual(hardcore);
+  });
+
+  it.each([
+    ['an unknown world', { world: 'nowhere' }, /world "nowhere" is unknown/],
+    ['a missing world', { world: undefined }, /world undefined is unknown/],
+    ['a version from the future', { version: 3 }, /version 3/],
+    ['a lantern the world does not have', { start: { ...start, checkpoint: 'room:9' } }, /checkpoint "room:9"/],
+    ['a lantern index in place of an id', { start: { ...start, checkpoint: 1 } }, /checkpoint 1/],
+    ['a seed the world does not have', { start: { ...start, taken: ['room:7'] } }, /taken "room:7"/],
+    ['a power that is not a boolean', { start: { ...start, powers: {} } }, /powers.dash/],
+    ['an unknown mode', { start: { mode: 'easy' } }, /mode/],
+    ['a start with a checkpoint and a spawn', { start: { ...start, spawn: { x: 2.5, y: 3 } } }, /both/],
+    ['a start spawn inside a solid', { start: { ...start, checkpoint: null, spawn: { x: 2.5, y: 2 } } }, /solid/],
+    ['one object per frame', { frames: v1.frames }, /row 0/],
+    ['a missing tuning field', { tuning: { ...DEFAULT_TUNING, gravity: undefined } }, /gravity/],
+  ])('rejects %s', (_, change, message) => {
+    expect(() => parse({ ...v2, ...change })).toThrow(message);
+  });
+});
+
+describe('parseReplay, version 1', () => {
+  it('reads a normal run in the test tower from the spawn the file names', () => {
+    expect(parse(v1)).toEqual({
+      world: 'test-tower',
+      tuning: DEFAULT_TUNING,
+      start: { ...NEW_CLIMB, spawn: { x: 6, y: 169 } },
+      frames: v1.frames,
+    });
+  });
+
+  it('reads a replay from the level spawn as a new climb', () => {
+    expect(parse({ ...v1, spawn: TOWER.spawn }).start).toEqual(NEW_CLIMB);
   });
 
   it('reads a frame recorded before the dash existed as no dash', () => {
-    const old = { ...valid, frames: [{ move: -1, jumpHeld: true, jumpPressed: false }] };
-    expect(parseReplay(JSON.stringify(old), TEST_ROOM).frames).toEqual([
-      { move: -1, jumpHeld: true, jumpPressed: false, dashHeld: false, dashPressed: false },
-    ]);
+    const old = { ...v1, frames: [{ move: -1, jumpHeld: true, jumpPressed: false }] };
+    expect(parse(old).frames).toEqual([{ move: -1, jumpHeld: true, jumpPressed: false, dashHeld: false, dashPressed: false }]);
   });
 
   it('rejects a dash field that is not a boolean', () => {
-    const bad = { ...valid, frames: [IDLE_FRAME, { ...IDLE_FRAME, dashPressed: 1 }] };
-    expect(() => parseReplay(JSON.stringify(bad), TEST_ROOM)).toThrow(/frame 1/);
+    expect(() => parse({ ...v1, frames: [IDLE_FRAME, { ...IDLE_FRAME, dashPressed: 1 }] })).toThrow(/frame 1/);
   });
 
-  it('rejects a missing tuning field', () => {
-    const tuning = Object.fromEntries(
-      Object.entries(DEFAULT_TUNING).filter(([key]) => key !== 'gravity'),
-    );
-    expect(() => parseReplay(JSON.stringify({ ...valid, tuning }), TEST_ROOM)).toThrow(/gravity/);
+  it('rejects a tuning field that version 1 always had', () => {
+    expect(() => parse({ ...v1, tuning: { ...DEFAULT_TUNING, gravity: undefined } })).toThrow(/gravity/);
   });
 
   it('rejects a bad frame', () => {
-    const bad = { ...valid, frames: [{ move: 2, jumpHeld: false, jumpPressed: false }] };
-    expect(() => parseReplay(JSON.stringify(bad), TEST_ROOM)).toThrow(/frame 0/);
+    expect(() => parse({ ...v1, frames: [{ move: 2, jumpHeld: false, jumpPressed: false }] })).toThrow(/frame 0/);
+  });
+
+  it('rejects a spawn inside a solid, and accepts one resting on a solid', () => {
+    expect(() => parse({ ...v1, spawn: { x: 6, y: 168.5 } })).toThrow(/solid/);
+    expect(() => parse(v1)).not.toThrow();
   });
 
   it('rejects a non-replay', () => {
-    expect(() => parseReplay('[]', TEST_ROOM)).toThrow();
+    expect(() => parseReplay('[]', worldNamed)).toThrow();
   });
+});
 
+describe('replay tuning', () => {
   it.each([
     ['maxFallSpeed', -5],
     ['coyoteMs', 1e12],
     ['gravity', 0],
     ['runSpeed', 1e9],
   ] as const)('rejects tuning.%s = %s, outside the panel range', (key, value) => {
-    const bad = { ...valid, tuning: { ...DEFAULT_TUNING, [key]: value } };
-    expect(() => parseReplay(JSON.stringify(bad), TEST_ROOM)).toThrow(new RegExp(key));
+    for (const replay of [v1, v2]) {
+      expect(() => parse({ ...replay, tuning: { ...DEFAULT_TUNING, [key]: value } })).toThrow(new RegExp(key));
+    }
   });
 
   it('accepts tuning at both ends of every panel range', () => {
     for (const edge of ['min', 'max'] as const) {
-      const tuning = Object.fromEntries(
-        Object.entries(TUNING_RANGES).map(([key, range]) => [key, range[edge]]),
-      ) as unknown as Tuning;
-      expect(() => parseReplay(JSON.stringify({ ...valid, tuning }), TEST_ROOM)).not.toThrow();
+      const tuning = Object.fromEntries(Object.entries(TUNING_RANGES).map(([key, range]) => [key, range[edge]])) as unknown as Tuning;
+      expect(parse({ ...v2, tuning }).tuning).toEqual(tuning);
     }
   });
+});
 
-  it('rejects a spawn inside a solid', () => {
-    const bad = { ...valid, spawn: { x: 2.5, y: 2 } };
-    expect(() => parseReplay(JSON.stringify(bad), TEST_ROOM)).toThrow(/solid/);
-  });
+describe('a run and its replay read back from JSON', () => {
+  it('are equal to the bit at every step, across a death', () => {
+    const inputs = script({ steps: 60, move: 1 }, { steps: 400 }, { steps: 30, jump: true }, { steps: 20, move: 1 }, { steps: 60 });
+    const tuning = { ...DEFAULT_TUNING, gravity: 47.5, runSpeed: 8.3 };
+    const replay: Replay = { world: 'pit', tuning, start: NEW_CLIMB, frames: inputs };
+    const loaded = parseReplay(stringifyReplay(replay, PIT), worldNamed);
+    const replayed = playReplay(loaded.replay, loaded.world);
 
-  it('accepts a spawn resting on a solid', () => {
-    expect(() => parseReplay(JSON.stringify(valid), TEST_ROOM)).not.toThrow();
+    let run: RunState = startRun(PIT, NEW_CLIMB);
+    const bits = ({ pos, vel }: RunState['player']) => [pos.x, pos.y, vel.x, vel.y].map((value) => new Float64Array([value]).buffer);
+    inputs.forEach((frame, step) => {
+      run = stepRun(run, frame, PIT, tuning);
+      expect(replayed[step]).toEqual(run);
+      expect(bits(replayed[step]!.player)).toEqual(bits(run.player));
+    });
+    expect(replayed.filter((state) => state.phase.kind === 'arriving' && state.phase.steps === 0)).toHaveLength(1);
+    expect(run.player.pos.x).toBeGreaterThan(PIT.spawn.x);
+    expect(run.phase.kind).toBe('playing');
   });
 });

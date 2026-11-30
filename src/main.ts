@@ -1,12 +1,13 @@
 import { copyText } from './debug/clipboard';
 import { installDebugHook } from './debug/hook';
 import { createPanel } from './debug/panel';
-import { parseReplay } from './debug/replay-json';
+import { parseReplay, stringifyReplay } from './debug/replay-json';
 import { loadTouch, loadTuning, saveTouch, saveTuning } from './debug/storage';
 import { cameraView, columnDrawHeight, followCamera, type CameraState } from './game/camera';
 import { createLoop, STEP_HZ } from './game/loop';
 import { createPressLatency } from './game/press-latency';
 import { CLEAR, fadeOpacity, stepFade } from './game/respawn';
+import { worldNamed } from './game/worlds';
 import { createIntents } from './input/intents';
 import { bindKeyboard } from './input/keyboard';
 import { createInputScript } from './input/script';
@@ -34,8 +35,9 @@ import { createWake } from './render/wake';
 import { createAnimator } from './rig/animator';
 import { PLAYER_BODY, spawnPlayer, stepPlayer } from './sim/player';
 import { playReplay, recordReplay, type Replay, type ReplayRecorder } from './sim/replay';
+import { NEW_CLIMB, startRun, type RunStart, type RunState } from './sim/run-types';
 import type { Tuning } from './sim/tuning';
-import type { InputFrame, Player } from './sim/types';
+import type { InputFrame } from './sim/types';
 import { meterHeight } from './sim/world';
 
 const container = document.getElementById('app');
@@ -43,7 +45,8 @@ if (!container) throw new Error('missing #app');
 
 const query = new URLSearchParams(location.search);
 const parseStarted = performance.now();
-const world = loadWorld(worldIdOf(query.get('world')) ?? DEFAULT_WORLD);
+const worldId = worldIdOf(query.get('world')) ?? DEFAULT_WORLD;
+const world = loadWorld(worldId);
 const parseMs = performance.now() - parseStarted;
 const tuning: { -readonly [K in keyof Tuning]: Tuning[K] } = { ...loadTuning() };
 
@@ -87,7 +90,7 @@ const touchControls = createTouchControls(container, intents, touchSettings, (at
 type Session =
   | { readonly kind: 'live' }
   | { readonly kind: 'recording'; readonly recorder: ReplayRecorder }
-  | { readonly kind: 'playing'; readonly replay: Replay; readonly trace: readonly Player[]; index: number };
+  | { readonly kind: 'playing'; readonly replay: Replay; readonly trace: readonly RunState[]; index: number };
 
 const BLINK_SEED = 1;
 
@@ -104,16 +107,16 @@ const viewOf = () => cameraView(stage.getViewport().visibleHeight, world.height,
 const startingCamera = (): CameraState => ({ y: viewOf().minY });
 let camera = startingCamera();
 
-const restartAt = (spawn: Replay['spawn']): void => {
-  previous = current = spawnPlayer({ ...world, spawn });
+const restartAt = (start: RunStart): void => {
+  previous = current = startRun(world, start).player;
   animator = createAnimator(BLINK_SEED, current, tuning);
   camera = startingCamera();
   fade = CLEAR;
 };
 
 function startRecording(): void {
-  restartAt(world.spawn);
-  session = { kind: 'recording', recorder: recordReplay(world, tuning) };
+  restartAt(NEW_CLIMB);
+  session = { kind: 'recording', recorder: recordReplay(worldId, NEW_CLIMB, tuning) };
   panel.setStatus('recording');
 }
 
@@ -125,7 +128,7 @@ function stopRecording(): void {
 }
 
 function play(replay: Replay): void {
-  restartAt(replay.spawn);
+  restartAt(replay.start);
   session = { kind: 'playing', replay, trace: playReplay(replay, world), index: 0 };
   panel.setStatus('replaying');
 }
@@ -197,10 +200,12 @@ const recorder = installDebugHook({
     return tick;
   },
   loadReplay: (json) => {
-    lastReplay = parseReplay(json, world);
-    play(lastReplay);
+    const { replay } = parseReplay(json, worldNamed);
+    if (replay.world !== worldId) throw new Error(`the replay runs in '${replay.world}', and this page shows '${worldId}'`);
+    lastReplay = replay;
+    play(replay);
   },
-  lastReplay: () => (lastReplay ? JSON.stringify(lastReplay) : null),
+  lastReplay: () => (lastReplay ? stringifyReplay(lastReplay, world) : null),
 });
 
 let batchStart = 0;
@@ -221,7 +226,7 @@ const loop = createLoop({
       const next = session.trace[session.index];
       const input = session.replay.frames[session.index];
       if (next && input) {
-        current = next;
+        current = next.player;
         animated = { input, tuning: session.replay.tuning };
         session.index++;
       } else {
