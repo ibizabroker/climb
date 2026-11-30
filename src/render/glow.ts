@@ -84,6 +84,8 @@ export function createGlow(umbo: Umbo, uniforms: SharedUniforms, quality: Qualit
     new ShaderMaterial({ vertexShader: BLUR_VERTEX, fragmentShader: BLUR_FRAGMENT, uniforms: { source: blurSource, step: blurStep }, depthTest: false }),
   );
   blurQuad.frustumCulled = false;
+  blurScene.name = 'glow-blur';
+  blurQuad.name = 'quad';
   blurScene.add(blurQuad);
 
   const bloom = new Mesh(

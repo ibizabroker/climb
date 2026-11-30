@@ -33,6 +33,9 @@ export function createLife(
   const puffs = createPuffs(quality.puffs, uniforms, pointScale, umbo.setSpark);
   const moths = createMoths(quality.moths, solids, height, uniforms, pointScale);
   const peepers = createPeepers(peeperSites(solids, quality.peepers, 9), quality.terrainDetail, uniforms, pointScale);
+  puffs.points.name = 'puffs';
+  moths.points.name = 'moths';
+  peepers.points.name = 'peepers';
   return {
     objects: [puffs.points, moths.points, peepers.points],
     step(previous, current, now) {

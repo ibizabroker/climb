@@ -38,6 +38,8 @@ function collisionBox({ halfWidth, height }: Body): LineLoop {
 export function createPlayerView(scene: Scene, body: Body, palette: UmboPalette, look: UmboLook = LOOKS.cap): PlayerView {
   const umbo = createUmbo(palette, look);
   const outline = collisionBox(body);
+  umbo.object.name = 'umbo';
+  outline.name = 'collision-box';
   scene.add(umbo.object, outline);
   let umboFailed = false;
   umbo.ready.catch((error: unknown) => {

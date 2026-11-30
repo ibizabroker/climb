@@ -193,6 +193,10 @@ export function stalks(layer: StalkLayer, size: QualityProfile['stalkAtlas'], bo
     }
   }
   const group = new Group();
-  group.add(layerMesh(stipe, strip.positions, strip.uvs, layer, span, time, { STIPE: '', SEAM: '0.12' }), layerMesh(cards, ornaments.positions, ornaments.uvs, layer, span, time));
+  const stipeMesh = layerMesh(stipe, strip.positions, strip.uvs, layer, span, time, { STIPE: '', SEAM: '0.12' });
+  const cardMesh = layerMesh(cards, ornaments.positions, ornaments.uvs, layer, span, time);
+  stipeMesh.name = 'stipe';
+  cardMesh.name = 'cards';
+  group.add(stipeMesh, cardMesh);
   return group;
 }
