@@ -81,7 +81,7 @@ const lanterns = createLanterns(world.entities.lanterns, stage.uniforms);
 if (world.entities.lanterns.length > 0) stage.scene.add(lanterns.mesh);
 const terrain = createTerrain(world.solids, world.entities.crumblers.map((c) => c.rect), world.height, columnDrawHeight(world.height), stage.uniforms, quality);
 const crumblers = createCrumblers(world.entities.crumblers, terrain.pieces);
-stage.scene.add(...terrain.strips, ...terrain.pieces.map((piece) => piece.mesh), crumblers.cracks);
+stage.scene.add(...terrain.strips, ...terrain.pieces.map((piece) => piece.mesh), ...crumblers.objects);
 const playerView = createPlayerView(stage.scene, PLAYER_BODY, palette, look);
 stage.setUmbo(playerView.umbo, look.emissive.size > 0);
 let stuck = 0;
