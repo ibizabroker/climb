@@ -5,14 +5,14 @@ import { TERRAIN_COLOR } from './terrain';
 
 /** Umbo's light colour, which a lit lantern shares: mint means Umbo's, or usable by Umbo. */
 const MINT = 0x52ffc6;
-/** The lantern is drawn at this many tiles per unit of its own drawing, so the cap is wide enough to read at a glance. */
-const SCALE = 1.25;
-/** The cap's centre above the base in the lantern's own units, and in tiles, where the lantern lights the rock from. */
-const CAP = 1.1;
-const CAP_HEIGHT = CAP * SCALE;
-/** The quad around a lantern, in tiles from its base: the stalk, the cap, and the halo's reach. */
-const HALF_WIDTH = 1.7 * SCALE;
-const HEIGHT = 2.9 * SCALE;
+/** The lantern is drawn at this many tiles per unit of its own drawing, so the pods are big enough to read at a glance. */
+const SCALE = 1.5;
+/** Where a lit lantern lights the rock from, in tiles from its base: the big pod. */
+const LIGHT_DX = 0.6 * SCALE;
+const LIGHT_DY = 2 * SCALE;
+/** The quad around a lantern, in tiles from its base: the stalk, the arch, the pods, and the halo's reach. */
+const HALF_WIDTH = 1.9 * SCALE;
+const HEIGHT = 3.4 * SCALE;
 /** Lit amount gained per second, and how long the bloom's flash takes to die away. */
 const BLOOM_RATE = 2.2;
 const FLASH_SECONDS = 1.4;
@@ -34,8 +34,9 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * world;
 }`;
 
-// A small cap-lantern on a stalk. Unlit it is a dark silhouette with a thread of haze on its dome. Lit, its gills and
-// cap spots glow mint, the light blooms around the cap, and the stalk takes the glow near the cap.
+// A pod-lamp: a thin stalk that rises at the left of the base and arches over to the right, with three teardrop pods
+// hanging from the arch on threads. It has no dome and no spots, so it cannot read as another Umbo. Unlit the pods are
+// dark with a gleam of haze on one side. Lit they glow mint and pour a cone of light down onto the ledge.
 const FRAGMENT = `
 uniform float time;
 uniform vec3 base;
@@ -45,41 +46,65 @@ varying float vSeed;
 varying float vH;
 ${BANDS_GLSL}
 const vec3 MINT = vec3(${[...rgb(MINT).toArray()].map((v) => v.toFixed(3)).join(', ')});
-float spot(vec2 c, vec2 at, float r, float aa) {
-  return 1.0 - smoothstep(r - aa, r + aa, length(c - at));
+const vec2 ARC = vec2(0.2, 1.9);
+const float RADIUS = 0.7;
+const float ROOT = -0.5;
+float line(float d, float w, float aa) {
+  return 1.0 - smoothstep(w - aa, w + aa, d);
+}
+// A teardrop pod hanging from its top at top: round at the bottom, narrowing to the thread above.
+float pod(vec2 p, vec2 top, float size, float aa) {
+  vec2 c = p - (top - vec2(0.0, size * 1.5));
+  float narrow = mix(0.45, 1.0, smoothstep(-size * 1.4, size * 0.4, -c.y));
+  float e = length(vec2(c.x / (size * narrow), c.y / (size * 1.5)));
+  return 1.0 - smoothstep(1.0 - aa / size, 1.0 + aa / size, e);
 }
 void main() {
   float lit = vState.x;
   float flash = vState.y;
   vec2 u = vQ / ${SCALE.toFixed(2)};
   float aa = max(fwidth(u.y), 1e-4);
-  float breathe = 0.88 + 0.12 * sin(time * 1.6 + vSeed);
-  float sway = sin(time * 0.8 + vSeed) * 0.03 * u.y * u.y;
-  vec2 p = vec2(u.x - sway, u.y);
-  float lean = 0.05 * sin(p.y * 2.4 + vSeed);
-  float stalkWidth = mix(0.075, 0.045, clamp(p.y / ${CAP.toFixed(2)}, 0.0, 1.0));
-  float stalk = (1.0 - smoothstep(stalkWidth - aa, stalkWidth + aa, abs(p.x - lean))) * smoothstep(-aa, aa, p.y);
-  vec2 c = vec2(p.x - 0.05 * sin(${CAP.toFixed(2)} * 2.4 + vSeed), p.y - ${CAP.toFixed(2)});
-  float e = length(c / vec2(0.5, 0.36));
-  float cutY = -0.06 + 0.07 * pow(c.x / 0.5, 2.0);
-  float dome = (1.0 - smoothstep(1.0 - aa / 0.36, 1.0 + aa / 0.36, e)) * smoothstep(-aa, aa, c.y - cutY);
-  float stem = stalk * (1.0 - dome) * (1.0 - smoothstep(0.0, aa * 2.0, p.y - ${CAP.toFixed(2)} + 0.05));
-  float shape = max(stem, dome);
-  float gills = dome * (1.0 - smoothstep(0.0, 0.12, c.y - cutY)) * (0.65 + 0.35 * sin(c.x * 70.0));
-  float spots = dome * max(max(spot(c, vec2(-0.2, 0.13), 0.06, aa), spot(c, vec2(0.08, 0.2), 0.075, aa)), max(spot(c, vec2(0.25, 0.08), 0.05, aa), spot(c, vec2(-0.03, 0.06), 0.04, aa)));
+  float breathe = 0.9 + 0.1 * sin(time * 1.3 + vSeed);
+  float sway = sin(time * 0.7 + vSeed) * 0.025;
+  vec2 p = vec2(u.x - sway * smoothstep(1.0, 2.6, u.y), u.y);
+  float wobble = 0.03 * sin(p.y * 3.1 + vSeed);
+  vec2 q = p - ARC;
+  float rise = line(abs(p.x - ROOT - wobble * smoothstep(0.0, 1.0, p.y)), mix(0.085, 0.05, smoothstep(0.0, 1.9, p.y)), aa) * step(-aa, p.y) * step(p.y, ARC.y);
+  float arc = line(abs(length(q) - RADIUS), 0.05 * (1.0 - 0.3 * clamp(q.x / RADIUS, 0.0, 1.0)), aa) * step(0.0, q.y) * step(q.x, RADIUS * 0.9);
+  float stem = max(rise, arc);
+  vec2 padA = ARC + vec2(0.34, 0.61);
+  vec2 padB = ARC + vec2(0.62, 0.34);
+  vec2 padC = ARC + vec2(0.17, 0.68);
+  float threadA = line(abs(p.x - padA.x), 0.018, aa) * step(padA.y - 0.18, p.y) * step(p.y, padA.y);
+  float threadB = line(abs(p.x - padB.x), 0.018, aa) * step(padB.y - 0.42, p.y) * step(p.y, padB.y);
+  float threadC = line(abs(p.x - padC.x), 0.018, aa) * step(padC.y - 0.5, p.y) * step(p.y, padC.y);
+  float podA = pod(p, padA, 0.19, aa);
+  float podB = pod(p, padB, 0.145, aa);
+  float podC = pod(p, padC, 0.12, aa);
+  float pods = max(podA, max(podB, podC));
+  float threads = max(threadA, max(threadB, threadC));
+  float shape = max(max(stem, threads), pods);
   vec3 haze = hazeAt(vH);
-  float rimTop = smoothstep(0.7, 1.0, e) * smoothstep(-0.05, 0.3, c.y);
+  // The pods are lit from within: brightest at their centres, with a gleam of haze down one side when dark.
+  float core = max(podA * (1.0 - smoothstep(0.0, 0.16, length(p - (padA - vec2(0.0, 0.2))))),
+    max(podB * (1.0 - smoothstep(0.0, 0.12, length(p - (padB - vec2(0.0, 0.16))))), podC * (1.0 - smoothstep(0.0, 0.1, length(p - (padC - vec2(0.0, 0.14)))))));
   float glowing = lit * (1.0 + flash * 1.3);
   vec3 dark = base * 3.0 + haze * 0.05;
+  float nearPods = smoothstep(0.6, 2.0, p.y) * smoothstep(-0.6, 0.6, p.x - ROOT);
   vec3 color = dark * shape
-    + haze * 0.6 * rimTop * dome * (1.0 - 0.5 * lit)
-    + haze * 0.1 * stem
-    + MINT * stem * lit * 0.35 * smoothstep(0.2, ${CAP.toFixed(2)}, p.y)
-    + (haze * 0.1 * (1.0 - lit) + MINT * glowing * 1.5) * gills * breathe
-    + (haze * 0.2 * (1.0 - lit) + MINT * glowing * 1.8) * spots * breathe;
-  vec2 around = (p - vec2(0.0, ${CAP.toFixed(2)})) / vec2(1.0, 1.15);
-  float halo = exp(-dot(around, around) * 1.6) * smoothstep(0.0, 0.5, u.y) * lit * (0.55 + 0.8 * flash) * breathe;
-  color += MINT * halo * 0.8;
+    + haze * 0.5 * arc * (1.0 - 0.5 * lit)
+    + haze * (0.12 + 0.3 * (1.0 - lit)) * pods * (0.4 + 0.6 * core)
+    + MINT * stem * lit * 0.5 * nearPods
+    + MINT * threads * glowing * 0.6
+    + MINT * pods * glowing * (0.55 + 1.6 * core) * breathe;
+  // Light pours from the big pod down onto the ledge, and a soft halo hangs around the pods.
+  vec2 from = vec2(p.x - (ARC.x + 0.4), (ARC.y + 0.61 - 0.3) - p.y);
+  float widthAt = 0.18 + 0.4 * max(from.y, 0.0);
+  float cone = exp(-from.x * from.x / (widthAt * widthAt)) * exp(-max(from.y, 0.0) * 0.7) * smoothstep(-0.25, 0.1, from.y) * smoothstep(0.0, 0.5, u.y);
+  vec2 around = (p - vec2(ARC.x + 0.4, ARC.y + 0.2)) / vec2(1.0, 1.1);
+  float halo = exp(-dot(around, around) * 1.4) * smoothstep(0.0, 0.4, u.y);
+  float bloom = lit * (0.55 + 0.8 * flash) * breathe;
+  color += MINT * (cone * 0.45 + halo * 0.5) * bloom;
   gl_FragColor = vec4(color, shape);
 }`;
 
@@ -92,7 +117,7 @@ export interface Lanterns {
   frame(lit: readonly boolean[] | null, playerY: number, now: number): void;
 }
 
-/** Each lantern as a stalk and a cap in one quad, all in one draw call, so a lit one costs only its fragments. */
+/** Each lantern as a stalk and its hanging pods in one quad, all in one draw call, so a lit one costs only its fragments. */
 export function createLanterns(lanterns: readonly Lantern[], uniforms: SharedUniforms): Lanterns {
   const count = lanterns.length;
   const positions = new Float32Array(count * 12);
@@ -132,13 +157,14 @@ export function createLanterns(lanterns: readonly Lantern[], uniforms: SharedUni
 
   const bloom = new Float32Array(count);
   const flash = new Float32Array(count);
+  const taken = new Uint8Array(count);
   let seen = false;
   let last = 0;
   return {
     mesh,
     frame(lit, playerY, now) {
       const dt = seen ? Math.min(0.1, Math.max(0, now - last)) : 0;
-      lanterns.forEach((_, i) => {
+      for (let i = 0; i < count; i++) {
         const target = lit?.[i] ? 1 : 0;
         if (!seen) bloom[i] = target;
         else if (target > bloom[i]!) {
@@ -147,22 +173,34 @@ export function createLanterns(lanterns: readonly Lantern[], uniforms: SharedUni
         } else if (target < bloom[i]!) bloom[i] = target;
         flash[i] = Math.max(0, flash[i]! - dt / FLASH_SECONDS);
         for (let k = 0; k < 4; k++) state.setXY(i * 4 + k, bloom[i]!, flash[i]! * bloom[i]!);
-      });
+      }
       state.needsUpdate = true;
       seen = true;
       last = now;
-      const nearest = lanterns
-        .map(({ base }, i) => ({ base, i, distance: Math.abs(base.y + CAP_HEIGHT - playerY) }))
-        .filter(({ i }) => bloom[i]! > 0.01)
-        .sort((a, b) => a.distance - b.distance);
+      // The LAMPS nearest lit lanterns, by height, found without building a list: each pass takes the nearest one not yet taken.
+      let lamps = 0;
       for (let k = 0; k < LAMPS; k++) {
-        const near = nearest[k];
-        uniforms.lamps.value[k]!.set(
-          near ? near.base.x : 0,
-          near ? near.base.y + CAP_HEIGHT : -100,
-          near ? bloom[near.i]! * (0.8 + 0.6 * flash[near.i]!) : 0,
-        );
+        let nearest = -1;
+        let nearestDistance = Infinity;
+        for (let i = 0; i < count; i++) {
+          if (bloom[i]! <= 0.01 || taken[i]) continue;
+          const distance = Math.abs(lanterns[i]!.base.y + LIGHT_DY - playerY);
+          if (distance < nearestDistance) {
+            nearest = i;
+            nearestDistance = distance;
+          }
+        }
+        const lamp = uniforms.lamps.value[k]!;
+        if (nearest < 0) lamp.set(0, -100, 0);
+        else {
+          taken[nearest] = 1;
+          const { base } = lanterns[nearest]!;
+          lamp.set(base.x + LIGHT_DX, base.y + LIGHT_DY, bloom[nearest]! * (0.8 + 0.6 * flash[nearest]!));
+          lamps++;
+        }
       }
+      taken.fill(0);
+      uniforms.lampCount.value = lamps;
     },
   };
 }
