@@ -3,6 +3,7 @@ import atlasUrl from '../art/fungi/heroes.webp';
 import { AURORA_GLSL, BANDS_GLSL, NOISE } from './glsl';
 import { HERO_CARDS, HERO_GRID, type PlacedHero } from './hero-placement';
 import { COLUMN_WIDTH } from './layout';
+import { windowQuads } from './window';
 
 /** One depth of hero mushrooms. */
 export interface HeroLayer {
@@ -225,5 +226,6 @@ export function heroLayer(layer: HeroLayer, heroes: readonly PlacedHero[], atlas
   });
   const mesh = new Mesh(geometry, material);
   mesh.frustumCulled = false;
+  windowQuads(mesh, layer.z, heroes.map(({ y, height }) => [y, y + height]));
   return mesh;
 }
