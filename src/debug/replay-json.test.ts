@@ -70,6 +70,13 @@ describe('parseReplay, version 1', () => {
     });
   });
 
+  it('is written as version 2 with its spawn, and reads back the same', () => {
+    const { replay, world } = parseReplay(JSON.stringify(v1), worldNamed);
+    const written: unknown = JSON.parse(stringifyReplay(replay, world));
+    expect(written).toMatchObject({ version: 2, world: 'test-tower', start: { checkpoint: null, spawn: { x: 6, y: 169 } }, frames: [[1, 1, 1, 1, 1, 0]] });
+    expect(parse(written)).toEqual(replay);
+  });
+
   it('reads a replay from the level spawn as a new climb', () => {
     expect(parse({ ...v1, spawn: TOWER.spawn }).start).toEqual(NEW_CLIMB);
   });
