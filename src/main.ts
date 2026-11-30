@@ -15,7 +15,7 @@ import { bindKeyboard } from './input/keyboard';
 import { createInputScript } from './input/script';
 import { createTouchControls } from './input/touch';
 import { DEFAULT_WORLD, loadWorld, worldIdOf } from './level/worlds';
-import { loadBests, loadSave, saveOf, withFinish, writeBests, writeSave, type Resume } from './store/save';
+import { changesSave, loadBests, loadSave, saveOf, withFinish, writeBests, writeSave, type Resume } from './store/save';
 import { loadSettings, saveSettings } from './store/settings';
 import { PLAYING, scorePlays, simSteps, TITLE, transition, type AppAction, type AppState } from './ui/app';
 import { createMenu } from './ui/menu';
@@ -176,6 +176,7 @@ function stopRecording(): void {
 }
 
 function play(replay: Replay): void {
+  stepOffset = 0;
   place(startRun(world, replay.start));
   session = { kind: 'playing', replay, index: 0 };
   panel.setStatus('replaying');
@@ -211,6 +212,7 @@ function dispatch(action: AppAction): void {
   if (state === app) return;
   const at = performance.now();
   if (effect) {
+    if (effect.kind === 'quit') persistIfClimbing();
     if (effect.kind === 'restart') place(respawned(current, world));
     else {
       if (effect.kind === 'start') {
@@ -247,8 +249,11 @@ const menu = createMenu({
 });
 menu.show(app);
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'hidden') dispatch({ kind: 'pause' });
+  if (document.visibilityState !== 'hidden') return;
+  persistIfClimbing();
+  dispatch({ kind: 'pause' });
 });
+window.addEventListener('pagehide', persistIfClimbing);
 
 window.addEventListener('keydown', (event) => {
   if (event.code === 'Backquote') panel.toggle();
@@ -298,12 +303,25 @@ const recorder = installDebugHook({
   audio: audio.debug,
 });
 
-/** A lit lantern saves the climb, and a finish keeps its time if it is the best. A replay playing back leaves no save. */
+/** Writes the climb as it stands: the checkpoint lantern stays, the steps and what was gathered move on. A replay leaves no save. */
+function persist(): void {
+  if (session.kind === 'playing') return;
+  const save = saveOf(current, world, worldId, stepOffset);
+  if (save && writeSave(save)) resume = loadSave(world, worldId);
+}
+
+/** Leaving a live climb keeps its clock, so Continue does not rewind the best time. */
+function persistIfClimbing(): void {
+  if (scorePlays(app)) persist();
+}
+
+/** A run begun by `?start=` skips the climb up to its lantern, so its time says nothing about the climb. */
+const timesCount = (): boolean => session.kind !== 'playing' && (start !== devStart || devStart === NEW_CLIMB);
+
+/** Progress saves the climb, and a finish keeps its time if it is the best. */
 function keepProgress(events: readonly RunEvent[]): void {
-  if (session.kind !== 'playing' && events.some((event) => event.kind === 'lanternLit')) {
-    const save = saveOf(current, world, worldId, stepOffset);
-    if (save && writeSave(save)) resume = loadSave(world, worldId);
-  }
+  if (changesSave(events)) persist();
+  if (!timesCount()) return;
   for (const event of events) {
     if (event.kind !== 'biomeFinished') continue;
     const next = withFinish(bests, worldId, current.mode, stepOffset + event.steps);
