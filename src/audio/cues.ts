@@ -83,6 +83,14 @@ const SPORE_BLOOM = sound(
   { kind: 'tone', wave: 'sine', freq: { from: 588, to: 588 }, gain: 0.1, attack: 0.3, release: 1.2, delay: 0.08 },
 );
 
+/** Three soft bells climbing a fifth apart, a little behind each other, so a lantern blooming sounds like a light opening. */
+const LANTERN_LIT = sound(
+  0.85,
+  { kind: 'tone', wave: 'sine', freq: { from: 523, to: 523 }, gain: 0.15, attack: 0.012, release: 1.0 },
+  { kind: 'tone', wave: 'sine', freq: { from: 784, to: 784 }, gain: 0.1, attack: 0.012, release: 1.1, delay: 0.09 },
+  { kind: 'tone', wave: 'triangle', freq: { from: 1047, to: 1047 }, gain: 0.05, attack: 0.012, release: 1.2, delay: 0.18 },
+);
+
 /** A padded thump that gets louder and brighter the harder the fall, and stays well under clipping. */
 function landing(speed: number): Cue {
   const hardness = 1 - Math.exp(-speed / 8);
@@ -117,8 +125,9 @@ export function cueFor(event: RunEvent): Cue {
       return event.cause === 'fall' ? FALL_DEATH : THORN_DEATH;
     case 'respawned':
       return SPORE_BLOOM;
-    case 'dashed':
     case 'lanternLit':
+      return LANTERN_LIT;
+    case 'dashed':
     case 'potionTaken':
     case 'potionEnding':
     case 'potionEnded':
