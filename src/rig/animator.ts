@@ -1,10 +1,9 @@
 import type { Tuning } from '../sim/tuning';
-import type { InputFrame, Player, Side } from '../sim/types';
+import { IDLE_FRAME, type InputFrame, type Player, type Side } from '../sim/types';
 import { readFacts } from './facts';
 import type { Pose } from './pose';
 import { createRig } from './rig';
 
-const NEUTRAL: InputFrame = { move: 0, jumpHeld: false, jumpPressed: false };
 
 export interface Animator {
   /** The pose of the latest step. */
@@ -20,7 +19,7 @@ export interface Animator {
 export function createAnimator(blinkSeed: number, start: Player, tuning: Tuning): Animator {
   const rig = createRig(blinkSeed);
   let facing: Side = 1;
-  let pose = rig.step(readFacts(facing, start, start, NEUTRAL, tuning), tuning);
+  let pose = rig.step(readFacts(facing, start, start, IDLE_FRAME, tuning), tuning);
   return {
     pose: () => pose,
     step(previous, current, input, tuning) {

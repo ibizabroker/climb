@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PLAYER_BODY, spawnPlayer, stepPlayer } from '../../sim/player';
 import { DEFAULT_TUNING } from '../../sim/tuning';
-import { STEP_HZ, type InputFrame, type Player } from '../../sim/types';
+import { IDLE_FRAME, STEP_HZ, type InputFrame, type Player } from '../../sim/types';
 import { FALL_LIMIT_TILES, type World } from '../../sim/world';
 import type { Level } from '../chunk';
 import { parseChunk } from '../chunk';
@@ -94,6 +94,7 @@ function runningJumpLandings(from: Ledge, to: Ledge, hold: 'full' | 'hop') {
       }
       const overTarget = toward * (player.pos.x - nearSide) >= 0;
       return {
+        ...IDLE_FRAME,
         move: jumping && overTarget ? steerOnto(to, player) : toward,
         jumpHeld: jumping && (hold === 'full' || step === pressedAt),
         jumpPressed: step === pressedAt,
@@ -112,7 +113,7 @@ function anyJumpLands(from: Ledge, to: Ledge): boolean {
         const policy: Policy = (step, player) => {
           if (player.mode.kind !== 'grounded') airSteps++;
           const move = step < runUp ? toward : airSteps < steerAfterAirSteps ? 0 : steerOnto(to, player);
-          return { move, jumpHeld: step >= runUp, jumpPressed: step === runUp };
+          return { ...IDLE_FRAME, move, jumpHeld: step >= runUp, jumpPressed: step === runUp };
         };
         if (landsWithoutWallJump(from, to, x, policy)) return true;
       }

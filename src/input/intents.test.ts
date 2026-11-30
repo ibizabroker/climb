@@ -1,29 +1,28 @@
 import { describe, expect, it } from 'vitest';
+import { IDLE_FRAME } from '../sim/types';
 import { createIntents } from './intents';
-
-const IDLE = { move: 0, jumpHeld: false, jumpPressed: false };
 
 describe('createIntents', () => {
   it('reports a press and release inside one step as exactly one pressed frame', () => {
     const intents = createIntents();
-    expect(intents.sampleFrame(10)).toEqual(IDLE);
+    expect(intents.sampleFrame(10)).toEqual(IDLE_FRAME);
 
     intents.hold('jump', 'Space', 11);
     intents.release('jump', 'Space', 12);
 
-    expect(intents.sampleFrame(20)).toEqual({ move: 0, jumpHeld: true, jumpPressed: true });
-    expect(intents.sampleFrame(30)).toEqual(IDLE);
+    expect(intents.sampleFrame(20)).toEqual({ ...IDLE_FRAME, jumpHeld: true, jumpPressed: true });
+    expect(intents.sampleFrame(30)).toEqual(IDLE_FRAME);
   });
 
   it('reports a held jump as pressed once and held until released', () => {
     const intents = createIntents();
     intents.hold('jump', 'Space', 5);
 
-    expect(intents.sampleFrame(10)).toEqual({ move: 0, jumpHeld: true, jumpPressed: true });
-    expect(intents.sampleFrame(20)).toEqual({ move: 0, jumpHeld: true, jumpPressed: false });
+    expect(intents.sampleFrame(10)).toEqual({ ...IDLE_FRAME, jumpHeld: true, jumpPressed: true });
+    expect(intents.sampleFrame(20)).toEqual({ ...IDLE_FRAME, jumpHeld: true, jumpPressed: false });
 
     intents.release('jump', 'Space', 25);
-    expect(intents.sampleFrame(30)).toEqual(IDLE);
+    expect(intents.sampleFrame(30)).toEqual(IDLE_FRAME);
   });
 
   it('holds an event back until a step that ends at or after its time', () => {
@@ -31,11 +30,11 @@ describe('createIntents', () => {
     intents.hold('jump', 'Space', 25);
     intents.release('jump', 'Space', 45);
 
-    expect(intents.sampleFrame(10)).toEqual(IDLE);
-    expect(intents.sampleFrame(20)).toEqual(IDLE);
-    expect(intents.sampleFrame(30)).toEqual({ move: 0, jumpHeld: true, jumpPressed: true });
-    expect(intents.sampleFrame(40)).toEqual({ move: 0, jumpHeld: true, jumpPressed: false });
-    expect(intents.sampleFrame(50)).toEqual(IDLE);
+    expect(intents.sampleFrame(10)).toEqual(IDLE_FRAME);
+    expect(intents.sampleFrame(20)).toEqual(IDLE_FRAME);
+    expect(intents.sampleFrame(30)).toEqual({ ...IDLE_FRAME, jumpHeld: true, jumpPressed: true });
+    expect(intents.sampleFrame(40)).toEqual({ ...IDLE_FRAME, jumpHeld: true, jumpPressed: false });
+    expect(intents.sampleFrame(50)).toEqual(IDLE_FRAME);
   });
 
   it('applies an event whose time equals the step time', () => {
@@ -90,7 +89,7 @@ describe('createIntents', () => {
     expect(intents.sampleFrame(20).jumpPressed).toBe(true);
 
     intents.release('jump', 'Space', 25);
-    expect(intents.sampleFrame(30)).toEqual({ move: 0, jumpHeld: true, jumpPressed: false });
+    expect(intents.sampleFrame(30)).toEqual({ ...IDLE_FRAME, jumpHeld: true, jumpPressed: false });
   });
 
   it('reports two taps inside one step as one press', () => {
@@ -147,8 +146,8 @@ describe('createIntents', () => {
     intents.hold('jump', 'Space', 2);
     intents.releaseAll(3);
 
-    expect(intents.sampleFrame(10)).toEqual({ move: 0, jumpHeld: true, jumpPressed: true });
-    expect(intents.sampleFrame(20)).toEqual(IDLE);
+    expect(intents.sampleFrame(10)).toEqual({ ...IDLE_FRAME, jumpHeld: true, jumpPressed: true });
+    expect(intents.sampleFrame(20)).toEqual(IDLE_FRAME);
   });
 
   it('keeps a hold made after a releaseAll', () => {
@@ -164,7 +163,7 @@ describe('createIntents', () => {
     intents.hold('right', 'ArrowRight', 15);
     intents.hold('jump', 'script', 10);
 
-    expect(intents.sampleFrame(10)).toEqual({ move: 0, jumpHeld: true, jumpPressed: true });
+    expect(intents.sampleFrame(10)).toEqual({ ...IDLE_FRAME, jumpHeld: true, jumpPressed: true });
     expect(intents.sampleFrame(20).move).toBe(1);
   });
 

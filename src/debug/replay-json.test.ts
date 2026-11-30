@@ -1,17 +1,30 @@
 import { describe, expect, it } from 'vitest';
 import { parseReplay } from './replay-json';
+import { IDLE_FRAME } from '../sim/types';
 import { DEFAULT_TUNING, TUNING_RANGES, type Tuning } from '../sim/tuning';
 import { TEST_ROOM } from '../sim/world';
 
 const valid = {
   tuning: DEFAULT_TUNING,
   spawn: { x: 2.5, y: 3 },
-  frames: [{ move: 1, jumpHeld: true, jumpPressed: true }],
+  frames: [{ move: 1, jumpHeld: true, jumpPressed: true, dashHeld: true, dashPressed: false }],
 };
 
 describe('parseReplay', () => {
   it('round-trips a replay', () => {
     expect(parseReplay(JSON.stringify(valid), TEST_ROOM)).toEqual(valid);
+  });
+
+  it('reads a frame recorded before the dash existed as no dash', () => {
+    const old = { ...valid, frames: [{ move: -1, jumpHeld: true, jumpPressed: false }] };
+    expect(parseReplay(JSON.stringify(old), TEST_ROOM).frames).toEqual([
+      { move: -1, jumpHeld: true, jumpPressed: false, dashHeld: false, dashPressed: false },
+    ]);
+  });
+
+  it('rejects a dash field that is not a boolean', () => {
+    const bad = { ...valid, frames: [IDLE_FRAME, { ...IDLE_FRAME, dashPressed: 1 }] };
+    expect(() => parseReplay(JSON.stringify(bad), TEST_ROOM)).toThrow(/frame 1/);
   });
 
   it('rejects a missing tuning field', () => {

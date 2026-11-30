@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { IDLE_FRAME } from '../sim/types';
 import { createIntents } from './intents';
 import { bindKeyboard } from './keyboard';
 
@@ -49,7 +50,7 @@ describe('bindKeyboard', () => {
     const h = harness();
     h.key('keydown', 'Space', { repeat: true });
     h.key('keydown', 'KeyD', { metaKey: true });
-    expect(h.intents.sampleFrame(LATER)).toEqual({ move: 0, jumpHeld: false, jumpPressed: false });
+    expect(h.intents.sampleFrame(LATER)).toEqual(IDLE_FRAME);
   });
 
   it('releases every key when the window loses focus', () => {

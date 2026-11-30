@@ -91,7 +91,13 @@ export function createIntents(): Intents {
       const jumpDown = oldestFirst.some((h) => h.button === 'jump');
       const move = newestDirection(oldestFirst);
       const tappedAndReleasedSinceLastSample = jumpPressed && !jumpDown;
-      return { move, jumpHeld: jumpDown || tappedAndReleasedSinceLastSample, jumpPressed };
+      return {
+        move,
+        jumpHeld: jumpDown || tappedAndReleasedSinceLastSample,
+        jumpPressed,
+        dashHeld: false,
+        dashPressed: false,
+      };
     },
   };
 }

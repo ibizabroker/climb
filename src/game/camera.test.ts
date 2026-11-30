@@ -5,7 +5,7 @@ import { script, simulate, TOWER } from '../sim/testkit';
 import { COLUMN_MAX_HEIGHT } from '../render/layout';
 import { DEFAULT_TUNING, TUNING_RANGES, type Tuning } from '../sim/tuning';
 import { meterHeight, TEST_ROOM } from '../sim/world';
-import { STEP_HZ, STEP_SECONDS } from '../sim/types';
+import { IDLE_FRAME, STEP_HZ, STEP_SECONDS } from '../sim/types';
 import type { Player } from '../sim/types';
 import type { World } from '../sim/world';
 import { cameraView, columnDrawHeight, followCamera } from './camera';
@@ -134,7 +134,7 @@ describe('chained wall jumps between the sky walls at extreme in-range tunings',
     for (let step = 0; step < 10 * STEP_HZ; step++) {
       const press: boolean = (step === 0 || (atAWall(player) && player.mode.kind !== 'grounded')) && !wasPressed;
       const move = player.vel.x < 0 ? -1 : 1;
-      player = stepPlayer(player, { move, jumpHeld: true, jumpPressed: press }, onTopLedge, tuning);
+      player = stepPlayer(player, { ...IDLE_FRAME, move, jumpHeld: true, jumpPressed: press }, onTopLedge, tuning);
       wasPressed = press;
       trace.push(player);
     }
