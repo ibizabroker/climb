@@ -58,7 +58,7 @@ function rowEvents(rows) {
 }
 
 /** Plays the first `rowCount` rows of proving-dash.json as live input, and resolves with the state after its last step. */
-async function playRows(page, rowCount) {
+export async function playRows(page, rowCount) {
   const { events, steps } = rowEvents(PROVING.frames.slice(0, rowCount));
   await startTracking(page);
   const base = await scriptInput(page, events);
