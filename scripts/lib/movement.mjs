@@ -563,13 +563,6 @@ function recordSpaceEvents(page) {
 async function tapTiming({ page, cdp }, { outDir }) {
   const TAP_MS = 30;
   const LEAD_MS = 20;
-  if (!cdp) {
-    return {
-      result: 'inconclusive',
-      reason: 'only Chromium can send a key event with a chosen time, through CDP',
-      pass: false,
-    };
-  }
   const start = await getState(page);
   await recordSpaceEvents(page);
   await startTracking(page);
@@ -611,7 +604,7 @@ async function tapTiming({ page, cdp }, { outDir }) {
   if (Math.max(...lagMs) > 0) {
     return {
       ...measured,
-      result: 'inconclusive',
+      inconclusive: true,
       reason: 'the page heard an event after its time, so the step for that time may already have run',
       pass: false,
     };

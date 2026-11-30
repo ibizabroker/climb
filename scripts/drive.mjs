@@ -112,56 +112,33 @@ const scenarios = {
   async 'no-zoom'(session, { outDir }) {
     const { page } = session;
     const path = join(outDir, 'no-zoom.png');
-    let method;
-    if (session.cdp) {
-      method = 'cdp-touch';
-      const touch = (type, points) =>
-        session.cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points });
-      const w = (await page.evaluate(() => innerWidth)) / 2;
-      const h = (await page.evaluate(() => innerHeight)) / 2;
-      await touch('touchStart', [
-        { x: w - 40, y: h, id: 1 },
-        { x: w + 40, y: h, id: 2 },
+    const touch = (type, points) =>
+      session.cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points });
+    const w = (await page.evaluate(() => innerWidth)) / 2;
+    const h = (await page.evaluate(() => innerHeight)) / 2;
+    await touch('touchStart', [
+      { x: w - 40, y: h, id: 1 },
+      { x: w + 40, y: h, id: 2 },
+    ]);
+    for (let i = 1; i <= 10; i++) {
+      await touch('touchMove', [
+        { x: w - 40 - i * 12, y: h, id: 1 },
+        { x: w + 40 + i * 12, y: h, id: 2 },
       ]);
-      for (let i = 1; i <= 10; i++) {
-        await touch('touchMove', [
-          { x: w - 40 - i * 12, y: h, id: 1 },
-          { x: w + 40 + i * 12, y: h, id: 2 },
-        ]);
-      }
-      await touch('touchEnd', []);
-      await touch('touchStart', [{ x: w, y: h + 200, id: 1 }]);
-      for (let i = 1; i <= 10; i++) {
-        await touch('touchMove', [{ x: w, y: h + 200 - i * 30, id: 1 }]);
-      }
-      await touch('touchEnd', []);
-    } else {
-      method = 'synthetic-gesture-events';
-      await page.evaluate(() => {
-        for (const type of ['gesturestart', 'gesturechange', 'gestureend']) {
-          document.dispatchEvent(new Event(type, { cancelable: true }));
-        }
-      });
-      await page.touchscreen.tap(200, 300);
-      await page.evaluate(() => window.scrollTo(0, 400));
     }
+    await touch('touchEnd', []);
+    await touch('touchStart', [{ x: w, y: h + 200, id: 1 }]);
+    for (let i = 1; i <= 10; i++) {
+      await touch('touchMove', [{ x: w, y: h + 200 - i * 30, id: 1 }]);
+    }
+    await touch('touchEnd', []);
     await page.waitForTimeout(300);
     await page.screenshot({ path });
     const result = await page.evaluate(() => ({
       scale: window.visualViewport.scale,
       scrollY: window.scrollY,
     }));
-    if (!session.cdp) {
-      return {
-        screenshot: path,
-        method,
-        ...result,
-        result: 'inconclusive',
-        reason: 'WebKit has no CDP touch and synthetic gesture events never zoom the page, so only a real iOS device can show pinch blocking',
-        pass: false,
-      };
-    }
-    return { screenshot: path, method, ...result, pass: result.scale === 1 && result.scrollY === 0 };
+    return { screenshot: path, ...result, pass: result.scale === 1 && result.scrollY === 0 };
   },
 
   async 'tick-rate'(session, { outDir }) {
@@ -299,6 +276,27 @@ scenarios['player-spawn'] = async (session, { outDir, device }) => {
 };
 Object.assign(scenarios, movementScenarios, panelScenarios, rockScenarios, shaderScenarios, towerScenarios, touchScenarios, umboScenarios);
 
+const PHONES = ['iphone-13', 'pixel-7'];
+const only = (devices, reason) => (device) => (devices.includes(device) ? null : `${reason}, so run it on ${devices.join(' or ')}`);
+const CDP_TOUCH = only(['pixel-7'], 'it sends touches through CDP, which WebKit lacks');
+/** Scenarios that cannot judge every device, each with why. drive.mjs exits 2 on any other device. */
+const DEVICE_LIMITS = {
+  resize: only(['desktop'], 'it resizes the window'),
+  ultrawide: only(['desktop'], 'it resizes the window'),
+  materials: only(['desktop'], 'it expects every layer on screen, and phones show only the column'),
+  'no-zoom': only(['desktop', 'pixel-7'], 'it pinches through CDP, which WebKit lacks, and only a real iOS device can show pinch blocking'),
+  'tap-timing': only(['desktop', 'pixel-7'], 'only Chromium can send a key event with a chosen time, through CDP'),
+  'touch-desktop': only(['desktop'], 'it checks that desktop shows no touch controls'),
+  ...Object.fromEntries(
+    Object.keys(touchScenarios)
+      .filter((touch) => touch !== 'touch-desktop')
+      .map((touch) => [touch, only(PHONES, 'desktop shows no touch controls')]),
+  ),
+  ...Object.fromEntries(
+    ['touch-short-jump', 'touch-full-jump', 'touch-wall-climb', 'touch-safe-area', 'touch-fuzz', 'touch-latency', 'touch-scale-fit'].map((touch) => [touch, CDP_TOUCH]),
+  ),
+};
+
 const { positional, flags } = parseArgs(process.argv.slice(2), {
   valueFlags: ['port', 'device', 'out', 'mode', 'query'],
   boolFlags: ['video'],
@@ -319,15 +317,9 @@ const mode = flags.mode ?? 'hidden';
 const outDir = flags.out ?? '/tmp/climb-drive';
 mkdirSync(outDir, { recursive: true });
 
-if (name === 'ultrawide' || name === 'resize') {
-  if (device !== 'desktop') {
-    console.error(`${name} resizes the window, run it with --device desktop`);
-    process.exit(2);
-  }
-}
-
-if (name === 'materials' && device !== 'desktop') {
-  console.error('materials expects every layer on screen, and phones show only the column, so run it with --device desktop');
+const refusal = DEVICE_LIMITS[name]?.(device);
+if (refusal) {
+  console.error(`${name} does not run on ${device}: ${refusal}`);
   process.exit(2);
 }
 
