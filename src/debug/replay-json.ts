@@ -1,9 +1,42 @@
+import { POWERS } from '../level/entities';
 import { overlapsSolid } from '../sim/collide';
 import { PLAYER_BODY } from '../sim/player';
 import type { Replay } from '../sim/replay';
+import { HARDCORE_START, NO_POWERS, type Powers, type RunStart } from '../sim/run-types';
 import { DEFAULT_TUNING, inTuningRange, type Tuning } from '../sim/tuning';
-import type { InputFrame } from '../sim/types';
+import type { InputFrame, Vec2 } from '../sim/types';
 import type { World } from '../sim/world';
+import { encodeFrames, parseFrameRows } from './replay-frames';
+
+export type WorldLookup = (id: string) => World | undefined;
+
+export interface LoadedReplay {
+  readonly replay: Replay;
+  /** The world that `replay.world` names. */
+  readonly world: World;
+}
+
+/** A replay from before version 2 has no world of its own. Every one was recorded here. */
+const V1_WORLD = 'test-tower';
+
+/** A version 1 replay holds exactly these. A tuning field added since reads as its default, which leaves the run as recorded. */
+const V1_TUNING_KEYS: ReadonlySet<string> = new Set([
+  'runAcceleration',
+  'runSpeed',
+  'airControl',
+  'gravity',
+  'fallGravityMultiplier',
+  'maxFallSpeed',
+  'jumpVelocity',
+  'jumpCutMultiplier',
+  'coyoteMs',
+  'jumpBufferMs',
+  'wallSlideSpeed',
+  'wallJumpVelocityX',
+  'wallJumpVelocityY',
+  'wallJumpLockMs',
+  'cornerCorrection',
+] satisfies (keyof Tuning)[]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -18,7 +51,7 @@ function parseDash(value: unknown): boolean | null {
   return typeof value === 'boolean' ? value : null;
 }
 
-function parseFrame(value: unknown, index: number): InputFrame {
+function parseV1Frame(value: unknown, index: number): InputFrame {
   const dashHeld = isRecord(value) ? parseDash(value['dashHeld']) : null;
   const dashPressed = isRecord(value) ? parseDash(value['dashPressed']) : null;
   if (
@@ -40,29 +73,98 @@ function parseFrame(value: unknown, index: number): InputFrame {
   };
 }
 
-/** Strict, unlike stored tuning: a defaulted field would silently change the run. */
-export function parseReplay(json: string, world: World): Replay {
-  const raw: unknown = JSON.parse(json);
-  if (!isRecord(raw) || !isRecord(raw['tuning']) || !isRecord(raw['spawn'])) {
-    throw new Error('replay needs tuning, spawn, and frames');
+/** Strict, unlike stored tuning: a defaulted field would silently change the run. Only a key outside `required` may be absent. */
+function parseTuning(value: unknown, required: ReadonlySet<string> | 'all'): Tuning {
+  if (!isRecord(value)) throw new Error('replay tuning is not an object');
+  const tuning = { ...DEFAULT_TUNING };
+  for (const key of Object.keys(DEFAULT_TUNING) as (keyof Tuning)[]) {
+    const read = value[key];
+    if (read === undefined && required !== 'all' && !required.has(key)) continue;
+    if (!inTuningRange(key, read)) throw new Error(`replay tuning.${key} is not a number inside the panel range`);
+    tuning[key] = read;
   }
-  const tuning: Record<string, number> = {};
-  for (const key of Object.keys(DEFAULT_TUNING)) {
-    const value = raw['tuning'][key];
-    if (!inTuningRange(key as keyof Tuning, value)) {
-      throw new Error(`replay tuning.${key} is not a number inside the panel range`);
-    }
-    tuning[key] = value;
+  return tuning;
+}
+
+function parseSpawn(value: unknown, world: World): Vec2 {
+  if (!isRecord(value) || !isFiniteNumber(value['x']) || !isFiniteNumber(value['y'])) {
+    throw new Error('replay spawn is not a point');
   }
-  const { x, y } = raw['spawn'];
-  if (!isFiniteNumber(x) || !isFiniteNumber(y)) throw new Error('replay spawn is not a point');
-  if (overlapsSolid({ x, y }, PLAYER_BODY, world.solids)) {
-    throw new Error('replay spawn is inside a solid');
+  const spawn = { x: value['x'], y: value['y'] };
+  if (overlapsSolid(spawn, PLAYER_BODY, world.solids)) throw new Error('replay spawn is inside a solid');
+  return spawn;
+}
+
+function parsePowers(value: unknown): Powers {
+  const powers = { ...NO_POWERS };
+  for (const power of POWERS) {
+    const has = isRecord(value) ? value[power] : undefined;
+    if (typeof has !== 'boolean') throw new Error(`replay start.powers.${power} is not a boolean`);
+    powers[power] = has;
   }
+  return powers;
+}
+
+/** A start names its lantern and seeds by id, so a level edit that renumbers them leaves the replay's start alone. */
+function parseStart(value: unknown, world: World): RunStart {
+  if (!isRecord(value)) throw new Error('replay start is not an object');
+  if (value['mode'] === 'hardcore') return HARDCORE_START;
+  if (value['mode'] !== 'normal') throw new Error("replay start.mode is not 'normal' or 'hardcore'");
+  const { lanterns, seeds } = world.entities;
+  const id = value['checkpoint'];
+  const lantern = lanterns.find((candidate) => candidate.id === id);
+  if (id !== null && !lantern) throw new Error(`replay start.checkpoint ${JSON.stringify(id)} is not a lantern of the world`);
+  if (!Array.isArray(value['taken'])) throw new Error('replay start.taken is not an array');
+  const taken = value['taken'].map((seedId: unknown) => {
+    const seed = seeds.find((candidate) => candidate.id === seedId);
+    if (!seed) throw new Error(`replay start.taken ${JSON.stringify(seedId)} is not a seed of the world`);
+    return seed.index;
+  });
+  const start = { mode: 'normal', checkpoint: lantern?.index ?? null, powers: parsePowers(value['powers']), taken } as const;
+  if (value['spawn'] === undefined) return start;
+  if (lantern) throw new Error('replay start has both a checkpoint and a spawn');
+  return { ...start, spawn: parseSpawn(value['spawn'], world) };
+}
+
+function parseV1(raw: Record<string, unknown>, worldNamed: WorldLookup): LoadedReplay {
+  const world = worldNamed(V1_WORLD);
+  if (!world) throw new Error(`a version 1 replay runs in '${V1_WORLD}', and that world is unknown`);
+  const tuning = parseTuning(raw['tuning'], V1_TUNING_KEYS);
+  const spawn = parseSpawn(raw['spawn'], world);
   if (!Array.isArray(raw['frames'])) throw new Error('replay frames is not an array');
-  return {
-    tuning: tuning as unknown as Tuning,
-    spawn: { x, y },
-    frames: raw['frames'].map(parseFrame),
-  };
+  const atLevelSpawn = spawn.x === world.spawn.x && spawn.y === world.spawn.y;
+  const start = { mode: 'normal', checkpoint: null, powers: NO_POWERS, taken: [] } as const;
+  const replay = { world: V1_WORLD, tuning, start: atLevelSpawn ? start : { ...start, spawn }, frames: raw['frames'].map(parseV1Frame) };
+  return { replay, world };
+}
+
+/**
+ * Reads version 2, and version 1 as the version 2 replay it stands for: in the test tower, a normal run
+ * from the file's spawn. Throws on anything else, and on a world that `worldNamed` does not know.
+ */
+export function parseReplay(json: string, worldNamed: WorldLookup): LoadedReplay {
+  const raw: unknown = JSON.parse(json);
+  if (!isRecord(raw)) throw new Error('replay is not an object');
+  if (raw['version'] === undefined) return parseV1(raw, worldNamed);
+  if (raw['version'] !== 2) throw new Error(`replay version ${JSON.stringify(raw['version'])} is not 1 or 2`);
+  const id = raw['world'];
+  const world = typeof id === 'string' ? worldNamed(id) : undefined;
+  if (typeof id !== 'string' || !world) throw new Error(`replay world ${JSON.stringify(id)} is unknown`);
+  const replay = { world: id, tuning: parseTuning(raw['tuning'], 'all'), start: parseStart(raw['start'], world), frames: parseFrameRows(raw['frames']) };
+  return { replay, world };
+}
+
+function startJson(start: RunStart, world: World): unknown {
+  if (start.mode === 'hardcore') return start;
+  const { lanterns, seeds } = world.entities;
+  const lantern = start.checkpoint === null ? null : lanterns[start.checkpoint];
+  const taken = start.taken.map((index) => seeds[index]?.id);
+  if (lantern === undefined || taken.includes(undefined)) throw new RangeError('the replay start is from another world');
+  return { ...start, checkpoint: lantern?.id ?? null, taken };
+}
+
+/** Version 2. `world` is the world that `replay.world` names. */
+export function stringifyReplay(replay: Replay, world: World): string {
+  const { tuning, start, frames } = replay;
+  return JSON.stringify({ version: 2, world: replay.world, tuning, start: startJson(start, world), frames: encodeFrames(frames) });
 }
