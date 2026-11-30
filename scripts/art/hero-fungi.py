@@ -181,6 +181,10 @@ def hero(name, seed):
     body, dark, glow = material("body", 0), material("underside", 0, 0.12), material("glow", model.glow, model.glow_albedo, model.glow_floor)
     for obj in model.parts:
         obj.data.materials.append(body)
+    # Moss catches more of the haze than the wood under it, so an overgrown mound reads as more than one dark lump.
+    moss = material("moss", 0, 1.0)
+    for obj in model.moss:
+        obj.data.materials.append(moss)
     # Gills and pores sit in the cap's shadow, so the haze barely lights them; their colour comes from the glow pass.
     for obj in model.dark + model.glowing:
         obj.data.materials.append(dark)
@@ -206,7 +210,7 @@ def hero(name, seed):
     # Gill light falling on a stipe or trunk is a faint bounce: at full albedo it saturated in the game into flat
     # vertical bands, straight-sided where a cap's shadow ends.
     lit_body = material("lit-body", 0, 0.25)
-    for obj in model.parts:
+    for obj in model.parts + model.moss:
         obj.data.materials[0] = lit_body
     # The glow pass renders onto black, not a transparent film: a PNG stores straight colour, which clips wherever
     # thin haze has little alpha, so the haze light came out dimmer beside a body than in front of it.
