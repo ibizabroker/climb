@@ -205,7 +205,8 @@ async function replay(session, options) {
     return window.__climb.getState().player;
   });
   const json = await page.evaluate(() => window.__climb.lastReplay());
-  const { frames } = JSON.parse(json);
+  const rows = JSON.parse(json).frames;
+  const steps = rows.reduce((sum, [count]) => sum + count, 0);
 
   await clickButton(page, 'Replay last');
   const midway = await page.evaluate(() => window.__climb.getState().replay.mode);
@@ -219,16 +220,16 @@ async function replay(session, options) {
 
   const same = (a) => JSON.stringify(a) === JSON.stringify(recordedFinal);
   const checks = {
-    recordedWholeScript: frames.length > SCRIPT_STEPS,
-    scriptJumped: frames.some((f) => f.jumpPressed),
-    scriptMoved: frames.some((f) => f.move !== 0),
+    recordedWholeScript: steps > SCRIPT_STEPS,
+    scriptJumped: rows.some(([, , , jumpPressed]) => jumpPressed === 1),
+    scriptMoved: rows.some(([, move]) => move !== 0),
     replayStarted: midway === 'playing',
     replayButtonSameFinal: same(afterButton),
     loadReplaySameFinal: same(afterLoad),
   };
   return {
     screenshot,
-    steps: frames.length,
+    steps,
     recordedFinal: recordedFinal.pos,
     replayedFinal: afterButton.pos,
     checks,

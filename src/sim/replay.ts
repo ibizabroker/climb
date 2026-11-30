@@ -1,13 +1,16 @@
-import { spawnPlayer, stepPlayer } from './player';
+import { stepRun } from './run';
+import { startRun, type RunStart, type RunState } from './run-types';
 import type { Tuning } from './tuning';
-import type { InputFrame, Player, Vec2 } from './types';
+import type { InputFrame } from './types';
 import type { World } from './world';
 
-/** Everything `stepPlayer` reads, so the same replay always yields the same run. */
+/** Everything `stepRun` reads besides the world itself, so the same replay always yields the same run. */
 export interface Replay {
+  /** The id of the world the run happens in. */
+  readonly world: string;
   readonly tuning: Tuning;
-  readonly spawn: Vec2;
-  /** One frame per simulation step, starting from `spawn`. */
+  readonly start: RunStart;
+  /** One frame per simulation step. */
   readonly frames: readonly InputFrame[];
 }
 
@@ -17,7 +20,7 @@ export interface ReplayRecorder {
   readonly finish: () => Replay;
 }
 
-export function recordReplay(world: World, tuning: Tuning): ReplayRecorder {
+export function recordReplay(world: string, start: RunStart, tuning: Tuning): ReplayRecorder {
   const snapshot = { ...tuning };
   const frames: InputFrame[] = [];
   return {
@@ -25,18 +28,17 @@ export function recordReplay(world: World, tuning: Tuning): ReplayRecorder {
       frames.push(frame);
     },
     length: () => frames.length,
-    finish: () => ({ tuning: snapshot, spawn: world.spawn, frames: [...frames] }),
+    finish: () => ({ world, tuning: snapshot, start, frames: [...frames] }),
   };
 }
 
-/** `trace[i]` is the player after `frames[i]`. The replay's own spawn overrides the world's. */
-export function playReplay(replay: Replay, world: World): Player[] {
-  const replayWorld: World = { ...world, spawn: replay.spawn };
-  const trace: Player[] = [];
-  let player = spawnPlayer(replayWorld);
+/** `trace[i]` is the run after `frames[i]`. `world` is the world that `replay.world` names. */
+export function playReplay(replay: Replay, world: World): RunState[] {
+  const trace: RunState[] = [];
+  let run = startRun(world, replay.start);
   for (const frame of replay.frames) {
-    player = stepPlayer(player, frame, replayWorld, replay.tuning);
-    trace.push(player);
+    run = stepRun(run, frame, world, replay.tuning);
+    trace.push(run);
   }
   return trace;
 }

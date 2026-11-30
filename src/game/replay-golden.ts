@@ -1,8 +1,7 @@
 import { parseReplay } from '../debug/replay-json';
-import { TEST_TOWER } from '../level/chunks/test-tower';
 import { playReplay } from '../sim/replay';
 import type { PlayerMode } from '../sim/types';
-import { worldOf } from '../sim/world';
+import { worldNamed } from './worlds';
 
 /** The end of one replay. Every float is the 16 hex digits of its bits, so two goldens are equal only when the runs end equal to the bit. */
 export interface ReplayGolden {
@@ -60,11 +59,10 @@ function digest(floats: Iterable<number>): string {
   return [high, low].map((word) => (word >>> 0).toString(16).padStart(8, '0')).join('');
 }
 
-const TOWER = worldOf(TEST_TOWER);
-
-/** Plays one replay file's text to its end. Every committed replay runs in the test tower. */
+/** Plays one replay file's text to its end, in the world the replay names. */
 export function goldenOf(json: string): ReplayGolden {
-  const trace = playReplay(parseReplay(json, TOWER), TOWER);
+  const { replay, world } = parseReplay(json, worldNamed);
+  const trace = playReplay(replay, world).map((run) => run.player);
   const last = trace.at(-1);
   if (!last) throw new Error('the replay has no frames');
   let deaths = 0;
