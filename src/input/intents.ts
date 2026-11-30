@@ -12,7 +12,8 @@ export interface Intents {
   /** `id` names the writer, such as a key code or a pointer, so writers never clear each other. */
   hold: (button: Button, id: string, at: number) => void;
   release: (button: Button, id: string, at: number) => void;
-  releaseAll: (at: number) => void;
+  /** Drops every hold except those of the `keep` buttons, which stay down until their own writer releases them. */
+  releaseAll: (at: number, keep?: readonly Button[]) => void;
   /**
    * Applies the events at or before `stepTime`, then reads the frame. One writer's
    * events apply in order of arrival, so an event waits behind an earlier one from
@@ -28,7 +29,7 @@ interface Hold {
 
 type InputEvent =
   | ({ readonly kind: 'hold' | 'release'; readonly at: number } & Hold)
-  | { readonly kind: 'releaseAll'; readonly at: number };
+  | { readonly kind: 'releaseAll'; readonly at: number; readonly keep: readonly Button[] };
 
 function newestDirection(oldestFirst: readonly Hold[]): InputFrame['move'] {
   let move: InputFrame['move'] = 0;
@@ -47,7 +48,7 @@ export function createIntents(): Intents {
 
   function apply(event: InputEvent): void {
     if (event.kind === 'releaseAll') {
-      oldestFirst = [];
+      oldestFirst = oldestFirst.filter((h) => event.keep.includes(h.button));
       return;
     }
     const { button, id } = event;
@@ -91,7 +92,7 @@ export function createIntents(): Intents {
   return {
     hold: (button, id, at) => void inArrivalOrder.push({ kind: 'hold', at, button, id }),
     release: (button, id, at) => void inArrivalOrder.push({ kind: 'release', at, button, id }),
-    releaseAll: (at) => void inArrivalOrder.push({ kind: 'releaseAll', at }),
+    releaseAll: (at, keep = []) => void inArrivalOrder.push({ kind: 'releaseAll', at, keep }),
     sampleFrame(stepTime) {
       applyDue(stepTime);
 
