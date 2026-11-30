@@ -56,6 +56,18 @@ describe('crumbler timing', () => {
   });
 });
 
+describe('crumbler ground dash', () => {
+  const ledge = { ...PIT, solids: [...PIT.solids, { left: 9, bottom: 3, right: 14, top: 4 }] };
+  const dashing = { ...startRun(ledge, { ...NEW_CLIMB, powers: { dash: true }, spawn: { x: 10, y: 4 } }) };
+
+  it('starts shaking when the player dashes across its top', () => {
+    const trace = simulateRun(dashing, script({ steps: 5 }, { steps: 30, move: 1, dash: true }), ledge);
+    const at = firstAt(trace, 'shaking');
+    expect(at).toBeGreaterThanOrEqual(0);
+    expect(trace[at]!.player.mode.kind).toBe('dash');
+  });
+});
+
 describe('crumbler wall slide', () => {
   it('starts shaking when the player slides down its side', () => {
     const trace = simulateRun(beside(), script({ steps: 40, move: -1 }), PIT);
