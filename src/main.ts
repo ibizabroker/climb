@@ -143,6 +143,7 @@ const place = (run: RunState): void => {
   animator = createAnimator(BLINK_SEED, run.player, tuning);
   camera = cameraAt(run);
   crumblers.reset();
+  shrines.snap();
 };
 
 function startRecording(): void {
