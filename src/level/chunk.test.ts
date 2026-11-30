@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { parseChunk } from './chunk';
+import { parseBiome } from './biome';
+import { parseChunk, type Chunk } from './chunk';
+import type { Rect } from '../sim/types';
 
 function parse(rows: string[]) {
   return parseChunk({ id: 't', width: rows[0]?.length ?? 0, rows });
@@ -74,9 +76,9 @@ describe('parseChunk', () => {
   it('makes each horizontal run of = one crumbler and never merges two rows', () => {
     const { drafts, solids } = parse(['===.=', '===..', '#####']);
     expect(drafts.crumblers.map((c) => c.rect)).toEqual([
+      { left: 0, bottom: 1, right: 3, top: 2 },
       { left: 0, bottom: 2, right: 3, top: 3 },
       { left: 4, bottom: 2, right: 5, top: 3 },
-      { left: 0, bottom: 1, right: 3, top: 2 },
     ]);
     expect(solids).toHaveLength(1);
   });
@@ -110,5 +112,48 @@ describe('parseChunk', () => {
     const after = parse(['..##', '#.#.', '.L..', 'L...', '####']).drafts.lanterns;
     expect(after.map((l) => l.id)).toEqual(['t:0', 't:1']);
     expect(after).toEqual(before);
+  });
+});
+
+describe('drafts order', () => {
+  it('lists crumblers and thorns bottom row first, then left to right', () => {
+    const { drafts } = parse(['=..^', '....', '.=^.', 'S...']);
+    expect(drafts.crumblers.map((c) => c.rect.bottom)).toEqual([1, 3]);
+    expect(drafts.hazards.map((h) => h.rect.bottom)).toEqual([1, 3]);
+  });
+
+  const tiles = (rects: readonly Rect[]) =>
+    rects.flatMap((r) => Array.from({ length: (r.right - r.left) * (r.top - r.bottom) }, (_, i) => {
+      const w = r.right - r.left;
+      return `${r.left + (i % w)},${r.bottom + Math.floor(i / w)}`;
+    })).sort();
+  const inLevelOrder = (rects: readonly Rect[]) =>
+    rects.every((r, i) => i === 0 || (rects[i - 1]!.bottom - r.bottom || rects[i - 1]!.left - r.left) < 0);
+
+  it('reads stacked chunks the same as the same rows parsed as one tall chunk', () => {
+    let seed = 12345;
+    const random = (n: number) => {
+      seed = (Math.imul(seed, 1103515245) + 12345) >>> 0;
+      return (seed >>> 8) % n;
+    };
+    for (let round = 0; round < 200; round++) {
+      const width = 3 + random(6);
+      const heights = Array.from({ length: 1 + random(4) }, () => 1 + random(5));
+      const chunks: Chunk[] = heights.map((h, n) => ({
+        id: `c${n}`,
+        width,
+        rows: Array.from({ length: h }, () => Array.from({ length: width }, () => '..#^=h'[random(6)]).join('')),
+      }));
+      chunks[0] = { ...chunks[0]!, rows: [...chunks[0]!.rows.slice(0, -1), 'S' + chunks[0]!.rows.at(-1)!.slice(1)] };
+      const stacked = parseBiome(chunks as [Chunk, ...Chunk[]]);
+      const tall = parseChunk({ id: 'tall', width, rows: [...chunks].reverse().flatMap((c) => c.rows) });
+      const label = JSON.stringify(chunks.map((c) => c.rows));
+      expect(stacked.entities.crumblers.map((c) => c.rect), label).toEqual(tall.drafts.crumblers.map((c) => c.rect));
+      expect(stacked.entities.hidden.map((c) => c.rect), label).toEqual(tall.drafts.hidden.map((c) => c.rect));
+      const hazards = stacked.entities.hazards.map((h) => h.rect);
+      expect(tiles(hazards), label).toEqual(tiles(tall.drafts.hazards.map((h) => h.rect)));
+      expect(inLevelOrder(hazards), label).toBe(true);
+      expect(tiles(stacked.solids), label).toEqual(tiles(tall.solids));
+    }
   });
 });
