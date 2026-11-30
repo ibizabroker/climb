@@ -19,8 +19,8 @@ export interface PlaceholderSpec {
 }
 
 /**
- * A stand-in for a Biome 1 section until M3-14 authors it: a zigzag of ledges with a lantern on the first ledge and on
- * one every 60 tiles. The first section adds the floor and the spawn.
+ * A stand-in for a Biome 1 section: a zigzag of ledges with a lantern every 60 tiles, from the first ledge of the
+ * section, or from 60 in the first section, which adds the floor and the spawn as its entry.
  */
 export function placeholderSection({ id, bottom, height, marks = [] }: PlaceholderSpec): Chunk {
   const rows = Array.from({ length: height }, (_, row) => {

@@ -20,7 +20,7 @@ export type WorldSource =
 
 const fixture = (...chunks: ChunkStack): WorldSource => ({ kind: 'fixture', chunks });
 
-/** Every world `?world=<id>` and a replay can name. */
+/** Every world `?world=<id>` can name. */
 export const WORLDS = {
   'test-tower': fixture(TEST_TOWER),
   'test-room': { kind: 'built', world: TEST_ROOM },
@@ -35,7 +35,6 @@ export const WORLDS = {
 
 export type WorldId = keyof typeof WORLDS;
 
-/** M3-15 moves it to `biome-1`. */
 export const DEFAULT_WORLD: WorldId = 'test-tower';
 
 export function worldIdOf(id: string | null): WorldId | null {
