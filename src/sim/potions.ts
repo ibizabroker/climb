@@ -1,5 +1,5 @@
 import type { HiddenPlatform, PotionKind } from '../level/entities';
-import { isOnTop } from './collide';
+import { isOnTop, moveAndCollide } from './collide';
 import { PLAYER_BODY } from './player';
 import {
   stateAt,
@@ -9,9 +9,10 @@ import {
   type RunState,
   type SystemStep,
 } from './run-types';
+import { activeWorld } from './solids';
 import { touchesTile } from './triggers';
 import { msToSteps, type Tuning } from './tuning';
-import type { InputFrame } from './types';
+import { STEP_SECONDS, type InputFrame, type Player, type Rect } from './types';
 import type { World } from './world';
 
 interface PotionRule {
@@ -79,11 +80,31 @@ function hold(run: RunState, before: RunState, world: World): RunState {
   return held === run.held ? run : { ...run, held };
 }
 
-/** A press in the air that found nothing to jump from spends Wisp on a full jump from where the player is. */
+/**
+ * Whether a fall from where the player is lands within the jump buffer, so the press becomes a ground jump.
+ * It ignores jump cut and steering, which a buffer window this short barely feels.
+ */
+function landsWithinBuffer(player: Player, tuning: Tuning, solids: readonly Rect[]): boolean {
+  let { pos } = player;
+  let vy = player.vel.y;
+  for (let step = 0; step < msToSteps(tuning.jumpBufferMs); step++) {
+    vy = Math.max(vy - (vy > 0 ? tuning.gravity : tuning.gravity * tuning.fallGravityMultiplier) * STEP_SECONDS, -tuning.maxFallSpeed);
+    const moved = moveAndCollide(pos, PLAYER_BODY, { x: player.vel.x * STEP_SECONDS, y: vy * STEP_SECONDS }, solids, 0);
+    if (moved.contacts.below) return true;
+    pos = moved.pos;
+  }
+  return false;
+}
+
+/**
+ * A press in the air that found nothing to jump from spends Wisp on a full jump from where the player is. A press
+ * just above a floor is left to the jump buffer, so it becomes the ground jump it would be without Wisp and keeps it.
+ */
 function wispJump(run: RunState, input: InputFrame, tuning: Tuning, world: World): RunState {
   const { player } = run;
   const { mode } = player;
   if (run.potion?.kind !== 'wisp' || !input.jumpPressed || mode.kind !== 'airborne' || mode.bufferedJump !== 0) return run;
+  if (landsWithinBuffer(player, tuning, activeWorld(run, world).solids)) return run;
   return {
     ...ended(run, world),
     player: {
