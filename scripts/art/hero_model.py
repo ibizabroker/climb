@@ -252,14 +252,14 @@ def skirt(name, rng, centre, radius, drop=0.24):
     return grid(name, 10, 120, point)
 
 
-def blob(name, at, size, squash=0.5, rot=None, detail=2):
+def blob(name, at, size, squash=0.5, rot=None, detail=2, lumps=0.5):
     bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=detail, radius=size, location=at)
     obj = bpy.context.object
     obj.name = name
     obj.scale = (1, 1, squash)
     if rot:
         obj.rotation_euler = rot
-    displace(obj, "CLOUDS", size * 0.8, size * 0.5)
+    displace(obj, "CLOUDS", size * 0.8, size * lumps)
     return obj
 
 
@@ -276,7 +276,8 @@ def warts(name, rng, cap, count, size, reach=(0.15, 0.85)):
 
 
 def moss(name, rng, objs, count, size, up=0.2):
-    """Cushions of moss scattered over the upward faces of `objs`, so a mound or a stump reads as overgrown."""
+    """Moss over the upward faces of `objs`: low, overlapping cushions furred with fine strands, so a mound or a stump
+    reads as overgrown. Round cushions alone read as pebbles up close."""
     bpy.context.view_layer.update()
     spots = []
     for obj in objs:
@@ -286,11 +287,33 @@ def moss(name, rng, objs, count, size, up=0.2):
             if n.z > up:
                 spots.append((to_world @ v.co, n))
     out = []
+    curve = bpy.data.curves.new(f"{name}-fuzz", "CURVE")
+    curve.dimensions = "3D"
+    curve.bevel_depth = size * 0.035
+    curve.bevel_resolution = 0
     for k in range(count):
         at, n = rng.choice(spots)
-        grain = size * rng.uniform(0.4, 1.2)
-        out.append(blob(f"{name}-moss{k}", at + n * grain * 0.15, grain, rng.uniform(0.25, 0.5), n.to_track_quat("Z", "Y").to_euler()))
-    return out
+        grain, squash = size * rng.uniform(0.7, 1.5), rng.uniform(0.12, 0.2)
+        turn = n.to_track_quat("Z", "Y")
+        out.append(blob(f"{name}-moss{k}", at, grain, squash, turn.to_euler(), lumps=0.12))
+        for _ in range(40):
+            rho, th = rng.random() ** 0.5 * 0.95, rng.uniform(0, 2 * math.pi)
+            h = squash * math.sqrt(1 - rho * rho)
+            root = Vector((rho * math.cos(th), rho * math.sin(th), h * 0.8)) * grain
+            # Along the cushion's surface normal, leaning at random: a fuzz, not a brush.
+            way = Vector((rho * math.cos(th), rho * math.sin(th), h / squash**2)).normalized()
+            way = (way + Vector((rng.gauss(0, 0.5), rng.gauss(0, 0.5), 0.3))).normalized()
+            reach = grain * rng.uniform(0.35, 0.9)
+            spline = curve.splines.new("POLY")
+            spline.points.add(2)
+            for s, pt in enumerate(spline.points):
+                u = s / 2
+                local = root + way * reach * u - Vector((0, 0, 0.25 * reach * u * u))
+                pt.co = (*(at + turn @ local), 1)
+                pt.radius = 1 - 0.8 * u
+    fuzz = bpy.data.objects.new(curve.name, curve)
+    bpy.context.scene.collection.objects.link(fuzz)
+    return out + [fuzz]
 
 
 def rootlets(name, rng, objs, count, length, radius):
