@@ -18,6 +18,7 @@ import { loadSettings, saveSettings, storedQuality } from './store/settings';
 import { PLAYING, simSteps, TITLE, transition, type AppAction, type AppState } from './ui/app';
 import { createMenu } from './ui/menu';
 import { createHud } from './render/hud';
+import { createCrumblers } from './render/crumblers';
 import { createLife } from './render/life';
 import { createPlayerView } from './render/player-view';
 import { paletteNamed } from './render/umbo-atlas';
@@ -70,8 +71,9 @@ const palette = paletteNamed(query.get('palette') ?? look.palette);
 const wake = createWake(PLAYER_BODY);
 const stage = createStage(container, columnDrawHeight(world.height), bandHeights(world.height), quality, wake.marks);
 const hud = createHud(container);
-const terrain = createTerrain(world.solids, [], world.height, columnDrawHeight(world.height), stage.uniforms, quality);
-stage.scene.add(...terrain.strips);
+const terrain = createTerrain(world.solids, world.entities.crumblers.map((c) => c.rect), world.height, columnDrawHeight(world.height), stage.uniforms, quality);
+stage.scene.add(...terrain.strips, ...terrain.pieces.map((piece) => piece.mesh));
+const crumblers = createCrumblers(world.entities.crumblers, terrain.pieces);
 const playerView = createPlayerView(stage.scene, PLAYER_BODY, palette, look);
 stage.setUmbo(playerView.umbo, look.emissive.size > 0);
 let stuck = 0;
@@ -310,6 +312,7 @@ const loop = createLoop({
       sporeBurst = 0;
     }
     life.frame(playerView.umbo.object.position.x, playerView.umbo.object.position.y, performance.now() / 1000);
+    crumblers.frame(current, performance.now() / 1000);
     stage.setCameraY(camera.y);
     hud.update({
       height: meterHeight(current.player, world),
