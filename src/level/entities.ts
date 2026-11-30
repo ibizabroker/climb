@@ -82,3 +82,54 @@ export interface Entities {
   /** Bottom to top. */
   readonly sections: readonly Section[];
 }
+
+type Draft<T> = Omit<T, 'index'>;
+type NamedDraft<T> = Omit<T, 'index' | 'id'> & { readonly id: string };
+
+/** The lists as a level parser finds them, in level order, before `entitiesOf` numbers them. */
+export interface EntityDrafts {
+  readonly lanterns: readonly NamedDraft<Lantern>[];
+  readonly hazards: readonly Hazard[];
+  readonly crumblers: readonly Draft<Crumbler>[];
+  readonly hidden: readonly Draft<HiddenPlatform>[];
+  readonly potions: readonly Draft<PotionSpot>[];
+  readonly shrines: readonly Shrine[];
+  readonly seeds: readonly NamedDraft<Seed>[];
+  readonly sections: readonly Section[];
+}
+
+function numbered<K extends EntityKind, D>(drafts: readonly D[] = []): (D & { readonly index: EntityIndex<K> })[] {
+  return drafts.map((draft, index) => ({ ...draft, index: index as EntityIndex<K> }));
+}
+
+function named<Id extends string, D extends { readonly id: string }>(kind: string, drafts: readonly D[] = []): (D & { readonly id: Id })[] {
+  const seen = new Set<string>();
+  return drafts.map((draft) => {
+    if (seen.has(draft.id)) throw new Error(`two ${kind}s share the id '${draft.id}'`);
+    seen.add(draft.id);
+    return { ...draft, id: draft.id as Id };
+  });
+}
+
+/** Numbers each stateful list by position and checks that ids are unique. A list left out is empty. */
+export function entitiesOf(drafts: Partial<EntityDrafts>): Entities {
+  return {
+    lanterns: numbered(named<LanternId, NamedDraft<Lantern>>('lantern', drafts.lanterns)),
+    hazards: drafts.hazards ?? [],
+    crumblers: numbered(drafts.crumblers),
+    hidden: numbered(drafts.hidden),
+    potions: numbered(drafts.potions),
+    shrines: drafts.shrines ?? [],
+    seeds: numbered(named<SeedId, NamedDraft<Seed>>('seed', drafts.seeds)),
+    sections: drafts.sections ?? [],
+  };
+}
+
+export const NO_ENTITIES: Entities = entitiesOf({});
+
+/** The section at height `y`. Below the first it is the first and above the last it is the last, so only a world without sections gives null. */
+export function sectionAt(sections: readonly Section[], y: number): Section | null {
+  let found = sections[0] ?? null;
+  for (const section of sections) if (y >= section.bottom) found = section;
+  return found;
+}
