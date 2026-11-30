@@ -25,6 +25,16 @@ const HEADROOM_SHARE = 0.02;
 const HOLD_MS = 3000;
 const MAX_HOLD_MS = 24_000;
 const REVERT_MS = 2500;
+/**
+ * A step down gained when its first window's mean gap, which tracks frame rate, fell by a tenth. One that did not means
+ * fewer pixels cannot help, as under CPU load or vsyncs missed for other reasons, so the scale returns to where the
+ * steps began and holds there while the overload stays no worse, for a back-off that doubles each time. A window far
+ * slower than the one before the step saw the load grow, which says nothing about the step.
+ */
+const GAIN_GAP = 0.9;
+const WORSE_GAP = 1.25;
+const BACKOFF_MS = 8000;
+const MAX_BACKOFF_MS = 120_000;
 
 export interface ResolutionController {
   scaleFor: (gapMs: number) => number;
@@ -32,7 +42,7 @@ export interface ResolutionController {
 
 /**
  * Separate step-down and headroom thresholds, and a hold that doubles after each step up that falls back, keep it from
- * pumping between levels.
+ * pumping between levels. A step down that gains nothing is undone, so load that pixels cannot fix keeps full scale.
  */
 export function createResolutionController(): ResolutionController {
   let level = 0;
@@ -43,6 +53,14 @@ export function createResolutionController(): ResolutionController {
   let headroomMs = 0;
   let holdMs = HOLD_MS;
   let probationMs: number | null = null;
+  let clockMs = 0;
+  /**
+   * The level a run of steps down began at, and the mean gap that led to the latest step until the first window after
+   * it judges whether it gained. The run ends once headroom holds, so a step that gained by luck is undone with the rest.
+   */
+  let descent: { fromLevel: number; steppedAtGapMs: number | null } | null = null;
+  let futile: { level: number; gapMs: number; untilMs: number } | null = null;
+  let backoffMs = BACKOFF_MS;
 
   const scale = (): number => RESOLUTION_SCALES[level] ?? 1;
   const restartWindow = (): void => {
@@ -64,11 +82,29 @@ export function createResolutionController(): ResolutionController {
     const cadenceMs = cadences.length > 0 ? Math.min(...cadences) : DEFAULT_CADENCE_MS;
     const slowMs = Math.max(SLOW_FRAME_MS, cadenceMs * LATE_FACTOR);
     const share = sorted.filter((gap) => gap > slowMs).length / sorted.length;
+    const meanGapMs = sorted.reduce((sum, gap) => sum + gap, 0) / sorted.length;
+    const steppedAtGapMs = descent?.steppedAtGapMs ?? null;
+    if (descent) descent.steppedAtGapMs = null;
+    const gainedNothing = steppedAtGapMs !== null && meanGapMs > steppedAtGapMs * GAIN_GAP && meanGapMs < steppedAtGapMs * WORSE_GAP;
+    if (descent && gainedNothing) {
+      futile = { level: descent.fromLevel, gapMs: steppedAtGapMs, untilMs: clockMs + backoffMs };
+      backoffMs = Math.min(backoffMs * 2, MAX_BACKOFF_MS);
+      change(descent.fromLevel);
+      descent = null;
+      return;
+    }
     if (share > STEP_DOWN_SHARE) {
+      if (futile?.level === level && clockMs < futile.untilMs && meanGapMs < futile.gapMs * WORSE_GAP) {
+        headroomMs = 0;
+        return;
+      }
       if (probationMs !== null) holdMs = Math.min(holdMs * 2, MAX_HOLD_MS);
       probationMs = null;
-      if (level < RESOLUTION_SCALES.length - 1) change(level + 1);
-      else headroomMs = 0;
+      if (level < RESOLUTION_SCALES.length - 1) {
+        descent ??= { fromLevel: level, steppedAtGapMs: null };
+        descent.steppedAtGapMs = meanGapMs;
+        change(level + 1);
+      } else headroomMs = 0;
       return;
     }
     if (probationMs !== null && probationMs >= REVERT_MS) {
@@ -76,6 +112,11 @@ export function createResolutionController(): ResolutionController {
       holdMs = HOLD_MS;
     }
     headroomMs = share <= HEADROOM_SHARE ? headroomMs + WINDOW_MS : 0;
+    if (headroomMs >= HOLD_MS) {
+      descent = null;
+      futile = null;
+      backoffMs = BACKOFF_MS;
+    }
     if (headroomMs >= holdMs && level > 0) {
       change(level - 1);
       probationMs = 0;
@@ -84,6 +125,7 @@ export function createResolutionController(): ResolutionController {
 
   return {
     scaleFor(gapMs) {
+      clockMs += gapMs;
       if (gapMs > STALL_MS) {
         restartWindow();
         return scale();

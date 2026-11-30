@@ -48,6 +48,10 @@ function seeded(seed: number): () => number {
   return () => (state = (state * 16807) % 2147483647) / 2147483647;
 }
 
+const belowFull = (frames: readonly Frame[]): number =>
+  frames.filter((frame) => frame.scale < 1).reduce((sum, frame) => sum + frame.gap, 0) / (frames.at(-1)?.at ?? 1);
+const lowest = (frames: readonly Frame[]): number => Math.min(...frames.map((frame) => frame.scale));
+
 const changes = (frames: readonly Frame[]): Frame[] => frames.filter((frame, i) => i > 0 && frame.scale !== frames[i - 1]?.scale);
 const lastScale = (frames: readonly Frame[]): number | undefined => frames.at(-1)?.scale;
 
@@ -71,6 +75,35 @@ describe('createResolutionController', () => {
     expect(changes(run(120, () => 30))).toEqual([]);
     const jitter = seeded(7);
     expect(changes(run(120, () => 25 + jitter() - 0.5))).toEqual([]);
+  });
+
+  it('returns to full resolution and backs off when stepping down gains nothing, as with 12 percent of vsyncs missed', () => {
+    for (const seed of [1, 2, 3, 6, 13]) {
+      const missed = seeded(seed);
+      const frames = run(300, () => (missed() < 0.12 ? MISSED : AT_60));
+      expect(lowest(frames)).toBeGreaterThanOrEqual(RESOLUTION_SCALES[2]);
+      expect(belowFull(frames)).toBeLessThan(0.05);
+      expect(lastScale(frames)).toBe(1);
+      const probes = changes(frames).filter((step) => step.scale < 1 && step.at > 0);
+      expect(probes.length).toBeLessThanOrEqual(12);
+    }
+  });
+
+  it('holds full resolution under CPU load that pixels barely change, steady or erratic', () => {
+    const steady = run(300, display(AT_60, (scale) => 24 + 2 * scale * scale));
+    const erratic = seeded(5);
+    const throttled = run(300, () => 60 + 60 * erratic());
+    for (const frames of [steady, throttled]) {
+      expect(belowFull(frames)).toBeLessThan(0.05);
+      expect(lastScale(frames)).toBe(1);
+    }
+  });
+
+  it('still steps down at once when a fill-bound load arrives while it backs off', () => {
+    const missed = seeded(4);
+    const load = fillBound(40, 60_000);
+    const frames = run(80, (scale, at) => (at < 60_000 ? (missed() < 0.12 ? MISSED : AT_60) : load(scale, at)));
+    expect(frames.find((frame) => frame.at > 60_000 && frame.scale <= RESOLUTION_SCALES[2])?.at).toBeLessThan(65_000);
   });
 
   it('steps down one level at a time, about a second apart, to the floor while every level runs slow', () => {
