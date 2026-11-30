@@ -10,7 +10,16 @@ async function openFresh(page, query, storage) {
     if (value !== null) localStorage.setItem('climb.tuning.v1', value);
   }, storage);
   await page.goto(`${origin}/${query}`);
+  await ready(page);
+}
+
+/** Waits for the game, then opens the panel if it shows collapsed, as coarse pointers start it, the way a phone user would: a tap on its title. */
+async function ready(page) {
   await page.waitForFunction(() => window.__climb !== undefined);
+  const root = page.locator('.lil-gui.lil-root');
+  if ((await root.isVisible()) && (await root.evaluate((element) => element.classList.contains('lil-closed')))) {
+    await root.locator('> .lil-title').click();
+  }
 }
 
 const controller = (page, label) =>
@@ -85,7 +94,7 @@ async function panel(session, options) {
   await setField(page, 'runSpeed', 6);
   await setField(page, 'coyoteMs', 150);
   await page.reload();
-  await page.waitForFunction(() => window.__climb !== undefined);
+  await ready(page);
   const persisted = (await getState(page)).tuning;
   checks.persisted =
     persisted.gravity === edited && persisted.runSpeed === 6 && persisted.coyoteMs === 150;
