@@ -107,6 +107,7 @@ describe('runEvents, from the run', () => {
   const crumbling = (state: NormalRun['crumblers'][number]) => ({ crumblers: withStateAt(start.crumblers, crumbler, state) });
   const wisp = (stepsLeft: number) => ({ potion: { kind: 'wisp' as const, stepsLeft } });
   const dying = { phase: { kind: 'dying' as const, steps: 47 } };
+  const arriving = { phase: { kind: 'arriving' as const, steps: 0 } };
   const above = { player: { ...start.player, pos: { x: 9, y: 10 } } };
 
   it.each<[string, Partial<NormalRun>, Partial<NormalRun>, RunEvent[]]>([
@@ -120,7 +121,9 @@ describe('runEvents, from the run', () => {
     ['a crumbler still shaking', crumbling({ kind: 'shaking', steps: 0 }), crumbling({ kind: 'shaking', steps: 1 }), []],
     ['a crumbler falling', crumbling({ kind: 'shaking', steps: 53 }), crumbling({ kind: 'gone', steps: 0 }), [{ kind: 'crumbled', crumbler }]],
     ['a crumbler growing back', crumbling({ kind: 'gone', steps: 360 }), crumbling({ kind: 'standing' }), [{ kind: 'restored', crumbler }]],
-    ['a shaking crumbler reset by a respawn', crumbling({ kind: 'shaking', steps: 9 }), crumbling({ kind: 'standing' }), []],
+    ['a shaking crumbler reset by a respawn', { ...dying, ...crumbling({ kind: 'shaking', steps: 9 }) }, { ...arriving, ...crumbling({ kind: 'standing' }) }, [{ kind: 'respawned' }]],
+    ['a fallen crumbler reset by a respawn', { ...dying, ...crumbling({ kind: 'gone', steps: 9 }) }, { ...arriving, ...crumbling({ kind: 'standing' }) }, [{ kind: 'respawned' }]],
+    ['a potion cleared by a respawn', { ...dying, ...wisp(9) }, { ...arriving, potion: null }, [{ kind: 'respawned' }]],
     ['the dash unlocking', {}, { powers: { dash: true } }, [{ kind: 'powerUnlocked', power: 'dash' }]],
     ['a seed taken', {}, { taken: withStateAt(start.taken, seed, true) }, [{ kind: 'seedTaken', seed }]],
     ['a dash spending its charge', {}, { dash: { charges: 0, cooldown: 30 } }, [{ kind: 'dashed' }]],
@@ -128,7 +131,7 @@ describe('runEvents, from the run', () => {
     ['a dash on the step a landing refills its charge', { dash: { charges: 0, cooldown: 0 } }, { dash: { charges: 0, cooldown: 30 } }, [{ kind: 'dashed' }]],
     ['a dash cooldown running down', { dash: { charges: 0, cooldown: 30 } }, { dash: { charges: 0, cooldown: 29 } }, []],
     ['a fade-out going on', { phase: { kind: 'dying', steps: 46 } }, dying, []],
-    ['a respawn', dying, { phase: { kind: 'arriving', steps: 0 } }, [{ kind: 'respawned' }]],
+    ['a respawn', dying, arriving, [{ kind: 'respawned' }]],
     ['a climb into the next section', {}, above, [{ kind: 'sectionEntered', section: 'high' }]],
     ['a fall back into the section below', above, {}, [{ kind: 'sectionEntered', section: 'low' }]],
     ['the crown shrine reached', {}, { finishedAt: 7200 }, [{ kind: 'biomeFinished', steps: 7200 }]],

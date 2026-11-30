@@ -64,13 +64,8 @@ function eachChange<K extends EntityKind, E extends { readonly index: EntityInde
   }
 }
 
-function worldEvents(prev: RunState, next: RunState, world: World, events: RunEvent[]): void {
-  const { lanterns, potions, crumblers, seeds, sections } = world.entities;
-  if (prev.mode === 'normal' && next.mode === 'normal') {
-    eachChange(lanterns, prev.lit, next.lit, ({ index }, _, lit) => {
-      if (lit) events.push({ kind: 'lanternLit', lantern: index });
-    });
-  }
+function potionAndCrumblerEvents(prev: RunState, next: RunState, world: World, events: RunEvent[]): void {
+  const { potions, crumblers } = world.entities;
   eachChange(potions, prev.potionSpots, next.potionSpots, (spot, was, now) => {
     if (was.kind === 'ready' && now.kind === 'taken') events.push({ kind: 'potionTaken', potion: spot.kind });
   });
@@ -84,6 +79,17 @@ function worldEvents(prev: RunState, next: RunState, world: World, events: RunEv
     if (was.kind !== 'gone' && now.kind === 'gone') events.push({ kind: 'crumbled', crumbler });
     if (was.kind === 'gone' && now.kind === 'standing') events.push({ kind: 'restored', crumbler });
   });
+}
+
+/** `respawned` stands for everything a respawn resets, so a reset crumbler or potion reports nothing under the fade. */
+function worldEvents(prev: RunState, next: RunState, world: World, respawned: boolean, events: RunEvent[]): void {
+  const { lanterns, seeds, sections } = world.entities;
+  if (prev.mode === 'normal' && next.mode === 'normal') {
+    eachChange(lanterns, prev.lit, next.lit, ({ index }, _, lit) => {
+      if (lit) events.push({ kind: 'lanternLit', lantern: index });
+    });
+  }
+  if (!respawned) potionAndCrumblerEvents(prev, next, world, events);
   for (const power of POWERS) {
     if (!prev.powers[power] && next.powers[power]) events.push({ kind: 'powerUnlocked', power });
   }
@@ -109,7 +115,8 @@ export function runEvents(prev: RunState, next: RunState, world: World): RunEven
   if (prev.player !== next.player) movementEvents(prev.player, next.player, world, events);
   // A dash sets the cooldown and nothing else raises it. Charges can't show a dash on the step a landing refills it.
   if (next.dash.cooldown > prev.dash.cooldown) events.push({ kind: 'dashed' });
-  if (prev.phase.kind === 'dying' && next.phase.kind !== 'dying') events.push({ kind: 'respawned' });
-  worldEvents(prev, next, world, events);
+  const respawned = prev.phase.kind === 'dying' && next.phase.kind !== 'dying';
+  if (respawned) events.push({ kind: 'respawned' });
+  worldEvents(prev, next, world, respawned, events);
   return events;
 }
