@@ -1,3 +1,4 @@
+import { createAudio } from './audio/engine';
 import { copyText } from './debug/clipboard';
 import { installDebugHook } from './debug/hook';
 import { createPanel } from './debug/panel';
@@ -32,8 +33,10 @@ import { createTerrain } from './render/terrain';
 import { createSpores } from './render/spores';
 import { createWake } from './render/wake';
 import { createAnimator } from './rig/animator';
+import { runEvents } from './sim/events';
 import { PLAYER_BODY, spawnPlayer, stepPlayer } from './sim/player';
 import { playReplay, recordReplay, type Replay, type ReplayRecorder } from './sim/replay';
+import { NEW_CLIMB, startRun, type RunPhase, type RunState } from './sim/run-types';
 import type { Tuning } from './sim/tuning';
 import type { InputFrame, Player } from './sim/types';
 import { meterHeight, TEST_ROOM, worldOf } from './sim/world';
@@ -92,9 +95,17 @@ type Session =
 
 const BLINK_SEED = 1;
 
+const audio = createAudio(window);
+const runBase = startRun(world, NEW_CLIMB);
+const PLAYING: RunPhase = { kind: 'playing' };
+const DYING: RunPhase = { kind: 'dying', steps: 0 };
+const runOf = (player: Player): RunState => ({ ...runBase, player, phase: player.mode.kind === 'dead' ? DYING : PLAYING });
+
 let tick = 0;
 let previous = spawnPlayer(world);
 let current = previous;
+// The player audio last heard. A restart between steps then still ends a wall-slide hiss.
+let heard = current;
 let animator = createAnimator(BLINK_SEED, current, tuning);
 let session: Session = { kind: 'live' };
 let lastReplay: Replay | null = null;
@@ -202,6 +213,7 @@ const recorder = installDebugHook({
     play(lastReplay);
   },
   lastReplay: () => (lastReplay ? JSON.stringify(lastReplay) : null),
+  audio: audio.debug,
 });
 
 let batchStart = 0;
@@ -242,6 +254,8 @@ const loop = createLoop({
     } else {
       animator.step(previous, current, animated.input, animated.tuning);
     }
+    audio.play(runEvents(runOf(heard), runOf(current), world));
+    heard = current;
     wake.step(previous, current, performance.now() / 1000);
     life.step(previous, current, performance.now() / 1000);
     if (previous.mode.kind !== current.mode.kind && current.mode.kind !== 'dead') sporeBurst += 3;
