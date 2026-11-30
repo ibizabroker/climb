@@ -36,7 +36,13 @@ void main() {
   vec2 eye = vec2(abs(q.x - 0.05 * vPeeper.z) - 0.1, (q.y + 0.03) / max(vPeeper.y, 0.05));
   float eyes = smoothstep(0.065, 0.035, length(eye));
   float gills = smoothstep(0.65, 0.98, e) * smoothstep(0.05, -0.2, q.y);
-  vec3 color = base * 2.0 + hazeAt(h) * 0.22 + glow * (gills * 0.55 + eyes * 1.3) * vPeeper.x;
+  vec3 haze = hazeAt(h);
+  // Haze caught on the round body's edge and bounced up onto its belly, at one brightness in every band, so the
+  // body reads even where the haze is darkest. It stays dimmer than the eyes, so the peeper never glows like Umbo.
+  vec3 lit = haze / max(max(haze.r, haze.g), haze.b);
+  float rim = pow(1.0 - sqrt(max(0.0, 1.0 - e * e)), 2.0);
+  float belly = smoothstep(0.1, -0.26, q.y);
+  vec3 color = base * 2.0 + haze * 0.22 + lit * (rim * 0.55 + belly * 0.2) + glow * (gills * 0.55 + eyes * 1.3) * vPeeper.x;
   gl_FragColor = vec4(color, alpha);
 }`;
 
