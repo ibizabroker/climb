@@ -1,0 +1,28 @@
+# Menus, settings, and pause
+
+The page opens on a wordless title screen over the live world. The menus are a DOM overlay (`#menu`) of icon buttons and fill-only sliders, with an `aria-label` on each control and no text on screen. `getState().app` is the screen: `title`, `newClimb`, `playing`, `paused`, or `settings`. The sim steps only in `playing`, so `tick` holds still on every other screen while the world keeps drawing.
+
+## Behavior
+
+- Title: New Climb (sprout) and Settings (gear). New Climb opens Normal (lit lantern) and Hardcore (lantern and hourglass), side by side, and Back. Continue waits for saves (M3-12).
+- Pause: Resume, Restart, Settings, Quit. Escape or P opens it while playing, as does the pause button at the column's top-left on touch screens and a hidden tab. Restart and Quit return Umbo to the spawn until M3-12 adds lanterns.
+- Settings: music and sound effects volume, graphics quality (Auto, Low, High), and on touch screens the touch button size and opacity. Sliders step in tenths. A quality pick saves and reloads the page. Settings live in `localStorage` under `climb.settings.v1` and show in `getState().settings`.
+- Keys: arrows or WASD move the focus ring, Space, Z, or Enter confirm, and Escape or P go back. A key a menu takes never reaches the game, so the press that confirms Resume is not a jump.
+
+## Harness
+
+The harness adds `?play` on every navigation, so scenarios not about the menus start in play. A scenario function with `title = true` opens on the title instead. `checkWordless(page)` in `scripts/lib/wordless.mjs` walks every visible element under `#menu` and `.menu-pause` and fails on any text node or `::before` or `::after` content with a letter in any script, or when nothing is visible. Every menu scenario runs it.
+
+## Scenarios
+
+Run each on `desktop`, `iphone-13`, and `pixel-7` unless noted.
+
+- `menu-title`: saves `title-<device>.png`. Passes when the title shows, `wordless` passes, and `tick` is 0 across a second.
+- `menu-start`: Space on New Climb, then a 250 ms Space on Normal. Passes when the state is `playing` and Umbo never leaves the ground in the 1.2 s after the press.
+- `menu-pause`: hold Left, Escape, wait 2 s, Escape. Passes when `tick` and the player hold still while paused, the player stands still after resume with Left still held, and a fresh Left press moves it.
+- `menu-pause-touch` (phones): passes when the pause button sits inside the safe area, at least 44 px, clear of `#meter`, and a tap pauses. Saves `playing-<device>.png` and `pause-<device>.png`.
+- `menu-hide`: hides the tab while playing. Passes when the state is `paused` when the tab shows again and `tick` stays put.
+- `menu-volume`: music to 0 and sound effects to 0.3 by keyboard, then reload. Passes when both survive. Saves `settings-<device>.png`.
+- `menu-quality`: picks Low in Settings. Passes when the page reloads with `getState().quality` and `settings.quality` both `low`.
+- `menu-keyboard`: walks every screen with the keyboard only. Passes when every control is reached with a focus ring, Escape backs out of each screen, Back from Settings lands on the Settings button, and Restart and Quit work.
+- `menu-touch-settings` (phones): taps the size slider's top end and the opacity slider's bottom end. Passes when Jump grows 1.5 times, Jump and the stick show at 0.2 opacity while Settings is open, and the panel sits above the touch zone.

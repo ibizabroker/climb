@@ -1,0 +1,409 @@
+import { join } from 'node:path';
+import { HIDDEN_TAB_EMULATION } from './browser.mjs';
+import { checkWordless } from './wordless.mjs';
+
+const state = (page) => page.evaluate(() => window.__climb.getState());
+const app = async (page) => (await state(page)).app;
+const focusedLabel = (page) => page.evaluate(() => document.querySelector('#menu .focused')?.getAttribute('aria-label') ?? null);
+const SCREENS = {
+  title: ['New climb', 'Settings'],
+  newClimb: ['Normal', 'Hardcore', 'Back'],
+  paused: ['Resume', 'Restart', 'Settings', 'Quit'],
+};
+const settingsLabels = (touch) => [
+  'Music volume',
+  'Sound effects volume',
+  'Graphics automatic',
+  'Graphics low',
+  'Graphics high',
+  ...(touch ? ['Touch button size', 'Touch button opacity'] : []),
+  'Back',
+];
+
+async function shoot(page, outDir, name) {
+  const path = join(outDir, `${name}.png`);
+  await page.waitForTimeout(250);
+  await page.screenshot({ path });
+  return path;
+}
+
+async function press(page, key, holdMs = 40) {
+  await page.keyboard.down(key);
+  await page.waitForTimeout(holdMs);
+  await page.keyboard.up(key);
+  await page.waitForTimeout(60);
+}
+
+/** Title, then Space on New Climb and a held Space on Normal, the press most likely to leak into a jump. */
+async function startFromTitle(page) {
+  await press(page, 'Space');
+  await press(page, 'Space', 250);
+}
+
+async function title(session, { outDir, device }) {
+  const { page } = session;
+  await page.waitForTimeout(1500);
+  const before = await state(page);
+  await page.waitForTimeout(1000);
+  const after = await state(page);
+  const screenshot = await shoot(page, outDir, `title-${device}`);
+  const wordless = await checkWordless(page);
+  return {
+    screenshot,
+    app: after.app,
+    ticks: [before.tick, after.tick],
+    wordless,
+    pass: after.app === 'title' && before.tick === 0 && after.tick === 0 && wordless.pass,
+  };
+}
+title.title = true;
+
+async function start(session, { outDir, device }) {
+  const { page } = session;
+  await page.waitForTimeout(800);
+  await press(page, 'Space');
+  const choosing = await app(page);
+  const screenshot = await shoot(page, outDir, `new-climb-${device}`);
+  const wordless = await checkWordless(page);
+  const watch = page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        const spawnY = window.__climb.getState().world.spawn.y;
+        let highest = 0;
+        let airborne = false;
+        const end = performance.now() + 1200;
+        const frame = () => {
+          const { player } = window.__climb.getState();
+          highest = Math.max(highest, player.pos.y - spawnY);
+          airborne ||= player.mode.kind !== 'grounded';
+          if (performance.now() < end) requestAnimationFrame(frame);
+          else resolve({ highest, airborne });
+        };
+        frame();
+      }),
+  );
+  await press(page, 'Space', 250);
+  const begun = await state(page);
+  const flight = await watch;
+  const later = await state(page);
+  const stayed = flight.highest === 0 && !flight.airborne;
+  return {
+    screenshot,
+    choosing,
+    app: later.app,
+    ticks: [begun.tick, later.tick],
+    flight,
+    wordless,
+    pass: choosing === 'newClimb' && later.app === 'playing' && later.tick > begun.tick && stayed && wordless.pass,
+  };
+}
+start.title = true;
+
+async function pause(session, { outDir, device }) {
+  const { page } = session;
+  await page.waitForTimeout(800);
+  await page.keyboard.down('ArrowLeft');
+  await page.waitForFunction(() => window.__climb.getState().player.vel.x < 0, null, { timeout: 3000 }).catch(() => {});
+  const moving = (await state(page)).player.vel.x;
+  await press(page, 'Escape');
+  const paused = await state(page);
+  await page.waitForTimeout(2000);
+  const held = await state(page);
+  const screenshot = await shoot(page, outDir, `pause-${device}`);
+  const wordless = await checkWordless(page);
+  await press(page, 'Escape');
+  await page.waitForTimeout(500);
+  const resumed = await state(page);
+  await page.keyboard.up('ArrowLeft');
+  await page.keyboard.down('ArrowLeft');
+  await page.waitForTimeout(300);
+  const repressed = await state(page);
+  await page.keyboard.up('ArrowLeft');
+  const stillWhilePaused = held.tick === paused.tick && held.player.pos.x === paused.player.pos.x;
+  const stillAfterResume = resumed.player.vel.x === 0 && resumed.tick > held.tick;
+  return {
+    screenshot,
+    app: [paused.app, resumed.app],
+    ticks: { paused: paused.tick, after2s: held.tick, resumed: resumed.tick },
+    velX: { moving, resumed: resumed.player.vel.x, repressed: repressed.player.vel.x },
+    wordless,
+    pass:
+      moving < 0 &&
+      paused.app === 'paused' &&
+      stillWhilePaused &&
+      resumed.app === 'playing' &&
+      stillAfterResume &&
+      repressed.player.vel.x < 0 &&
+      wordless.pass,
+  };
+}
+
+const rectOf = (page, selector) =>
+  page.evaluate((sel) => {
+    const el = document.querySelector(sel);
+    if (!el) return null;
+    const { left, top, right, bottom, width, height } = el.getBoundingClientRect();
+    return { left, top, right, bottom, width, height };
+  }, selector);
+
+const overlaps = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+
+async function pauseTouch(session, { outDir, device }) {
+  const { page } = session;
+  await page.waitForTimeout(800);
+  const button = await rectOf(page, '.menu-pause');
+  const meter = await rectOf(page, '#meter');
+  const insets = await page.evaluate(() => {
+    const probe = document.createElement('div');
+    probe.style.cssText = 'position:fixed;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)';
+    document.body.append(probe);
+    const s = getComputedStyle(probe);
+    const out = { top: parseFloat(s.paddingTop), right: parseFloat(s.paddingRight), left: parseFloat(s.paddingLeft) };
+    probe.remove();
+    return { ...out, width: innerWidth };
+  });
+  const playingShot = await shoot(page, outDir, `playing-${device}`);
+  const playingWordless = await checkWordless(page);
+  await page.locator('.menu-pause').tap();
+  await page.waitForTimeout(200);
+  const after = await state(page);
+  const screenshot = await shoot(page, outDir, `pause-${device}`);
+  const wordless = await checkWordless(page);
+  const inside =
+    button !== null &&
+    button.top >= insets.top &&
+    button.left >= insets.left &&
+    button.right <= insets.width - insets.right &&
+    button.width >= 44;
+  const clearOfMeter = button !== null && meter !== null && !overlaps(button, meter);
+  return {
+    screenshots: [playingShot, screenshot],
+    button,
+    meter,
+    insets,
+    app: after.app,
+    wordless: { playing: playingWordless, paused: wordless },
+    pass: inside && clearOfMeter && after.app === 'paused' && playingWordless.pass && wordless.pass,
+  };
+}
+
+async function hide(session, { outDir }) {
+  const { page } = session;
+  await page.waitForTimeout(800);
+  const before = await app(page);
+  await page.evaluate(() => window.__emu.hide());
+  await page.waitForTimeout(300);
+  await page.evaluate(() => window.__emu.show());
+  await page.waitForTimeout(300);
+  const shown = await state(page);
+  await page.waitForTimeout(500);
+  const later = await state(page);
+  const screenshot = await shoot(page, outDir, 'hidden-paused');
+  return {
+    screenshot,
+    app: [before, shown.app],
+    ticks: [shown.tick, later.tick],
+    pass: before === 'playing' && shown.app === 'paused' && later.tick === shown.tick,
+  };
+}
+hide.initScript = HIDDEN_TAB_EMULATION;
+
+async function openSettingsFromTitle(page) {
+  await page.waitForTimeout(800);
+  await press(page, 'ArrowDown');
+  await press(page, 'Space');
+}
+
+async function volume(session, { outDir, device }) {
+  const { page } = session;
+  await openSettingsFromTitle(page);
+  const screen = await app(page);
+  for (let i = 0; i < 10; i++) await press(page, 'ArrowLeft');
+  await press(page, 'ArrowDown');
+  for (let i = 0; i < 5; i++) await press(page, 'ArrowLeft');
+  const set = (await state(page)).settings;
+  const screenshot = await shoot(page, outDir, `settings-${device}`);
+  const wordless = await checkWordless(page);
+  await page.reload();
+  await page.waitForFunction(() => window.__climb !== undefined);
+  const reloaded = (await state(page)).settings;
+  const near = (a, b) => Math.abs(a - b) < 1e-9;
+  return {
+    screenshot,
+    screen,
+    set: { music: set.music, sfx: set.sfx },
+    reloaded: { music: reloaded.music, sfx: reloaded.sfx },
+    wordless,
+    pass: screen === 'settings' && reloaded.music === 0 && near(reloaded.sfx, 0.3) && wordless.pass,
+  };
+}
+volume.title = true;
+
+async function quality(session, { outDir, device }) {
+  const { page } = session;
+  const before = (await state(page)).quality;
+  await openSettingsFromTitle(page);
+  await press(page, 'ArrowDown');
+  await press(page, 'ArrowDown');
+  const onAuto = await focusedLabel(page);
+  await press(page, 'ArrowRight');
+  const onLow = await focusedLabel(page);
+  const reloaded = page.waitForEvent('load');
+  await press(page, 'Space');
+  await reloaded;
+  await page.waitForFunction(() => window.__climb !== undefined);
+  await page.waitForTimeout(500);
+  const after = await state(page);
+  const screenshot = await shoot(page, outDir, `quality-low-${device}`);
+  return {
+    screenshot,
+    focused: [onAuto, onLow],
+    quality: [before, after.quality],
+    setting: after.settings.quality,
+    pass: onLow === 'Graphics low' && after.quality === 'low' && after.settings.quality === 'low',
+  };
+}
+quality.title = true;
+
+/** Presses Down until focus stops moving, then Right along each row, and returns every label it reached. */
+async function walkScreen(page) {
+  const seen = [];
+  for (let row = 0; row < 12; row++) {
+    for (let col = 0; col < 4; col++) {
+      const label = await focusedLabel(page);
+      if (!seen.includes(label)) seen.push(label);
+      const ring = await page.evaluate(() => {
+        const focused = document.querySelector('#menu .focused');
+        return getComputedStyle(focused.querySelector('.menu-track') ?? focused).boxShadow;
+      });
+      if (ring === 'none') return { seen, ringMissingAt: label };
+      await press(page, 'ArrowRight', 20);
+      if ((await focusedLabel(page)) === label) break;
+    }
+    for (let col = 0; col < 4; col++) await press(page, 'ArrowLeft', 20);
+    const label = await focusedLabel(page);
+    await press(page, 'ArrowDown', 20);
+    if ((await focusedLabel(page)) === label) break;
+  }
+  return { seen };
+}
+
+const sameLabels = (seen, expected) => expected.every((l) => seen.includes(l)) && seen.length === expected.length;
+
+async function keyboardOnly(session, { outDir, device }) {
+  const { page } = session;
+  await page.waitForTimeout(800);
+  const checks = {};
+  const expect = async (name, want) => {
+    checks[name] = { app: await app(page), want };
+    return checks[name].app === want;
+  };
+  const walks = {};
+  walks.title = await walkScreen(page);
+  await press(page, 'ArrowUp');
+  await press(page, 'ArrowUp');
+  await press(page, 'Space');
+  await expect('newClimb', 'newClimb');
+  walks.newClimb = await walkScreen(page);
+  await press(page, 'Escape');
+  await expect('newClimb back', 'title');
+  await press(page, 'ArrowDown');
+  await press(page, 'Space');
+  await expect('settings', 'settings');
+  walks.settings = await walkScreen(page);
+  const settingsShot = await shoot(page, outDir, `keyboard-settings-${device}`);
+  await press(page, 'Escape');
+  await expect('settings back', 'title');
+  await press(page, 'ArrowUp');
+  await startFromTitle(page);
+  await expect('start', 'playing');
+  await press(page, 'Escape');
+  await expect('pause', 'paused');
+  walks.paused = await walkScreen(page);
+  for (let i = 0; i < 4; i++) await press(page, 'ArrowUp');
+  await press(page, 'ArrowDown');
+  await press(page, 'ArrowDown');
+  await press(page, 'Space');
+  await expect('pause settings', 'settings');
+  await press(page, 'Escape');
+  await expect('pause settings back', 'paused');
+  const backOnSettings = await focusedLabel(page);
+  await press(page, 'ArrowUp');
+  await press(page, 'Space');
+  await expect('restart', 'playing');
+  await press(page, 'Escape');
+  for (let i = 0; i < 3; i++) await press(page, 'ArrowDown');
+  await press(page, 'Space');
+  await expect('quit', 'title');
+  await press(page, 'Escape');
+  await expect('escape on title', 'title');
+  const screensReached =
+    sameLabels(walks.title.seen, SCREENS.title) &&
+    sameLabels(walks.newClimb.seen, SCREENS.newClimb) &&
+    sameLabels(walks.paused.seen, SCREENS.paused) &&
+    sameLabels(walks.settings.seen, settingsLabels(device !== 'desktop'));
+  const everyBack = Object.values(checks).every((c) => c.app === c.want);
+  return {
+    screenshot: settingsShot,
+    walks,
+    checks,
+    backOnSettings,
+    pass: screensReached && everyBack && backOnSettings === 'Settings' && Object.values(walks).every((w) => !w.ringMissingAt),
+  };
+}
+keyboardOnly.title = true;
+
+async function touchSettings(session, { outDir, device }) {
+  const { page } = session;
+  await page.waitForTimeout(800);
+  const jumpBefore = await rectOf(page, '[data-button="jump"]');
+  await page.locator('.menu-pause').tap();
+  await page.locator('#menu [aria-label="Settings"]').tap();
+  const tapEnd = async (label, end) => {
+    const track = await rectOf(page, `#menu [aria-label="${label}"] .menu-track`);
+    await page.touchscreen.tap(end === 'max' ? track.right - 2 : track.left + 2, (track.top + track.bottom) / 2);
+    await page.waitForTimeout(150);
+  };
+  await tapEnd('Touch button size', 'max');
+  await tapEnd('Touch button opacity', 'min');
+  const jumpAfter = await rectOf(page, '[data-button="jump"]');
+  const stickHeight = await rectOf(page, '[data-stick]');
+  const opacity = await page.evaluate(() => ({
+    jump: Number(getComputedStyle(document.querySelector('[data-button="jump"]')).opacity),
+    stick: Number(getComputedStyle(document.querySelector('[data-stick]')).opacity),
+    visible: getComputedStyle(document.querySelector('.touch-controls')).visibility,
+  }));
+  const settings = (await state(page)).settings.touch;
+  const screenshot = await shoot(page, outDir, `settings-touch-${device}`);
+  const wordless = await checkWordless(page);
+  const panel = await rectOf(page, '#menu .menu-panel');
+  const zone = await rectOf(page, '.touch-controls');
+  return {
+    screenshot,
+    settings,
+    jumpWidth: [jumpBefore.width, jumpAfter.width],
+    stickHeight: stickHeight.height,
+    opacity,
+    panelClearOfControls: panel.bottom <= zone.top + 0.5,
+    wordless,
+    pass:
+      Math.abs(jumpAfter.width / jumpBefore.width - 1.5) < 0.02 &&
+      Math.abs(opacity.jump - 0.2) < 0.01 &&
+      Math.abs(opacity.stick - 0.2) < 0.01 &&
+      opacity.visible === 'visible' &&
+      panel.bottom <= zone.top + 0.5 &&
+      wordless.pass,
+  };
+}
+
+export const menuScenarios = {
+  'menu-title': title,
+  'menu-start': start,
+  'menu-pause': pause,
+  'menu-pause-touch': pauseTouch,
+  'menu-hide': hide,
+  'menu-volume': volume,
+  'menu-quality': quality,
+  'menu-keyboard': keyboardOnly,
+  'menu-touch-settings': touchSettings,
+};
