@@ -9,6 +9,7 @@ import {
 } from './run-types';
 import { touchesTile } from './triggers';
 import { msToSteps, type Tuning } from './tuning';
+import type { InputFrame } from './types';
 import type { World } from './world';
 
 interface PotionRule {
@@ -60,6 +61,21 @@ function returning(run: RunState, world: World): RunState {
   });
 }
 
+/** A press in the air that found nothing to jump from spends Wisp on a full jump from where the player is. */
+function wispJump(run: RunState, input: InputFrame, tuning: Tuning, world: World): RunState {
+  const { player } = run;
+  const { mode } = player;
+  if (run.potion?.kind !== 'wisp' || !input.jumpPressed || mode.kind !== 'airborne' || mode.bufferedJump !== 0) return run;
+  return {
+    ...ended(run, world),
+    player: {
+      pos: player.pos,
+      vel: { x: player.vel.x, y: tuning.jumpVelocity },
+      mode: { kind: 'airborne', origin: { via: 'jump' }, steps: 0, bufferedJump: null, fallFrom: mode.fallFrom },
+    },
+  };
+}
+
 function countDown(run: RunState, world: World): RunState {
   const { potion } = run;
   if (!potion) return run;
@@ -84,5 +100,11 @@ function take(run: RunState, world: World): RunState {
 /**
  * Takes the potion the player touches, counts the active one down, and returns spent spots.
  * Spots already coming back count first, so a spot spent on this step starts its 3 seconds at 0.
+ * Wisp's jump comes before the count down, so a press on the potion's last step still jumps.
  */
-export const stepPotions: SystemStep = (run, { world }) => take(countDown(returning(run, world), world), world);
+export const stepPotions: SystemStep = (run, { input, tuning, world }) => {
+  let next = returning(run, world);
+  next = wispJump(next, input, tuning, world);
+  next = countDown(next, world);
+  return take(next, world);
+};
