@@ -305,6 +305,7 @@ const DEVICE_LIMITS = {
   'no-zoom': only(['desktop', 'pixel-7'], 'it pinches through CDP, which WebKit lacks, and only a real iOS device can show pinch blocking'),
   'tap-timing': only(['desktop', 'pixel-7'], 'only Chromium can send a key event with a chosen time, through CDP'),
   'touch-desktop': only(['desktop'], 'it checks that desktop shows no touch controls'),
+  'music-record': only(['desktop'], 'it records with MediaRecorder as webm, which WebKit cannot write'),
   'menu-pause-touch': only(PHONES, 'the pause button shows only on touch screens'),
   'menu-touch-settings': only(PHONES, 'desktop has no touch buttons to resize'),
   'menu-settings-reach': only(PHONES, 'it checks both phone orientations'),

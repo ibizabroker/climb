@@ -1,4 +1,7 @@
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { scriptInput, shoot, waitFor } from './movement.mjs';
+import { towerScenarios } from './tower.mjs';
 
 const MAX_VOICES = 16;
 /** The score fades in over 4 seconds; sampling starts after it. */
@@ -6,6 +9,8 @@ const FADE_IN_MS = 5000;
 const LISTEN_MS = 20_000;
 const MUSIC_RMS = 0.005;
 const AMBIENCE_RMS = 0.0005;
+const DUCKED = 0.55;
+const RECORD_MS = 30_000;
 
 const readAudio = (page) => page.evaluate(() => window.__climb.audio());
 const appState = (page) => page.evaluate(() => window.__climb.getState().app);
@@ -173,9 +178,77 @@ async function musicSections({ page }, { outDir, device, port }) {
   return { heard, pass: heard.every((h) => h.music === h.expected) };
 }
 
+/** A death ducks the music 6 dB for half a second, and the duck lifts after. */
+async function musicDuck(session, options) {
+  const { page } = session;
+  await unlock(page, options.device);
+  const { result: death, seen } = await listenUntil(page, towerScenarios['fall-death'](session, options));
+  await page.waitForTimeout(1000);
+  const after = await readAudio(page);
+  return {
+    screenshot: death.screenshot,
+    deathPassed: death.pass,
+    minDuck: seen.minDuck,
+    duckAfter: after.duck,
+    inconclusive: death.inconclusive,
+    pass: death.pass && seen.minDuck < DUCKED && after.duck > 0.99,
+  };
+}
+
+/** Taps every connection into the speakers so a MediaRecorder hears exactly what the player does. */
+const TAP_OUTPUT = `(() => {
+  const connect = AudioNode.prototype.connect;
+  AudioNode.prototype.connect = function (target, ...rest) {
+    if (target === this.context.destination) {
+      this.context.__tap ??= this.context.createMediaStreamDestination();
+      connect.call(this, this.context.__tap);
+      window.__tapStream = this.context.__tap.stream;
+    }
+    return connect.call(this, target, ...rest);
+  };
+})();`;
+
+/** 30 seconds of master output across Biome 1's four keys, with a few jumps, saved as music.webm for the operator. */
+async function musicRecord({ page }, { outDir, device, port }) {
+  await openBiome1(page, port);
+  await unlock(page, device);
+  const recording = page.evaluate(
+    (ms) =>
+      new Promise((resolve) => {
+        const recorder = new MediaRecorder(window.__tapStream, { mimeType: 'audio/webm' });
+        const chunks = [];
+        recorder.ondataavailable = (event) => chunks.push(event.data);
+        recorder.onstop = async () => {
+          const bytes = new Uint8Array(await new Blob(chunks).arrayBuffer());
+          let binary = '';
+          for (const byte of bytes) binary += String.fromCharCode(byte);
+          resolve(btoa(binary));
+        };
+        recorder.start();
+        setTimeout(() => recorder.stop(), ms);
+      }),
+    RECORD_MS,
+  );
+  const keys = [];
+  for (const { y, key } of BIOME_1_HEIGHTS) {
+    await placeAt(page, y);
+    await page.waitForTimeout(1500);
+    for (let i = 0; i < 2; i++) await press(page, 'Space', 120);
+    await page.waitForTimeout(5500);
+    keys.push((await readAudio(page)).music === key);
+  }
+  const webm = Buffer.from(await recording, 'base64');
+  const path = join(outDir, 'music.webm');
+  writeFileSync(path, webm);
+  return { recording: path, bytes: webm.length, keys, pass: webm.length > 10_000 && keys.every(Boolean) };
+}
+musicRecord.initScript = TAP_OUTPUT;
+
 export const musicScenarios = {
   'music-climb': musicClimb,
   'music-title': musicTitle,
   'music-volume': musicVolume,
   'music-sections': musicSections,
+  'music-duck': musicDuck,
+  'music-record': musicRecord,
 };
