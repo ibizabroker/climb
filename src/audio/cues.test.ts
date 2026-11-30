@@ -36,6 +36,7 @@ const MOVEMENT: RunEvent[] = [
   { kind: 'died', cause: 'fall' },
   { kind: 'died', cause: 'thorns' },
   SAMPLES.respawned,
+  SAMPLES.lanternLit,
 ];
 
 function layersOf(cue: Cue): readonly Layer[] {
