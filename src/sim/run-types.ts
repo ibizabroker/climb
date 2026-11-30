@@ -1,7 +1,7 @@
 import type { EntityIndex, EntityKind, PotionKind, Power } from '../level/entities';
 import { spawnPlayer } from './player';
-import { msToSteps } from './tuning';
-import type { Player, Side } from './types';
+import { msToSteps, type Tuning } from './tuning';
+import type { InputFrame, Player, Side, Vec2 } from './types';
 import type { World } from './world';
 
 /** One state per entity of kind `K`, in the order of the world's list. Read it with `stateAt` and change it with `withStateAt`. */
@@ -117,6 +117,11 @@ export type RunStart =
       readonly checkpoint: EntityIndex<'lantern'> | null;
       readonly powers: Powers;
       readonly taken: readonly EntityIndex<'seed'>[];
+      /**
+       * Where the feet start when `checkpoint` is null, in place of the level spawn. Only a replay recorded
+       * before runs existed sets it. A death still returns to the level spawn.
+       */
+      readonly spawn?: Vec2;
     }
   | { readonly mode: 'hardcore' };
 
@@ -136,7 +141,7 @@ export function startRun(world: World, start: RunStart): RunState {
   if (at === undefined) throw new RangeError('the checkpoint is from another world');
   const common: RunCommon = {
     step: 0,
-    player: spawnPlayer(at ? { ...world, spawn: at.base } : world),
+    player: spawnPlayer({ ...world, spawn: at?.base ?? normal?.spawn ?? world.spawn }),
     facing: 1,
     phase: { kind: 'playing' },
     taken: perEntity(seeds, (seed) => normal?.taken.includes(seed.index) ?? false),
@@ -155,3 +160,16 @@ export function startRun(world: World, start: RunStart): RunState {
     lit: perEntity(lanterns, (lantern) => lantern === at),
   };
 }
+
+/** What one step reads besides the run it advances. */
+export interface StepContext {
+  /** The run as the step began. A system that sweeps the player's path reads where the player was. */
+  readonly before: RunState;
+  readonly input: InputFrame;
+  readonly world: World;
+  /** The tuning after the active potion's changes. */
+  readonly tuning: Tuning;
+}
+
+/** One system's part of a step. `run` is the step so far, and a system that changes nothing returns it as is. */
+export type SystemStep = (run: RunState, step: StepContext) => RunState;
