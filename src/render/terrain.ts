@@ -1,13 +1,13 @@
 import {
+  BufferGeometry,
   DataTexture,
+  Float32BufferAttribute,
   LinearFilter,
   Mesh,
-  PlaneGeometry,
   RedFormat,
   ShaderMaterial,
   UnsignedByteType,
   Vector4,
-  type Object3D,
 } from 'three';
 import type { Rect } from '../sim/types';
 import { BANDS_GLSL, NOISE, rgb, type SharedUniforms } from './glsl';
@@ -132,9 +132,8 @@ export function terrainStrips(solids: readonly Rect[], height: number, columnHei
 const VERTEX = `
 varying vec2 vWorld;
 void main() {
-  vec4 world = modelMatrix * vec4(position, 1.0);
-  vWorld = world.xy;
-  gl_Position = projectionMatrix * viewMatrix * world;
+  vWorld = position.xy;
+  gl_Position = projectionMatrix * viewMatrix * (modelMatrix * vec4(position, 1.0));
 }`;
 
 const FRAGMENT = `
@@ -308,15 +307,8 @@ void main() {
   gl_FragColor = vec4(color, alpha);
 }`;
 
-/** The solids drawn as one organic silhouette: lumpy rock with mycelium veins, fungi on its faces, and the wake Umbo leaves lighting both. */
-export function createTerrain(
-  solids: readonly Rect[],
-  height: number,
-  columnHeight: number,
-  uniforms: SharedUniforms,
-  quality: QualityProfile,
-): Object3D {
-  const field = bakeField(solids, -PAD, -PAD, (COLUMN_WIDTH + 2 * PAD) * TEXELS_PER_TILE, (height + 2 * PAD) * TEXELS_PER_TILE);
+/** Draws `area` of the column out of `field`. The quad's corners are world positions, so abutting areas share an edge exactly. */
+function fieldMesh(field: Field, area: Rect, uniforms: SharedUniforms, quality: QualityProfile): Mesh {
   const texture = new DataTexture(field.data, field.width, field.height, RedFormat, UnsignedByteType);
   texture.minFilter = texture.magFilter = LinearFilter;
   texture.needsUpdate = true;
@@ -327,14 +319,33 @@ export function createTerrain(
     uniforms: {
       ...uniforms,
       field: { value: texture },
-      fieldRect: { value: new Vector4(-PAD, -PAD, COLUMN_WIDTH + 2 * PAD, height + 2 * PAD) },
+      fieldRect: { value: new Vector4(field.left, field.bottom, field.width / TEXELS_PER_TILE, field.height / TEXELS_PER_TILE) },
       base: { value: rgb(TERRAIN_COLOR) },
     },
     transparent: true,
     depthWrite: false,
   });
-  const mesh = new Mesh(new PlaneGeometry(COLUMN_WIDTH, columnHeight), material);
-  mesh.position.set(COLUMN_WIDTH / 2, columnHeight / 2, 0);
-  mesh.frustumCulled = false;
-  return mesh;
+  const { left, right, bottom, top } = area;
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new Float32BufferAttribute([left, top, 0, right, top, 0, left, bottom, 0, right, bottom, 0], 3));
+  geometry.setIndex([0, 2, 1, 2, 3, 1]);
+  return new Mesh(geometry, material);
+}
+
+/**
+ * The solids drawn as one organic silhouette: lumpy rock with mycelium veins, fungi on its faces, and the wake Umbo
+ * leaves lighting both. One mesh per strip of the column, and three.js skips the strips the camera cannot see.
+ */
+export function createTerrain(
+  solids: readonly Rect[],
+  height: number,
+  columnHeight: number,
+  uniforms: SharedUniforms,
+  quality: QualityProfile,
+): Mesh[] {
+  return terrainStrips(solids, height, columnHeight).map((strip, k) => {
+    const mesh = fieldMesh(strip.field, { left: 0, right: COLUMN_WIDTH, bottom: strip.bottom, top: strip.top }, uniforms, quality);
+    mesh.name = `terrain-strip-${k}`;
+    return mesh;
+  });
 }

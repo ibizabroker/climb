@@ -1,11 +1,14 @@
+import { Box3, type Mesh } from 'three';
 import { describe, expect, it } from 'vitest';
 import { columnDrawHeight } from '../game/camera';
 import { parseChunk } from '../level/chunk';
 import { STRESS_TALL } from '../level/chunks/stress-tall';
 import { TEST_TOWER } from '../level/chunks/test-tower';
 import type { Rect } from '../sim/types';
+import { bandHeights, sharedUniforms } from './glsl';
 import { COLUMN_WIDTH } from './layout';
-import { bakeField, terrainStrips, type Field } from './terrain';
+import { QUALITY } from './quality';
+import { bakeField, createTerrain, terrainStrips, type Field } from './terrain';
 
 const TEXELS = 4;
 const REACH = 1.5;
@@ -37,6 +40,8 @@ const row = (field: Field, y: number): Uint8Array => {
   const j = (y - field.bottom) * TEXELS;
   return field.data.subarray(j * field.width, (j + 1) * field.width);
 };
+
+const drawn = (mesh: Mesh) => new Box3().setFromObject(mesh);
 
 describe('bakeField', () => {
   it('holds the distance to the nearest solid edge at every texel of a stretch of the tower', () => {
@@ -128,5 +133,21 @@ describe('terrainStrips', () => {
       }
       expect(tiles).toBeGreaterThan(1000);
     });
+  });
+});
+
+describe('createTerrain', () => {
+  it('makes one named mesh per strip, drawing the whole column between them', () => {
+    const columnHeight = columnDrawHeight(tall.height);
+    const meshes = createTerrain(tall.solids, tall.height, columnHeight, sharedUniforms(bandHeights(tall.height)), QUALITY.high);
+    expect(new Set(meshes.map((m) => m.name)).size).toBe(meshes.length);
+    expect(meshes.every((m) => m.name !== '' && m.frustumCulled)).toBe(true);
+    let top = 0;
+    for (const mesh of meshes) {
+      const box = drawn(mesh);
+      expect([box.min.x, box.max.x, box.min.y]).toEqual([0, COLUMN_WIDTH, top]);
+      top = box.max.y;
+    }
+    expect(top).toBe(columnHeight);
   });
 });
