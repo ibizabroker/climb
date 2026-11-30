@@ -55,6 +55,12 @@ describe('cueFor', () => {
     for (const event of MOVEMENT) expect(cueFor(event).kind).not.toBe('silent');
   });
 
+  it('sounds the three crumbler cues, each unlike the others', () => {
+    const cues = [SAMPLES.crumbleStarted, SAMPLES.crumbled, SAMPLES.restored].map(cueFor);
+    for (const cue of cues) expect(cue.kind).toBe('sound');
+    expect(new Set(cues.map((cue) => JSON.stringify(cue))).size).toBe(3);
+  });
+
   it('turns the wall slide loop on and off', () => {
     expect(cueFor(SAMPLES.wallSlideStarted)).toEqual({ kind: 'slide', on: true });
     expect(cueFor(SAMPLES.wallSlideEnded)).toEqual({ kind: 'slide', on: false });
