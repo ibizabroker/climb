@@ -88,6 +88,8 @@ interface RunCommon {
   readonly taken: PerEntity<'seed', boolean>;
   readonly potionSpots: PerEntity<'potionSpot', PotionSpotState>;
   readonly crumblers: PerEntity<'crumbler', CrumblerState>;
+  /** Each hidden platform Umbo stood on while it was solid. It stays solid until Umbo leaves it, so Lumen ending never drops Umbo. */
+  readonly held: PerEntity<'hidden', boolean>;
   readonly powers: Powers;
   readonly dash: DashState;
   readonly potion: ActivePotion | null;
@@ -134,7 +136,7 @@ const STANDING: CrumblerState = { kind: 'standing' };
 export function startRun(world: World, start: Extract<RunStart, { readonly mode: 'normal' }>): NormalRun;
 export function startRun(world: World, start: RunStart): RunState;
 export function startRun(world: World, start: RunStart): RunState {
-  const { lanterns, seeds, potions, crumblers } = world.entities;
+  const { lanterns, seeds, potions, crumblers, hidden } = world.entities;
   const normal = start.mode === 'normal' ? start : null;
   const checkpoint = normal?.checkpoint ?? null;
   const at = checkpoint === null ? null : lanterns[checkpoint];
@@ -147,6 +149,7 @@ export function startRun(world: World, start: RunStart): RunState {
     taken: perEntity(seeds, (seed) => normal?.taken.includes(seed.index) ?? false),
     potionSpots: perEntity(potions, () => READY),
     crumblers: perEntity(crumblers, () => STANDING),
+    held: perEntity(hidden, () => false),
     powers: normal?.powers ?? NO_POWERS,
     dash: { charges: DASH_CHARGES, cooldown: 0 },
     potion: null,

@@ -1,4 +1,6 @@
 import type { HiddenPlatform, PotionKind } from '../level/entities';
+import { contactsAt } from './collide';
+import { PLAYER_BODY } from './player';
 import {
   stateAt,
   withStateAt,
@@ -37,7 +39,9 @@ export function effectiveTuning(tuning: Tuning, potion: ActivePotion | null): Tu
   return tune ? tune(tuning) : tuning;
 }
 
-export const isHiddenSolid: (run: RunState, platform: HiddenPlatform) => boolean = (run) => run.potion?.kind === 'lumen';
+export function isHiddenSolid(run: RunState, platform: HiddenPlatform): boolean {
+  return run.potion?.kind === 'lumen' || stateAt(run.held, platform.index);
+}
 
 const READY: PotionSpotState = { kind: 'ready' };
 const TAKEN: PotionSpotState = { kind: 'taken' };
@@ -59,6 +63,17 @@ function returning(run: RunState, world: World): RunState {
     if (state.kind !== 'returning') return state;
     return state.steps + 1 >= SPOT_RETURN_STEPS ? READY : { kind: 'returning', steps: state.steps + 1 };
   });
+}
+
+/** Marks each hidden platform the player stands on that was solid for this step's move. */
+function hold(run: RunState, before: RunState, world: World): RunState {
+  const { player } = run;
+  let held = run.held;
+  for (const platform of world.entities.hidden) {
+    const standing = player.mode.kind === 'grounded' && contactsAt(player.pos, PLAYER_BODY, [platform.rect]).below;
+    held = withStateAt(held, platform.index, standing && isHiddenSolid(before, platform));
+  }
+  return held === run.held ? run : { ...run, held };
 }
 
 /** A press in the air that found nothing to jump from spends Wisp on a full jump from where the player is. */
@@ -102,8 +117,9 @@ function take(run: RunState, world: World): RunState {
  * Spots already coming back count first, so a spot spent on this step starts its 3 seconds at 0.
  * Wisp's jump comes before the count down, so a press on the potion's last step still jumps.
  */
-export const stepPotions: SystemStep = (run, { input, tuning, world }) => {
-  let next = returning(run, world);
+export const stepPotions: SystemStep = (run, { before, input, tuning, world }) => {
+  let next = hold(run, before, world);
+  next = returning(next, world);
   next = wispJump(next, input, tuning, world);
   next = countDown(next, world);
   return take(next, world);
