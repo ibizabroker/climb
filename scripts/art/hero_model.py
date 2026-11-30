@@ -360,28 +360,54 @@ def funnel(seed):
     hero.caps.append(top)
     hero.dark.append(grid("funnel-outer", 60, 400, outer))
     verts, faces, weights = [], [], []
-    count = 120
-    for g in range(count):
-        bright = rng.uniform(0.35, 1)
-        a0 = 2 * math.pi * (g + rng.uniform(-0.3, 0.3)) / count
-        start = 0.0 if g % 2 == 0 else rng.uniform(0.3, 0.6)
-        base, steps = len(verts), 20
-        for s in range(steps + 1):
-            f = start + (0.97 - start) * s / steps
-            a = a0 + 0.04 * math.sin(f * 7 + g)
+
+    def ridge(path, bright, seed):
+        """A ridge standing off the outer surface along `path`, a list of (f, angle) from the stipe up to the rim."""
+        base = len(verts)
+        for s, (f, a) in enumerate(path):
             r, z = outer_rz(f, a)
             r2, z2 = outer_rz(min(1, f + 0.01), a)
             # Ridges stand out along the outer surface's normal.
             nr, nz = -(z2 - z), (r2 - r)
             ln = math.hypot(nr, nz) or 1
-            d = 0.035 * math.sin(math.pi * min(1, f) ** 0.6) * (1 + 0.5 * n3(f * 12, g * 0.3, 0, off)) + 0.003
+            # Tall where the trumpet flares, sinking into the surface at both ends.
+            u = s / (len(path) - 1)
+            d = 0.035 * math.sin(math.pi * min(1, f) ** 0.6) * math.sin(math.pi * (0.1 + 0.9 * u)) * (1 + 0.6 * n3(f * 12, seed, 0, off)) + 0.003
             p = Vector((r * math.cos(a), r * math.sin(a), z))
             q = p + Vector((nr / ln * math.cos(a), nr / ln * math.sin(a), nz / ln)) * -d
-            verts += [tuple(p), tuple(q)]
-            weights += [f**1.5 * bright, f**1.5 * bright]
-        for s in range(steps):
-            i = base + 2 * s
-            faces.append((i, i + 2, i + 3, i + 1))
+            verts.extend([tuple(p), tuple(q)])
+            # Dim toward the stipe, flickering along the ridge, and dimmer at the sides where ridges seen edge-on
+            # pile up into a bright comb.
+            facing = 0.5 - 0.5 * math.sin(a)
+            w = f**1.5 * bright * (0.65 + 0.35 * n3(f * 5, seed * 1.7, 2, off)) * (0.35 + 0.65 * facing) * math.sin(math.pi * (0.05 + 0.95 * u)) ** 0.3
+            weights.extend([w, w * 0.6])
+        for s in range(len(path) - 1):
+            k = base + 2 * s
+            faces.append((k, k + 2, k + 3, k + 1))
+
+    # Ridges at uneven spacing, bending together in a flow that wanders around the trumpet, some forking on the
+    # way up and some ending short of the rim. Evenly spaced straight ridges read as a comb.
+    flow = lambda a, f: 0.9 * f ** 1.3 * n3(math.cos(a) * 1.8, math.sin(a) * 1.8, 4, off) + 0.12 * n3(math.cos(a) * 5, math.sin(a) * 5, f * 3, off)
+    angles = [rng.uniform(0, 1)]
+    while angles[-1] < angles[0] + 2 * math.pi - 0.1:
+        angles.append(angles[-1] + 2 * math.pi / 64 * rng.choice((0.4, 0.6, 0.9, 1.2, 1.6, 2.2)))
+    steps = 24
+    for g, a0 in enumerate(angles[:-1]):
+        start, end = rng.uniform(0.0, 0.12), rng.uniform(0.8, 0.98)
+        bright = rng.uniform(0.3, 1)
+        own = rng.uniform(-0.15, 0.15)
+        trunk = lambda f, a0=a0, own=own: a0 + flow(a0, f) + own * f
+        fork = rng.uniform(0.3, 0.65) if rng.random() < 0.4 else None
+        split = rng.choice((-1, 1)) * rng.uniform(0.05, 0.1)
+        if fork is None:
+            ridge([(f, trunk(f)) for f in (start + (end - start) * s / steps for s in range(steps + 1))], bright, g)
+        else:
+            # The ridge splits in two, the halves easing apart above the fork.
+            lower = [start + (fork - start) * s / 8 for s in range(9)]
+            upper = [fork + (end - fork) * s / 16 for s in range(1, 17)]
+            apart = lambda f: ((f - fork) / (end - fork)) ** 0.7
+            ridge([(f, trunk(f)) for f in lower] + [(f, trunk(f) + split * 0.4 * apart(f)) for f in upper], bright, g)
+            ridge([(fork, trunk(fork))] + [(f * 0.97 + 0.03 * end, trunk(f) - split * 0.6 * apart(f)) for f in upper], bright * 0.8, g + 0.5)
     hero.glowing.append(mesh_object("funnel-ridges", verts, faces, weights))
     stem, _ = stipe("funnel-stipe", rng, (0, 0, 0), (0, 0, join_z + 0.02), sr, bulb=0.8, sharp=10, taper=0.1, bend=(-0.1, 0))
     hero.parts.append(stem)
