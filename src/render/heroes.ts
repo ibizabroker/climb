@@ -1,6 +1,6 @@
 import { BufferGeometry, DoubleSide, Float32BufferAttribute, LinearMipmapLinearFilter, Mesh, ShaderMaterial, TextureLoader, type Texture } from 'three';
 import atlasUrl from '../art/fungi/heroes.webp';
-import { BANDS_GLSL, NOISE } from './glsl';
+import { AURORA_GLSL, BANDS_GLSL, NOISE } from './glsl';
 import { HERO_CARDS, HERO_GRID, type PlacedHero } from './hero-placement';
 import { COLUMN_WIDTH } from './layout';
 
@@ -73,6 +73,7 @@ varying float vConeGain;
 varying float vCentre;
 ${NOISE}
 ${BANDS_GLSL}
+${AURORA_GLSL}
 void main() {
   vec4 card = textureLod(atlas, vAtlas, 0.0);
   // The lit gill plates end in a hard, toothed edge that a phone's column draws large and bright, so there the gill
@@ -87,6 +88,9 @@ void main() {
   vec3 color = sky * shade + haze * card.r * card.r * rim;
   // Nothing in the scenery is as dark as the terrain fill, so the column checks can tell them apart.
   color = mix(max(color, sky * 0.3 + 0.035), haze * 0.8, fog);
+  // The aurora lights the haze between the eye and the far giants, so they don't cut dark holes in it. On a phone,
+  // where giants hide most of the sky, they carry it. The near giants stand in front of that haze.
+  if (fog > 0.1) color = aurora(color, vWorld, depth, h, fog * mix(0.7, 2.0, columnFill), columnFill);
   // Gills and cone are one light: the gills glow on the body, the cone is their light scattered in the haze below.
   // Below the rim the cone's treatment hands over to the gills' across a few texels (the coverage at a coarse mip
   // level), so no hard edge shows where the body ends.
