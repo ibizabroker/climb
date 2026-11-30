@@ -147,7 +147,9 @@ async function cappedRate(session, { outDir, device }) {
   const sorted = [...gaps].sort((a, b) => a - b);
   const pct = (list, q) => list[Math.min(list.length - 1, Math.floor(q * list.length))] ?? 0;
   const gapP50 = round(pct(sorted, 0.5));
-  const stalledWindows = secondsOf(gaps).filter((window) => window.filter((gap) => gap > STALLED_MS).length > window.length / 10).length;
+  const stalled = secondsOf(gaps).map((window) => window.filter((gap) => gap > STALLED_MS).length > window.length / 10);
+  const stalledWindows = stalled.filter(Boolean).length;
+  const stalledRun = stalled.some((stall, i) => stall && stalled[i + 1]);
   const held = widths.length === 1 && resolutionScale === 1;
   const capHeld = gapP50 > 28 && gapP50 < 40;
   return {
@@ -160,7 +162,7 @@ async function cappedRate(session, { outDir, device }) {
     pixelRatio,
     resolutionScale,
     widths: widths.map(({ width }) => width),
-    inconclusive: !capHeld || (!held && stalledWindows > 0),
+    inconclusive: !capHeld || (!held && stalledRun),
     pass: capHeld && held,
   };
 }
