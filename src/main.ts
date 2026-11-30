@@ -37,6 +37,7 @@ import {
   saveQuality,
 } from './render/quality';
 import { createTerrain } from './render/terrain';
+import { createThorns } from './render/thorns';
 import { createSpores } from './render/spores';
 import { createWake } from './render/wake';
 import { createAnimator } from './rig/animator';
@@ -74,6 +75,7 @@ const stage = createStage(container, columnDrawHeight(world.height), bandHeights
 const hud = createHud(container);
 const terrain = createTerrain(world.solids, [], world.height, columnDrawHeight(world.height), stage.uniforms, quality);
 stage.scene.add(...terrain.strips);
+stage.scene.add(createThorns(world.entities.hazards, world.solids, stage.uniforms));
 const playerView = createPlayerView(stage.scene, PLAYER_BODY, palette, look);
 stage.setUmbo(playerView.umbo, look.emissive.size > 0);
 let stuck = 0;
