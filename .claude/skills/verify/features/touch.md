@@ -14,7 +14,7 @@ On a coarse-pointer device the bottom touch zone holds a floating horizontal thu
 
 Run each on `pixel-7`. On `iphone-13` the CDP scenarios use in-page pointer events, because WebKit has no CDP touch. The recipes marked Chromium only need `pixel-7`.
 
-- `touch-layout`: stick bottom-left, Jump bottom-right, 16 px gap, no Dash.
+- `touch-layout`: stick bottom-left, Jump bottom-right, 16 px gap, and Dash not shown, because the test tower has no dash shrine.
 - `touch-stick-drag`: drag right, drag left, pull far past the base each way, release. Passes when the knob follows and sits at the base radius when overshot, `vel.x` equals the running `tuning.runSpeed` in both directions, and the player stops within `runSpeed / (runAcceleration / 120)` steps plus 6 of the lift. `stepsToStop` counts from the tick read just before the lift, with the player at full speed, so it is not 0.
 - `touch-stick-deadzone`: drag 0.2 of the radius right, then left, without lifting. Passes when the knob moves by that much each way, the player's peak `|vel.x|` over 60 steps is 0 both times, and a drag to the usual push distance then reaches full run speed, so a stuck knob cannot pass.
 - `touch-second-thumb`: thumb A holds left at full speed, thumb B lands in the stick region. Passes when B changes neither `vel.x` (held at `-runSpeed` for 60 steps) nor the knob, A's lift stops the player and clears the stick's `active` class, and B's next moves start a new stick that steers left and then right. It runs left because the right wall is 3 tiles from the spawn.

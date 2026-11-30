@@ -14,15 +14,23 @@ export const DEFAULT_TOUCH_SETTINGS: TouchSettings = { scale: 1, opacity: 0.6 };
 
 export interface TouchControls {
   setSettings: (settings: TouchSettings) => void;
+  /** Shows Dash once the dash is unlocked, fading in with one pulse, and hides it again when the run loses it. */
+  showDash: (shown: boolean) => void;
   destroy: () => void;
 }
 
+type ButtonId = 'jump' | 'dash';
+
 type Grip =
   | { readonly kind: 'none' }
-  | { readonly kind: 'jump' }
+  | { readonly kind: 'button'; readonly button: ButtonId }
   | { readonly kind: 'stick'; readonly originX: number; readonly baseX: number; readonly direction: StickDirection };
 
 const NO_GRIP: Grip = { kind: 'none' };
+
+/** Three streaks trailing a dot, drawn with no letters. */
+const DASH_ICON =
+  '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h8M2 12h10M3 16h8" /><circle cx="17" cy="12" r="3.2" /></svg>';
 
 export function createTouchControls(
   root: HTMLElement,
@@ -42,13 +50,20 @@ export function createTouchControls(
   const stickKnob = document.createElement('div');
   stickKnob.className = 'touch-stick-knob';
   stickRegion.append(stickBase, stickKnob);
-  const jumpButton = document.createElement('div');
-  jumpButton.className = 'touch-button touch-jump';
-  jumpButton.dataset.button = 'jump';
-  jumpButton.setAttribute('aria-label', 'Jump');
+  const makeButton = (button: ButtonId, label: string): HTMLElement => {
+    const el = document.createElement('div');
+    el.className = `touch-button touch-${button}`;
+    el.dataset.button = button;
+    el.setAttribute('aria-label', label);
+    return el;
+  };
+  const buttons: Record<ButtonId, HTMLElement> = { jump: makeButton('jump', 'Jump'), dash: makeButton('dash', 'Dash') };
+  const { jump: jumpButton, dash: dashButton } = buttons;
+  dashButton.hidden = true;
+  dashButton.innerHTML = DASH_ICON;
   const insetProbe = document.createElement('div');
   insetProbe.className = 'touch-inset-probe';
-  container.append(stickRegion, jumpButton, insetProbe);
+  container.append(stickRegion, dashButton, jumpButton, insetProbe);
   root.append(container);
   let currentScale = settings.scale;
   let stickRadius = 0;
@@ -86,12 +101,10 @@ export function createTouchControls(
       });
     centred(stickBase, 2 * layout.stickRadius);
     centred(stickKnob, layout.knobSize);
-    Object.assign(jumpButton.style, {
-      left: `${layout.jumpX}px`,
-      bottom: `${layout.bottom}px`,
-      width: `${layout.jumpSize}px`,
-      height: `${layout.jumpSize}px`,
-    });
+    const place = (el: HTMLElement, x: number, bottom: number, size: number) =>
+      Object.assign(el.style, { left: `${x}px`, bottom: `${bottom}px`, width: `${size}px`, height: `${size}px` });
+    place(jumpButton, layout.jumpX, layout.bottom, layout.jumpSize);
+    place(dashButton, layout.dashX, layout.dashBottom, layout.dashSize);
     container.style.height = `${layout.zoneHeight}px`;
     document.documentElement.style.setProperty('--touch-zone-height', container.hidden ? '0px' : `${layout.zoneHeight}px`);
   }
@@ -128,18 +141,25 @@ export function createTouchControls(
     grips.set(pointerId, setStickDirection(pointerId, grip, stickDirection(x - grip.originX, stickRadius), at));
   }
 
-  function pressJump(pointerId: number, at: number): void {
-    grips.set(pointerId, { kind: 'jump' });
-    intents.hold('jump', writerId(pointerId), at);
-    jumpButton.classList.add('active');
+  function pressButton(pointerId: number, button: ButtonId, at: number): void {
+    grips.set(pointerId, { kind: 'button', button });
+    intents.hold(button, writerId(pointerId), at);
+    buttons[button].classList.add('active');
     onPress?.(at);
+  }
+
+  /** The shown button under the point. Jump wins, though the two never overlap. */
+  function buttonAt(x: number, y: number): ButtonId | null {
+    if (within(jumpButton.getBoundingClientRect(), x, y)) return 'jump';
+    if (!dashButton.hidden && within(dashButton.getBoundingClientRect(), x, y)) return 'dash';
+    return null;
   }
 
   function release(pointerId: number, at: number): void {
     const grip = grips.get(pointerId) ?? NO_GRIP;
-    if (grip.kind === 'jump') {
-      intents.release('jump', writerId(pointerId), at);
-      jumpButton.classList.remove('active');
+    if (grip.kind === 'button') {
+      intents.release(grip.button, writerId(pointerId), at);
+      buttons[grip.button].classList.remove('active');
     } else if (grip.kind === 'stick') {
       setStickDirection(pointerId, grip, null, at);
       stickRegion.classList.remove('active');
@@ -150,12 +170,12 @@ export function createTouchControls(
   function follow(pointerId: number, x: number, y: number, at: number): void {
     const grip = grips.get(pointerId) ?? NO_GRIP;
     if (grip.kind === 'stick') return dragStick(pointerId, grip, x, at);
-    const overJump = within(jumpButton.getBoundingClientRect(), x, y);
-    if (grip.kind === 'jump') {
-      if (!overJump) release(pointerId, at);
+    const over = buttonAt(x, y);
+    if (grip.kind === 'button') {
+      if (over !== grip.button) release(pointerId, at);
       return;
     }
-    if (overJump) pressJump(pointerId, at);
+    if (over) pressButton(pointerId, over, at);
     else if (!stickRegion.classList.contains('active') && within(stickRegion.getBoundingClientRect(), x, y)) {
       startStick(pointerId, x);
     }
@@ -222,8 +242,17 @@ export function createTouchControls(
   setSettings(settings);
   applyVisibility();
 
+  function showDash(shown: boolean): void {
+    if (dashButton.hidden === !shown) return;
+    dashButton.hidden = !shown;
+    if (!shown) {
+      for (const [pointerId, grip] of grips) if (grip.kind === 'button' && grip.button === 'dash') release(pointerId, performance.now());
+    }
+  }
+
   return {
     setSettings,
+    showDash,
     destroy() {
       releaseEverything(performance.now());
       window.removeEventListener('blur', onBlur);

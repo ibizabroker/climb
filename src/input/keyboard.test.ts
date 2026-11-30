@@ -39,6 +39,13 @@ describe('bindKeyboard', () => {
     expect(h.intents.sampleFrame(LATER)).toMatchObject({ jumpPressed: true, jumpHeld: true });
   });
 
+  it.each(['KeyX', 'ShiftLeft'])('dashes with %s and leaves the move alone', (code) => {
+    const h = harness();
+    h.key('keydown', 'KeyD');
+    expect(h.key('keydown', code).defaultPrevented).toBe(true);
+    expect(h.intents.sampleFrame(LATER)).toMatchObject({ move: 1, dashPressed: true, dashHeld: true, jumpPressed: false });
+  });
+
   it('stamps a key with the time of its event, not of the frame that reads it', () => {
     const h = harness();
     const down = h.key('keydown', 'Space');
