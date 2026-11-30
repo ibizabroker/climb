@@ -1,0 +1,285 @@
+import './menu.css';
+import { TOUCH_OPACITY_RANGE, TOUCH_SCALE_RANGE } from '../input/touch';
+import { COLUMN_WIDTH, type ColumnViewport } from '../render/layout';
+import { VOLUME_RANGE, type QualitySetting, type Settings } from '../store/settings';
+import type { AppAction, AppState } from './app';
+import { EMBLEM_SVG, iconSvg, type IconName } from './icons';
+
+type Range = { readonly min: number; readonly max: number };
+
+/** One focusable control. `label` is for screen readers only and never shows. */
+type Item =
+  | { readonly kind: 'button'; readonly icon: IconName; readonly label: string; readonly action: AppAction; readonly primary?: boolean }
+  | {
+      readonly kind: 'slider';
+      readonly icon: IconName;
+      readonly label: string;
+      readonly range: Range;
+      readonly get: (s: Settings) => number;
+      readonly set: (s: Settings, value: number) => Settings;
+    }
+  | { readonly kind: 'quality'; readonly icon: IconName; readonly label: string; readonly value: QualitySetting };
+
+/** A screen is rows of items. Up and down move between rows, left and right within one or along a slider. */
+type Screen = readonly (readonly Item[])[];
+type MenuKind = Exclude<AppState['kind'], 'playing'>;
+
+const SLIDER_STEPS = 10;
+
+const button = (icon: IconName, label: string, action: AppAction, primary = false): Item => ({
+  kind: 'button',
+  icon,
+  label,
+  action,
+  primary,
+});
+
+const BACK = button('back', 'Back', { kind: 'back' });
+
+function screenFor(kind: MenuKind, touch: boolean): Screen {
+  switch (kind) {
+    case 'title':
+      return [[button('sprout', 'New climb', { kind: 'newClimb' }, true)], [button('gear', 'Settings', { kind: 'settings' })]];
+    case 'newClimb':
+      return [
+        [
+          button('lanternLit', 'Normal', { kind: 'start', mode: 'normal' }, true),
+          button('lanternHourglass', 'Hardcore', { kind: 'start', mode: 'hardcore' }, true),
+        ],
+        [BACK],
+      ];
+    case 'paused':
+      return [
+        [button('play', 'Resume', { kind: 'resume' }, true)],
+        [button('restart', 'Restart', { kind: 'restart' })],
+        [button('gear', 'Settings', { kind: 'settings' })],
+        [button('door', 'Quit', { kind: 'quit' })],
+      ];
+    case 'settings':
+      return [
+        [{ kind: 'slider', icon: 'note', label: 'Music volume', range: VOLUME_RANGE, get: (s) => s.music, set: (s, music) => ({ ...s, music }) }],
+        [{ kind: 'slider', icon: 'speaker', label: 'Sound effects volume', range: VOLUME_RANGE, get: (s) => s.sfx, set: (s, sfx) => ({ ...s, sfx }) }],
+        [
+          { kind: 'quality', icon: 'qualityAuto', label: 'Graphics automatic', value: 'auto' },
+          { kind: 'quality', icon: 'qualityLow', label: 'Graphics low', value: 'low' },
+          { kind: 'quality', icon: 'qualityHigh', label: 'Graphics high', value: 'high' },
+        ],
+        ...(touch
+          ? [
+              [{ kind: 'slider', icon: 'touchSize', label: 'Touch button size', range: TOUCH_SCALE_RANGE, get: (s: Settings) => s.touch.scale, set: (s: Settings, scale: number) => ({ ...s, touch: { ...s.touch, scale } }) } as const],
+              [{ kind: 'slider', icon: 'touchOpacity', label: 'Touch button opacity', range: TOUCH_OPACITY_RANGE, get: (s: Settings) => s.touch.opacity, set: (s: Settings, opacity: number) => ({ ...s, touch: { ...s.touch, opacity } }) } as const],
+            ]
+          : []),
+        [BACK],
+      ];
+  }
+}
+
+export interface MenuDeps {
+  readonly root: HTMLElement;
+  readonly settings: Settings;
+  readonly dispatch: (action: AppAction) => void;
+  /** Volumes and the touch buttons, as they change. */
+  readonly onSettings: (settings: Settings) => void;
+  /** A quality pick rebuilds the renderer, so the page reloads. */
+  readonly onQuality: (quality: QualitySetting) => void;
+}
+
+export interface Menu {
+  readonly show: (state: AppState) => void;
+  /** Keeps the touch pause button in the column's top-left corner. */
+  readonly place: (viewport: ColumnViewport) => void;
+}
+
+const NAV_KEYS: Readonly<Record<string, 'up' | 'down' | 'left' | 'right' | 'confirm' | 'back'>> = {
+  ArrowUp: 'up',
+  KeyW: 'up',
+  ArrowDown: 'down',
+  KeyS: 'down',
+  ArrowLeft: 'left',
+  KeyA: 'left',
+  ArrowRight: 'right',
+  KeyD: 'right',
+  Space: 'confirm',
+  KeyZ: 'confirm',
+  Enter: 'confirm',
+  NumpadEnter: 'confirm',
+  Escape: 'back',
+  KeyP: 'back',
+};
+
+const fraction = (v: number, { min, max }: Range) => (v - min) / (max - min);
+/** Sliders snap to tenths of their range, so a key press and a tap land on the same values. */
+const notch = (f: number, { min, max }: Range) =>
+  min + (Math.min(SLIDER_STEPS, Math.max(0, Math.round(f * SLIDER_STEPS))) / SLIDER_STEPS) * (max - min);
+
+export function createMenu({ root, settings: initial, dispatch, onSettings, onQuality }: MenuDeps): Menu {
+  const coarse = window.matchMedia('(pointer: coarse)');
+  const overlay = document.createElement('div');
+  overlay.id = 'menu';
+  const pauseButton = document.createElement('div');
+  pauseButton.className = 'menu-pause';
+  pauseButton.setAttribute('role', 'button');
+  pauseButton.setAttribute('aria-label', 'Pause');
+  pauseButton.innerHTML = iconSvg('pause');
+  pauseButton.addEventListener('click', () => dispatch({ kind: 'pause' }));
+  root.append(overlay, pauseButton);
+
+  let settings = initial;
+  let state: AppState = { kind: 'title' };
+  let controls: HTMLElement[][] = [];
+  let at = { row: 0, col: 0 };
+  let refreshers: (() => void)[] = [];
+  let items: Item[][] = [];
+  const currentItem = (): Item | undefined => items[at.row]?.[at.col];
+
+  function focus(row: number, col: number): void {
+    const line = controls[row];
+    if (!line) return;
+    at = { row, col: Math.min(col, line.length - 1) };
+    for (const el of controls.flat()) el.classList.remove('focused');
+    const el = line[at.col];
+    el?.classList.add('focused');
+    el?.focus({ preventScroll: true });
+  }
+
+  function changeSettings(next: Settings): void {
+    settings = next;
+    for (const refresh of refreshers) refresh();
+    onSettings(settings);
+  }
+
+  function activate(item: Item): void {
+    if (item.kind === 'button') dispatch(item.action);
+    else if (item.kind === 'quality' && item.value !== settings.quality) {
+      changeSettings({ ...settings, quality: item.value });
+      onQuality(item.value);
+    }
+  }
+
+  function nudge(item: Item, direction: -1 | 1): boolean {
+    if (item.kind !== 'slider') return false;
+    const f = fraction(item.get(settings), item.range) + direction / SLIDER_STEPS;
+    changeSettings(item.set(settings, notch(f, item.range)));
+    return true;
+  }
+
+  function control(item: Item, row: number, col: number): HTMLElement {
+    const el = document.createElement('div');
+    el.tabIndex = 0;
+    el.setAttribute('aria-label', item.label);
+    el.addEventListener('pointerenter', (event) => {
+      if (event.pointerType === 'mouse') focus(row, col);
+    });
+    el.addEventListener('focus', () => {
+      if (at.row !== row || at.col !== col) focus(row, col);
+    });
+    if (item.kind !== 'slider') {
+      el.setAttribute('role', 'button');
+      el.className = `menu-button${item.kind === 'button' && item.primary ? ' primary' : ''}`;
+      el.innerHTML = iconSvg(item.icon);
+      el.addEventListener('click', () => activate(item));
+      if (item.kind === 'quality') {
+        refreshers.push(() => el.classList.toggle('selected', settings.quality === item.value));
+      }
+      return el;
+    }
+    el.setAttribute('role', 'slider');
+    el.className = 'menu-slider';
+    el.innerHTML = `${iconSvg(item.icon)}<div class="menu-track"><div class="menu-fill"></div></div>`;
+    const track = el.querySelector<HTMLElement>('.menu-track');
+    const fill = el.querySelector<HTMLElement>('.menu-fill');
+    refreshers.push(() => {
+      const f = fraction(item.get(settings), item.range);
+      if (fill) fill.style.width = `${f * 100}%`;
+      el.setAttribute('aria-valuenow', String(Math.round(f * 100)));
+    });
+    const drag = (event: PointerEvent) => {
+      if (!track) return;
+      const r = track.getBoundingClientRect();
+      changeSettings(item.set(settings, notch((event.clientX - r.left) / r.width, item.range)));
+    };
+    el.addEventListener('pointerdown', (event) => {
+      el.setPointerCapture(event.pointerId);
+      focus(row, col);
+      drag(event);
+    });
+    el.addEventListener('pointermove', (event) => {
+      if (el.hasPointerCapture(event.pointerId)) drag(event);
+    });
+    return el;
+  }
+
+  function render(kind: MenuKind, from: AppState['kind']): void {
+    const screen = screenFor(kind, coarse.matches);
+    items = screen.map((row) => [...row]);
+    refreshers = [];
+    overlay.replaceChildren();
+    overlay.dataset.screen = kind;
+    const panel = document.createElement('div');
+    panel.className = 'menu-panel';
+    if (kind === 'title') panel.insertAdjacentHTML('beforeend', EMBLEM_SVG);
+    controls = screen.map((items, row) => {
+      const line = document.createElement('div');
+      line.className = 'menu-row';
+      const els = items.map((item, col) => control(item, row, col));
+      line.append(...els);
+      panel.append(line);
+      return els;
+    });
+    overlay.append(panel);
+    for (const refresh of refreshers) refresh();
+    const cameFrom = screen.findIndex((items) => items.some((i) => i.kind === 'button' && i.action.kind === from));
+    focus(Math.max(0, cameFrom), 0);
+  }
+
+  function onKey(event: KeyboardEvent): void {
+    const nav = NAV_KEYS[event.code];
+    if (state.kind === 'playing') {
+      if ((event.code === 'Escape' || event.code === 'KeyP') && !event.repeat) dispatch({ kind: 'pause' });
+      return;
+    }
+    if (!nav || event.metaKey || event.ctrlKey || event.altKey) return;
+    // The game never hears a key a menu took, so the press that confirms Resume is not a jump.
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (event.repeat && (nav === 'confirm' || nav === 'back')) return;
+    const item = currentItem();
+    if (nav === 'up') focus(Math.max(0, at.row - 1), at.col);
+    else if (nav === 'down') focus(Math.min(controls.length - 1, at.row + 1), at.col);
+    else if (nav === 'left' || nav === 'right') {
+      const direction = nav === 'left' ? -1 : 1;
+      if (!item || !nudge(item, direction)) focus(at.row, Math.max(0, at.col + direction));
+    } else if (nav === 'confirm') {
+      if (item) activate(item);
+    } else dispatch({ kind: 'back' });
+  }
+
+  window.addEventListener('keydown', onKey, { capture: true });
+
+  return {
+    show(next) {
+      const from = state.kind;
+      state = next;
+      root.dataset.app = next.kind;
+      overlay.hidden = next.kind === 'playing';
+      pauseButton.hidden = next.kind !== 'playing';
+      if (next.kind === 'playing') {
+        controls = [];
+        items = [];
+        overlay.replaceChildren();
+        if (document.activeElement instanceof HTMLElement && overlay.contains(document.activeElement)) {
+          document.activeElement.blur();
+        }
+        return;
+      }
+      render(next.kind, from);
+    },
+    place(viewport) {
+      const tilePx = root.clientWidth / viewport.visibleWidth;
+      const columnLeft = (root.clientWidth - COLUMN_WIDTH * tilePx) / 2;
+      pauseButton.style.setProperty('--column-left', `${Math.max(0, columnLeft)}px`);
+      pauseButton.style.setProperty('--letterbox-top', `${viewport.letterbox.top}px`);
+    },
+  };
+}
