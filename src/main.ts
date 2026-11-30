@@ -11,7 +11,7 @@ import { createIntents } from './input/intents';
 import { bindKeyboard } from './input/keyboard';
 import { createInputScript } from './input/script';
 import { createTouchControls } from './input/touch';
-import { TEST_TOWER } from './level/chunks/test-tower';
+import { DEFAULT_WORLD, loadWorld, worldIdOf } from './level/worlds';
 import { createHud } from './render/hud';
 import { createLife } from './render/life';
 import { createPlayerView } from './render/player-view';
@@ -36,14 +36,13 @@ import { PLAYER_BODY, spawnPlayer, stepPlayer } from './sim/player';
 import { playReplay, recordReplay, type Replay, type ReplayRecorder } from './sim/replay';
 import type { Tuning } from './sim/tuning';
 import type { InputFrame, Player } from './sim/types';
-import { meterHeight, TEST_ROOM, worldOf } from './sim/world';
+import { meterHeight } from './sim/world';
 
 const container = document.getElementById('app');
 if (!container) throw new Error('missing #app');
 
 const parseStarted = performance.now();
-const world =
-  new URLSearchParams(location.search).get('world') === 'test-room' ? TEST_ROOM : worldOf(TEST_TOWER);
+const world = loadWorld(worldIdOf(new URLSearchParams(location.search).get('world')) ?? DEFAULT_WORLD);
 const parseMs = performance.now() - parseStarted;
 const tuning: { -readonly [K in keyof Tuning]: Tuning[K] } = { ...loadTuning() };
 
