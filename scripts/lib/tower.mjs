@@ -126,12 +126,15 @@ async function cornerBand({ page }, { outDir }) {
   };
 }
 
-const FADE_OUT_STEPS = 0.4 * STEP_HZ;
+const DYING_STEPS = 0.4 * STEP_HZ;
 const FADE_SHOT_STEPS = 10;
+/** A frame draws every other step or so, and the curtain is fully black for two steps, so the darkest frame can sit just under 1. */
+const CURTAIN_BLACK = 0.95;
 
 /**
  * Plays a replay that ends in a fall and samples every frame, in the page, from the load until the fade after the death
- * clears. `window.__climbFadeShown` turns true once the fade is FADE_SHOT_STEPS dark, for a screenshot.
+ * clears. `curtain` is the opacity of the drawn fade element. `window.__climbFadeShown` turns true once the fade out is
+ * FADE_SHOT_STEPS old, for a screenshot.
  */
 function playUntilFadeClears(page, text) {
   return page.evaluate(
@@ -140,11 +143,12 @@ function playUntilFadeClears(page, text) {
         window.__climb.loadReplay(json);
         const out = [];
         const sample = () => {
-          const { tick, fade, player, replay } = window.__climb.getState();
-          out.push({ tick, fade, kind: player.mode.kind, pos: player.pos, replay: replay.mode });
-          if (fade.phase === 'out' && fade.steps >= shotSteps) window.__climbFadeShown = true;
-          const sawIn = out.some((s) => s.fade.phase === 'in');
-          if (sawIn && fade.phase === 'clear') resolve(out);
+          const { tick, run, player, replay } = window.__climb.getState();
+          const curtain = Number(document.querySelector('#fade').style.opacity);
+          out.push({ tick, phase: run.phase, curtain, kind: player.mode.kind, pos: player.pos, replay: replay.mode });
+          if (run.phase.kind === 'dying' && run.phase.steps >= shotSteps) window.__climbFadeShown = true;
+          const arrived = out.some((s) => s.phase.kind === 'arriving');
+          if (arrived && run.phase.kind === 'playing') resolve(out);
           else requestAnimationFrame(sample);
         };
         requestAnimationFrame(sample);
@@ -154,14 +158,22 @@ function playUntilFadeClears(page, text) {
 }
 
 function fadeSteps(samples) {
-  const out = samples.find((s) => s.fade.phase === 'out');
-  const firstIn = samples.find((s) => s.fade.phase === 'in');
-  if (!out || !firstIn) return null;
+  const dying = samples.find((s) => s.phase.kind === 'dying');
+  const arriving = samples.find((s) => s.phase.kind === 'arriving');
+  if (!dying || !arriving) return null;
   const stepOf = (sample) => sample.tick - 1;
-  const outCountsFrom = 1;
-  const deathStep = stepOf(out) - (out.fade.steps - outCountsFrom);
-  const blackStep = stepOf(firstIn) - firstIn.fade.steps;
-  return { deathStep, blackStep, outSteps: blackStep - deathStep, respawnedAt: firstIn.pos };
+  const deathStep = stepOf(dying) - dying.phase.steps;
+  const blackStep = stepOf(arriving) - arriving.phase.steps;
+  const phases = samples.map((s) => s.phase.kind).filter((kind, i, kinds) => kind !== kinds[i - 1]);
+  return {
+    deathStep,
+    blackStep,
+    outSteps: blackStep - deathStep,
+    respawnedAt: arriving.pos,
+    phases,
+    curtainPeak: Math.max(...samples.map((s) => s.curtain)),
+    curtainAfter: samples.at(-1).curtain,
+  };
 }
 
 async function fallDeath({ page }, { outDir }) {
@@ -189,7 +201,10 @@ async function fallDeath({ page }, { outDir }) {
     pass:
       dead !== undefined &&
       fade !== null &&
-      fade.outSteps === FADE_OUT_STEPS &&
+      fade.outSteps === DYING_STEPS &&
+      fade.phases.join() === 'playing,dying,arriving,playing' &&
+      fade.curtainPeak >= CURTAIN_BLACK &&
+      fade.curtainAfter === 0 &&
       fade.respawnedAt.x === spawn.x &&
       fade.respawnedAt.y === spawn.y &&
       atSpawn &&
