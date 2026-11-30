@@ -73,6 +73,16 @@ export type PlayerMode =
       readonly steps: number;
       readonly fallFrom: number;
     }
+  | {
+      /** Straight sideways at the dash speed, with no gravity. */
+      readonly kind: 'dash';
+      readonly side: Side;
+      /** Whole steps the dash has moved, 0 before its first. */
+      readonly steps: number;
+      /** Whole steps since the feet last stood on a floor during the dash, or null for a dash begun off the floor. */
+      readonly sinceGround: number | null;
+      readonly fallFrom: number;
+    }
   | { readonly kind: 'dead'; readonly cause: DeathCause };
 
 export interface Player {
