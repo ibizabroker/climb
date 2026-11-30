@@ -89,8 +89,10 @@ void main() {
   float pod = vShape < ${SEED - 0.5} ? 1.0 : 0.0;
   float grown = outline(vAt / max(vState, 0.001)) * vState;
   float body = (1.0 - smoothstep(-0.02, 0.02, grown)) * step(0.001, vState);
-  // The halo reaches zero inside the quad, so the quad's square edge never shows.
-  float halo = exp(-max(grown, 0.0) * 4.0) * 0.7 * vState * vBreath * (1.0 - smoothstep(0.45, ${POD_HALF}, r));
+  // The halo reaches zero inside the quad, so the quad's square edge never shows. Wisp's pale pod has none:
+  // a pale glow around a pale body reads as a white light orb.
+  float haloed = abs(vShape - ${POD.wisp.shape}.0) < 0.5 ? 0.0 : 1.0;
+  float halo = exp(-max(grown, 0.0) * 4.0) * 0.7 * vState * vBreath * haloed * (1.0 - smoothstep(0.45, ${POD_HALF}, r));
   // An empty spot keeps a faint husk of its pod, so the place a potion returns to stays marked.
   float husk = (1.0 - smoothstep(0.0, 0.03, abs(outline(vAt)))) * 0.3 * pod;
   // A pod carries one mint spot like those on Umbo's cap: the mark of a thing Umbo can use.
