@@ -2,17 +2,38 @@ import { describe, expect, it } from 'vitest';
 import { runEvents } from './events';
 import { spawnPlayer, stepPlayer } from './player';
 import { ARRIVING_STEPS, DYING_STEPS, stepRun } from './run';
-import { NEW_CLIMB, startRun, type RunState } from './run-types';
+import { HARDCORE_START, NEW_CLIMB, startRun, withStateAt, type NormalRun, type RunState } from './run-types';
 import { PIT, script, simulateRun, TOWER } from './testkit';
 import { DEFAULT_TUNING } from './tuning';
 import { IDLE_FRAME } from './types';
 
 const WALK_OFF = script({ steps: 60, move: 1 }, { steps: 600 });
+const lantern = PIT.entities.lanterns[0]!;
+const crumbler = PIT.entities.crumblers[0]!;
+const seed = PIT.entities.seeds[0]!;
+const spot = PIT.entities.potions[0]!;
 
 function deathStep(trace: readonly RunState[]): number {
   const at = trace.findIndex((run) => run.player.mode.kind === 'dead');
   expect(at).toBeGreaterThan(0);
   return at;
+}
+
+/** A climb that lit the lantern, took the seed and the potion, and dropped the crumbler, back on the ledge. */
+function midClimb(): NormalRun {
+  const start = startRun(PIT, NEW_CLIMB);
+  return {
+    ...start,
+    step: 500,
+    checkpoint: lantern.index,
+    lit: withStateAt(start.lit, lantern.index, true),
+    taken: withStateAt(start.taken, seed.index, true),
+    crumblers: withStateAt(start.crumblers, crumbler.index, { kind: 'gone', steps: 9 }),
+    potionSpots: withStateAt(start.potionSpots, spot.index, { kind: 'taken' }),
+    potion: { kind: 'lumen', stepsLeft: 900 },
+    dash: { charges: 0, cooldown: 12 },
+    powers: { dash: true },
+  };
 }
 
 describe('stepRun, a fatal fall', () => {
@@ -45,6 +66,45 @@ describe('stepRun, a fatal fall', () => {
     const events = trace.flatMap((run, i) => runEvents(trace[i - 1] ?? startRun(PIT, NEW_CLIMB), run, PIT));
     expect(events.filter((event) => event.kind === 'died')).toEqual([{ kind: 'died', cause: 'fall' }]);
     expect(events.filter((event) => event.kind === 'respawned')).toHaveLength(1);
+  });
+});
+
+describe('stepRun, a respawn', () => {
+  it('stands the player on the checkpoint lantern and resets what a death does not keep', () => {
+    const trace = simulateRun(midClimb(), WALK_OFF, PIT);
+    const back = trace[deathStep(trace) + DYING_STEPS]!;
+    expect(back.player).toMatchObject({ pos: lantern.base, vel: { x: 0, y: 0 }, mode: { kind: 'grounded' } });
+    expect(back).toMatchObject({ checkpoint: lantern.index, lit: [true], taken: [true], powers: { dash: true } });
+    expect(back).toMatchObject({ crumblers: [{ kind: 'standing' }], potionSpots: [{ kind: 'ready' }], potion: null });
+    expect(back.dash).toEqual(startRun(PIT, NEW_CLIMB).dash);
+    expect(back.step).toBe(500 + deathStep(trace) + DYING_STEPS + 1);
+  });
+
+  it('restarts a hardcore run from nothing, with the step count at 0', () => {
+    const start = { ...startRun(PIT, HARDCORE_START), powers: { dash: true }, finishedAt: 7 };
+    const trace = simulateRun(start, WALK_OFF, PIT);
+    const back = trace[deathStep(trace) + DYING_STEPS]!;
+    expect(back).toEqual({ ...startRun(PIT, HARDCORE_START), phase: { kind: 'arriving', steps: 0 } });
+    expect(back.step).toBe(0);
+  });
+});
+
+describe('stepRun, the solids', () => {
+  const on = (x: number) => startRun(PIT, { ...NEW_CLIMB, spawn: { x, y: 4 } });
+  const settle = (run: RunState) => simulateRun(run, script({ steps: 120 }), PIT).at(-1)!;
+
+  it('stands on a crumbler and falls through one that is gone', () => {
+    const standing = on(15.5);
+    const gone = { ...standing, crumblers: withStateAt(standing.crumblers, crumbler.index, { kind: 'gone' as const, steps: 0 }) };
+    expect(settle(standing).player.pos.y).toBe(4);
+    expect(settle(gone).player.pos.y).toBe(1);
+  });
+
+  it('falls through a hidden platform and stands on it under Lumen', () => {
+    const dark = on(19.5);
+    const lumen = { ...dark, potion: { kind: 'lumen' as const, stepsLeft: 1200 } };
+    expect(settle(dark).player.pos.y).toBe(1);
+    expect(settle(lumen).player.pos.y).toBe(4);
   });
 });
 
