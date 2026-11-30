@@ -14,6 +14,7 @@ import { pieceScenarios } from './lib/pieces.mjs';
 import { potionScenarios } from './lib/potions.mjs';
 import { rockScenarios } from './lib/rock.mjs';
 import { runScenarios } from './lib/run.mjs';
+import { saveScenarios } from './lib/save.mjs';
 import { shaderScenarios } from './lib/shaders.mjs';
 import { tallScenarios } from './lib/tall.mjs';
 import { thornScenarios } from './lib/thorns.mjs';
@@ -292,7 +293,7 @@ scenarios['player-spawn'] = async (session, { outDir, device }) => {
       columnOk,
   };
 };
-Object.assign(scenarios, audioScenarios, crumbleScenarios, dashScenarios, lanternScenarios, menuScenarios, movementScenarios, musicScenarios, panelScenarios, perfScenarios, pieceScenarios, potionScenarios, rockScenarios, runScenarios, shaderScenarios, tallScenarios, thornScenarios, touchScenarios, towerScenarios, umboScenarios, worldScenarios);
+Object.assign(scenarios, audioScenarios, crumbleScenarios, dashScenarios, lanternScenarios, menuScenarios, movementScenarios, musicScenarios, panelScenarios, perfScenarios, pieceScenarios, potionScenarios, rockScenarios, runScenarios, saveScenarios, shaderScenarios, tallScenarios, thornScenarios, touchScenarios, towerScenarios, umboScenarios, worldScenarios);
 
 const PHONES = ['iphone-13', 'pixel-7'];
 const only = (devices, reason) => (device) => (devices.includes(device) ? null : `${reason}, so run it on ${devices.join(' or ')}`);
