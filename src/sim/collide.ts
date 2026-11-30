@@ -107,6 +107,11 @@ export function overlapsSolid(pos: Vec2, body: Body, solids: readonly Rect[]): b
 }
 
 /** The faces the body rests against at `pos`. */
+/** Whether the body rests on top of `s`. Unlike `contactsAt`, it takes one rect, so a caller allocates no list. */
+export function isOnTop(pos: Vec2, body: Body, s: Rect): boolean {
+  return pos.y === s.top && inColumn(s, pos.x, body);
+}
+
 export function contactsAt(pos: Vec2, body: Body, solids: readonly Rect[]): Contacts {
   let below = false;
   let above = false;
