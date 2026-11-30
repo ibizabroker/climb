@@ -75,7 +75,7 @@ const hud = createHud(container);
 const terrain = createTerrain(world.solids, [], world.height, columnDrawHeight(world.height), stage.uniforms, quality);
 stage.scene.add(...terrain.strips);
 const lanterns = createLanterns(world.entities.lanterns, stage.uniforms);
-stage.scene.add(lanterns.mesh);
+if (world.entities.lanterns.length > 0) stage.scene.add(lanterns.mesh);
 const playerView = createPlayerView(stage.scene, PLAYER_BODY, palette, look);
 stage.setUmbo(playerView.umbo, look.emissive.size > 0);
 let stuck = 0;
