@@ -17,7 +17,7 @@ export function isCrumblerSolid(state: CrumblerState): boolean {
   return state.kind !== 'gone';
 }
 
-/** Whether the player stands on the crumbler, wall-slides against it, or jumped or wall jumped off it this step. A player in the air or dashing past it does not count. */
+/** Whether the player stands or ground-dashes on the crumbler, wall-slides against it, or jumped or wall jumped off it this step. A player in the air or air-dashing past it does not count. */
 function isBearingOn(player: Player, { rect }: Crumbler): boolean {
   const { below, left, right } = touchedAt(player, PLAYER_BODY, [rect]);
   return below || left || right;

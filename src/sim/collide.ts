@@ -151,7 +151,7 @@ export function touchedAt(player: Player, body: Body, solids: readonly Rect[]): 
   const { mode } = player;
   const wall = (side: Side, contacts: Contacts): Contacts => (side === 1 ? { ...NO_CONTACTS, right: contacts.right } : { ...NO_CONTACTS, left: contacts.left });
   if (mode.kind === 'wallSlide') return wall(mode.side, contactsAt(player.pos, body, solids));
-  if (mode.kind === 'grounded') return { ...NO_CONTACTS, below: contactsAt(player.pos, body, solids).below };
+  if (mode.kind === 'grounded' || (mode.kind === 'dash' && mode.sinceGround === 0)) return { ...NO_CONTACTS, below: contactsAt(player.pos, body, solids).below };
   if (mode.kind !== 'airborne' || mode.steps !== 0) return NO_CONTACTS;
   if (mode.origin.via === 'jump') return { ...NO_CONTACTS, below: contactsAt(player.pos, body, solids).below };
   if (mode.origin.via === 'wallJump') return wall(mode.origin.from, contactsAt(player.pos, body, solids));
