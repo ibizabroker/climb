@@ -129,8 +129,16 @@ async function cornerBand({ page }, { outDir }) {
 
 const DYING_STEPS = 0.4 * STEP_HZ;
 const FADE_SHOT_STEPS = 10;
-/** A frame draws every other step or so, and the curtain is fully black for two steps, so the darkest frame can sit just under 1. */
-const CURTAIN_BLACK = 0.95;
+const ARRIVING_STEPS = 0.2 * STEP_HZ;
+
+/** What `fadeOpacity` in `src/game/respawn.ts` draws for a phase. */
+function curtainFor(phase) {
+  if (phase.kind === 'dying') return Math.min(1, (phase.steps + 1) / DYING_STEPS);
+  return phase.kind === 'arriving' ? 1 - phase.steps / ARRIVING_STEPS : 0;
+}
+
+/** The curtain is black for two steps: the last of the fade out and the one that respawns. */
+const isBlackStep = ({ kind, steps }) => (kind === 'dying' && steps === DYING_STEPS - 1) || (kind === 'arriving' && steps === 0);
 
 /**
  * Plays a replay that ends in a fall and samples every frame, in the page, from the load until the fade after the death
@@ -174,6 +182,8 @@ function fadeSteps(samples) {
     phases,
     curtainPeak: Math.max(...samples.map((s) => s.curtain)),
     curtainAfter: samples.at(-1).curtain,
+    curtainOff: samples.filter((s) => Math.abs(s.curtain - curtainFor(s.phase)) > 1e-5).length,
+    blackFrames: samples.filter((s) => isBlackStep(s.phase)).length,
   };
 }
 
@@ -199,12 +209,16 @@ async function fallDeath({ page }, { outDir }) {
     bestAfter: after.meter.best,
     fade,
     samples: samples.length,
+    // A loaded host can draw no frame on either black step, and then no sample can show the curtain at 1.
+    inconclusive: fade !== null && fade.blackFrames === 0,
     pass:
       dead !== undefined &&
       fade !== null &&
       fade.outSteps === DYING_STEPS &&
       fade.phases.join() === 'playing,dying,arriving,playing' &&
-      fade.curtainPeak >= CURTAIN_BLACK &&
+      fade.curtainOff === 0 &&
+      fade.blackFrames > 0 &&
+      fade.curtainPeak === 1 &&
       fade.curtainAfter === 0 &&
       fade.respawnedAt.x === spawn.x &&
       fade.respawnedAt.y === spawn.y &&
