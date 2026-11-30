@@ -99,6 +99,23 @@
   stroke: none;
 }
 
+/* The charge is back: one ring of mint spreads off the button and fades. */
+.touch-dash.glint::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  box-shadow: 0 0 0 0 rgb(82 255 198 / 0.7);
+  animation: touch-dash-glint 500ms ease-out forwards;
+  pointer-events: none;
+}
+
+@keyframes touch-dash-glint {
+  to {
+    box-shadow: 0 0 0 12px rgb(82 255 198 / 0);
+  }
+}
+
 /* Fades in with one pulse when the dash is unlocked. */
 @keyframes touch-dash-arrive {
   0% {

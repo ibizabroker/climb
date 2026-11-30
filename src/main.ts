@@ -15,9 +15,10 @@ import { bindKeyboard } from './input/keyboard';
 import { createInputScript } from './input/script';
 import { createTouchControls } from './input/touch';
 import { DEFAULT_WORLD, loadWorld, worldIdOf } from './level/worlds';
-import { changesSave, loadBests, loadSave, saveOf, withFinish, writeBests, writeSave, type Resume } from './store/save';
+import { bestSteps, changesSave, loadBests, loadSave, saveOf, withFinish, writeBests, writeSave, type Resume } from './store/save';
 import { loadSettings, saveSettings } from './store/settings';
 import { PLAYING, scorePlays, simSteps, TITLE, transition, type AppAction, type AppState } from './ui/app';
+import { createCards } from './ui/cards';
 import { createMenu } from './ui/menu';
 import { createHiddenLedges } from './render/hidden';
 import { createHud } from './render/hud';
@@ -230,9 +231,13 @@ function dispatch(action: AppAction): void {
   intents.releaseAll(at, ['jump']);
   // Drains a press latched while a menu was open, so the tap that confirms Resume never reaches the sim as a jump.
   if (simSteps(state)) intents.sampleFrame(at);
+  if (app.kind === 'finished') cards.hideEndCard();
+  if (effect?.kind === 'start') cards.showTitleCard();
   app = state;
   menu.show(app);
 }
+
+const cards = createCards(container, () => dispatch({ kind: 'quit' }));
 
 const menu = createMenu({
   root: container,
@@ -321,11 +326,16 @@ const timesCount = (): boolean => session.kind !== 'playing' && (start !== devSt
 /** Progress saves the climb, and a finish keeps its time if it is the best. */
 function keepProgress(events: readonly RunEvent[]): void {
   if (changesSave(events)) persist();
-  if (!timesCount()) return;
   for (const event of events) {
     if (event.kind !== 'biomeFinished') continue;
-    const next = withFinish(bests, worldId, current.mode, stepOffset + event.steps);
-    if (next !== bests && writeBests(next)) bests = next;
+    const steps = stepOffset + event.steps;
+    if (timesCount()) {
+      const next = withFinish(bests, worldId, current.mode, steps);
+      if (next !== bests && writeBests(next)) bests = next;
+    }
+    const best = timesCount() && bestSteps(bests, worldId, current.mode) === steps;
+    cards.showEndCard({ steps, seeds: [...current.taken], best });
+    dispatch({ kind: 'finish' });
   }
 }
 
@@ -372,6 +382,7 @@ const loop = createLoop({
     else animator.step(previous.player, current.player, input, stepTuning);
     dashTrail.step(current.player);
     touchControls.showDash(current.powers.dash);
+    if (current.dash.charges > previous.dash.charges) touchControls.glintDash();
     wake.step(previous.player, current.player, performance.now() / 1000);
     life.step(previous.player, current.player, performance.now() / 1000);
     if (previous.player.mode.kind !== current.player.mode.kind && current.player.mode.kind !== 'dead') sporeBurst += 3;
