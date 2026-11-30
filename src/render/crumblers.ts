@@ -97,8 +97,8 @@ export function cracksOf(rect: Rect, index: number): Crack[] {
 }
 
 export interface Crumblers {
-  /** The cracks that mark every crumbler, one mesh for all of them. */
-  readonly cracks: Mesh;
+  /** The cracks that mark every crumbler, one mesh for all of them, or nothing in a world with no crumblers. */
+  readonly objects: readonly Mesh[];
   /** Draws every crumbler as `run` has it. `now` is seconds, and times the fade back in. */
   frame(run: RunState, now: number): void;
 }
@@ -124,6 +124,7 @@ function createCracks(crumblers: readonly Crumbler[]) {
   geometry.setIndex(indices);
   const mesh = new Mesh(geometry, new MeshBasicMaterial({ vertexColors: true, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, side: DoubleSide }));
   mesh.name = 'crumbler-cracks';
+  mesh.material.name = 'crumbler-cracks';
   mesh.frustumCulled = false;
 
   const shown: (CrumblerLook | null)[] = crumblers.map(() => null);
@@ -162,7 +163,7 @@ export function createCrumblers(crumblers: readonly Crumbler[], pieces: readonly
   const returnedAt: (number | null)[] = crumblers.map(() => null);
   const cracks = createCracks(crumblers);
   return {
-    cracks: cracks.mesh,
+    objects: crumblers.length > 0 ? [cracks.mesh] : [],
     frame(run, now) {
       crumblers.forEach(({ index, rect }, i) => {
         const piece = pieces[i]!;

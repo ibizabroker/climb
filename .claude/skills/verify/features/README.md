@@ -36,3 +36,4 @@ This directory is the maintained source for verifying the user-facing behavior o
 - [run](run.md)
 - [thorns](thorns.md)
 - [lanterns](lanterns.md)
+- [crumble](crumble.md)
