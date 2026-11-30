@@ -12,6 +12,7 @@ import {
   waitForTick,
 } from './movement.mjs';
 import { NAVIGATION_TIMEOUT_MS, START_IN_PLAY } from './browser.mjs';
+import { LONGEST_FADE_STEPS, stopWatching, watchRun } from './run.mjs';
 import { bodyScreenRectPx } from './umbo.mjs';
 
 const STEP_HZ = 120;
@@ -263,12 +264,14 @@ async function towerFuzz({ page }, { outDir }) {
   const { body, world } = await getState(page);
   const events = fuzzScript(FUZZ_SEED, FUZZ_STEPS);
   await startTracking(page);
+  await watchRun(page);
   const base = await scriptInput(page, events);
   await page.waitForFunction((end) => window.__climb.getState().tick > end, base + FUZZ_STEPS, {
     polling: 'raf',
     timeout: 2 * FUZZ_STEPS * (1000 / STEP_HZ),
   });
   const samples = await stopTracking(page);
+  const { longestFade, events: deaths } = await stopWatching(page);
   const inside = samples.filter((s) => isInsideSolid(s.pos, body, world.solids));
   const modes = [...new Set(samples.map((s) => s.mode.kind))];
   const { meter } = await getState(page);
@@ -283,7 +286,9 @@ async function towerFuzz({ page }, { outDir }) {
     framesInsideSolid: inside.length,
     firstInside: inside[0] ?? null,
     best: meter.best,
-    pass: inside.length === 0 && samples.length > 0 && modes.length >= 2,
+    deaths: deaths.filter((event) => event.kind === 'died').length,
+    longestFade,
+    pass: inside.length === 0 && samples.length > 0 && modes.length >= 2 && longestFade <= LONGEST_FADE_STEPS,
   };
 }
 
