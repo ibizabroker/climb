@@ -13,7 +13,7 @@ async function openFresh(page, query, storage) {
   await ready(page);
 }
 
-/** Waits for the game, then opens the panel if it shows collapsed, as coarse pointers start it, the way a phone user would: a tap on its title. */
+/** Waits for the game, then taps the panel's title if it shows collapsed, as it starts on coarse pointers. */
 async function ready(page) {
   await page.waitForFunction(() => window.__climb !== undefined);
   const root = page.locator('.lil-gui.lil-root');
