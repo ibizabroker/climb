@@ -116,22 +116,27 @@ async function lumen({ page }, { outDir }) {
   const base = await play(page, TAKE.lumen);
   const standing = await getState(page);
   const on = await shoot(page, outDir, 'lumen-on');
-  await play(page, [{ steps: 1300 }, { steps: 40, move: -1 }, { steps: 60 }, { steps: 28, move: 1 }, { steps: 20 }]);
+  const wait = await play(page, [{ steps: 1300 }, { steps: 40, move: -1 }, { steps: 60 }, { steps: 28, move: 1 }, { steps: 20 }]);
   const under = (await getState(page)).player.pos;
   const jumpAt = await play(page, [{ steps: 40, jump: true }, { steps: 80 }]);
   const { samples, events } = await stopWatching(page);
   const after = await shoot(page, outDir, 'lumen-after');
   const apex = Math.max(...samples.filter((s) => s.tick >= jumpAt).map((s) => s.pos.y));
   const onLedge = standing.player.mode.kind === 'grounded' && standing.player.pos.y === LEDGE_TOP && standing.run.potion?.kind === 'lumen';
+  const endedAt = ofKind(events, 'potionEnded')[0]?.tick;
   const ended = ofKind(events, 'potionEnded').map((e) => e.tick - base);
+  const held = samples.filter((s) => endedAt !== undefined && s.tick >= endedAt && s.tick < wait + 1300);
+  const stayed = held.length > 0 && held.every((s) => s.mode === 'grounded' && s.pos.y === LEDGE_TOP);
   return {
     screenshot: on,
     shots: { off, on, after },
     standing: { pos: standing.player.pos, mode: standing.player.mode.kind, potion: standing.run.potion },
     ended,
+    heldSamples: held.length,
+    stayed,
     under,
     apexAfter: apex,
-    pass: onLedge && ended.length === 1 && under.x > 12 && under.x < 15 && apex > LEDGE_TOP,
+    pass: onLedge && ended.length === 1 && stayed && under.x > 12 && under.x < 15 && apex > LEDGE_TOP,
   };
 }
 
