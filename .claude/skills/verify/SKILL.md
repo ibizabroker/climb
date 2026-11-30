@@ -94,7 +94,13 @@ Read state with `await page.evaluate(() => window.__climb.getState())`, which re
 
 ### Scripted input
 
-`window.__climb.scriptInput(events)` schedules input by simulation step and returns the tick that step 0 counts from. Each event is `{ step, button, down }`, where `button` is `left`, `right`, or `jump`, and step 0 is the next step to run. The event at step `k` shows first in the state at tick `base + k + 1`. The events go through the same intents as key events. Use it when a check depends on which step an input lands on, because key events sent from Node land on steps that depend on host speed.
+`window.__climb.scriptInput(events)` schedules input by simulation step and returns the tick that step 0 counts from. Each event is `{ step, button, down }`, where `button` is `left`, `right`, `jump`, or `dash`, and step 0 is the next step to run. A `dash` reaches the input frame as `dashHeld` and `dashPressed`, and the simulation ignores it until the dash exists. The event at step `k` shows first in the state at tick `base + k + 1`. The events go through the same intents as key events. Use it when a check depends on which step an input lands on, because key events sent from Node land on steps that depend on host speed.
+
+### Replay goldens
+
+`scripts/replays/goldens.json` holds where every replay in `scripts/replays/` ends: the step count, the final position and velocity as the hex bits of each float, the final mode, the deaths, the highest point, and a digest of every step. `npm test -- replays` fails when a replay ends anywhere else, and names the replay and the first field that differs.
+
+A change that is not meant to move a replay must leave this test green. When a change is meant to move one, run `npm run replays:update`, commit `goldens.json` with the change, and name each changed golden and its reason in the PR body. A new replay file needs the same command.
 
 ### Frame time
 
