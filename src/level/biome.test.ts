@@ -33,7 +33,7 @@ describe('parseBiome', () => {
 
   it('takes the spawn from the first chunk only', () => {
     expect(parseBiome([TEN('a', '#..#', true)]).spawn).toEqual({ x: 1.5, y: 1 });
-    expect(() => parseBiome([TEN('a', '#..#', true), TEN('b', '#..#', true)])).toThrow(/chunk b: a spawn outside the first chunk/);
+    expect(() => parseBiome([TEN('a', '#..#', true), TEN('b', '#..#', true)])).toThrow(/chunk b, row 8, column 1: a spawn outside the first chunk/);
     expect(() => parseBiome([TEN('a', '#..#', false)])).toThrow(/chunk a: no spawn/);
   });
 

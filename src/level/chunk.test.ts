@@ -15,7 +15,7 @@ describe('parseChunk', () => {
   });
 
   it('rejects an unknown tile', () => {
-    expect(() => parse(['S.x.', '####'])).toThrow(/unknown tile 'x' at row 0, column 2/);
+    expect(() => parse(['S.x.', '####'])).toThrow(/chunk t, row 0, column 2: unknown tile 'x'/);
   });
 
   it('puts the spawn at the bottom centre of the S tile with y up', () => {

@@ -109,10 +109,10 @@ function rectsOf(chunk: Chunk, char: TileChar, merge: Merge): Rect[] {
 function checkTiles(chunk: Chunk): void {
   chunk.rows.forEach((row, index) => {
     if (row.length !== chunk.width) {
-      throw new Error(`chunk ${chunk.id}: row ${index} is ${row.length} wide, expected ${chunk.width}`);
+      throw new Error(`chunk ${chunk.id}, row ${index}, column ${Math.min(row.length, chunk.width)}: ${row.length} wide, expected ${chunk.width}`);
     }
     const x = [...row].findIndex((char) => !isTileChar(char));
-    if (x >= 0) throw new Error(`chunk ${chunk.id}: unknown tile '${row[x]}' at row ${index}, column ${x}`);
+    if (x >= 0) throw new Error(`chunk ${chunk.id}, row ${index}, column ${x}: unknown tile '${row[x]}'`);
   });
 }
 
@@ -131,7 +131,7 @@ export function parseChunk(chunk: Chunk): ChunkLevel {
       const base = { x: x + 0.5, y };
       const centre = { x: x + 0.5, y: y + 0.5 };
       if (tile.kind === 'spawn') {
-        if (spawn) throw new Error(`chunk ${chunk.id}: more than one spawn, the second at row ${height - 1 - y}, column ${x}`);
+        if (spawn) throw new Error(`chunk ${chunk.id}, row ${height - 1 - y}, column ${x}: more than one spawn`);
         spawn = base;
       } else if (tile.kind === 'lantern') lanterns.push({ id: `${chunk.id}:${lanterns.length}`, base });
       else if (tile.kind === 'power') shrines.push({ kind: 'power', base, power: tile.power });
