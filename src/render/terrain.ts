@@ -135,11 +135,16 @@ export function terrainStrips(solids: readonly Rect[], height: number, columnHei
   });
 }
 
+// The rock's shape and pattern come from where the mesh was built, so a moved piece carries them with it. Its light,
+// wake and band colour come from where it is now.
 const VERTEX = `
+varying vec2 vLocal;
 varying vec2 vWorld;
 void main() {
-  vWorld = position.xy;
-  gl_Position = projectionMatrix * viewMatrix * (modelMatrix * vec4(position, 1.0));
+  vec4 world = modelMatrix * vec4(position, 1.0);
+  vLocal = position.xy;
+  vWorld = world.xy;
+  gl_Position = projectionMatrix * viewMatrix * world;
 }`;
 
 const FRAGMENT = `
@@ -151,6 +156,8 @@ uniform vec4 marks[${MARKS}];
 uniform int markCount;
 uniform int markRings;
 uniform vec3 base;
+uniform float opacity;
+varying vec2 vLocal;
 varying vec2 vWorld;
 ${NOISE}
 ${ROCK_GLSL}
@@ -190,7 +197,7 @@ float hyphae(vec2 q, out float level) {
   return best;
 }
 void main() {
-  vec2 p = vWorld;
+  vec2 p = vLocal;
   float d = distanceAt(p);
   if (d > 0.45) discard;
   vec2 e = vec2(0.3, 0.0);
@@ -249,7 +256,7 @@ void main() {
   if (alpha <= 0.0) discard;
   float depth = max(-shape, 0.0);
   float rockDepth = max(-d, 0.0);
-  float h = p.y;
+  float h = vWorld.y;
   vec3 glow = glowAt(h);
   vec3 haze = hazeAt(h);
   float onMat = 1.0 - smoothstep(-aa, aa, matShape);
@@ -281,7 +288,7 @@ void main() {
   for (int i = 0; i < ${MARKS}; i++) {
     if (i >= markCount) break;
     vec4 m = marks[i];
-    vec2 off = p - m.xy;
+    vec2 off = vWorld - m.xy;
     float dist2 = dot(off, off);
     if (i < markRings) {
       // A strong young mark, as x, y, age and strength: its glow, a ring running out from it, and a flare of the fungi near it.
@@ -291,11 +298,11 @@ void main() {
       flare += m.w * exp(-dist2 * 0.25) * exp(-age * 2.2);
     } else {
       // The rest, as x, y and faded glow, run up in height, so the first one out of reach above ends the loop.
-      if (m.y > p.y + ${WAKE_REACH.toFixed(1)}) break;
+      if (m.y > vWorld.y + ${WAKE_REACH.toFixed(1)}) break;
       wake += m.z * exp(-dist2 * 0.18);
     }
   }
-  float near = exp(-dot(p - light.xy, p - light.xy) * 0.25) * light.z;
+  float near = exp(-dot(vWorld - light.xy, vWorld - light.xy) * 0.25) * light.z;
   wake = 1.0 - exp(-(wake * 0.45 + near * 0.6));
   float breathe = 0.85 + 0.15 * sin(time * 0.9 + p.x * 0.4 + p.y * 0.25);
   // Haze from above catches the top lips and the rounded upper edges; undersides take a little of the gills' light.
@@ -310,7 +317,7 @@ void main() {
     + glow * vein * (0.1 + wake * 1.4)
     + glow * veinHalo * wake * 0.45
     + glow * fungus * (0.5 * breathe + flare * 1.6 + near * 0.8);
-  gl_FragColor = vec4(color, alpha);
+  gl_FragColor = vec4(color, alpha * opacity);
 }`;
 
 /** Draws `area` of the column out of `field`. The quad's corners are world positions, so abutting areas share an edge exactly. */
@@ -327,6 +334,7 @@ function fieldMesh(field: Field, area: Rect, uniforms: SharedUniforms, quality: 
       field: { value: texture },
       fieldRect: { value: new Vector4(field.left, field.bottom, field.width / TEXELS_PER_TILE, field.height / TEXELS_PER_TILE) },
       base: { value: rgb(TERRAIN_COLOR) },
+      opacity: { value: 1 },
     },
     transparent: true,
     depthWrite: false,
