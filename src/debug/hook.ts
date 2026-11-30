@@ -5,6 +5,7 @@ import type { ScriptedInput } from '../input/script';
 import type { ColumnViewport } from '../render/layout';
 import type { LanternId } from '../level/entities';
 import type { Pose } from '../rig/pose';
+import type { RunEvent } from '../sim/events';
 import type { ActivePotion, Powers, RunMode, RunPhase, RunState } from '../sim/run-types';
 import type { Tuning } from '../sim/tuning';
 import type { Body, Player } from '../sim/types';
@@ -13,6 +14,7 @@ import type { Settings } from '../store/settings';
 import type { AppState } from '../ui/app';
 
 const MAX_SAMPLES = 1200;
+const EVENT_STEPS = 120;
 
 /** The run without its per-entity lists, which the world's size would multiply. */
 export interface RunSummary {
@@ -43,6 +45,11 @@ export function runSummary(run: RunState, world: World): RunSummary {
   };
 }
 
+export interface LoggedEvent {
+  /** The tick of the step the event happened in, as `getState().tick` read before that step. */
+  tick: number;
+  event: RunEvent;
+}
 
 export interface PerfSamples {
   frameMs: number[];
@@ -78,7 +85,8 @@ export interface ClimbState {
 }
 
 export interface ClimbDebug {
-  getState: () => ClimbState;
+  /** `events` holds what happened in the last 120 steps, oldest first. */
+  getState: () => ClimbState & { events: LoggedEvent[] };
   /** Schedules input by simulation step and returns the tick that step 0 counts from. */
   scriptInput: (events: readonly ScriptedInput[]) => number;
   perf: () => PerfSamples;
@@ -99,6 +107,7 @@ declare global {
 export interface DebugRecorder {
   recordFrame: (frameMs: number, workMs: number, steps: number, stepMs: number) => void;
   recordPressLatency: (latency: PressLatencies) => void;
+  recordEvents: (tick: number, events: readonly RunEvent[]) => void;
 }
 
 function push(buffer: number[], value: number): void {
@@ -106,7 +115,7 @@ function push(buffer: number[], value: number): void {
   if (buffer.length > MAX_SAMPLES) buffer.shift();
 }
 
-export type DebugSources = Omit<ClimbDebug, 'perf'>;
+export type DebugSources = Omit<ClimbDebug, 'perf' | 'getState'> & { getState: () => ClimbState };
 
 export function installDebugHook({
   getState,
@@ -117,8 +126,10 @@ export function installDebugHook({
 }: DebugSources): DebugRecorder {
   const samples: PerfSamples = { frameMs: [], workMs: [], stepMs: [], stepsPerFrame: [], touchToStepMs: [], handlerToStepMs: [] };
 
+  const events: LoggedEvent[] = [];
+
   window.__climb = {
-    getState: () => structuredClone(getState()),
+    getState: () => structuredClone({ ...getState(), events }),
     scriptInput,
     loadReplay,
     lastReplay,
@@ -134,6 +145,10 @@ export function installDebugHook({
   };
 
   return {
+    recordEvents(tick, stepEvents) {
+      for (const event of stepEvents) events.push({ tick, event });
+      while (events[0] && events[0].tick <= tick - EVENT_STEPS) events.shift();
+    },
     recordPressLatency({ touchToStepMs, handlerToStepMs }) {
       push(samples.touchToStepMs, touchToStepMs);
       push(samples.handlerToStepMs, handlerToStepMs);
