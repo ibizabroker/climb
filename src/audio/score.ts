@@ -1,7 +1,21 @@
-import { hz, KEYS, notesIn, ROOT, SLICE_SECONDS, STREAMS, type MusicKey, type Note, type Part, type StreamId } from './music';
+import {
+  FADE_SECONDS,
+  hz,
+  KEYS,
+  notesIn,
+  retune,
+  ROOT,
+  SLICE_SECONDS,
+  soundingAt,
+  STREAMS,
+  type MusicKey,
+  type Note,
+  type Part,
+  type StreamEnds,
+  type StreamId,
+} from './music';
 import { SILENCE, TAIL } from './synth';
 
-const FADE = 4;
 const STOP_FADE = 2;
 const LOOKAHEAD = 0.1;
 const SEED = 1;
@@ -22,6 +36,7 @@ const PARTS: Readonly<Record<Part, { wave: OscillatorType; gain: number; attack:
 
 interface Band {
   key: MusicKey;
+  ends: StreamEnds;
   readonly startedAt: number;
   scheduledUntil: number;
   readonly out: GainNode;
@@ -42,7 +57,7 @@ export interface Score {
 const glide = (param: AudioParam, to: number, now: number) => {
   param.cancelScheduledValues(now);
   param.setValueAtTime(param.value, now);
-  param.linearRampToValueAtTime(to, now + FADE);
+  param.linearRampToValueAtTime(to, now + FADE_SECONDS);
 };
 
 export function createScore(ctx: BaseAudioContext, dry: AudioNode, wet: AudioNode): Score {
@@ -57,7 +72,7 @@ export function createScore(ctx: BaseAudioContext, dry: AudioNode, wet: AudioNod
     out.connect(send);
     send.connect(wet);
     out.gain.setValueAtTime(0, now);
-    out.gain.linearRampToValueAtTime(1, now + FADE);
+    out.gain.linearRampToValueAtTime(1, now + FADE_SECONDS);
 
     const filter = ctx.createBiquadFilter();
     filter.type = 'lowpass';
@@ -87,6 +102,7 @@ export function createScore(ctx: BaseAudioContext, dry: AudioNode, wet: AudioNod
     ) as Record<StreamId, GainNode>;
     return {
       key,
+      ends: retune(key, null, 0),
       startedAt: now,
       scheduledUntil: now,
       out,
@@ -95,8 +111,9 @@ export function createScore(ctx: BaseAudioContext, dry: AudioNode, wet: AudioNod
     };
   };
 
-  const retune = (b: Band, key: MusicKey, now: number) => {
+  const changeKey = (b: Band, key: MusicKey, now: number) => {
     b.key = key;
+    b.ends = retune(key, b.ends, now - b.startedAt);
     glide(b.pad.filter.frequency, PAD.cutoff[key], now);
     glide(b.pad.gain.gain, PAD.gain[key], now);
     for (const id of Object.keys(b.streams) as StreamId[]) glide(b.streams[id].gain, KEYS[key].includes(id) ? 1 : 0, now);
@@ -137,10 +154,11 @@ export function createScore(ctx: BaseAudioContext, dry: AudioNode, wet: AudioNod
         return;
       }
       if (!band) band = begin(key, now);
-      else if (band.key !== key) retune(band, key, now);
+      else if (band.key !== key) changeKey(band, key, now);
       if (band.scheduledUntil < now) band.scheduledUntil = now;
       while (band.scheduledUntil < now + LOOKAHEAD) {
-        for (const note of notesIn(band.scheduledUntil - band.startedAt, key, SEED)) play(band, note);
+        const t = band.scheduledUntil - band.startedAt;
+        for (const note of notesIn(t, soundingAt(band.ends, t), SEED)) play(band, note);
         band.scheduledUntil += SLICE_SECONDS;
       }
     },
