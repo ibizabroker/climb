@@ -67,7 +67,7 @@ function verticalVelocity(player: Player, input: InputFrame, tuning: Tuning): nu
   return mode.kind === 'wallSlide' ? Math.max(vy, -tuning.wallSlideSpeed) : vy;
 }
 
-function isInLedgeGrace(mode: PlayerMode, coyoteSteps: number): boolean {
+export function isInLedgeGrace(mode: PlayerMode, coyoteSteps: number): boolean {
   return mode.kind === 'airborne' && mode.origin.via === 'ledge' && mode.steps <= coyoteSteps;
 }
 
@@ -207,9 +207,33 @@ function launchJump(pos: Vec2, vx: number, highest: number, tuning: Tuning): Pla
   };
 }
 
+/** A jump this step wants, from a press now or one buffered earlier, and the buffer the next mode carries. */
+function jumpWanted(previous: PlayerMode, input: InputFrame, tuning: Tuning) {
+  const held = previous.kind === 'airborne' || previous.kind === 'dash' ? previous.bufferedJump : null;
+  const age = held === null ? null : held + 1;
+  const buffered = age !== null && age <= msToSteps(tuning.jumpBufferMs);
+  return { wantsJump: input.jumpPressed || buffered, jumpBuffer: input.jumpPressed ? 0 : buffered ? age : null };
+}
+
+/** The jump a wanted jump launches from where the move left the player: off a floor, in coyote time, or off a wall. */
+function jumpFrom(mode: PlayerMode, from: Vec2, pos: Vec2, contacts: Contacts, move: -1 | 0 | 1, vx: number, highest: number, world: World, tuning: Tuning): Player | null {
+  const coyoteSteps = msToSteps(tuning.coyoteMs);
+  if (mode.kind === 'grounded' || isInLedgeGrace(mode, coyoteSteps)) return launchJump(pos, vx, highest, tuning);
+
+  const before = contactsAt(from, PLAYER_BODY, world.solids);
+  const wall = touchedWall(mode, before, contacts, move) ?? wallLeftInGrace(mode, pos, world, tuning, coyoteSteps);
+  if (wall === null) return null;
+  return {
+    pos,
+    vel: { x: -wall * tuning.wallJumpVelocityX, y: tuning.wallJumpVelocityY },
+    mode: { kind: 'airborne', origin: { via: 'wallJump', from: wall }, steps: 0, bufferedJump: null, fallFrom: highest },
+  };
+}
+
 /**
- * One step of a dash. A jump press while on the floor or in coyote time turns it into a jump. A wall or the
- * end of `dashMs` ends it, and it leaves at no more than run speed, so steering works again at once.
+ * One step of a dash. A jump, pressed now or buffered, fires on the floor or in coyote time and turns the dash
+ * into a jump. A wall or the end of `dashMs` ends it, and a jump still buffered then fires as it would after any
+ * move. The dash leaves at no more than run speed, so steering works again at once.
  */
 function stepDashing(player: Player, mode: Extract<PlayerMode, { kind: 'dash' }>, input: InputFrame, world: World, tuning: Tuning): Player {
   const seconds = Math.min(STEP_SECONDS, tuning.dashMs / 1000 - mode.steps * STEP_SECONDS);
@@ -218,14 +242,16 @@ function stepDashing(player: Player, mode: Extract<PlayerMode, { kind: 'dash' }>
   const coyoteSteps = msToSteps(tuning.coyoteMs);
   const highest = Math.max(mode.fallFrom, pos.y);
   const leaving = mode.side * Math.min(tuning.dashSpeed, tuning.runSpeed);
-  if (input.jumpPressed && sinceGround !== null && sinceGround <= coyoteSteps) return launchJump(pos, leaving, highest, tuning);
+  const { wantsJump, jumpBuffer } = jumpWanted(mode, input, tuning);
+  if (wantsJump && sinceGround !== null && sinceGround <= coyoteSteps) return launchJump(pos, leaving, highest, tuning);
 
   const hitWall = mode.side === 1 ? contacts.right : contacts.left;
-  const moved: PlayerMode = { ...mode, steps: mode.steps + 1, sinceGround };
+  const moved: PlayerMode = { ...mode, steps: mode.steps + 1, sinceGround, bufferedJump: jumpBuffer };
   if (!hitWall && moved.steps < dashSteps(tuning)) return { pos, vel: { x: mode.side * tuning.dashSpeed, y: 0 }, mode: moved };
-  const jumpBuffer = input.jumpPressed ? 0 : null;
   const next = classify(moved, contacts, input.move, 0, jumpBuffer, coyoteSteps, highest);
-  return { pos, vel: { x: hitWall ? 0 : leaving, y: 0 }, mode: next };
+  const vx = hitWall ? 0 : leaving;
+  const jumped = wantsJump ? jumpFrom(next, player.pos, pos, contacts, input.move, vx, highest, world, tuning) : null;
+  return jumped ?? { pos, vel: { x: vx, y: 0 }, mode: next };
 }
 
 /**
@@ -263,13 +289,7 @@ export function stepPlayer(
   if ((contacts.left && vx < 0) || (contacts.right && vx > 0)) vx = 0;
   if ((contacts.below && vy < 0) || (contacts.above && vy > 0)) vy = 0;
 
-  const bufferAge =
-    previous.kind === 'airborne' && previous.bufferedJump !== null
-      ? previous.bufferedJump + 1
-      : null;
-  const hasBufferedJump = bufferAge !== null && bufferAge <= msToSteps(tuning.jumpBufferMs);
-  const wantsJump = input.jumpPressed || hasBufferedJump;
-  const jumpBuffer = input.jumpPressed ? 0 : hasBufferedJump ? bufferAge : null;
+  const { wantsJump, jumpBuffer } = jumpWanted(previous, input, tuning);
 
   const coyoteSteps = msToSteps(tuning.coyoteMs);
   const highest = Math.max(fallStart(previous, player.pos.y), pos.y);
@@ -280,27 +300,6 @@ export function stepPlayer(
     return { pos, vel: { x: 0, y: 0 }, mode: { kind: 'dead', cause: 'fall' } };
   }
 
-  if (wantsJump) {
-    if (mode.kind === 'grounded' || isInLedgeGrace(mode, coyoteSteps)) return launchJump(pos, vx, highest, tuning);
-
-    const before = contactsAt(player.pos, PLAYER_BODY, world.solids);
-    const wall =
-      touchedWall(mode, before, contacts, move) ??
-      wallLeftInGrace(mode, pos, world, tuning, coyoteSteps);
-    if (wall !== null) {
-      return {
-        pos,
-        vel: { x: -wall * tuning.wallJumpVelocityX, y: tuning.wallJumpVelocityY },
-        mode: {
-          kind: 'airborne',
-          origin: { via: 'wallJump', from: wall },
-          steps: 0,
-          bufferedJump: null,
-          fallFrom: highest,
-        },
-      };
-    }
-  }
-
-  return { pos, vel: { x: vx, y: vy }, mode };
+  const jumped = wantsJump ? jumpFrom(mode, player.pos, pos, contacts, move, vx, highest, world, tuning) : null;
+  return jumped ?? { pos, vel: { x: vx, y: vy }, mode };
 }

@@ -81,12 +81,27 @@ describe('stepDash', () => {
     expect(dashed).toHaveLength(starts(trace).length);
   });
 
-  it('turns into a jump at a jump press on the floor, and ignores one in the air', () => {
+  it('turns into a jump at a jump press on the floor', () => {
     const ground = simulateRun(powered(TEST_ROOM), script({ steps: 1, dash: true }, { steps: 3 }, { steps: 1, jump: true }), TEST_ROOM).at(-1)!.player;
     expect(ground.mode).toMatchObject({ kind: 'airborne', origin: { via: 'jump' } });
     expect(ground.vel.x).toBe(DEFAULT_TUNING.runSpeed);
-    const air = simulateRun(powered(TEST_ROOM), script({ steps: 1, jump: true }, { steps: 10, jump: true }, { steps: 1, dash: true }, { steps: 3 }, { steps: 1, jump: true }), TEST_ROOM).at(-1)!;
-    expect(air.player.mode.kind).toBe('dash');
+  });
+
+  it.each([1, 0] as const)('wall-jumps where an air dash meets the wall when jump was pressed during it, stick %i', (move) => {
+    const frames = script({ steps: 1, jump: true }, { steps: 10, jump: true }, { steps: 1, move: 1, dash: true }, { steps: 4, move }, { steps: 1, move, jump: true }, { steps: 6, move, jump: true });
+    const trace = simulateRun(placed(powered(PROVING), 15, 6), frames, PROVING);
+    const after = trace.slice(11).find((run) => !dashing(run))!;
+    expect(after.player.mode).toMatchObject({ kind: 'airborne', origin: { via: 'wallJump', from: 1 } });
+    expect(after.player.pos.x).toBe(AGAINST_RIGHT_WALL);
+  });
+
+  it('jumps off the far floor when jump was pressed over a gap past coyote time', () => {
+    const gap: World = { ...TEST_ROOM, solids: [{ left: 0, bottom: 0, right: 3, top: 1 }, { left: 6.5, bottom: 0, right: 18, top: 1 }], spawn: { x: 2.6, y: 1 } };
+    const trace = simulateRun(powered(gap), script({ steps: 1, move: 1, dash: true }, { steps: 16 }, { steps: 1, jump: true }, { steps: 6, jump: true }), gap);
+    expect(trace[17]!.player.mode).toMatchObject({ kind: 'dash', sinceGround: msToSteps(DEFAULT_TUNING.coyoteMs) + 2 });
+    const jump = trace.find((run) => run.player.mode.kind === 'airborne')!.player;
+    expect(jump.mode).toMatchObject({ origin: { via: 'jump' } });
+    expect(jump.pos.x + 0.375).toBeGreaterThan(6.5);
   });
 
   it('keeps the power through a death and refills the charge on respawn', () => {
