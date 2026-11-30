@@ -187,3 +187,28 @@
     display: none;
   }
 }
+
+/* A phone held sideways has about 400px of height, so Settings pairs its sliders in two columns and shrinks its buttons. */
+@media (max-height: 520px) {
+  #menu[data-screen='settings'] .menu-panel {
+    display: grid;
+    grid-template-columns: auto auto;
+    justify-content: center;
+    gap: 8px 28px;
+    padding: 8px 24px;
+  }
+
+  #menu[data-screen='settings'] .menu-row:has(.menu-button) {
+    grid-column: 1 / -1;
+    justify-content: center;
+  }
+
+  #menu[data-screen='settings'] .menu-button {
+    width: 48px;
+    height: 48px;
+  }
+
+  #menu[data-screen='settings'] .menu-slider {
+    padding: 2px 0;
+  }
+}
