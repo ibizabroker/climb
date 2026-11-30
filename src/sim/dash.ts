@@ -28,7 +28,7 @@ function startDash(player: Player, facing: Side, tuning: Tuning): Player {
   return {
     pos,
     vel: { x: side * tuning.dashSpeed, y: 0 },
-    mode: { kind: 'dash', side, steps: 0, sinceGround: mode.kind === 'grounded' ? 0 : null, bufferedJump: null, fallFrom: fallStart(mode, pos.y) },
+    mode: { kind: 'dash', side, steps: 0, sinceGround: mode.kind === 'grounded' ? 0 : null, bufferedJump: mode.kind === 'airborne' ? mode.bufferedJump : null, fallFrom: fallStart(mode, pos.y) },
   };
 }
 
