@@ -1,0 +1,46 @@
+{
+  "test-tower-clear": {
+    "steps": 8220,
+    "x": "402bf2c5f92c5f89",
+    "y": "406f400000000000",
+    "vx": "bfe5555555555572",
+    "vy": "0000000000000000",
+    "mode": "grounded",
+    "deaths": 0,
+    "highest": "406f511111111110",
+    "path": "676a9d9b004e2a4e"
+  },
+  "test-tower-corner": {
+    "steps": 1780,
+    "x": "402afffffffffff4",
+    "y": "406f400000000000",
+    "vx": "0000000000000000",
+    "vy": "0000000000000000",
+    "mode": "grounded",
+    "deaths": 0,
+    "highest": "406f5d3a06d3a06c",
+    "path": "aa5477c0f39b643e"
+  },
+  "test-tower-shaft-edge": {
+    "steps": 6629,
+    "x": "401d9c28f5c28f6e",
+    "y": "4065200000000000",
+    "vx": "4020000000000000",
+    "vy": "0000000000000000",
+    "mode": "airborne",
+    "deaths": 0,
+    "highest": "4065317e4b17e4a6",
+    "path": "4f8728b81d9575d1"
+  },
+  "test-tower-stairs-edge": {
+    "steps": 1810,
+    "x": "400cf2ea61d950fa",
+    "y": "4051400000000000",
+    "vx": "c020000000000000",
+    "vy": "0000000000000000",
+    "mode": "airborne",
+    "deaths": 0,
+    "highest": "40517a740da740d9",
+    "path": "2e6a029ecb3bf0d3"
+  }
+}

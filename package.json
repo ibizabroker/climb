@@ -15,7 +15,8 @@
     "lint": "eslint .",
     "drive": "node scripts/drive.mjs",
     "perf": "node scripts/perf.mjs",
-    "check:render": "node scripts/check-render.mjs"
+    "check:render": "node scripts/check-render.mjs",
+    "replays:update": "node scripts/replay-goldens.mjs"
   },
   "dependencies": {
     "lil-gui": "^0.21.0",
