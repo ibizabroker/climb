@@ -22,6 +22,32 @@ function run(seconds: number, gapAt: (scale: number, at: number) => number, cont
   return frames;
 }
 
+/**
+ * A GPU that runs at most one frame ahead of the display, as browsers do: each frame shows on the first vsync after it
+ * finishes, so a 20 ms frame at 60 Hz mixes 17 and 33 ms gaps.
+ */
+function display(vsyncMs: number, costAt: (scale: number) => number): (scale: number) => number {
+  let done = 0;
+  let shown = 0;
+  return (scale) => {
+    done = Math.max(done, shown - vsyncMs) + costAt(scale);
+    const previous = shown;
+    shown = Math.ceil(done / vsyncMs - 1e-9) * vsyncMs;
+    return shown - previous;
+  };
+}
+
+/** Draw cost proportional to pixels, like a fill-bound GPU, after `idleMs` of 60 fps. */
+function fillBound(fullMs: number, idleMs = 4000): (scale: number, at: number) => number {
+  const frame = display(AT_60, (scale) => fullMs * scale * scale);
+  return (scale, at) => (at < idleMs ? AT_60 : frame(scale));
+}
+
+function seeded(seed: number): () => number {
+  let state = seed;
+  return () => (state = (state * 16807) % 2147483647) / 2147483647;
+}
+
 const changes = (frames: readonly Frame[]): Frame[] => frames.filter((frame, i) => i > 0 && frame.scale !== frames[i - 1]?.scale);
 const lastScale = (frames: readonly Frame[]): number | undefined => frames.at(-1)?.scale;
 
@@ -37,23 +63,38 @@ describe('createResolutionController', () => {
     expect(changes(run(30, (_, at) => (at > 2050 && at < 2080 ? 10_000 : AT_60)))).toEqual([]);
   });
 
-  it('steps down one level at a time, about a second apart, to the floor while every frame misses', () => {
-    const frames = run(20, () => MISSED);
+  it('holds full resolution for 5 minutes where the browser caps frames at 30 Hz', () => {
+    expect(changes(run(300, () => MISSED))).toEqual([]);
+  });
+
+  it('holds full resolution on a display at 33 Hz, or at 40 Hz with half a millisecond of jitter', () => {
+    expect(changes(run(120, () => 30))).toEqual([]);
+    const jitter = seeded(7);
+    expect(changes(run(120, () => 25 + jitter() - 0.5))).toEqual([]);
+  });
+
+  it('steps down one level at a time, about a second apart, to the floor while every level runs slow', () => {
+    const frames = run(20, fillBound(80));
     const steps = changes(frames);
     expect(steps.map((step) => step.scale)).toEqual(RESOLUTION_SCALES.slice(1));
     steps.slice(1).forEach((step, i) => expect(step.at - (steps[i]?.at ?? 0)).toBeGreaterThanOrEqual(1000));
     expect(lastScale(frames)).toBe(RESOLUTION_SCALES.at(-1));
   });
 
+  it('steps down from the first frame when frames run slower than any browser cap', () => {
+    expect(lastScale(run(20, fillBound(80, 0)))).toBeLessThan(1);
+    expect(lastScale(run(20, (scale) => 40 * scale * scale))).toBeLessThan(1);
+  });
+
   it('climbs back to full resolution once the load is gone', () => {
     const controller = createResolutionController();
-    run(10, () => MISSED, controller);
+    expect(lastScale(run(10, fillBound(80), controller))).toBeLessThan(1);
     expect(lastScale(run(30, () => AT_60, controller))).toBe(1);
   });
 
   it('holds a lowered level while frames are marginal, neither slow enough to drop nor clear enough to climb', () => {
     const controller = createResolutionController();
-    run(4, () => MISSED, controller);
+    run(6, fillBound(80), controller);
     let frame = 0;
     const marginal = run(60, () => (++frame % 20 === 0 ? MISSED : AT_60), controller).filter((f) => f.at > 2000);
     expect(marginal[0]?.scale).toBeLessThan(1);
@@ -61,8 +102,8 @@ describe('createResolutionController', () => {
   });
 
   it('settles where frames fit and probes upward less and less often', () => {
-    const fitsAt = RESOLUTION_SCALES[2];
-    const frames = run(180, (scale) => (scale > fitsAt ? MISSED : AT_60));
+    const fitsAt = RESOLUTION_SCALES[3];
+    const frames = run(180, fillBound(40));
     const settled = frames.filter((frame) => frame.at > 10_000);
     const slowShare = settled.filter((frame) => frame.gap > SLOW_FRAME_MS).length / settled.length;
     expect(slowShare).toBeLessThan(0.05);

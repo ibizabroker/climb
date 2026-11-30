@@ -3,6 +3,16 @@ export const RESOLUTION_SCALES = [1, 0.85, 0.72, 0.6, 0.5] as const;
 
 /** A frame gap above this missed 60 fps: a missed vsync at 60 Hz reads about 33 ms, and on-time gaps jitter up to about 22 ms. */
 export const SLOW_FRAME_MS = 25;
+/**
+ * A gap this many times the display's own interval missed a vsync. A browser that caps frames at 30 Hz (iOS Low Power
+ * Mode, Chrome Energy Saver) delivers 33 ms gaps that no resolution can shorten, so they count as on time.
+ */
+const LATE_FACTOR = 1.25;
+/** The interval is the lowest of these windows' 10th-percentile gaps, so a run of slow windows does not pass for the display's rate. */
+const CADENCE_WINDOWS = 10;
+/** No browser caps frames below 30 Hz, so a window whose fast frames run longer than this measured load, not the display. */
+const SLOWEST_CADENCE_MS = 1000 / 30 + 1;
+const DEFAULT_CADENCE_MS = 1000 / 60;
 /** A gap this long is a hidden tab or a stall, not load. */
 const STALL_MS = 250;
 /** Shader compiles and texture uploads at boot run slow frames that say nothing about load. */
@@ -28,15 +38,16 @@ export function createResolutionController(): ResolutionController {
   let level = 0;
   let quietMs = WARMUP_MS;
   let windowMs = 0;
-  let frames = 0;
-  let slow = 0;
+  let gaps: number[] = [];
+  const cadences: number[] = [];
   let headroomMs = 0;
   let holdMs = HOLD_MS;
   let probationMs: number | null = null;
 
   const scale = (): number => RESOLUTION_SCALES[level] ?? 1;
   const restartWindow = (): void => {
-    windowMs = frames = slow = 0;
+    windowMs = 0;
+    gaps = [];
   };
   const change = (to: number): void => {
     level = to;
@@ -46,8 +57,13 @@ export function createResolutionController(): ResolutionController {
   };
 
   function judgeWindow(): void {
-    const share = slow / frames;
+    const sorted = gaps.sort((a, b) => a - b);
     restartWindow();
+    const fastMs = sorted[Math.floor(sorted.length / 10)] ?? 0;
+    if (fastMs <= SLOWEST_CADENCE_MS && cadences.push(fastMs) > CADENCE_WINDOWS) cadences.shift();
+    const cadenceMs = cadences.length > 0 ? Math.min(...cadences) : DEFAULT_CADENCE_MS;
+    const slowMs = Math.max(SLOW_FRAME_MS, cadenceMs * LATE_FACTOR);
+    const share = sorted.filter((gap) => gap > slowMs).length / sorted.length;
     if (share > STEP_DOWN_SHARE) {
       if (probationMs !== null) holdMs = Math.min(holdMs * 2, MAX_HOLD_MS);
       probationMs = null;
@@ -78,8 +94,7 @@ export function createResolutionController(): ResolutionController {
         return scale();
       }
       windowMs += gapMs;
-      frames++;
-      if (gapMs > SLOW_FRAME_MS) slow++;
+      gaps.push(gapMs);
       if (windowMs >= WINDOW_MS) judgeWindow();
       return scale();
     },
