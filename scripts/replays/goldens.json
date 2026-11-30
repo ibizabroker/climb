@@ -1,4 +1,15 @@
 {
+  "proving-thorns": {
+    "steps": 800,
+    "x": "3ff6000000000000",
+    "y": "3ff0000000000000",
+    "vx": "0000000000000000",
+    "vy": "0000000000000000",
+    "mode": "grounded",
+    "deaths": 1,
+    "highest": "4012222222222223",
+    "path": "ab10ea0f48a9b6f6"
+  },
   "test-tower-clear": {
     "steps": 8220,
     "x": "402bf2c5f92c5f89",
