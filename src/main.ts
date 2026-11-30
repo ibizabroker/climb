@@ -405,6 +405,7 @@ const loop = createLoop({
     hud.update({
       height: meterHeight(current.player, world),
       best,
+      timerSteps: current.mode === 'hardcore' ? current.step : null,
       fade: fadeOpacity(current.phase),
       viewport: stage.getViewport(),
     });

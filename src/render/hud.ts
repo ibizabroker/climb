@@ -1,14 +1,42 @@
+import { STEP_HZ } from '../sim/types';
 import { METER_FONT_PX, meterBox, type ColumnViewport, type MeterInsets } from './layout';
 
 export interface HudFrame {
   readonly height: number;
   readonly best: number;
+  /** Steps on the hardcore timer, or null when the run has none. */
+  readonly timerSteps: number | null;
   readonly fade: number;
   readonly viewport: ColumnViewport;
 }
 
 export interface Hud {
   update: (frame: HudFrame) => void;
+}
+
+/** A step count as `m:ss.t`, the tenth cut and not rounded, so the clock never reads ahead of the run. */
+export function timerText(steps: number): string {
+  const tenths = Math.floor((Math.max(0, steps) * 10) / STEP_HZ);
+  const seconds = Math.floor(tenths / 10);
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}.${tenths % 10}`;
+}
+
+const GLYPH_PX = 12;
+/** An arrow up for the height now, and a pennant on a pole for the best height. Drawn on a 12-unit grid in the text colour. */
+const CLIMB_GLYPH = '<path d="M6 10.5V2M2.5 5.5L6 2l3.5 3.5"/>';
+const BEST_GLYPH = '<path d="M3 11V1.5"/><path d="M3 2h6.5L7.5 4.5 9.5 7H3z" fill="currentColor" stroke-width="1"/>';
+
+function row(glyph: string, className: string): { row: HTMLElement; value: HTMLElement } {
+  const el = document.createElement('div');
+  el.className = className;
+  el.style.cssText = 'display:flex;align-items:center;gap:5px';
+  el.insertAdjacentHTML(
+    'beforeend',
+    `<svg width="${GLYPH_PX}" height="${GLYPH_PX}" viewBox="0 0 12 12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${glyph}</svg>`,
+  );
+  const value = document.createElement('span');
+  el.append(value);
+  return { row: el, value };
 }
 
 export function createHud(container: HTMLElement): Hud {
@@ -24,7 +52,16 @@ export function createHud(container: HTMLElement): Hud {
     'pointer-events:none',
     'white-space:pre',
     'overflow:hidden',
+    'display:flex',
+    'flex-direction:column',
   ].join(';');
+  const climb = row(CLIMB_GLYPH, 'meter-climb');
+  const bestRow = row(BEST_GLYPH, 'meter-best');
+  bestRow.row.style.opacity = '0.6';
+  const timer = document.createElement('div');
+  timer.className = 'meter-timer';
+  timer.style.cssText = 'opacity:0.75;font-size:12px';
+  meter.append(climb.row, bestRow.row, timer);
   const curtain = document.createElement('div');
   curtain.id = 'fade';
   curtain.style.cssText =
@@ -38,24 +75,34 @@ export function createHud(container: HTMLElement): Hud {
     return { top: Number.parseFloat(style.paddingTop) || 0, right: Number.parseFloat(style.paddingRight) || 0 };
   };
 
-  let text = '';
+  let heightShown = NaN;
+  let bestShown = NaN;
+  let timerShown = '';
   let placedFor: ColumnViewport | null = null;
   let opacity = 0;
 
   return {
-    update({ height, best, fade, viewport }) {
+    update({ height, best, timerSteps, fade, viewport }) {
       if (viewport !== placedFor) {
         placedFor = viewport;
         const box = meterBox({ width: container.clientWidth, height: container.clientHeight }, viewport, insets());
         meter.style.left = `${box.left}px`;
         meter.style.top = `${box.top}px`;
         meter.style.width = `${box.width}px`;
-        meter.style.textAlign = box.align;
+        meter.style.alignItems = box.align === 'left' ? 'flex-start' : 'flex-end';
       }
-      const next = `${height} m\nbest ${best}`;
-      if (next !== text) {
-        text = next;
-        meter.textContent = next;
+      if (height !== heightShown) {
+        heightShown = height;
+        climb.value.textContent = String(height);
+      }
+      if (best !== bestShown) {
+        bestShown = best;
+        bestRow.value.textContent = String(best);
+      }
+      const next = timerSteps === null ? '' : timerText(timerSteps);
+      if (next !== timerShown) {
+        timerShown = next;
+        timer.textContent = next;
       }
       if (fade !== opacity) {
         opacity = fade;
