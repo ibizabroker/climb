@@ -43,15 +43,43 @@ void main() {
 const SHY = 2.6;
 const WAIT = 2.2;
 
+/** GLSL's `fract` and `hash12` from `NOISE` in single precision, so the CPU finds the same fungi the terrain draws. */
+const f32 = Math.fround;
+const fract = (v: number) => f32(v - Math.floor(v));
+function hash12(x: number, y: number): number {
+  let a = fract(f32(x * f32(0.1031)));
+  let b = fract(f32(y * f32(0.1031)));
+  let c = a;
+  const dot = f32(f32(a * f32(b + f32(33.33))) + f32(f32(b * f32(c + f32(33.33))) + f32(c * f32(a + f32(33.33)))));
+  a = f32(a + dot);
+  b = f32(b + dot);
+  c = f32(c + dot);
+  return fract(f32(f32(a + b) * c));
+}
+
 /** Where peepers live: under ledges with open air below, never on the floor or under a wall, spread evenly up the climb. */
 export function peeperSites(solids: readonly Rect[], count: number, seed: number): Vec2[] {
   const random = seeded(seed);
   const open = (x: number, y: number) => !solids.some((r) => x > r.left && x < r.right && y > r.bottom && y < r.top);
   const ledges = solids.filter((r) => r.bottom > 2 && r.top - r.bottom <= 2 && r.right - r.left >= 2);
-  const sites = ledges.map((r) => ({ x: r.left + 0.6 + random() * (r.right - r.left - 1.2), y: r.bottom }));
+  const sites = ledges.map((r) => ({ x: plainSpot(r.left + 0.6, r.right - 0.6, random()), y: r.bottom }));
   const free = sites.filter(({ x, y }) => open(x, y - 0.6) && open(x - 0.3, y - 0.3) && open(x + 0.3, y - 0.3)).sort((a, b) => a.y - b.y);
   const picked = Math.min(count, free.length);
   return Array.from({ length: picked }, (_, i) => free[Math.floor(((i + 0.5) * free.length) / picked)] as Vec2);
+}
+
+/**
+ * The terrain hangs a glowing cup or a beaded thread from about two in three of the 1/2.6-tile cells along each
+ * underside. A spot between `left` and `right` at the middle of a bare cell, chosen by `pick` from 0 to 1, keeps them
+ * off the peeper's eyes; the middle of the range when there is none.
+ */
+function plainSpot(left: number, right: number, pick: number): number {
+  const plain: number[] = [];
+  for (let n = Math.ceil(left * 2.6 - 0.5); (n + 0.5) / 2.6 <= right; n++) {
+    const kind = hash12(n, 7);
+    if (kind >= 0.22 && kind < 0.55) plain.push((n + 0.5) / 2.6);
+  }
+  return plain[Math.floor(pick * plain.length)] ?? (left + right) / 2;
 }
 
 export interface Peepers {
