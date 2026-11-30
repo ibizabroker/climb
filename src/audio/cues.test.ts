@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { EntityIndex } from '../level/entities';
+import { POTION_KINDS, type EntityIndex } from '../level/entities';
 import type { RunEvent } from '../sim/events';
 import { cueFor, soundLength, type Cue, type Layer } from './cues';
 
@@ -69,6 +69,12 @@ describe('cueFor', () => {
     expect(cueFor(SAMPLES.wallSlideEnded)).toEqual({ kind: 'slide', on: false });
   });
 
+  it('sounds every potion event and the seed, with a different arpeggio per potion', () => {
+    for (const event of [SAMPLES.potionEnding, SAMPLES.potionEnded, SAMPLES.seedTaken]) expect(cueFor(event).kind).toBe('sound');
+    const taken = POTION_KINDS.map((potion) => JSON.stringify(cueFor({ kind: 'potionTaken', potion })));
+    expect(new Set(taken).size).toBe(POTION_KINDS.length);
+  });
+
   it('makes the two deaths sound different', () => {
     expect(cueFor({ kind: 'died', cause: 'fall' })).not.toEqual(cueFor({ kind: 'died', cause: 'thorns' }));
   });
@@ -83,6 +89,7 @@ describe('cueFor', () => {
 
   it('keeps every layer soft: sine or triangle, no click-fast attack, gain inside (0, 1)', () => {
     const events: RunEvent[] = [...Object.values(SAMPLES), { kind: 'died', cause: 'thorns' }];
+    for (const potion of POTION_KINDS) events.push({ kind: 'potionTaken', potion });
     for (let speed = 0; speed <= 40; speed += 5) events.push({ kind: 'landed', speed });
     for (const event of events) {
       for (const layer of layersOf(cueFor(event))) {
