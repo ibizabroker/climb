@@ -66,6 +66,7 @@ function buildFrame(scene: Scene, columnHeight: number): void {
     ]),
     new LineBasicMaterial({ color: 0x8a8a94, depthTest: false }),
   );
+  frame.name = 'outline';
   scene.add(frame);
 }
 
@@ -100,6 +101,7 @@ function upscale(source: Texture, size: Vector2): Mesh {
     new ShaderMaterial({ vertexShader: VIGNETTE_VERTEX, fragmentShader: UPSCALE_FRAGMENT, uniforms: { source: { value: source }, size: { value: size } }, depthTest: false, depthWrite: false }),
   );
   mesh.frustumCulled = false;
+  mesh.name = 'upscale';
   return mesh;
 }
 
@@ -118,6 +120,7 @@ function vignette(column: Vector4, uniforms: SharedUniforms): Mesh {
   );
   mesh.frustumCulled = false;
   mesh.renderOrder = 1000;
+  mesh.name = 'vignette';
   return mesh;
 }
 
@@ -145,19 +148,24 @@ export function createStage(
   let glow: Glow | null = null;
   const rimColor = new Vector3();
   const scenery = new Scene();
+  scenery.name = 'back';
   // Below full scale the scenery draws into a smaller target, so its points and its vignette's column shrink with it.
   const sceneryTarget = quality.sceneryScale < 1 ? new WebGLRenderTarget(1, 1, { depthBuffer: false }) : null;
   const sceneryRatio = { value: 1 };
   const canvasPx = new Vector2();
   const upscaled = new Scene();
+  upscaled.name = 'upscaled';
   if (sceneryTarget) upscaled.add(upscale(sceneryTarget.texture, canvasPx));
   const screen = { width: container.clientWidth, height: container.clientHeight };
   scenery.add(createScenery(columnHeight, uniforms, quality, sceneryRatio, screen), vignette(columnPx, uniforms));
   const frame = new Scene();
+  frame.name = 'frame';
   buildFrame(frame, columnHeight);
   const scene = new Scene();
+  scene.name = 'play';
   const frontMotes = motes({ count: quality.motesFront, near: 6, far: -4, seed: 6 }, uniforms, pixelRatio);
   frontMotes.renderOrder = 20;
+  frontMotes.name = 'motes-front';
   scene.add(frontMotes);
   const camera = new PerspectiveCamera(FOV_DEGREES, 1, 0.1, 400);
 
@@ -216,6 +224,7 @@ export function createStage(
       glow = createGlow(next, uniforms, quality);
       // Between the terrain and Umbo: the bloom glows over the rock but leaves Umbo's own pixels crisp.
       glow.bloom.renderOrder = 0;
+      glow.bloom.name = 'bloom';
       scene.add(glow.bloom);
     },
     render() {

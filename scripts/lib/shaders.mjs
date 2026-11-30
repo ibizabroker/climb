@@ -23,23 +23,31 @@ export function SHADER_PROBE() {
       probe.scenes.push(object);
     }
   });
-  /** Every renderable in every scene, labelled by scene, tree path, and the material's first uniforms. */
+  /**
+   * Every renderable in every scene, labelled by the names on its path. Scenes and their direct
+   * children must carry a name, set where the render code builds them; deeper parts fall back to
+   * their index inside a named parent. `unnamed` lists the labels that break that rule or repeat.
+   */
   probe.renderables = () => {
     const out = [];
+    const unnamed = new Set();
     probe.scenes.forEach((scene, sceneIndex) => {
-      const walk = (object, path) => {
+      const walk = (object, path, named) => {
         if (object.isMesh || object.isPoints || object.isLine || object.isSprite) {
           const materials = Array.isArray(object.material) ? object.material : [object.material];
-          for (const material of materials) {
-            const uniforms = Object.keys(material.uniforms ?? {}).slice(0, 6).join(',');
-            const label = `${scene.name || `scene${sceneIndex}`}${path} ${object.type}/${material.type}${uniforms ? ` {${uniforms}}` : ''}`;
+          materials.forEach((material, i) => {
+            const label = materials.length > 1 ? `${path}#${i}` : path;
+            if (!named || out.some((r) => r.label === label)) unnamed.add(label);
             out.push({ scene, object, material, label });
-          }
+          });
         }
-        object.children.forEach((child, i) => walk(child, `${path}/${child.name || i}`));
+        object.children.forEach((child, i) =>
+          walk(child, `${path}/${child.name || i}`, named && (child.name !== '' || object !== scene)),
+        );
       };
-      walk(scene, '');
+      walk(scene, scene.name || `scene${sceneIndex}`, scene.name !== '');
     });
+    out.unnamed = [...unnamed];
     return out;
   };
   window.__THREE_DEVTOOLS__ = devtools;
@@ -81,7 +89,7 @@ async function compileAll(page) {
       });
       failures.push({ label, programLog: (gl.getProgramInfoLog(program.program) || '').trim(), shaders: shaders.filter((s) => !s.compiled || s.log) });
     }
-    return { materials: renderables.length, programs: programs.size, failures };
+    return { materials: renderables.length, programs: programs.size, failures, unnamed: renderables.unnamed };
   });
 }
 
@@ -168,6 +176,12 @@ const REDRAWS_PER_HOP = 4;
 const shaderConsole = (session) =>
   session.consoleLog.filter((line) => SHADER_CONSOLE.test(line)).map((line) => line.split('\n')[0]);
 
+/**
+ * Labels that are not stable names, across tiers. A new layer added without a name lands here: set
+ * `object.name` where the render code adds it to its scene or group.
+ */
+const unnamedLabels = (tiers) => [...new Set(TIERS.flatMap((tier) => tiers[tier].unnamed))];
+
 async function shaders(session, { port }) {
   const tiers = {};
   for (const tier of TIERS) {
@@ -176,11 +190,13 @@ async function shaders(session, { port }) {
   }
   const consoleShaderLines = shaderConsole(session);
   const failures = TIERS.flatMap((tier) => tiers[tier].failures.map((f) => ({ tier, ...f })));
+  const unnamed = unnamedLabels(tiers);
   return {
     tiers: Object.fromEntries(TIERS.map((t) => [t, { materials: tiers[t].materials, programs: tiers[t].programs }])),
     failures,
+    unnamed,
     consoleShaderLines,
-    pass: failures.length === 0 && consoleShaderLines.length === 0,
+    pass: failures.length === 0 && unnamed.length === 0 && consoleShaderLines.length === 0,
   };
 }
 
@@ -204,21 +220,23 @@ async function materials(session, { port, outDir, device }) {
     await session.page.waitForTimeout(200);
     await session.page.screenshot({ path });
     screenshots.push(path);
-    tiers[tier] = results;
+    tiers[tier] = { results, unnamed: await session.page.evaluate(() => window.__shaderProbe.renderables().unnamed) };
   }
-  const blank = TIERS.flatMap((tier) => tiers[tier].filter((r) => r.drawn && r.lit === 0).map((r) => ({ tier, label: r.label })));
-  const drawn = Object.fromEntries(TIERS.map((t) => [t, tiers[t].filter((r) => r.drawn).length]));
-  const notDrawn = Object.fromEntries(TIERS.map((t) => [t, tiers[t].filter((r) => !r.drawn).map((r) => r.label)]));
+  const blank = TIERS.flatMap((tier) => tiers[tier].results.filter((r) => r.drawn && r.lit === 0).map((r) => ({ tier, label: r.label })));
+  const drawn = Object.fromEntries(TIERS.map((t) => [t, tiers[t].results.filter((r) => r.drawn).length]));
+  const notDrawn = Object.fromEntries(TIERS.map((t) => [t, tiers[t].results.filter((r) => !r.drawn).map((r) => r.label)]));
   const consoleShaderLines = shaderConsole(session);
+  const unnamed = unnamedLabels(tiers);
   return {
     screenshot: screenshots[screenshots.length - 1],
     screenshots,
     drawn,
     notDrawn,
     blank,
-    lit: Object.fromEntries(TIERS.map((t) => [t, tiers[t].map((r) => [r.label, r.lit])])),
+    unnamed,
+    lit: Object.fromEntries(TIERS.map((t) => [t, tiers[t].results.map((r) => [r.label, r.lit])])),
     consoleShaderLines,
-    pass: blank.length === 0 && consoleShaderLines.length === 0,
+    pass: blank.length === 0 && unnamed.length === 0 && consoleShaderLines.length === 0,
   };
 }
 
