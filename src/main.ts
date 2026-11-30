@@ -2,7 +2,7 @@ import { copyText } from './debug/clipboard';
 import { installDebugHook } from './debug/hook';
 import { createPanel } from './debug/panel';
 import { parseReplay } from './debug/replay-json';
-import { loadTouch, loadTuning, saveTouch, saveTuning } from './debug/storage';
+import { loadTuning, saveTuning } from './debug/storage';
 import { cameraView, columnDrawHeight, followCamera, type CameraState } from './game/camera';
 import { createLoop, STEP_HZ } from './game/loop';
 import { createPressLatency } from './game/press-latency';
@@ -12,6 +12,7 @@ import { bindKeyboard } from './input/keyboard';
 import { createInputScript } from './input/script';
 import { createTouchControls } from './input/touch';
 import { TEST_TOWER } from './level/chunks/test-tower';
+import { loadSettings, storedQuality } from './store/settings';
 import { createHud } from './render/hud';
 import { createLife } from './render/life';
 import { createPlayerView } from './render/player-view';
@@ -48,7 +49,8 @@ const parseMs = performance.now() - parseStarted;
 const tuning: { -readonly [K in keyof Tuning]: Tuning[K] } = { ...loadTuning() };
 
 const query = new URLSearchParams(location.search);
-const qualityChoice = chooseQuality(query.get('quality'), loadQuality(), readDevice());
+const settings = loadSettings();
+const qualityChoice = chooseQuality(query.get('quality'), storedQuality(settings.quality, loadQuality()), readDevice());
 if (qualityChoice.source !== 'stored') saveQuality(qualityChoice.quality);
 const quality = QUALITY[qualityChoice.quality];
 // A first launch the device rated high times its own warm-up and remembers low for the next launch if it is slow.
@@ -81,9 +83,8 @@ stage.scene.add(...life.objects);
 const intents = createIntents();
 bindKeyboard(window, intents);
 const inputScript = createInputScript(intents);
-const touchSettings = { ...loadTouch() };
 const pressLatency = createPressLatency();
-const touchControls = createTouchControls(container, intents, touchSettings, (at) => pressLatency.pressed(at, performance.now()));
+createTouchControls(container, intents, settings.touch, (at) => pressLatency.pressed(at, performance.now()));
 
 type Session =
   | { readonly kind: 'live' }
@@ -146,13 +147,6 @@ const panel = createPanel({
     playLast: () => {
       if (lastReplay) play(lastReplay);
       else panel.setStatus('nothing recorded');
-    },
-  },
-  touch: {
-    settings: touchSettings,
-    onChange: () => {
-      saveTouch(touchSettings);
-      touchControls.setSettings(touchSettings);
     },
   },
   onCollisionBoxToggle: playerView.showCollisionBox,
