@@ -106,6 +106,26 @@ describe('Ember', () => {
   });
 });
 
+describe('Wisp', () => {
+  const start = runAt(spotOf('wisp').pos.x);
+  const trace = play(start, { steps: 15, jump: true }, { steps: 5 }, { steps: 10, jump: true }, { steps: 5 }, { steps: 10, jump: true }, { steps: 100 });
+  const jumps = trace.flatMap((run, i) => (runEvents(trace[i - 1] ?? start, run, world).some((e) => e.kind === 'jumped') ? [i] : []));
+
+  it('gives one jump in the air at jump velocity, then ends and its spot starts coming back', () => {
+    expect(jumps).toEqual([0, 20]);
+    expect(trace[20]!.player.vel.y).toBe(DEFAULT_TUNING.jumpVelocity);
+    expect(trace[19]!.potion?.kind).toBe('wisp');
+    expect(trace[20]!.potion).toBeNull();
+    expect(stateAt(trace[20]!.potionSpots, spotOf('wisp').index)).toEqual({ kind: 'returning', steps: 0 });
+    expect(runEvents(trace[19]!, trace[20]!, world)).toContainEqual({ kind: 'potionEnded' });
+  });
+
+  it('gives no third jump', () => {
+    expect(trace[35]!.player.mode.kind).toBe('airborne');
+    expect(trace[35]!.player.vel.y).toBeLessThan(trace[34]!.player.vel.y + 1e-9);
+  });
+});
+
 describe('Lumen', () => {
   const solid = (run: RunState) => activeWorld(run, world).solids.includes(ledge.rect);
 
