@@ -409,7 +409,7 @@ describe('corner correction', () => {
 
 describe('dead', () => {
   it('stays put', () => {
-    const dead: Player = { ...spawnPlayer(FLAT), mode: { kind: 'dead' } };
+    const dead: Player = { ...spawnPlayer(FLAT), mode: { kind: 'dead', cause: 'fall' } };
     const next = stepPlayer(dead, { ...IDLE_FRAME, move: 1, jumpHeld: true, jumpPressed: true }, FLAT, T);
     expect(next).toBe(dead);
   });

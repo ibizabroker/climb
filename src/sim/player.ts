@@ -232,7 +232,7 @@ export function stepPlayer(
   if (mode.kind === 'wallSlide') vy = Math.max(vy, -tuning.wallSlideSpeed);
 
   if (mode.kind === 'airborne' && mode.fallFrom - pos.y > world.fallLimit) {
-    return { pos, vel: { x: 0, y: 0 }, mode: { kind: 'dead' } };
+    return { pos, vel: { x: 0, y: 0 }, mode: { kind: 'dead', cause: 'fall' } };
   }
 
   if (wantsJump) {

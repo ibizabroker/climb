@@ -55,7 +55,7 @@ describe('Umbo animated from a run', () => {
 
   it('falls with the cap lifted and the eyes wide once dead', () => {
     const start = spawnPlayer(TEST_ROOM);
-    const dead: Player = { ...start, mode: { kind: 'dead' } };
+    const dead: Player = { ...start, mode: { kind: 'dead', cause: 'fall' } };
     const animator = createAnimator(1, start, DEFAULT_TUNING);
     for (let i = 0; i < 90; i++) animator.step(i === 0 ? start : dead, dead, IDLE_FRAME, DEFAULT_TUNING);
     const { cap, eye } = animator.pose();
