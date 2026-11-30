@@ -297,6 +297,7 @@ const DEVICE_LIMITS = {
   'touch-desktop': only(['desktop'], 'it checks that desktop shows no touch controls'),
   'menu-pause-touch': only(PHONES, 'the pause button shows only on touch screens'),
   'menu-touch-settings': only(PHONES, 'desktop has no touch buttons to resize'),
+  'menu-settings-reach': only(PHONES, 'it checks both phone orientations'),
   ...Object.fromEntries(
     Object.keys(touchScenarios)
       .filter((touch) => touch !== 'touch-desktop')

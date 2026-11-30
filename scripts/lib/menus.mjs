@@ -429,7 +429,48 @@ async function touchSettings(session, { outDir, device }) {
   };
 }
 
+/** Whether every settings control lies inside the viewport with nothing, the touch buttons included, on top of it. */
+const hitTestSettings = (page) =>
+  page.evaluate(() => {
+    const open = (el, x, y) => {
+      const top = document.elementFromPoint(x, y);
+      return top !== null && (top === el || el.contains(top));
+    };
+    const view = { width: innerWidth, height: innerHeight };
+    return [...document.querySelectorAll('#menu [aria-label]')].map((el) => {
+      const target = el.querySelector('.menu-track') ?? el;
+      const r = target.getBoundingClientRect();
+      const y = (r.top + r.bottom) / 2;
+      const points = [[(r.left + r.right) / 2, y], ...(target === el ? [] : [[r.left + 2, y], [r.right - 2, y]])];
+      const inside = r.left >= 0 && r.top >= 0 && r.right <= view.width && r.bottom <= view.height;
+      return { label: el.getAttribute('aria-label'), inside, hittable: points.every(([x, py]) => open(el, x, py)) };
+    });
+  });
+
+async function settingsReach(session, { outDir, device }) {
+  const { page } = session;
+  await openSettingsFromTitle(page);
+  const portrait = page.viewportSize();
+  const layouts = { portrait, landscape: { width: portrait.height, height: portrait.width } };
+  const reach = {};
+  const shots = [];
+  for (const [orientation, size] of Object.entries(layouts)) {
+    await page.setViewportSize(size);
+    await page.waitForTimeout(400);
+    const controls = await hitTestSettings(page);
+    shots.push(await shoot(page, outDir, `settings-${orientation}-${device}`));
+    reach[orientation] = { size, count: controls.length, unreachable: controls.filter((c) => !c.inside || !c.hittable).map((c) => c.label) };
+  }
+  return {
+    screenshots: shots,
+    reach,
+    pass: Object.values(reach).every((r) => r.count >= 7 && r.unreachable.length === 0),
+  };
+}
+settingsReach.title = true;
+
 export const menuScenarios = {
+  'menu-settings-reach': settingsReach,
   'menu-title': title,
   'menu-start': start,
   'menu-pause': pause,
