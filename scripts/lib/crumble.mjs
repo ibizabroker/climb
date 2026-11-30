@@ -273,7 +273,9 @@ async function replay({ page }, { port, outDir, device }) {
   const checks = {
     noDrift: drift.length === 0,
     ranAllSteps: run.step >= golden.steps,
-    oneOfEach: ['crumbleStarted', 'crumbled', 'restored'].every((kind) => events.filter((e) => e.kind === kind).length === 1),
+    // It drops once, grows back, and shakes again under the player who climbs back on.
+    cycle: ['crumbleStarted', 'crumbled', 'restored'].map((kind) => events.filter((e) => e.kind === kind).length).join() === '2,1,1',
+    endsOnLedge: end.mode === 'grounded' && player.pos.y > 3.5,
   };
   await page.screenshot({ path: join(outDir, `crumble-replay-${device}.png`) });
   return { end, drift, checks, pass: Object.values(checks).every(Boolean) };
