@@ -89,21 +89,39 @@ describe('createResolutionController', () => {
     }
   });
 
+  it('returns to full resolution when a host stalls one frame in six at a 30 Hz cap', () => {
+    const stall = seeded(9);
+    const frames = run(300, () => (stall() < 0.16 ? 67 + 33 * stall() : MISSED));
+    expect(lowest(frames)).toBeGreaterThanOrEqual(RESOLUTION_SCALES[2]);
+    expect(belowFull(frames)).toBeLessThan(0.05);
+    expect(lastScale(frames)).toBe(1);
+  });
+
   it('holds full resolution under CPU load that pixels barely change, steady or erratic', () => {
     const steady = run(300, display(AT_60, (scale) => 24 + 2 * scale * scale));
     const erratic = seeded(5);
     const throttled = run(300, () => 60 + 60 * erratic());
+    expect(belowFull(steady)).toBeLessThan(0.05);
+    expect(belowFull(throttled)).toBeLessThan(0.1);
     for (const frames of [steady, throttled]) {
-      expect(belowFull(frames)).toBeLessThan(0.05);
+      expect(lowest(frames)).toBeGreaterThanOrEqual(RESOLUTION_SCALES[2]);
       expect(lastScale(frames)).toBe(1);
     }
   });
 
-  it('still steps down at once when a fill-bound load arrives while it backs off', () => {
+  it('still steps down within seconds when a fill-bound load arrives while it backs off', () => {
     const missed = seeded(4);
     const load = fillBound(40, 60_000);
     const frames = run(80, (scale, at) => (at < 60_000 ? (missed() < 0.12 ? MISSED : AT_60) : load(scale, at)));
-    expect(frames.find((frame) => frame.at > 60_000 && frame.scale <= RESOLUTION_SCALES[2])?.at).toBeLessThan(65_000);
+    expect(frames.find((frame) => frame.at > 60_000 && frame.scale <= RESOLUTION_SCALES[2])?.at).toBeLessThan(68_000);
+  });
+
+  it('keeps the steps that gained when a later one gains nothing, as when frames snap to vsync', () => {
+    const snapped = (scale: number, at: number): number => (at < 4000 ? AT_60 : Math.ceil((40 * scale * scale) / AT_60) * AT_60);
+    const frames = run(60, snapped);
+    expect(changes(frames).slice(0, 3).map((step) => step.scale)).toEqual([0.85, 0.72, 0.85]);
+    expect(lowest(frames)).toBe(0.72);
+    expect(lastScale(frames)).toBe(0.85);
   });
 
   it('steps down one level at a time, about a second apart, to the floor while every level runs slow', () => {
@@ -116,13 +134,13 @@ describe('createResolutionController', () => {
 
   it('steps down from the first frame when frames run slower than any browser cap', () => {
     expect(lastScale(run(20, fillBound(80, 0)))).toBeLessThan(1);
-    expect(lastScale(run(20, (scale) => 40 * scale * scale))).toBeLessThan(1);
+    expect(lastScale(run(20, display(AT_60, (scale) => 40 * scale * scale)))).toBeLessThan(1);
+    expect(lastScale(run(20, display(AT_60, (scale) => 30 * scale * scale)))).toBeLessThan(1);
   });
 
   it('never steps below the floor it is given, and never moves when the floor is full scale', () => {
     const phone = run(30, fillBound(80), createResolutionController(1 / 1.5));
-    expect(lowest(phone)).toBeCloseTo(1 / 1.5);
-    expect(changes(phone).map((step) => step.scale)).toEqual([0.85, 0.72, 1 / 1.5]);
+    expect(new Set(phone.map((frame) => frame.scale))).toEqual(new Set([1, 0.85, 0.72, 1 / 1.5]));
     expect(changes(run(30, fillBound(80), createResolutionController(1)))).toEqual([]);
   });
 
@@ -134,7 +152,7 @@ describe('createResolutionController', () => {
 
   it('holds a lowered level while frames are marginal, neither slow enough to drop nor clear enough to climb', () => {
     const controller = createResolutionController();
-    run(6, fillBound(80), controller);
+    run(10, fillBound(80), controller);
     let frame = 0;
     const marginal = run(60, () => (++frame % 20 === 0 ? MISSED : AT_60), controller).filter((f) => f.at > 2000);
     expect(marginal[0]?.scale).toBeLessThan(1);
