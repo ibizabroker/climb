@@ -72,6 +72,8 @@ function createCdpRig(cdp) {
     },
     has: (id) => points.has(id),
     async upAll() {
+      // Chromium rejects a touchEnd with no touch down.
+      if (points.size === 0) return;
       points.clear();
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     },
@@ -128,6 +130,8 @@ const createRig = (session) => (session.cdp ? createCdpRig(session.cdp) : create
 const SHAFT_START = { x: 7.3, y: 126 };
 const TOP_PLATFORM_X = 14;
 const SHAFT_TOP = 169;
+/** 40 s of game time, counted in steps so a slow host gets as long as a fast one. */
+const CLIMB_STEPS = 40 * 120;
 
 async function placeAt(page, spawn) {
   const { tuning } = await getState(page);
@@ -632,6 +636,7 @@ async function wallClimb(session, { outDir }) {
   };
 
   const started = Date.now();
+  const startTick = (await getState(page)).tick;
   let lastSide = -1;
   let wallJumps = 0;
   let wasSliding = false;
@@ -639,8 +644,9 @@ async function wallClimb(session, { outDir }) {
   let top = 0;
   let screenshot;
   await steer(1);
-  while (Date.now() - started < 40_000) {
-    const { player } = await getState(page);
+  for (;;) {
+    const { player, tick } = await getState(page);
+    if (tick - startTick > CLIMB_STEPS) break;
     top = Math.max(top, player.pos.y);
     if (player.pos.y >= SHAFT_TOP && player.mode.kind === 'grounded') break;
     const mode = player.mode;
