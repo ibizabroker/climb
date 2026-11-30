@@ -48,12 +48,17 @@ async function title(session, { outDir, device }) {
   const after = await state(page);
   const screenshot = await shoot(page, outDir, `title-${device}`);
   const wordless = await checkWordless(page);
+  await page.evaluate(() => document.querySelector('#menu .menu-panel')?.insertAdjacentHTML('beforeend', '<span id="planted">Play</span>'));
+  const planted = await checkWordless(page);
+  await page.evaluate(() => document.querySelector('#planted')?.remove());
+  const leverCatches = !planted.pass && planted.words.some((w) => w.text === 'Play');
   return {
     screenshot,
     app: after.app,
     ticks: [before.tick, after.tick],
     wordless,
-    pass: after.app === 'title' && before.tick === 0 && after.tick === 0 && wordless.pass,
+    leverCatches,
+    pass: after.app === 'title' && before.tick === 0 && after.tick === 0 && wordless.pass && leverCatches,
   };
 }
 title.title = true;

@@ -17,7 +17,7 @@ The harness adds `?play` on every navigation, so scenarios not about the menus s
 
 Run each on `desktop`, `iphone-13`, and `pixel-7` unless noted.
 
-- `menu-title`: saves `title-<device>.png`. Passes when the title shows, `wordless` passes, and `tick` is 0 across a second.
+- `menu-title`: saves `title-<device>.png`. Passes when the title shows, `wordless` passes, and `tick` is 0 across a second. It then plants the word `Play` in the panel and passes only when `checkWordless` fails on it (`leverCatches`).
 - `menu-start`: Space on New Climb, then a 250 ms Space on Normal. Passes when the state is `playing` and Umbo never leaves the ground in the 1.2 s after the press.
 - `menu-pause`: hold Left, Escape, wait 2 s, Escape. Passes when `tick` and the player hold still while paused, the player stands still after resume with Left still held, and a fresh Left press moves it.
 - `menu-pause-touch` (phones): passes when the pause button sits inside the safe area, at least 44 px, clear of `#meter`, and a tap pauses. Saves `playing-<device>.png` and `pause-<device>.png`.
