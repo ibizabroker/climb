@@ -8,7 +8,7 @@ On a coarse-pointer device the bottom touch zone holds a floating horizontal thu
 - Past the deadzone (`STICK_DEADZONE_RATIO` in `src/input/stick.ts`, 28 percent of the radius) the stick holds `left` or `right` through the shared intents, at full run speed. Inside it, nothing is held.
 - Crossing the centre switches direction without lifting. Lift, `pointercancel`, `lostpointercapture`, blur, and page hide release it.
 - The stick and Jump track their own `pointerId`, so two thumbs work at once.
-- The stick region and Jump keep a 16 px gap, stay inside the safe-area insets, and follow the panel's Touch controls scale and opacity.
+- The stick region and Jump keep a 16 px gap, stay inside the safe-area insets, and follow the Settings menu's touch size and opacity.
 
 ## Scenarios
 
@@ -24,7 +24,7 @@ Run each on `pixel-7`. On `iphone-13` the CDP scenarios use in-page pointer even
 - `touch-short-jump`, `touch-full-jump` (Chromium only): stick right plus a 30 ms or held Jump.
 - `touch-fuzz` (Chromium only): 60 seconds of random touches on the stick and Jump. After the final lift it passes only when the page never zoomed or scrolled, the loop still runs, `vel.x` reaches 0, neither control shows `active`, and after a respawn on open ground the player stays still and grounded for 60 steps, so no direction stays held, and then a fresh 30 ms Jump tap, stamped 300 ms ahead of the page clock (exit 3, inconclusive, only if the page hears it late and every other check passed, so a real break still exits 1), reaches under 75 percent of the full jump apex, so no Jump press stays held (a stuck hold would make the tap a full jump).
 - `touch-safe-area` (Chromium only) emulates notch insets and passes when the stick, Jump, and the height meter (`#meter`) all sit inside them.
-- `touch-wall-climb`, `touch-latency`, `touch-scale-fit` (Chromium only), `touch-panel-clear`, `touch-settings`.
+- `touch-wall-climb`, `touch-latency`, `touch-scale-fit` (Chromium only), `touch-panel-clear`. The touch buttons' size and opacity live in the Settings menu, which `menu-touch-settings` drives (see `menus.md`).
 - `touch-desktop` runs on `desktop` and passes when no control shows.
 
 `touch-latency` passes when the handler-to-step p95 is at most 25 ms.

@@ -7,6 +7,8 @@ import type { Pose } from '../rig/pose';
 import type { Tuning } from '../sim/tuning';
 import type { Body, Player } from '../sim/types';
 import type { World } from '../sim/world';
+import type { Settings } from '../store/settings';
+import type { AppState } from '../ui/app';
 
 const MAX_SAMPLES = 1200;
 
@@ -37,6 +39,9 @@ export interface ClimbState {
   tuning: Tuning;
   /** Umbo's pose for the latest step. */
   pose: Pose;
+  /** The screen shown. The sim steps only in `playing`, so `tick` holds still on every other. */
+  app: AppState['kind'];
+  settings: Settings;
   replay: { mode: 'live' | 'recording' | 'playing'; step: number };
 }
 

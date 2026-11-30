@@ -169,6 +169,7 @@ const scenarios = {
     const readTick = async () => (await page.evaluate(() => window.__climb.getState())).tick;
     let ticksWhileHidden = 0;
     let method;
+    let pausedOnShow = true;
     if (mode === 'hidden') {
       method = 'emulated-visibility-and-held-raf';
       await page.evaluate(() => window.__emu.hide());
@@ -177,6 +178,8 @@ const scenarios = {
       await page.waitForTimeout(HIDDEN_MS - 500);
       ticksWhileHidden = (await readTick()) - hiddenStart;
       await page.evaluate(() => window.__emu.show());
+      pausedOnShow = (await page.evaluate(() => window.__climb.getState())).app === 'paused';
+      await page.keyboard.press('Escape');
     } else {
       method = 'main-thread-stall';
       await page.evaluate((ms) => {
@@ -198,12 +201,14 @@ const scenarios = {
     return {
       screenshot: path,
       method,
+      pausedOnShow,
       ticksWhileHidden,
       ticksAfter500ms,
       maxStepsFromResume,
       longestFrameMs,
       pass:
         ticksWhileHidden === 0 &&
+        pausedOnShow &&
         maxStepsFromResume <= 8 &&
         Math.abs(ticksAfter500ms - expected) <= expected * 0.35 &&
         longestFrameMs >= HIDDEN_MS * 0.9,
@@ -335,6 +340,7 @@ const session = await openPage({
   outDir,
   initScript: name === 'hide-resume' && mode === 'hidden' ? HIDDEN_TAB_EMULATION : scenarios[name].initScript,
   clock: Boolean(scenarios[name].clock),
+  title: Boolean(scenarios[name].title),
   query: flags.query,
 });
 try {

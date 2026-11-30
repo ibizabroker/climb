@@ -12,13 +12,16 @@ import { bindKeyboard } from './input/keyboard';
 import { createInputScript } from './input/script';
 import { createTouchControls } from './input/touch';
 import { TEST_TOWER } from './level/chunks/test-tower';
-import { loadSettings, storedQuality } from './store/settings';
+import { loadSettings, saveSettings, storedQuality } from './store/settings';
+import { PLAYING, simSteps, TITLE, transition, type AppAction, type AppState } from './ui/app';
+import { createMenu } from './ui/menu';
 import { createHud } from './render/hud';
 import { createLife } from './render/life';
 import { createPlayerView } from './render/player-view';
 import { paletteNamed } from './render/umbo-atlas';
 import { lookNamed } from './render/umbo-look';
 import { createStage } from './render/stage';
+import type { ColumnViewport } from './render/layout';
 import {
   chooseQuality,
   loadQuality,
@@ -49,7 +52,7 @@ const parseMs = performance.now() - parseStarted;
 const tuning: { -readonly [K in keyof Tuning]: Tuning[K] } = { ...loadTuning() };
 
 const query = new URLSearchParams(location.search);
-const settings = loadSettings();
+let settings = loadSettings();
 const qualityChoice = chooseQuality(query.get('quality'), storedQuality(settings.quality, loadQuality()), readDevice());
 if (qualityChoice.source !== 'stored') saveQuality(qualityChoice.quality);
 const quality = QUALITY[qualityChoice.quality];
@@ -84,7 +87,7 @@ const intents = createIntents();
 bindKeyboard(window, intents);
 const inputScript = createInputScript(intents);
 const pressLatency = createPressLatency();
-createTouchControls(container, intents, settings.touch, (at) => pressLatency.pressed(at, performance.now()));
+const touchControls = createTouchControls(container, intents, settings.touch, (at) => pressLatency.pressed(at, performance.now()));
 
 type Session =
   | { readonly kind: 'live' }
@@ -155,6 +158,39 @@ const panel = createPanel({
   startCollapsed: window.matchMedia('(pointer: coarse)').matches,
 });
 
+let app: AppState = query.has('play') ? PLAYING : TITLE;
+
+function dispatch(action: AppAction): void {
+  const { state, effect } = transition(app, action);
+  if (state === app) return;
+  const at = performance.now();
+  if (effect) {
+    restartAt(world.spawn);
+    session = { kind: 'live' };
+  }
+  intents.releaseAll(at);
+  // Drains a press latched while a menu was open, so the tap that confirms Resume never reaches the sim as a jump.
+  if (simSteps(state)) intents.sampleFrame(at);
+  app = state;
+  menu.show(app);
+}
+
+const menu = createMenu({
+  root: container,
+  settings,
+  dispatch,
+  onSettings: (next) => {
+    settings = next;
+    saveSettings(settings);
+    touchControls.setSettings(settings.touch);
+  },
+  onQuality: () => location.reload(),
+});
+menu.show(app);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') dispatch({ kind: 'pause' });
+});
+
 window.addEventListener('keydown', (event) => {
   if (event.code === 'Backquote') panel.toggle();
 });
@@ -177,6 +213,8 @@ const recorder = installDebugHook({
     world,
     tuning,
     pose: animator.pose(),
+    app: app.kind,
+    settings,
     replay: {
       mode: session.kind,
       step:
@@ -198,12 +236,14 @@ const recorder = installDebugHook({
   lastReplay: () => (lastReplay ? JSON.stringify(lastReplay) : null),
 });
 
+let placedFor: ColumnViewport | null = null;
 let batchStart = 0;
 let batchEnd = 0;
 let batchSteps = 0;
 
 const loop = createLoop({
   step: (stepTime) => {
+    if (!simSteps(app)) return;
     if (batchSteps === 0) batchStart = performance.now();
     inputScript.feed(tick, stepTime);
     const frame = intents.sampleFrame(stepTime);
@@ -246,6 +286,10 @@ const loop = createLoop({
     batchEnd = performance.now();
   },
   render: (alpha) => {
+    if (stage.getViewport() !== placedFor) {
+      placedFor = stage.getViewport();
+      menu.place(placedFor);
+    }
     playerView.draw(previous, current, alpha, animator.pose());
     if (spores) {
       const { x, y } = playerView.umbo.object.position;
@@ -271,10 +315,10 @@ let lastFrameAt = performance.now();
 function onFrame(): void {
   const started = performance.now();
   batchSteps = 0;
-  const steps = loop.frame();
+  loop.frame();
   const finished = performance.now();
-  const stepMs = steps > 0 ? (batchEnd - batchStart) / steps : 0;
-  recorder.recordFrame(started - lastFrameAt, finished - started, steps, stepMs);
+  const stepMs = batchSteps > 0 ? (batchEnd - batchStart) / batchSteps : 0;
+  recorder.recordFrame(started - lastFrameAt, finished - started, batchSteps, stepMs);
   if (probeGaps && probeGaps.push(started - lastFrameAt) === PROBE_WARMUP_FRAMES + PROBE_FRAMES) {
     saveQuality(probedQuality(probeGaps.slice(PROBE_WARMUP_FRAMES)));
     probeGaps = null;
