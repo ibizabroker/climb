@@ -46,7 +46,8 @@ import { runEvents } from './sim/events';
 import { PLAYER_BODY } from './sim/player';
 import { recordReplay, type Replay, type ReplayRecorder } from './sim/replay';
 import { stepRun } from './sim/run';
-import { NEW_CLIMB, startRun, type RunStart, type RunState } from './sim/run-types';
+import { startAtLantern } from './sim/lanterns';
+import { HARDCORE_START, NEW_CLIMB, startRun, type RunStart, type RunState } from './sim/run-types';
 import type { Tuning } from './sim/tuning';
 import { meterHeight } from './sim/world';
 
@@ -109,8 +110,8 @@ const BLINK_SEED = 1;
 
 const audio = createAudio(window);
 
-/** Where a new climb and a recording begin. */
-const start: RunStart = NEW_CLIMB;
+/** Where a new climb and a recording begin. In development `?start=<lantern id>` begins at that lantern, lit. */
+const start: RunStart = (import.meta.env.DEV ? startAtLantern(world, query.get('start')) : null) ?? NEW_CLIMB;
 
 let tick = 0;
 let previous: RunState = startRun(world, start);
@@ -182,7 +183,7 @@ function dispatch(action: AppAction): void {
   if (state === app) return;
   const at = performance.now();
   if (effect) {
-    place(startRun(world, start));
+    place(startRun(world, effect.kind === 'start' && effect.mode === 'hardcore' ? HARDCORE_START : start));
     session = { kind: 'live' };
   }
   // A jump still physically down stays held across a pause, so resuming mid-jump does not cut it short.
