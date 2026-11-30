@@ -85,9 +85,11 @@ void main() {
   vec3 sky = skyAt(h);
   vec3 haze = hazeAt(h);
   float t = time + vPhase * 37.0;
-  vec3 color = sky * shade + haze * card.r * card.r * rim;
+  // A portrait phone shows the near giants only through the column, where a dark body would sit under the ledges and
+  // take their contrast. There they stand in the haze like the far giants.
+  vec3 color = sky * mix(shade, max(shade, 0.8), columnFill) + haze * card.r * card.r * rim;
   // Nothing in the scenery is as dark as the terrain fill, so the column checks can tell them apart.
-  color = mix(max(color, sky * 0.3 + 0.035), haze * 0.8, fog);
+  color = mix(max(color, sky * 0.3 + 0.035), haze * 0.8, mix(fog, max(fog, 0.75), columnFill));
   // The aurora lights the haze between the eye and the far giants, so they don't cut dark holes in it. On a phone,
   // where giants hide most of the sky, they carry it. The near giants stand in front of that haze.
   if (fog > 0.1) color = aurora(color, vWorld, depth, h, fog * mix(0.7, 2.0, columnFill), columnFill);
