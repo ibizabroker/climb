@@ -19,12 +19,17 @@ export interface BandUniforms {
 
 export const bandUniforms = ({ bandLow, bandHigh, auroraAt }: BandUniforms): BandUniforms => ({ bandLow, bandHigh, auroraAt });
 
+/** The most lit lanterns whose light the terrain's rim reads: the nearest ones. */
+export const LAMPS = 2;
+
 /** Uniforms every style material shares, updated once per frame by the stage. */
 export interface SharedUniforms extends BandUniforms {
   /** Seconds since the page loaded. */
   readonly time: { value: number };
   /** Where Umbo is: x and y in tiles at its chest, z how strongly its presence wakes the world. */
   readonly light: { value: Vector3 };
+  /** The lit lanterns that light the rock: x and y in tiles at the cap, z how strongly. A lamp with z 0 is off. */
+  readonly lamps: { value: Vector3[] };
   /** Height in tiles of the view's centre. */
   readonly camera: { value: number };
   /** The wake's marks that can light the view this frame, the first `markCount` of them, the `markRings` with a running ring first. */
@@ -39,6 +44,7 @@ export function sharedUniforms(heights: BandHeights): SharedUniforms {
   return {
     time: { value: 0 },
     light: { value: new Vector3(0, -100, 0) },
+    lamps: { value: Array.from({ length: LAMPS }, () => new Vector3(0, -100, 0)) },
     camera: { value: 0 },
     bandLow: { value: new Vector3(...heights.edges.map(({ at, half }) => at - half)) },
     bandHigh: { value: new Vector3(...heights.edges.map(({ at, half }) => at + half)) },
