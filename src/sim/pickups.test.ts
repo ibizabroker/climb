@@ -26,9 +26,12 @@ describe('stepPickups', () => {
     expect(trace.slice(took + 1).flatMap((run, i) => runEvents(trace[took + i]!, run, world)).filter((e) => e.kind === 'seedTaken')).toEqual([]);
   });
 
-  it('keeps the seed through a death', () => {
+  it('keeps the seed through a death, and the respawn clears the potion and returns its spot', () => {
+    expect(trace[took]!.potion?.kind).toBe('wisp');
     expect(respawned).toBeGreaterThan(took);
     expect(stateAt(trace[respawned]!.taken, seed.index)).toBe(true);
+    expect(trace[respawned]!.potion).toBeNull();
+    expect(stateAt(trace[respawned]!.potionSpots, wisp.index)).toEqual({ kind: 'ready' });
   });
 
   it('starts a hardcore run over with no seeds', () => {
