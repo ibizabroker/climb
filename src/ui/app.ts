@@ -35,7 +35,6 @@ export const PLAYING: AppState = { kind: 'playing' };
 
 export const simSteps = (state: AppState): boolean => state.kind === 'playing';
 
-/** The score plays from New Climb until Quit, under pause too. The title has only the ambience. */
 export const scorePlays = (state: AppState): boolean =>
   state.kind === 'playing' || state.kind === 'paused' || (state.kind === 'settings' && state.from === 'paused');
 
