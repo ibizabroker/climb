@@ -1,6 +1,6 @@
 import type { InputFrame } from '../sim/types';
 
-export const BUTTONS = ['left', 'right', 'jump'] as const;
+export const BUTTONS = ['left', 'right', 'jump', 'dash'] as const;
 export type Button = (typeof BUTTONS)[number];
 
 /**
@@ -33,7 +33,8 @@ type InputEvent =
 function newestDirection(oldestFirst: readonly Hold[]): InputFrame['move'] {
   let move: InputFrame['move'] = 0;
   for (const { button } of oldestFirst) {
-    if (button !== 'jump') move = button === 'left' ? -1 : 1;
+    if (button === 'left') move = -1;
+    else if (button === 'right') move = 1;
   }
   return move;
 }
@@ -41,7 +42,8 @@ function newestDirection(oldestFirst: readonly Hold[]): InputFrame['move'] {
 export function createIntents(): Intents {
   let inArrivalOrder: InputEvent[] = [];
   let oldestFirst: readonly Hold[] = [];
-  let jumpLatched = false;
+  /** A press stays latched until the next sample reads it, so a tap between two samples is never lost. */
+  const latched = { jump: false, dash: false };
 
   function apply(event: InputEvent): void {
     if (event.kind === 'releaseAll') {
@@ -54,7 +56,7 @@ export function createIntents(): Intents {
       oldestFirst = oldestFirst.filter((h) => h.button !== button || h.id !== id);
     } else if (!isHeld) {
       oldestFirst = [...oldestFirst, { button, id }];
-      if (button === 'jump') jumpLatched = true;
+      if (button === 'jump' || button === 'dash') latched[button] = true;
     }
   }
 
@@ -78,6 +80,14 @@ export function createIntents(): Intents {
     inArrivalOrder = waiting;
   }
 
+  function readAction(button: 'jump' | 'dash'): { held: boolean; pressed: boolean } {
+    const pressed = latched[button];
+    latched[button] = false;
+    const down = oldestFirst.some((h) => h.button === button);
+    const tappedAndReleasedSinceLastSample = pressed && !down;
+    return { held: down || tappedAndReleasedSinceLastSample, pressed };
+  }
+
   return {
     hold: (button, id, at) => void inArrivalOrder.push({ kind: 'hold', at, button, id }),
     release: (button, id, at) => void inArrivalOrder.push({ kind: 'release', at, button, id }),
@@ -85,18 +95,14 @@ export function createIntents(): Intents {
     sampleFrame(stepTime) {
       applyDue(stepTime);
 
-      const jumpPressed = jumpLatched;
-      jumpLatched = false;
-
-      const jumpDown = oldestFirst.some((h) => h.button === 'jump');
-      const move = newestDirection(oldestFirst);
-      const tappedAndReleasedSinceLastSample = jumpPressed && !jumpDown;
+      const jump = readAction('jump');
+      const dash = readAction('dash');
       return {
-        move,
-        jumpHeld: jumpDown || tappedAndReleasedSinceLastSample,
-        jumpPressed,
-        dashHeld: false,
-        dashPressed: false,
+        move: newestDirection(oldestFirst),
+        jumpHeld: jump.held,
+        jumpPressed: jump.pressed,
+        dashHeld: dash.held,
+        dashPressed: dash.pressed,
       };
     },
   };
