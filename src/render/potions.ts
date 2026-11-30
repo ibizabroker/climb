@@ -8,24 +8,26 @@ import { rgb, type SharedUniforms } from './glsl';
 import { endingPulse } from './hidden';
 
 /**
- * One hue per potion, from the warm and violet half of the wheel. Biome 1 holds only teal and cyan and Umbo's spots
- * are mint, so a pod is the one thing of its hue on the screen. Each also has its own outline, for a player who
+ * One hue per potion: three warm ones and a pale silver. Biome 1 holds only teal and cyan, violet is Biome 3's alone,
+ * and Umbo's spots are mint, so a pod is the one thing of its hue on the screen. Each also has its own outline, for a player who
  * cannot tell two of the hues apart.
  */
 const POD: Readonly<Record<PotionKind, { readonly shape: number; readonly tint: Vector3 }>> = {
   feather: { shape: 0, tint: rgb(0xff9ad5) },
   ember: { shape: 1, tint: rgb(0xff6238) },
-  wisp: { shape: 2, tint: rgb(0xb59cff) },
+  wisp: { shape: 2, tint: rgb(0xdce6f5) },
   lumen: { shape: 3, tint: rgb(0xffd84d) },
 };
 const SEED = 4;
-const AURA = 5;
-/** Half the side of a pod's quad and of the aura's, in tiles. */
+const RING = 5;
+/** Half the side of a pod's quad, in tiles. */
 const POD_HALF = 0.9;
-const AURA_HALF = 1.7;
+/** The time-left ring's radius, just outside Umbo's body, and half its quad's side, in tiles. */
+const RING_RADIUS = 0.78;
+const RING_HALF = 0.85;
 /** A returning pod grows back over this last part of its wait, so its return is seen coming. */
 const REGROW_STEPS = msToSteps(600);
-/** Depth between the terrain and Umbo: a pod, and the light a potion puts around Umbo, never draw over Umbo. */
+/** Depth between the terrain and Umbo: a pod and the time-left ring never draw over Umbo. */
 const UNDER_UMBO = 0.005;
 
 const VERTEX = `
@@ -42,15 +44,15 @@ varying vec3 vTint;
 varying float vState;
 varying float vBreath;
 void main() {
-  bool aura = quad.z > ${AURA - 0.5};
+  bool ring = quad.z > ${RING - 0.5};
   vAt = quad.xy;
   vShape = quad.z;
-  vTint = aura ? potion.rgb : tint;
-  vState = aura ? potion.a : presence;
+  vTint = ring ? potion.rgb : tint;
+  vState = ring ? potion.a : presence;
   vBreath = 0.85 + 0.15 * sin(time * 2.0 + quad.w);
   vec3 p = position;
-  // With no potion the aura's quad shrinks to a point and draws nothing.
-  if (aura) p.xy = light.xy + quad.xy * step(0.001, pulse);
+  // With no potion the ring's quad shrinks to a point and draws nothing.
+  if (ring) p.xy = light.xy + quad.xy * step(0.001, pulse);
   else p.y += sin(time * 1.3 + quad.w) * 0.06;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
 }`;
@@ -76,12 +78,12 @@ float outline(vec2 q) {
 }
 void main() {
   float r = length(vAt);
-  if (vShape > ${AURA - 0.5}) {
+  if (vShape > ${RING - 0.5}) {
     // The ring drains clockwise from the top as the potion runs out, over a faint track of its full length.
+    // Only the ring glows: Umbo never glows as a whole, so no light fills the space around it.
     float turn = fract(atan(vAt.x, vAt.y) / 6.2832);
-    float ring = (1.0 - smoothstep(0.02, 0.045, abs(r - 1.15))) * (step(turn, vState) * 0.6 + 0.1);
-    float air = exp(-r * r * 1.2) * 0.4 * (1.0 - smoothstep(1.2, ${AURA_HALF}, r));
-    gl_FragColor = vec4(vTint * (ring + air) * pulse, 0.0);
+    float ring = (1.0 - smoothstep(0.012, 0.03, abs(r - ${RING_RADIUS}))) * (step(turn, vState) * 0.7 + 0.12);
+    gl_FragColor = vec4(vTint * ring * pulse, 0.0);
     return;
   }
   float pod = vShape < ${SEED - 0.5} ? 1.0 : 0.0;
@@ -106,22 +108,22 @@ export function podPresence(state: PotionSpotState): number {
 }
 
 export interface PotionsView {
-  /** Every pod and seed, and the active potion's aura and ring, in one draw call. */
+  /** Every pod and seed, and the active potion's ring, in one draw call. */
   readonly mesh: Mesh;
   /** Shows the pods, seeds and active potion of `run`. Call once per rendered frame. */
   readonly frame: (run: RunState) => void;
 }
 
 /**
- * The potion pods and seeds where the level put them, and the potion Umbo carries: a faint aura of the potion's
- * colour around Umbo and a thin ring around its light that drains as the potion runs out.
+ * The potion pods and seeds where the level put them, and the potion Umbo carries: a thin ring of the potion's
+ * colour around Umbo's light that drains as the potion runs out.
  */
 export function createPotions({ potions, seeds }: Pick<Entities, 'potions' | 'seeds'>, uniforms: SharedUniforms): PotionsView {
   const mint = rgb(Number.parseInt(UMBO.palettes.cap.spot.slice(1), 16));
   const quads = [
     ...potions.map(({ pos, kind }) => ({ pos, half: POD_HALF, ...POD[kind] })),
     ...seeds.map(({ pos }) => ({ pos, half: POD_HALF, shape: SEED, tint: mint })),
-    { pos: { x: 0, y: 0 }, half: AURA_HALF, shape: AURA, tint: mint },
+    { pos: { x: 0, y: 0 }, half: RING_HALF, shape: RING, tint: mint },
   ];
   const corners = [[-1, 1], [1, 1], [-1, -1], [1, -1]] as const;
   const positions: number[] = [];
@@ -158,7 +160,7 @@ export function createPotions({ potions, seeds }: Pick<Entities, 'potions' | 'se
   mesh.name = 'potions';
   mesh.position.z = UNDER_UMBO;
   mesh.frustumCulled = false;
-  // A level with nothing to take never shows an aura either, so it pays no draw call.
+  // A level with nothing to take never shows a ring either, so it pays no draw call.
   mesh.visible = quads.length > 1;
 
   const show = (k: number, value: number): void => {
