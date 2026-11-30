@@ -130,7 +130,7 @@ export function createMenu({ root, settings: initial, dispatch, onSettings, onQu
   let controls: HTMLElement[][] = [];
   let at = { row: 0, col: 0 };
   let refreshers: (() => void)[] = [];
-  let items: Item[][] = [];
+  let items: Screen = [];
   const currentItem = (): Item | undefined => items[at.row]?.[at.col];
 
   function focus(row: number, col: number): void {
@@ -212,7 +212,7 @@ export function createMenu({ root, settings: initial, dispatch, onSettings, onQu
 
   function render(kind: MenuKind, from: AppState['kind']): void {
     const screen = screenFor(kind, coarse.matches);
-    items = screen.map((row) => [...row]);
+    items = screen;
     refreshers = [];
     overlay.replaceChildren();
     overlay.dataset.screen = kind;
@@ -263,17 +263,8 @@ export function createMenu({ root, settings: initial, dispatch, onSettings, onQu
       state = next;
       root.dataset.app = next.kind;
       overlay.hidden = next.kind === 'playing';
-      pauseButton.hidden = next.kind !== 'playing';
-      if (next.kind === 'playing') {
-        controls = [];
-        items = [];
-        overlay.replaceChildren();
-        if (document.activeElement instanceof HTMLElement && overlay.contains(document.activeElement)) {
-          document.activeElement.blur();
-        }
-        return;
-      }
-      render(next.kind, from);
+      if (next.kind === 'playing') overlay.replaceChildren();
+      else render(next.kind, from);
     },
     place(viewport) {
       const tilePx = root.clientWidth / viewport.visibleWidth;
