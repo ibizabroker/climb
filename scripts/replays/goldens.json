@@ -1,14 +1,14 @@
 {
   "proving-crumble-drop": {
-    "steps": 570,
-    "x": "40180ba98765431e",
-    "y": "3ff0000000000000",
+    "steps": 700,
+    "x": "4018c1fdb97530ea",
+    "y": "4010000000000000",
     "vx": "0000000000000000",
     "vy": "0000000000000000",
     "mode": "grounded",
     "deaths": 0,
     "highest": "4013a740da740da9",
-    "path": "e78aa4ffe5b81237"
+    "path": "711e3beb8016a2ed"
   },
   "test-tower-clear": {
     "steps": 8220,
