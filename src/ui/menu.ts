@@ -36,10 +36,14 @@ const button = (icon: IconName, label: string, action: AppAction, primary = fals
 
 const BACK = button('back', 'Back', { kind: 'back' });
 
-function screenFor(kind: MenuKind, touch: boolean): Screen {
+function screenFor(kind: MenuKind, touch: boolean, canContinue: boolean): Screen {
   switch (kind) {
     case 'title':
-      return [[button('sprout', 'New climb', { kind: 'newClimb' }, true)], [button('gear', 'Settings', { kind: 'settings' })]];
+      return [
+        ...(canContinue ? [[button('play', 'Continue', { kind: 'continue' }, true)]] : []),
+        [button('sprout', 'New climb', { kind: 'newClimb' }, !canContinue)],
+        [button('gear', 'Settings', { kind: 'settings' })],
+      ];
     case 'newClimb':
       return [
         [
@@ -79,6 +83,8 @@ export interface MenuDeps {
   readonly root: HTMLElement;
   readonly settings: Settings;
   readonly dispatch: (action: AppAction) => void;
+  /** Whether the title offers Continue. Asked each time the title shows. */
+  readonly canContinue: () => boolean;
   /** Volumes and the touch buttons, as they change. */
   readonly onSettings: (settings: Settings) => void;
   /** A quality pick rebuilds the renderer, so the page reloads. */
@@ -113,7 +119,7 @@ const fraction = (v: number, { min, max }: Range) => (v - min) / (max - min);
 const notch = (f: number, { min, max }: Range) =>
   min + (Math.min(SLIDER_STEPS, Math.max(0, Math.round(f * SLIDER_STEPS))) / SLIDER_STEPS) * (max - min);
 
-export function createMenu({ root, settings: initial, dispatch, onSettings, onQuality }: MenuDeps): Menu {
+export function createMenu({ root, settings: initial, dispatch, canContinue, onSettings, onQuality }: MenuDeps): Menu {
   const coarse = window.matchMedia('(pointer: coarse)');
   const overlay = document.createElement('div');
   overlay.id = 'menu';
@@ -212,7 +218,7 @@ export function createMenu({ root, settings: initial, dispatch, onSettings, onQu
   }
 
   function render(kind: MenuKind, from: AppState['kind']): void {
-    const screen = screenFor(kind, coarse.matches);
+    const screen = screenFor(kind, coarse.matches, canContinue());
     items = screen;
     refreshers = [];
     overlay.replaceChildren();

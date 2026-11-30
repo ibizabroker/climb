@@ -11,6 +11,7 @@ export type AppState =
 
 export type AppAction =
   | { readonly kind: 'newClimb' }
+  | { readonly kind: 'continue' }
   | { readonly kind: 'start'; readonly mode: RunMode }
   | { readonly kind: 'pause' }
   | { readonly kind: 'resume' }
@@ -22,6 +23,7 @@ export type AppAction =
 /** What the game does to the run on a transition. */
 export type RunEffect =
   | { readonly kind: 'start'; readonly mode: RunMode }
+  | { readonly kind: 'continue' }
   | { readonly kind: 'restart' }
   | { readonly kind: 'quit' };
 
@@ -44,6 +46,7 @@ export function transition(state: AppState, action: AppAction): Transition {
   switch (state.kind) {
     case 'title':
       if (action.kind === 'newClimb') return { state: { kind: 'newClimb' } };
+      if (action.kind === 'continue') return { state: PLAYING, effect: { kind: 'continue' } };
       if (action.kind === 'settings') return { state: { kind: 'settings', from: 'title' } };
       return stay;
     case 'newClimb':

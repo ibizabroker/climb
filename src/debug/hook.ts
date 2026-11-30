@@ -10,6 +10,7 @@ import type { ActivePotion, PotionSpotState, Powers, RunMode, RunPhase, RunState
 import type { Tuning } from '../sim/tuning';
 import type { Body, Player } from '../sim/types';
 import type { World } from '../sim/world';
+import { completion } from '../store/save';
 import type { Settings } from '../store/settings';
 import type { AppState } from '../ui/app';
 
@@ -32,6 +33,8 @@ export interface RunSummary {
   /** How many seeds are taken. */
   seeds: number;
   finishedAt: number | null;
+  /** Seeds taken over seeds in the world. */
+  completion: number;
 }
 
 export function runSummary(run: RunState, world: World): RunSummary {
@@ -48,6 +51,7 @@ export function runSummary(run: RunState, world: World): RunSummary {
     potionSpots: run.potionSpots,
     seeds: run.taken.filter(Boolean).length,
     finishedAt: run.finishedAt,
+    completion: completion(run),
   };
 }
 

@@ -15,6 +15,7 @@ import { bindKeyboard } from './input/keyboard';
 import { createInputScript } from './input/script';
 import { createTouchControls } from './input/touch';
 import { DEFAULT_WORLD, loadWorld, worldIdOf } from './level/worlds';
+import { loadBests, loadSave, saveOf, withFinish, writeBests, writeSave, type Resume } from './store/save';
 import { loadSettings, saveSettings } from './store/settings';
 import { PLAYING, scorePlays, simSteps, TITLE, transition, type AppAction, type AppState } from './ui/app';
 import { createMenu } from './ui/menu';
@@ -48,10 +49,10 @@ import { createWake } from './render/wake';
 import { createDashTrail } from './render/dash-trail';
 import { createShrines } from './render/shrine';
 import { createAnimator } from './rig/animator';
-import { runEvents } from './sim/events';
+import { runEvents, type RunEvent } from './sim/events';
 import { PLAYER_BODY } from './sim/player';
 import { recordReplay, type Replay, type ReplayRecorder } from './sim/replay';
-import { stepRun } from './sim/run';
+import { respawned, stepRun } from './sim/run';
 import { startAtLantern } from './sim/lanterns';
 import { HARDCORE_START, NEW_CLIMB, startRun, type RunStart, type RunState } from './sim/run-types';
 import type { Tuning } from './sim/tuning';
@@ -133,6 +134,10 @@ audio.setVolumes(settings);
 const devStart: RunStart = (import.meta.env.DEV ? startAtLantern(world, query.get('start')) : null) ?? NEW_CLIMB;
 /** How the current run began: a Restart and a recording both begin it again, so a Hardcore run stays Hardcore. */
 let start: RunStart = devStart;
+/** Steps climbed in earlier sessions of this climb, so a best time counts the whole climb and not the time since Continue. */
+let stepOffset = 0;
+let resume: Resume | null = loadSave(world, worldId);
+let bests = loadBests();
 
 let tick = 0;
 let previous: RunState = startRun(world, start);
@@ -206,8 +211,17 @@ function dispatch(action: AppAction): void {
   if (state === app) return;
   const at = performance.now();
   if (effect) {
-    if (effect.kind === 'start') start = effect.mode === 'hardcore' ? HARDCORE_START : devStart;
-    place(startRun(world, start));
+    if (effect.kind === 'restart') place(respawned(current, world));
+    else {
+      if (effect.kind === 'start') {
+        start = effect.mode === 'hardcore' ? HARDCORE_START : devStart;
+        stepOffset = 0;
+      } else if (effect.kind === 'continue' && resume) {
+        start = resume.start;
+        stepOffset = resume.steps;
+      }
+      place(startRun(world, start));
+    }
     session = { kind: 'live' };
   }
   // A jump still physically down stays held across a pause, so resuming mid-jump does not cut it short.
@@ -222,6 +236,7 @@ const menu = createMenu({
   root: container,
   settings,
   dispatch,
+  canContinue: () => resume !== null,
   onSettings: (next) => {
     settings = next;
     saveSettings(settings);
@@ -283,6 +298,19 @@ const recorder = installDebugHook({
   audio: audio.debug,
 });
 
+/** A lit lantern saves the climb, and a finish keeps its time if it is the best. A replay playing back leaves no save. */
+function keepProgress(events: readonly RunEvent[]): void {
+  if (session.kind !== 'playing' && events.some((event) => event.kind === 'lanternLit')) {
+    const save = saveOf(current, world, worldId, stepOffset);
+    if (save && writeSave(save)) resume = loadSave(world, worldId);
+  }
+  for (const event of events) {
+    if (event.kind !== 'biomeFinished') continue;
+    const next = withFinish(bests, worldId, current.mode, stepOffset + event.steps);
+    if (next !== bests && writeBests(next)) bests = next;
+  }
+}
+
 let placedFor: ColumnViewport | null = null;
 let musicKey: MusicKey | null = null;
 let batchStart = 0;
@@ -321,6 +349,7 @@ const loop = createLoop({
     const events = runEvents(previous, current, world);
     recorder.recordEvents(tick, events);
     audio.play(events, current.player.pos.y / world.height);
+    keepProgress(events);
     if (events.some((event) => event.kind === 'respawned')) place(current);
     else animator.step(previous.player, current.player, input, stepTuning);
     dashTrail.step(current.player);

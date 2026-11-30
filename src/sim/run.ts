@@ -29,8 +29,8 @@ const PLAYING: RunPhase = { kind: 'playing' };
  */
 const SYSTEMS: readonly SystemStep[] = [stepLanterns, stepHazards, stepCrumblers, stepPickups, stepPotions, stepCrown];
 
-/** A respawn is a fresh start from what a death keeps: lit lanterns, the checkpoint, powers, seeds, and the finish. */
-function respawned(run: RunState, world: World): RunState {
+/** A respawn is a fresh start from what a death keeps: lit lanterns, the checkpoint, powers, seeds, and the finish. Pause Restart does the same with no death. */
+export function respawned(run: RunState, world: World): RunState {
   const phase: RunPhase = { kind: 'arriving', steps: 0 };
   if (run.mode === 'hardcore') return { ...startRun(world, HARDCORE_START), phase };
   const fresh = startRun(world, { mode: 'normal', checkpoint: run.checkpoint, powers: run.powers, taken: [] });

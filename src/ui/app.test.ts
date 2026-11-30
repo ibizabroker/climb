@@ -12,6 +12,7 @@ const STATES: readonly AppState[] = [
 
 const ACTIONS: readonly AppAction[] = [
   { kind: 'newClimb' },
+  { kind: 'continue' },
   { kind: 'start', mode: 'normal' },
   { kind: 'start', mode: 'hardcore' },
   { kind: 'pause' },
@@ -26,7 +27,7 @@ const label = (s: AppState) => (s.kind === 'settings' ? `settings<${s.from}` : s
 
 /** Every state and action pair, written out, so a new transition has to show up here. */
 const EXPECTED: Record<string, Partial<Record<string, string>>> = {
-  title: { newClimb: 'newClimb', settings: 'settings<title' },
+  title: { newClimb: 'newClimb', continue: 'playing +continue', settings: 'settings<title' },
   newClimb: { 'start:normal': 'playing +start:normal', 'start:hardcore': 'playing +start:hardcore', back: 'title' },
   playing: { pause: 'paused' },
   paused: {
