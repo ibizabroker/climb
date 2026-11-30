@@ -48,6 +48,14 @@ export function HIDDEN_TAB_EMULATION() {
   };
 }
 
+/** The game opens on its title screen. A scenario not about the menus starts in play, through `?play`, on every navigation and reload. */
+export function START_IN_PLAY() {
+  const url = new URL(location.href);
+  if (url.protocol !== 'http:' || url.pathname !== '/' || url.searchParams.has('play')) return;
+  url.searchParams.set('play', '');
+  history.replaceState(history.state, '', url);
+}
+
 /** A software-GL host shared with other runs can take minutes to load the page; a slow load is not a failure. */
 /**
  * Headless Chromium falls back to SwiftShader software GL unless told to use the GPU, and SwiftShader takes seconds
@@ -91,7 +99,7 @@ export function parseArgs(argv, { valueFlags = [], boolFlags = [] } = {}) {
   return { positional, flags };
 }
 
-export async function openPage({ device, port, video, outDir, cpuThrottle, initScript, html, clock, query }) {
+export async function openPage({ device, port, video, outDir, cpuThrottle, initScript, html, clock, query, title = false }) {
   const preset = PRESETS[device];
   if (!preset) {
     throw new Error(`unknown device "${device}", expected one of ${DEVICE_NAMES.join(', ')}`);
@@ -102,6 +110,7 @@ export async function openPage({ device, port, video, outDir, cpuThrottle, initS
   const browser = await preset.engine.launch(preset.engine === chromium ? { args: CHROMIUM_GPU_ARGS } : {});
   const ctx = await browser.newContext(context);
   ctx.setDefaultNavigationTimeout(NAVIGATION_TIMEOUT_MS);
+  if (!title) await ctx.addInitScript(START_IN_PLAY);
   if (initScript) await ctx.addInitScript(initScript);
   const page = await ctx.newPage();
   if (clock) await page.clock.install();

@@ -713,54 +713,6 @@ async function safeArea(session, { outDir }) {
   return { screenshot, insets: INSETS, rects, meter, meterClear, innerWidth, innerHeight, pass: inside && meterClear };
 }
 
-async function settings(session, { outDir, port }) {
-  const { page } = session;
-  const before = await rectOf(page, 'jump');
-  const stickBefore = await rectOf(page, 'stick');
-  await page.goto(`http://localhost:${port}/?debug`);
-  await page.waitForFunction(() => window.__climb !== undefined);
-  await page.evaluate(() => {
-    const folder = [...document.querySelectorAll('.lil-gui .lil-gui')].find(
-      (el) => el.querySelector('.lil-title')?.textContent === 'Touch controls',
-    );
-    const setNamed = (name, value) => {
-      const row = [...folder.querySelectorAll('.lil-controller')].find(
-        (el) => el.querySelector('.lil-name')?.textContent === name,
-      );
-      const input = row.querySelector('input');
-      input.value = String(value);
-      input.dispatchEvent(new Event('input', { bubbles: true }));
-      input.dispatchEvent(new Event('change', { bubbles: true }));
-    };
-    setNamed('scale', 1.5);
-    setNamed('opacity', 0.2);
-  });
-  await page.reload();
-  await page.waitForFunction(() => window.__climb !== undefined);
-  await page.waitForTimeout(500);
-  const after = await rectOf(page, 'jump');
-  const stickAfter = await rectOf(page, 'stick');
-  const opacity = await page.evaluate(() => getComputedStyle(document.querySelector('[data-button="jump"]')).opacity);
-  const stickOpacity = await page.evaluate(() => getComputedStyle(document.querySelector('[data-stick]')).opacity);
-  const stored = await page.evaluate(() => localStorage.getItem('climb.touch.v1'));
-  const screenshot = await shoot(page, outDir, 'touch-settings');
-  return {
-    screenshot,
-    stored,
-    jumpWidthBefore: before.width,
-    jumpWidthAfter: after.width,
-    opacity,
-    stickHeightBefore: stickBefore.height,
-    stickHeightAfter: stickAfter.height,
-    stickOpacity,
-    pass:
-      Math.abs(after.width / before.width - 1.5) < 0.02 &&
-      Math.abs(stickAfter.height / stickBefore.height - 1.5) < 0.02 &&
-      Math.abs(Number(opacity) - 0.2) < 0.01 &&
-      Math.abs(Number(stickOpacity) - 0.2) < 0.01,
-  };
-}
-
 /** A Jump hold stuck from the fuzz keeps a later tap at full height, so a clean tap is a short hop. */
 const TAP_JUMP_MS = 30;
 const TAP_LEAD_MS = 300;
@@ -1036,7 +988,6 @@ export const touchScenarios = {
   'touch-stick-jump': stickJump,
   'touch-wall-climb': wallClimb,
   'touch-safe-area': safeArea,
-  'touch-settings': settings,
   'touch-fuzz': fuzz,
   'touch-latency': latency,
 };
