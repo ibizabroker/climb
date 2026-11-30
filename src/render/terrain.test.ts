@@ -1,14 +1,19 @@
 import { describe, expect, it } from 'vitest';
+import { columnDrawHeight } from '../game/camera';
 import { parseChunk } from '../level/chunk';
+import { STRESS_TALL } from '../level/chunks/stress-tall';
 import { TEST_TOWER } from '../level/chunks/test-tower';
 import type { Rect } from '../sim/types';
 import { COLUMN_WIDTH } from './layout';
-import { bakeField, type Field } from './terrain';
+import { bakeField, terrainStrips, type Field } from './terrain';
 
 const TEXELS = 4;
 const REACH = 1.5;
+/** The farthest the shader samples from a pixel it draws, in tiles: its 0.3-tile cross plus a bilinear tap's half texel. */
+const TAP = 0.3 + 0.5 / TEXELS;
 
 const tower = parseChunk(TEST_TOWER);
+const tall = parseChunk(STRESS_TALL);
 const inside = (solids: readonly Rect[], x: number, y: number): boolean =>
   x < 0 || x > COLUMN_WIDTH || y < 0 || solids.some((s) => x > s.left && x < s.right && y > s.bottom && y < s.top);
 
@@ -52,5 +57,76 @@ describe('bakeField', () => {
       const y = part.bottom + j / TEXELS;
       expect(row(part, y)).toEqual(row(whole, y).subarray((3 + 2) * TEXELS, (3 + 2) * TEXELS + 20));
     }
+  });
+});
+
+describe('terrainStrips', () => {
+  it('keeps a level that fits one texture as one strip', () => {
+    const [strip, ...rest] = terrainStrips(tower.solids, tower.height, columnDrawHeight(tower.height));
+    expect(rest).toEqual([]);
+    expect(strip).toMatchObject({ bottom: 0, top: columnDrawHeight(tower.height) });
+    expect(strip?.field).toMatchObject({ left: -2, bottom: -2, width: 88, height: (tower.height + 4) * TEXELS });
+  });
+
+  describe('on a 750-tile level', () => {
+    const columnHeight = columnDrawHeight(tall.height);
+    const strips = terrainStrips(tall.solids, tall.height, columnHeight);
+    const whole = bakeField(tall.solids, -2, -2, (COLUMN_WIDTH + 4) * TEXELS, (tall.height + 4) * TEXELS);
+
+    it('is 750 tiles tall and needs more than one strip', () => {
+      expect(tall.height).toBe(750);
+      expect(strips.length).toBeGreaterThan(1);
+    });
+
+    it('fits every strip in a 2048-texel texture', () => {
+      for (const { field } of strips) {
+        expect(field.height).toBeLessThanOrEqual(2048);
+        expect(field.width).toBeLessThanOrEqual(2048);
+      }
+    });
+
+    it('draws abutting runs from the floor to the top of the column', () => {
+      expect(strips[0]?.bottom).toBe(0);
+      expect(strips.at(-1)?.top).toBe(columnHeight);
+      for (const [k, strip] of strips.entries()) {
+        expect(strip.top).toBeGreaterThan(strip.bottom);
+        if (k > 0) expect(strip.bottom).toBe(strips[k - 1]?.top);
+      }
+    });
+
+    it('holds every texel the shader can tap from the run a strip draws', () => {
+      for (const { bottom, top, field } of strips) {
+        expect(field.left).toBeLessThanOrEqual(-TAP);
+        expect(field.left + field.width / TEXELS).toBeGreaterThanOrEqual(COLUMN_WIDTH + TAP);
+        expect(field.bottom).toBeLessThanOrEqual(bottom - TAP);
+        expect(field.bottom + field.height / TEXELS).toBeGreaterThanOrEqual(Math.min(top, tall.height) + TAP);
+      }
+    });
+
+    it('matches a single field of the whole level on every row', () => {
+      let rows = 0;
+      for (const { field } of strips) {
+        for (let j = 0; j < field.height; j++, rows++) {
+          const y = field.bottom + j / TEXELS;
+          expect(row(field, y)).toEqual(row(whole, y));
+        }
+      }
+      expect(rows).toBeGreaterThan(whole.height);
+    });
+
+    it('covers every solid: each solid tile reads as inside in the strip that draws it', () => {
+      let tiles = 0;
+      for (const solid of tall.solids) {
+        for (let y = solid.bottom; y < solid.top; y++) {
+          const strip = strips.find((s) => y >= s.bottom && y < s.top);
+          if (!strip) throw new Error(`no strip draws height ${y}`);
+          const centre = row(strip.field, y + 0.5);
+          for (let x = solid.left; x < solid.right; x++, tiles++) {
+            expect(centre[(x + 0.5 - strip.field.left) * TEXELS]).toBeLessThan(127);
+          }
+        }
+      }
+      expect(tiles).toBeGreaterThan(1000);
+    });
   });
 });

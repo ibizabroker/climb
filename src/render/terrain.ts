@@ -24,6 +24,8 @@ const TEXELS_PER_TILE = 4;
 const REACH = 1.5;
 const PAD = 2;
 
+/** The largest texture size every WebGL2 device must support, in texels on a side. */
+const MAX_FIELD_ROWS = 2048;
 const RADIUS = Math.ceil(REACH * TEXELS_PER_TILE);
 /** The length of a texel offset by its squared length: the bake compares whole squared lengths and looks the length up once. */
 const OFFSET_LENGTH: number[] = [];
@@ -102,6 +104,29 @@ export function bakeField(solids: readonly Rect[], left: number, bottom: number,
     }
   }
   return { data, width, height, left, bottom };
+}
+
+/** A run of the column's height, drawn from `bottom` to `top` in tiles out of its own window of the field. */
+export interface Strip {
+  readonly bottom: number;
+  readonly top: number;
+  readonly field: Field;
+}
+
+/**
+ * The column cut into strips whose fields each fit one texture. Strips draw abutting runs, and each field reaches PAD
+ * tiles past its run (to the top of the level's field in the last), which covers every tap the shader takes around a pixel.
+ */
+export function terrainStrips(solids: readonly Rect[], height: number, columnHeight: number): Strip[] {
+  const count = Math.max(1, Math.ceil(height / (MAX_FIELD_ROWS / TEXELS_PER_TILE - 2 * PAD)));
+  const span = Math.ceil(height / count);
+  return Array.from({ length: count }, (_, k) => {
+    const bottom = k * span;
+    const last = k === count - 1;
+    const rows = ((last ? height : bottom + span) - bottom + 2 * PAD) * TEXELS_PER_TILE;
+    const field = bakeField(solids, -PAD, bottom - PAD, (COLUMN_WIDTH + 2 * PAD) * TEXELS_PER_TILE, rows);
+    return { bottom, top: last ? columnHeight : bottom + span, field };
+  });
 }
 
 const VERTEX = `
