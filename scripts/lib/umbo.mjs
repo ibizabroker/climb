@@ -33,7 +33,7 @@ export function bodyScreenRectPx(pos, body, viewport, screen) {
 }
 
 /** The HUD and the touch controls, drawn in white and pale grey over the game. */
-export const OVERLAYS = ['#meter', '[data-stick]', '[data-button]'];
+export const OVERLAYS = ['#meter', '[data-stick]', '[data-button]', '.menu-pause'];
 
 const MATCHERS = {
   collisionBox: ([r, g, b]) => r > 200 && g < 90 && b > 200,
