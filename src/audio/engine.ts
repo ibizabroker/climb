@@ -15,7 +15,8 @@ export interface AudioEngine {
   play(events: readonly RunEvent[]): void;
   /** Ends the wall-slide hiss, for a player placed somewhere new between steps. */
   endSlide(): void;
-  setVolume(bus: 'master' | 'music' | 'sfx', volume: number): void;
+  /** The player's volumes from settings, 0..1. */
+  setVolumes(volumes: Readonly<Record<'music' | 'sfx', number>>): void;
   debug(): AudioDebug;
   /** Null until the first gesture builds the graph. */
   readonly music: GainNode | null;
@@ -133,9 +134,12 @@ export function createAudio(target: Window): AudioEngine {
         cuesPlayed[event.kind] = (cuesPlayed[event.kind] ?? 0) + 1;
       }
     },
-    setVolume(bus, volume) {
-      volumes[bus] = volume;
-      if (graph) graph[bus].gain.value = volume;
+    setVolumes({ music, sfx }) {
+      Object.assign(volumes, { music, sfx });
+      if (graph) {
+        graph.music.gain.value = music;
+        graph.sfx.gain.value = sfx;
+      }
     },
     debug() {
       if (!graph) return { state: 'none', voices: 0, cuesPlayed: { ...cuesPlayed }, rms: 0 };

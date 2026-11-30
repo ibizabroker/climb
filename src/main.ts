@@ -126,6 +126,7 @@ type Session =
 const BLINK_SEED = 1;
 
 const audio = createAudio(window);
+audio.setVolumes(settings);
 
 /** Where a Normal climb begins. In development `?start=<lantern id>` begins at that lantern, lit. */
 const devStart: RunStart = (import.meta.env.DEV ? startAtLantern(world, query.get('start')) : null) ?? NEW_CLIMB;
@@ -224,6 +225,7 @@ const menu = createMenu({
     settings = next;
     saveSettings(settings);
     touchControls.setSettings(settings.touch);
+    audio.setVolumes(settings);
   },
   onQuality: () => location.reload(),
 });
