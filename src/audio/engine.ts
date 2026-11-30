@@ -1,5 +1,6 @@
 import type { RunEvent } from '../sim/events';
 import { createAmbience, type Ambience } from './ambience';
+import { createAscent } from './ascent';
 import { cueFor, DUCKS, SLIDE } from './cues';
 import type { MusicKey } from './music';
 import { createReverb } from './reverb';
@@ -26,7 +27,8 @@ export interface Scene {
 }
 
 export interface AudioEngine {
-  play(events: readonly RunEvent[]): void;
+  /** `height` is the player's after the step, as a fraction of the world's. */
+  play(events: readonly RunEvent[], height: number): void;
   /** Ends the wall-slide hiss, for a player placed somewhere new between steps. */
   endSlide(): void;
   setVolumes(volumes: Readonly<Record<'music' | 'sfx', number>>): void;
@@ -107,6 +109,7 @@ export function createAudio(target: Window): AudioEngine {
   let slide: SlideLoop | null = null;
   const pool = createVoicePool(MAX_VOICES - 1);
   const cuesPlayed: AudioDebug['cuesPlayed'] = {};
+  const ascent = createAscent();
 
   const cutSlide = (): void => {
     if (!slide) return;
@@ -163,9 +166,12 @@ export function createAudio(target: Window): AudioEngine {
 
   return {
     endSlide: stopSlide,
-    play(events) {
+    play(events, height) {
+      const entered = events.find((event) => event.kind === 'sectionEntered');
+      const chimes = ascent.reach(height, entered?.section ?? null);
       if (!graph || graph.ctx.state !== 'running') return;
       for (const event of events) {
+        if (event.kind === 'sectionEntered' && !chimes) continue;
         const cue = cueFor(event);
         if (DUCKS.has(event.kind)) duck(graph);
         if (cue.kind === 'silent') continue;
@@ -184,6 +190,7 @@ export function createAudio(target: Window): AudioEngine {
       }
     },
     setScene(scene) {
+      if (scene.music === null) ascent.reset();
       if (!graph || graph.ctx.state !== 'running') return;
       graph.score.update(scene.music);
       graph.ambience.update(scene.height);
