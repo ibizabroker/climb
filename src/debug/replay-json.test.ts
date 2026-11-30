@@ -77,6 +77,10 @@ describe('parseReplay, version 1', () => {
     expect(parse(written)).toEqual(replay);
   });
 
+  it('reads a file that says "version": 1 as version 1', () => {
+    expect(parse({ ...v1, version: 1 })).toEqual(parse(v1));
+  });
+
   it('reads a replay from the level spawn as a new climb', () => {
     expect(parse({ ...v1, spawn: TOWER.spawn }).start).toEqual(NEW_CLIMB);
   });
@@ -109,6 +113,22 @@ describe('parseReplay, version 1', () => {
 });
 
 describe('replay tuning', () => {
+  it('reads a tuning key added after version 2 as its default when the file lacks it', () => {
+    const ranges = TUNING_RANGES as Record<string, unknown>;
+    const defaults = DEFAULT_TUNING as unknown as Record<string, number>;
+    const oldFile = { ...v2, tuning: { ...DEFAULT_TUNING } };
+    ranges['futureKey'] = { min: 0, max: 100, step: 1 };
+    defaults['futureKey'] = 22;
+    try {
+      expect(parse(oldFile).tuning).toEqual({ ...DEFAULT_TUNING, futureKey: 22 });
+      expect(parse({ ...v1, tuning: { ...oldFile.tuning } }).tuning).toEqual({ ...DEFAULT_TUNING, futureKey: 22 });
+      expect(() => parse({ ...v2, tuning: { ...DEFAULT_TUNING, futureKey: 1000 } })).toThrow(/futureKey/);
+    } finally {
+      delete ranges['futureKey'];
+      delete defaults['futureKey'];
+    }
+  });
+
   it.each([
     ['maxFallSpeed', -5],
     ['coyoteMs', 1e12],
