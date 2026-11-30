@@ -12,7 +12,7 @@ The dash is a power. Touching the dash shrine, a tall fungus whose cap glows min
 
 ## How to get to it (user POV)
 
-- Open `?world=proving-dash`. Walk left into the shrine on the ledge, then press X or Left Shift. On a phone, the Dash button fades in left of Jump with one pulse.
+- Open `?world=proving-dash`. Walk left into the shrine on the ledge, then press X. On a phone, the Dash button fades in left of Jump with one pulse.
 
 ## What to read
 
