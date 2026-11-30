@@ -127,7 +127,7 @@ function createCracks(crumblers: readonly Crumbler[]) {
   geometry.setAttribute('position', position);
   geometry.setAttribute('color', color);
   geometry.setIndex(indices);
-  const mesh = new Mesh(geometry, new MeshBasicMaterial({ vertexColors: true, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, side: DoubleSide }));
+  const mesh = new Mesh(geometry, new MeshBasicMaterial({ vertexColors: true, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, side: DoubleSide, forceSinglePass: true }));
   mesh.name = 'crumbler-cracks';
   mesh.material.name = 'crumbler-cracks';
   mesh.frustumCulled = false;
