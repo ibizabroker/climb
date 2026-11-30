@@ -1,3 +1,4 @@
+import type { AudioDebug } from '../audio/engine';
 import type { CameraState } from '../game/camera';
 import type { PressLatencies } from '../game/press-latency';
 import type { Fade } from '../game/respawn';
@@ -49,6 +50,8 @@ export interface ClimbDebug {
   loadReplay: (json: string) => void;
   /** The last recorded or loaded replay as JSON, or null. */
   lastReplay: () => string | null;
+  /** Read-only: the audio engine's state, live voices, cues played by event kind, and output level. */
+  audio: () => AudioDebug;
 }
 
 declare global {
@@ -74,6 +77,7 @@ export function installDebugHook({
   scriptInput,
   loadReplay,
   lastReplay,
+  audio,
 }: DebugSources): DebugRecorder {
   const samples: PerfSamples = { frameMs: [], workMs: [], stepMs: [], stepsPerFrame: [], touchToStepMs: [], handlerToStepMs: [] };
 
@@ -82,6 +86,7 @@ export function installDebugHook({
     scriptInput,
     loadReplay,
     lastReplay,
+    audio: () => structuredClone(audio()),
     perf: () => ({
       frameMs: [...samples.frameMs],
       workMs: [...samples.workMs],

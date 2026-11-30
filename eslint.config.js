@@ -3,7 +3,7 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
 const pureLayerMessage =
-  'src/sim, src/level, src/rig, and src/art are pure: no three, DOM, render, or input imports.';
+  'src/sim, src/level, src/rig, and src/art are pure: no three, DOM, render, input, or audio imports.';
 
 const pureLayerPatterns = [
   { group: ['three', 'three/*'], message: pureLayerMessage },
@@ -17,6 +17,8 @@ const pureLayerPatterns = [
       '**/input/**',
       '**/debug',
       '**/debug/**',
+      '**/audio',
+      '**/audio/**',
     ],
     message: pureLayerMessage,
   },
