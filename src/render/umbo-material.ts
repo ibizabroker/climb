@@ -31,6 +31,42 @@ void main() {
   gl_FragColor = lit * (1.0 - vFlags.x);
 }`;
 
+const SILHOUETTE_FRAGMENT = `
+uniform sampler2D atlas;
+uniform vec3 color;
+uniform float opacity;
+varying vec2 vUv;
+varying vec3 vFlags;
+void main() {
+  float alpha = texture2D(atlas, vUv).a * opacity * (1.0 - vFlags.x);
+  gl_FragColor = vec4(color * alpha, alpha);
+}`;
+
+export interface UmboSilhouette {
+  readonly material: ShaderMaterial;
+  readonly setAtlas: (atlas: Texture) => void;
+}
+
+/** Umbo's shape in one flat `color`, premultiplied, at the `opacity` uniform. The dash's afterimages draw with it. */
+export function createSilhouetteMaterial(color: Vector3): UmboSilhouette {
+  const atlas: { value: Texture | null } = { value: null };
+  const material = new ShaderMaterial({
+    vertexShader: VERTEX,
+    fragmentShader: SILHOUETTE_FRAGMENT,
+    uniforms: { atlas, color: { value: color }, opacity: { value: 0 } },
+    transparent: true,
+    premultipliedAlpha: true,
+    depthWrite: false,
+    side: DoubleSide,
+  });
+  return {
+    material,
+    setAtlas(texture) {
+      atlas.value = texture;
+    },
+  };
+}
+
 export interface UmboMaterial {
   readonly material: ShaderMaterial;
   readonly setAtlas: (atlas: Texture) => void;
