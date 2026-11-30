@@ -32,6 +32,50 @@
     "highest": "4043800000000000",
     "path": "7fed2d88c8ced01c"
   },
+  "proving-potions-ember": {
+    "steps": 570,
+    "x": "400bc320fedcba9a",
+    "y": "4041800000000000",
+    "vx": "0000000000000000",
+    "vy": "0000000000000000",
+    "mode": "grounded",
+    "deaths": 0,
+    "highest": "4044ed8bf258bf28",
+    "path": "44f67402929cd129"
+  },
+  "proving-potions-feather": {
+    "steps": 862,
+    "x": "40138641fdb9752e",
+    "y": "4041800000000000",
+    "vx": "0000000000000000",
+    "vy": "0000000000000000",
+    "mode": "grounded",
+    "deaths": 0,
+    "highest": "404616872b020c4e",
+    "path": "15dbbfa1ffcdb474"
+  },
+  "proving-potions-lumen": {
+    "steps": 1644,
+    "x": "40253c28f5c28f50",
+    "y": "4041800000000000",
+    "vx": "0000000000000000",
+    "vy": "0000000000000000",
+    "mode": "grounded",
+    "deaths": 0,
+    "highest": "40438aaaaaaaaaac",
+    "path": "487e3ba6a2e0c253"
+  },
+  "proving-potions-wisp": {
+    "steps": 387,
+    "x": "4020fffffffffffa",
+    "y": "4041800000000000",
+    "vx": "0000000000000000",
+    "vy": "0000000000000000",
+    "mode": "grounded",
+    "deaths": 0,
+    "highest": "40448fc962fc9631",
+    "path": "1ec673512a89e076"
+  },
   "proving-thorns": {
     "steps": 800,
     "x": "3ff6000000000000",
