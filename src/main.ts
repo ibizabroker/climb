@@ -42,6 +42,7 @@ import { createTerrain } from './render/terrain';
 import { createThorns } from './render/thorns';
 import { createSpores } from './render/spores';
 import { createWake } from './render/wake';
+import { createDashTrail } from './render/dash-trail';
 import { createAnimator } from './rig/animator';
 import { runEvents } from './sim/events';
 import { PLAYER_BODY } from './sim/player';
@@ -84,6 +85,8 @@ const crumblers = createCrumblers(world.entities.crumblers, terrain.pieces);
 stage.scene.add(...terrain.strips, ...terrain.pieces.map((piece) => piece.mesh), ...crumblers.objects);
 const playerView = createPlayerView(stage.scene, PLAYER_BODY, palette, look);
 stage.setUmbo(playerView.umbo, look.emissive.size > 0);
+const dashTrail = createDashTrail(playerView.umbo, palette.light);
+stage.scene.add(dashTrail.object);
 let stuck = 0;
 const spores = look.spores
   ? createSpores(world.solids, stage.uniforms, stage.pixelRatio, (x, y, now) => {
@@ -303,6 +306,8 @@ const loop = createLoop({
     audio.play(events);
     if (events.some((event) => event.kind === 'respawned')) place(current);
     else animator.step(previous.player, current.player, input, stepTuning);
+    dashTrail.step(current.player);
+    touchControls.showDash(current.powers.dash);
     wake.step(previous.player, current.player, performance.now() / 1000);
     life.step(previous.player, current.player, performance.now() / 1000);
     if (previous.player.mode.kind !== current.player.mode.kind && current.player.mode.kind !== 'dead') sporeBurst += 3;
@@ -318,6 +323,7 @@ const loop = createLoop({
       menu.place(placedFor);
     }
     playerView.draw(previous.player, current.player, alpha, animator.pose());
+    dashTrail.draw(playerView.umbo.object.position.x, playerView.umbo.object.position.y, alpha);
     if (spores) {
       const { x, y } = playerView.umbo.object.position;
       spores.update(x, y + 0.75, Math.hypot(current.player.vel.x, current.player.vel.y), sporeBurst, performance.now() / 1000);
