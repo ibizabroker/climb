@@ -2,6 +2,12 @@ import { TEST_ROOM, worldOf, type World } from '../sim/world';
 import type { ChunkStack } from './biome';
 import { BIOME_1 } from './biome-1';
 import { TEST_TOWER } from './chunks/test-tower';
+import { PROVING_CRUMBLE } from './proving/crumble';
+import { PROVING_CROWN } from './proving/crown';
+import { PROVING_DASH } from './proving/dash';
+import { PROVING_LANTERNS } from './proving/lanterns';
+import { PROVING_POTIONS } from './proving/potions';
+import { PROVING_THORNS } from './proving/thorns';
 
 /**
  * A biome gets every `level-check` rule. A fixture is a dev world that skips the pacing rules, so the test tower needs
@@ -19,6 +25,12 @@ export const WORLDS = {
   'test-tower': fixture(TEST_TOWER),
   'test-room': { kind: 'built', world: TEST_ROOM },
   'biome-1': { kind: 'biome', chunks: BIOME_1 },
+  'proving-lanterns': fixture(PROVING_LANTERNS),
+  'proving-thorns': fixture(PROVING_THORNS),
+  'proving-crumble': fixture(PROVING_CRUMBLE),
+  'proving-dash': fixture(PROVING_DASH),
+  'proving-potions': fixture(PROVING_POTIONS),
+  'proving-crown': fixture(PROVING_CROWN),
 } as const satisfies Readonly<Record<string, WorldSource>>;
 
 export type WorldId = keyof typeof WORLDS;

@@ -77,3 +77,28 @@ describe('biome 1 placeholders', () => {
     expect(climb(world, 120 * 240).highest).toBeGreaterThanOrEqual(697);
   });
 });
+
+describe('proving worlds', () => {
+  it('lantern stair climbs to the upper lantern, and the drop beside it kills', () => {
+    const world = loadWorld('proving-lanterns');
+    const upper = world.entities.lanterns[1]!;
+    const { highest, player } = climb(world, 120 * 30);
+    expect(highest).toBe(upper.base.y);
+    let falling = { ...player, pos: { x: 3, y: upper.base.y } };
+    for (let step = 0; step < 600 && falling.mode.kind !== 'dead'; step++) falling = stepPlayer(falling, IDLE_FRAME, world, DEFAULT_TUNING);
+    expect(falling.mode.kind).toBe('dead');
+  });
+
+  it('dash gap is wider than a running jump clears', () => {
+    const world = loadWorld('proving-dash');
+    let player = spawnPlayer(world);
+    let jumped = false;
+    for (let step = 0; step < 240; step++) {
+      const jump: boolean = !jumped && player.mode.kind === 'grounded' && player.pos.x + HALF >= 6;
+      jumped ||= jump;
+      player = stepPlayer(player, { ...IDLE_FRAME, move: 1, jumpHeld: true, jumpPressed: jump }, world, DEFAULT_TUNING);
+    }
+    expect(player.mode.kind).toBe('grounded');
+    expect(player.pos.y).toBe(1);
+  });
+});
