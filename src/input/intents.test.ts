@@ -3,6 +3,28 @@ import { IDLE_FRAME } from '../sim/types';
 import { createIntents } from './intents';
 
 describe('createIntents', () => {
+  it('reports a dash press and release between two samples as exactly one pressed frame, and leaves move alone', () => {
+    const intents = createIntents();
+    intents.hold('right', 'KeyD', 5);
+    const running = { ...IDLE_FRAME, move: 1 };
+    expect(intents.sampleFrame(10)).toEqual(running);
+
+    intents.hold('dash', 'KeyX', 11);
+    intents.release('dash', 'KeyX', 12);
+
+    expect(intents.sampleFrame(20)).toEqual({ ...running, dashHeld: true, dashPressed: true });
+    expect(intents.sampleFrame(30)).toEqual(running);
+  });
+
+  it('keeps the direction held before a dash that is still down', () => {
+    const intents = createIntents();
+    intents.hold('left', 'KeyA', 1);
+    intents.hold('dash', 'KeyX', 2);
+
+    expect(intents.sampleFrame(10)).toEqual({ ...IDLE_FRAME, move: -1, dashHeld: true, dashPressed: true });
+    expect(intents.sampleFrame(20)).toEqual({ ...IDLE_FRAME, move: -1, dashHeld: true, dashPressed: false });
+  });
+
   it('reports a press and release inside one step as exactly one pressed frame', () => {
     const intents = createIntents();
     expect(intents.sampleFrame(10)).toEqual(IDLE_FRAME);
