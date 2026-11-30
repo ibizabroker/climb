@@ -13,6 +13,9 @@ const SPORE_Z = 0.03;
 const FLIGHT_S = 0.7;
 const BLOOM_S = 0.45;
 const CHEST = 0.55;
+/** A taken shrine's glow closes on its ember with this time constant, in seconds. */
+const DIM_S = 0.27;
+const EMBER = 0.15;
 const MINT = rgb(0x52ffc6);
 const STALK = rgb(0x0d2628);
 const CAP = rgb(0x24605c);
@@ -82,6 +85,8 @@ export interface Shrines {
   readonly object: Group;
   /** Draws the shrines for `powers`, flying a spore from a shrine whose power was just taken to Umbo's feet at `x`, `y`. */
   readonly frame: (powers: Powers, x: number, y: number, now: number) => void;
+  /** The next frame draws each shrine as its power stands, with no fade and no spore, for a run just placed. */
+  readonly snap: () => void;
 }
 
 interface Flight {
@@ -117,21 +122,29 @@ export function createShrines(shrines: readonly Shrine[]): Shrines {
   object.add(spore);
 
   let last: Powers | null = null;
+  let lastNow = 0;
   let flight: Flight | null = null;
 
   const taken = (power: Power, powers: Powers | null) => powers?.[power] ?? false;
 
   return {
     object,
+    snap() {
+      last = null;
+      flight = null;
+    },
     frame(powers, x, y, now) {
+      const keep = last ? Math.exp(-Math.max(0, now - lastNow) / DIM_S) : 0;
       for (const { shrine, material } of views) {
         const has = taken(shrine.power, powers);
         if (last && has && !taken(shrine.power, last)) flight = { from: { x: shrine.base.x, y: shrine.base.y + 2.7 }, at: now };
         const uniforms = material.uniforms;
         if (uniforms.time) uniforms.time.value = now;
-        if (uniforms.charge) uniforms.charge.value += ((has ? 0.15 : 1) - uniforms.charge.value) * 0.06;
+        const target = has ? EMBER : 1;
+        if (uniforms.charge) uniforms.charge.value = target + (uniforms.charge.value - target) * keep;
       }
       last = powers;
+      lastNow = now;
       const t = flight ? now - flight.at : Infinity;
       spore.visible = flight !== null && t < FLIGHT_S + BLOOM_S;
       if (!flight || !spore.visible) return;
