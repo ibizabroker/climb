@@ -1,0 +1,157 @@
+import { Group, Mesh, PlaneGeometry, ShaderMaterial } from 'three';
+import type { Power, Shrine } from '../level/entities';
+import type { Powers } from '../sim/run-types';
+import { rgb } from './glsl';
+
+/** The fungus's quad, in tiles, with room around the cap for its halo to fade out. */
+const WIDTH = 2.4;
+const HEIGHT = 3.8;
+/** Behind Umbo and its trail. */
+const SHRINE_Z = -0.02;
+const SPORE_Z = 0.03;
+/** The spore's flight from the cap to Umbo's chest, then its bloom there, in seconds. */
+const FLIGHT_S = 0.7;
+const BLOOM_S = 0.45;
+const CHEST = 0.55;
+const MINT = rgb(0x52ffc6);
+const STALK = rgb(0x0d2628);
+const CAP = rgb(0x24605c);
+
+const QUAD_VERTEX = `
+varying vec2 vUv;
+void main() {
+  vUv = uv;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}`;
+
+/**
+ * A tall stalk, darker than the ledges' faces, under a bell cap whose gills and spots glow mint while the power is
+ * waiting. `charge` falls from 1 to a dim ember once taken, so a spent shrine reads as spent.
+ */
+const SHRINE_FRAGMENT = `
+uniform vec3 mint;
+uniform vec3 stalk;
+uniform vec3 cap;
+uniform float charge;
+uniform float time;
+varying vec2 vUv;
+void main() {
+  vec2 p = vec2((vUv.x - 0.5) * ${WIDTH.toFixed(2)}, vUv.y * ${HEIGHT.toFixed(2)});
+  float sway = 0.05 * sin(p.y * 1.7 + 0.6) * p.y / ${HEIGHT.toFixed(2)};
+  float stalkHalf = mix(0.16, 0.09, p.y / 2.6);
+  float stalkMask = smoothstep(0.02, 0.0, abs(p.x - sway) - stalkHalf) * step(p.y, 2.55);
+  vec2 c = vec2(p.x - sway, p.y - 2.45);
+  float bell = length(vec2(c.x / 0.72, max(c.y, 0.0) / 0.62 + min(c.y, 0.0) / 0.12));
+  float capMask = smoothstep(1.0, 0.94, bell) * step(-0.12, c.y);
+  float gills = capMask * smoothstep(0.1, -0.1, c.y);
+  vec2 s1 = c - vec2(-0.28, 0.22);
+  vec2 s2 = c - vec2(0.2, 0.36);
+  vec2 s3 = c - vec2(0.02, 0.12);
+  float spots = capMask * max(max(smoothstep(0.09, 0.05, length(s1)), smoothstep(0.07, 0.04, length(s2))), smoothstep(0.06, 0.03, length(s3)));
+  float pulse = 0.75 + 0.25 * sin(time * 2.2);
+  float lit = charge * pulse;
+  float shape = max(stalkMask, capMask);
+  float rim = capMask * smoothstep(0.8, 1.0, bell);
+  vec3 body = mix(stalk, cap, capMask);
+  body = mix(body, mint, clamp((gills * 0.9 + spots * 1.2 + rim * 0.7) * lit, 0.0, 1.0));
+  body += mint * 0.25 * lit * stalkMask * smoothstep(1.2, 2.5, p.y);
+  vec2 edge = min(vUv, 1.0 - vUv);
+  float window = smoothstep(0.0, 0.2, min(edge.x, edge.y));
+  float halo = lit * 0.55 * exp(-length(c * vec2(1.0, 1.3)) * 1.7) * (1.0 - shape) * window;
+  float alpha = shape + halo;
+  gl_FragColor = vec4(body * shape + mint * halo, alpha);
+}`;
+
+const SPORE_FRAGMENT = `
+uniform vec3 mint;
+uniform float opacity;
+uniform float ring;
+varying vec2 vUv;
+void main() {
+  float r = length(vUv - 0.5) * 2.0;
+  float core = smoothstep(0.35, 0.0, r);
+  float band = ring > 0.0 ? smoothstep(0.12, 0.0, abs(r - ring)) * (1.0 - ring) : 0.0;
+  float alpha = (core + band) * opacity;
+  gl_FragColor = vec4(mint * alpha, alpha);
+}`;
+
+const quadMaterial = (fragmentShader: string, uniforms: Record<string, { value: unknown }>) =>
+  new ShaderMaterial({ vertexShader: QUAD_VERTEX, fragmentShader, uniforms, transparent: true, premultipliedAlpha: true, depthWrite: false });
+
+export interface Shrines {
+  readonly object: Group;
+  /** Draws the shrines for `powers`, flying a spore from a shrine whose power was just taken to Umbo's feet at `x`, `y`. */
+  readonly frame: (powers: Powers, x: number, y: number, now: number) => void;
+}
+
+interface Flight {
+  readonly from: { readonly x: number; readonly y: number };
+  readonly at: number;
+}
+
+/** Each power shrine of the level as a tall glowing fungus. Taking it sends a spore into Umbo and dims it. */
+export function createShrines(shrines: readonly Shrine[]): Shrines {
+  const object = new Group();
+  object.name = 'shrines';
+  const powerShrines = shrines.flatMap((shrine) => (shrine.kind === 'power' ? [shrine] : []));
+  const geometry = new PlaneGeometry(WIDTH, HEIGHT).translate(0, HEIGHT / 2, 0);
+  const views = powerShrines.map((shrine, i) => {
+    const material = quadMaterial(SHRINE_FRAGMENT, {
+      mint: { value: MINT },
+      stalk: { value: STALK },
+      cap: { value: CAP },
+      charge: { value: 1 },
+      time: { value: 0 },
+    });
+    const mesh = new Mesh(geometry, material);
+    mesh.name = `shrine-${i}`;
+    mesh.position.set(shrine.base.x, shrine.base.y, SHRINE_Z);
+    object.add(mesh);
+    return { shrine, material };
+  });
+
+  const sporeMaterial = quadMaterial(SPORE_FRAGMENT, { mint: { value: MINT }, opacity: { value: 0 }, ring: { value: 0 } });
+  const spore = new Mesh(new PlaneGeometry(0.9, 0.9), sporeMaterial);
+  spore.name = 'spore';
+  spore.visible = false;
+  object.add(spore);
+
+  let last: Powers | null = null;
+  let flight: Flight | null = null;
+
+  const taken = (power: Power, powers: Powers | null) => powers?.[power] ?? false;
+
+  return {
+    object,
+    frame(powers, x, y, now) {
+      for (const { shrine, material } of views) {
+        const has = taken(shrine.power, powers);
+        if (last && has && !taken(shrine.power, last)) flight = { from: { x: shrine.base.x, y: shrine.base.y + 2.7 }, at: now };
+        const uniforms = material.uniforms;
+        if (uniforms.time) uniforms.time.value = now;
+        if (uniforms.charge) uniforms.charge.value += ((has ? 0.15 : 1) - uniforms.charge.value) * 0.06;
+      }
+      last = powers;
+      const t = flight ? now - flight.at : Infinity;
+      spore.visible = flight !== null && t < FLIGHT_S + BLOOM_S;
+      if (!flight || !spore.visible) return;
+      const u = sporeMaterial.uniforms;
+      const to = { x, y: y + CHEST };
+      if (t < FLIGHT_S) {
+        const k = t / FLIGHT_S;
+        const ease = k * k * (3 - 2 * k);
+        const arc = Math.sin(Math.PI * k) * 1.2;
+        spore.position.set(flight.from.x + (to.x - flight.from.x) * ease, flight.from.y + (to.y - flight.from.y) * ease + arc, SPORE_Z);
+        spore.scale.setScalar(0.6);
+        if (u.opacity) u.opacity.value = 1;
+        if (u.ring) u.ring.value = 0;
+        return;
+      }
+      const bloom = (t - FLIGHT_S) / BLOOM_S;
+      spore.position.set(to.x, to.y, SPORE_Z);
+      spore.scale.setScalar(1 + 2 * bloom);
+      if (u.opacity) u.opacity.value = 1 - bloom;
+      if (u.ring) u.ring.value = 0.2 + 0.8 * bloom;
+    },
+  };
+}
