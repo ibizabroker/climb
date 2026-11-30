@@ -22,11 +22,15 @@ const waitForMode = (page, kind) =>
 const REPLAY_DIR = new URL('../replays/', import.meta.url).pathname;
 const replayText = (name) => readFileSync(join(REPLAY_DIR, `${name}.json`), 'utf8');
 
+/**
+ * Plays a replay and samples every frame until it ends. The last sample is the first frame after the end, read in the
+ * page: the sim keeps running in real time, so a state read one round trip later can be a different moment.
+ */
 async function playReplayToEnd(page, text) {
-  await page.evaluate((json) => window.__climb.loadReplay(json), text);
-  const samples = await page.evaluate(
-    () =>
+  return page.evaluate(
+    (json) =>
       new Promise((resolve) => {
+        window.__climb.loadReplay(json);
         const out = [];
         const sample = () => {
           const s = window.__climb.getState();
@@ -42,8 +46,8 @@ async function playReplayToEnd(page, text) {
         };
         requestAnimationFrame(sample);
       }),
+    text,
   );
-  return samples;
 }
 
 function viewMargin(samples, bodyHeight) {
@@ -123,21 +127,29 @@ async function cornerBand({ page }, { outDir }) {
 }
 
 const FADE_OUT_STEPS = 0.4 * STEP_HZ;
+const FADE_SHOT_STEPS = 10;
 
-function sampleUntilFadeClears(page) {
+/**
+ * Plays a replay that ends in a fall and samples every frame, in the page, from the load until the fade after the death
+ * clears. `window.__climbFadeShown` turns true once the fade is FADE_SHOT_STEPS dark, for a screenshot.
+ */
+function playUntilFadeClears(page, text) {
   return page.evaluate(
-    () =>
+    ({ json, shotSteps }) =>
       new Promise((resolve) => {
+        window.__climb.loadReplay(json);
         const out = [];
         const sample = () => {
-          const { tick, fade, player } = window.__climb.getState();
-          out.push({ tick, fade, kind: player.mode.kind, pos: player.pos });
+          const { tick, fade, player, replay } = window.__climb.getState();
+          out.push({ tick, fade, kind: player.mode.kind, pos: player.pos, replay: replay.mode });
+          if (fade.phase === 'out' && fade.steps >= shotSteps) window.__climbFadeShown = true;
           const sawIn = out.some((s) => s.fade.phase === 'in');
           if (sawIn && fade.phase === 'clear') resolve(out);
           else requestAnimationFrame(sample);
         };
         requestAnimationFrame(sample);
       }),
+    { json: text, shotSteps: FADE_SHOT_STEPS },
   );
 }
 
@@ -153,17 +165,14 @@ function fadeSteps(samples) {
 }
 
 async function fallDeath({ page }, { outDir }) {
-  await playReplayToEnd(page, replayText('test-tower-shaft-edge'));
-  const before = await getState(page);
-  const watching = sampleUntilFadeClears(page);
-  await waitForMode(page, 'dead');
-  const dead = await getState(page);
-  await waitFor(page, () => {
-    const { fade } = window.__climb.getState();
-    return fade.phase === 'out' && fade.steps >= 10;
-  });
+  const text = replayText('test-tower-shaft-edge');
+  const watching = playUntilFadeClears(page, text);
+  const replayMs = (JSON.parse(text).frames.length / STEP_HZ) * 1000;
+  await page.waitForFunction(() => window.__climbFadeShown === true, undefined, { polling: 'raf', timeout: replayMs + 60_000 });
   const fading = await shoot(page, outDir, 'fall-death');
   const samples = await watching;
+  const before = samples.find((s) => s.replay !== 'playing');
+  const dead = samples.find((s) => s.kind === 'dead');
   const after = await getState(page);
   await shoot(page, outDir, 'respawned');
   const fade = fadeSteps(samples);
@@ -171,14 +180,14 @@ async function fallDeath({ page }, { outDir }) {
   const atSpawn = after.player.pos.x === spawn.x && after.player.pos.y === spawn.y;
   return {
     screenshot: fading,
-    deathHeight: dead.player.pos.y,
-    startedFrom: before.player.pos,
+    deathHeight: dead?.pos.y,
+    startedFrom: before?.pos,
     respawn: after.player.pos,
     bestAfter: after.meter.best,
     fade,
     samples: samples.length,
     pass:
-      dead.player.mode.kind === 'dead' &&
+      dead !== undefined &&
       fade !== null &&
       fade.outSteps === FADE_OUT_STEPS &&
       fade.respawnedAt.x === spawn.x &&
@@ -190,14 +199,13 @@ async function fallDeath({ page }, { outDir }) {
 }
 
 async function shortDrop({ page }, { outDir }) {
-  await playReplayToEnd(page, replayText('test-tower-stairs-edge'));
-  const before = await getState(page);
+  const before = (await playReplayToEnd(page, replayText('test-tower-stairs-edge'))).at(-1);
   await waitForMode(page, 'grounded');
   const landed = await getState(page);
   await waitForTick(page, landed.tick + 1.2 * STEP_HZ);
   const after = await getState(page);
   const screenshot = await shoot(page, outDir, 'short-drop');
-  const dropped = before.player.pos.y - after.player.pos.y;
+  const dropped = before.y - after.player.pos.y;
   const margin = Math.min(
     after.player.pos.y - (after.camera.y - after.viewport.visibleHeight / 2),
     after.camera.y + after.viewport.visibleHeight / 2 - (after.player.pos.y + after.body.height),
@@ -205,14 +213,14 @@ async function shortDrop({ page }, { outDir }) {
   return {
     screenshot,
     dropped,
-    cameraBefore: before.camera.y,
+    cameraBefore: before.cameraY,
     cameraAfter: after.camera.y,
     mode: after.player.mode.kind,
     pass:
       after.player.mode.kind === 'grounded' &&
       dropped > 5 &&
       dropped < after.world.fallLimit &&
-      after.camera.y < before.camera.y &&
+      after.camera.y < before.cameraY &&
       margin > 0,
   };
 }
