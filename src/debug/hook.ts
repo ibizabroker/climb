@@ -32,6 +32,11 @@ export interface ClimbState {
   drawCalls: number;
   triangles: number;
   quality: 'low' | 'high';
+  qualitySource: 'query' | 'stored' | 'device';
+  /** Canvas pixels per CSS pixel: min(devicePixelRatio, the tier's cap) times `resolutionScale`. */
+  pixelRatio: number;
+  /** The fraction of the tier's pixel ratio the frame rate holds, from 1 down to 0.5. */
+  resolutionScale: number;
   body: Body;
   world: World;
   tuning: Tuning;

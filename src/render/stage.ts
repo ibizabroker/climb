@@ -47,6 +47,8 @@ export interface Stage {
   readonly pixelRatio: { value: number };
   /** Drawing-buffer pixels per tile at one tile from the camera, so a point `size` tiles wide at depth `d` is `size * pointScale / d` pixels. */
   readonly pointScale: { value: number };
+  /** Draws at this fraction of the tier's pixel ratio. The canvas keeps its CSS size, so the browser scales it up. */
+  setResolutionScale: (scale: number) => void;
   /** Tracks Umbo, whose presence wakes the world around it. With `bloom`, its emissive parts glow softly. */
   setUmbo: (umbo: Umbo, bloom: boolean) => void;
 }
@@ -160,6 +162,7 @@ export function createStage(
 
   const uniforms = sharedUniforms(columnHeight);
   const pixelRatio = { value: 1 };
+  let resolutionScale = 1;
   const pointScale = { value: 1 };
   const columnPx = new Vector4();
   let umbo: Umbo | null = null;
@@ -199,7 +202,7 @@ export function createStage(
     viewport = columnViewport({ width, height });
     uniforms.columnFill.value = columnFill({ width, height });
 
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, quality.maxPixelRatio));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, quality.maxPixelRatio) * resolutionScale);
     renderer.setSize(width, height);
     pixelRatio.value = renderer.getPixelRatio();
     const scale = sceneryTarget ? quality.sceneryScale : 1;
@@ -236,6 +239,11 @@ export function createStage(
     uniforms,
     pixelRatio,
     pointScale,
+    setResolutionScale(scale) {
+      if (scale === resolutionScale) return;
+      resolutionScale = scale;
+      resize();
+    },
     setUmbo(next, bloom) {
       umbo = next;
       if (!bloom) return;

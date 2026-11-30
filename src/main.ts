@@ -28,6 +28,7 @@ import {
   readDevice,
   saveQuality,
 } from './render/quality';
+import { createResolutionController } from './render/resolution';
 import { createTerrain } from './render/terrain';
 import { createSpores } from './render/spores';
 import { createWake } from './render/wake';
@@ -60,6 +61,8 @@ const palette = paletteNamed(query.get('palette') ?? look.palette);
 const wake = createWake(PLAYER_BODY);
 const stage = createStage(container, columnDrawHeight(world.height), quality, wake.marks);
 const hud = createHud(container);
+const resolution = createResolutionController();
+let resolutionScale = 1;
 const terrain = createTerrain(world.solids, world.height, columnDrawHeight(world.height), stage.uniforms, quality);
 terrain.name = 'terrain';
 stage.scene.add(terrain);
@@ -179,6 +182,7 @@ const recorder = installDebugHook({
     quality: quality.quality,
     qualitySource: qualityChoice.source,
     pixelRatio: stage.pixelRatio.value,
+    resolutionScale,
     body: PLAYER_BODY,
     world,
     tuning,
@@ -277,6 +281,8 @@ let lastFrameAt = performance.now();
 function onFrame(): void {
   const started = performance.now();
   batchSteps = 0;
+  resolutionScale = resolution.scaleFor(started - lastFrameAt);
+  stage.setResolutionScale(resolutionScale);
   const steps = loop.frame();
   const finished = performance.now();
   const stepMs = steps > 0 ? (batchEnd - batchStart) / steps : 0;
