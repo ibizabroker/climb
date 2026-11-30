@@ -85,6 +85,7 @@ export function createTouchControls(
       height: window.innerHeight,
       insets: safeInsets(),
       scale: currentScale,
+      dash: !dashButton.hidden,
     });
     stickRadius = layout.stickRadius;
     Object.assign(stickRegion.style, {
@@ -245,6 +246,7 @@ export function createTouchControls(
   function showDash(shown: boolean): void {
     if (dashButton.hidden === !shown) return;
     dashButton.hidden = !shown;
+    applyLayout();
     if (!shown) {
       for (const [pointerId, grip] of grips) if (grip.kind === 'button' && grip.button === 'dash') release(pointerId, performance.now());
     }
