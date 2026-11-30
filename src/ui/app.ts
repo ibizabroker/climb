@@ -7,6 +7,8 @@ export type AppState =
   | { readonly kind: 'newClimb' }
   | { readonly kind: 'playing' }
   | { readonly kind: 'paused' }
+  /** The biome's end card over the frozen crown. */
+  | { readonly kind: 'finished' }
   | { readonly kind: 'settings'; readonly from: 'title' | 'paused' };
 
 export type AppAction =
@@ -14,6 +16,7 @@ export type AppAction =
   | { readonly kind: 'continue' }
   | { readonly kind: 'start'; readonly mode: RunMode }
   | { readonly kind: 'pause' }
+  | { readonly kind: 'finish' }
   | { readonly kind: 'resume' }
   | { readonly kind: 'restart' }
   | { readonly kind: 'quit' }
@@ -38,7 +41,7 @@ export const PLAYING: AppState = { kind: 'playing' };
 export const simSteps = (state: AppState): boolean => state.kind === 'playing';
 
 export const scorePlays = (state: AppState): boolean =>
-  state.kind === 'playing' || state.kind === 'paused' || (state.kind === 'settings' && state.from === 'paused');
+  state.kind === 'playing' || state.kind === 'paused' || state.kind === 'finished' || (state.kind === 'settings' && state.from === 'paused');
 
 /** An action the current screen does not offer leaves the state as it is. */
 export function transition(state: AppState, action: AppAction): Transition {
@@ -54,7 +57,11 @@ export function transition(state: AppState, action: AppAction): Transition {
       if (action.kind === 'back') return { state: TITLE };
       return stay;
     case 'playing':
-      return action.kind === 'pause' ? { state: { kind: 'paused' } } : stay;
+      if (action.kind === 'pause') return { state: { kind: 'paused' } };
+      if (action.kind === 'finish') return { state: { kind: 'finished' } };
+      return stay;
+    case 'finished':
+      return action.kind === 'quit' ? { state: TITLE, effect: { kind: 'quit' } } : stay;
     case 'paused':
       switch (action.kind) {
         case 'resume':
