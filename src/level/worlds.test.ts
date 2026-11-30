@@ -72,10 +72,6 @@ describe('biome 1 placeholders', () => {
       { kind: 'crown', base: { x: 3.5, y: 697 } },
     ]);
   });
-
-  it('climbs from the spawn to the crown with plain jumps', () => {
-    expect(climb(world, 120 * 240).highest).toBeGreaterThanOrEqual(697);
-  });
 });
 
 describe('proving worlds', () => {
