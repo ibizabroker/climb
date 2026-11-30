@@ -94,8 +94,12 @@ void main() {
   // so their light fades out over the card's outer sixth.
   float side = smoothstep(0.0, 0.16, min(vUv.x, 1.0 - vUv.x));
   float lit = gills * card.b + card.g * card.g * (1.0 - card.b) * side;
+  // The cone's light hangs in the air in front of the body's edge too, so a stipe's straight side doesn't rule the
+  // cone's: light blurred over a tile or two, where that blur still holds open air.
+  vec4 blur = textureLod(atlas, vAtlas, 5.0);
+  float hung = blur.g * blur.g * smoothstep(0.0, 0.6, 1.0 - blur.b) * card.b * side;
   float g = 0.0;
-  if (lit > 0.004) {
+  if (lit + hung > 0.004) {
     float body = textureLod(atlas, vAtlas, 3.5).b;
     // The light curve below is quadratic for faint light, so at a phone's in-column dimming the cones all but vanished.
     // There faint cones are lifted ahead of the curve and bright ones stay, so none burns out. The lift fades in at
@@ -111,10 +115,13 @@ void main() {
     float sway = (sin(t * 0.23) * 1.6 + sin(t * 0.57) * 0.7) * (1.0 - vUv.y);
     // Streaks fan out from under the cap, so a cone widens downward instead of falling in straight vertical bars.
     float fan = 1.0 + 1.8 * (1.0 - vUv.y);
-    float across = ((vWorld.x - vCentre) * 32.0 / -depth / fan + sway) * 0.45 + vPhase * 9.0;
-    float streak = vnoise(vec2(across, dustUv.y * 0.05 + time * 0.12)) * 0.6 + vnoise(vec2(across * 2.7 + 3.0, dustUv.y * 0.16 + time * 0.55)) * 0.4;
+    // Each streak wavers as it falls and breaks off within a few tiles, so none runs straight down the cone like a ruled
+    // line.
+    float waver = (vnoise(vec2(dustUv.y * 0.12 + vPhase * 5.0, time * 0.05)) - 0.5) * 2.2 * (0.3 + (1.0 - vUv.y));
+    float across = ((vWorld.x - vCentre) * 32.0 / -depth / fan + sway + waver) * 0.45 + vPhase * 9.0;
+    float streak = vnoise(vec2(across, dustUv.y * 0.11 + time * 0.12)) * 0.6 + vnoise(vec2(across * 2.7 + 3.0, dustUv.y * 0.2 + time * 0.55)) * 0.4;
     // Faint light at a cone's edge is an even haze, so the bars of the streaks don't cut its sides into straight lines.
-    streak = mix(0.5, smoothstep(0.25, 0.8, streak), smoothstep(0.0, 0.1, lit));
+    streak = mix(0.5, smoothstep(0.2, 0.9, streak), smoothstep(0.0, 0.1, lit));
     // On a phone the cones fill the column behind the ledges and the scenery draws at half resolution, so the streaks
     // calm down there and the dust, a grain of a few pixels at that size, is left out.
     streak = mix(streak, 0.5, 0.6 * columnFill);
@@ -123,7 +130,7 @@ void main() {
     mote *= (0.5 + 0.5 * sin(time * 1.7 + hash12(floor(drift) + 7.0) * 30.0)) * smoothstep(0.03, 0.15, lit) * (1.0 - columnFill);
     float shimmer = 1.0 + 0.7 * body * (1.0 - card.b) * sin(vUv.x * 12.9 + t * 2.6 + 4.0 * vnoise(vec2(vUv.x * 1.7, t * 0.5)));
     float cone = (0.75 + 0.25 * sin(t * 0.41)) * (0.4 + 1.2 * streak) * 1.6 * vConeGain * shimmer;
-    g = lit * mix(cone, flicker, max(card.b, smoothstep(0.35, 0.9, body))) + mote * 1.5 * (1.0 - body);
+    g = lit * mix(cone, flicker, max(card.b, smoothstep(0.35, 0.9, body))) + hung * 0.9 * cone + mote * 1.5 * (1.0 - body);
   }
   // Gill light saturates toward the band's glow rather than white. It cuts through the haze further than the
   // bodies do, so even far giants keep a faint glow, and it falls on the haze below the cap as well as the cap.
