@@ -21,6 +21,17 @@
     "highest": "406f5d3a06d3a06c",
     "path": "39dee04646269aa0"
   },
+  "test-tower-death": {
+    "steps": 7563,
+    "x": "40231e6f8091a2af",
+    "y": "4038000000000000",
+    "vx": "0000000000000000",
+    "vy": "0000000000000000",
+    "mode": "grounded",
+    "deaths": 1,
+    "highest": "4065317e4b17e4a6",
+    "path": "5503089ef36053ab"
+  },
   "test-tower-shaft-edge": {
     "steps": 6629,
     "x": "401d9c28f5c28f6e",
