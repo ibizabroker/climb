@@ -19,8 +19,8 @@ export interface LoadedReplay {
 /** A replay from before version 2 has no world of its own. Every one was recorded here. */
 const V1_WORLD = 'test-tower';
 
-/** A version 1 replay holds exactly these. A tuning field added since reads as its default, which leaves the run as recorded. */
-const V1_TUNING_KEYS: ReadonlySet<string> = new Set([
+/** A version 1 or 2 replay holds exactly these. A tuning field added since reads as its default, which leaves the run as recorded. */
+const V2_TUNING_KEYS: ReadonlySet<string> = new Set([
   'runAcceleration',
   'runSpeed',
   'airControl',
@@ -74,12 +74,12 @@ function parseV1Frame(value: unknown, index: number): InputFrame {
 }
 
 /** Strict, unlike stored tuning: a defaulted field would silently change the run. Only a key outside `required` may be absent. */
-function parseTuning(value: unknown, required: ReadonlySet<string> | 'all'): Tuning {
+function parseTuning(value: unknown, required: ReadonlySet<string>): Tuning {
   if (!isRecord(value)) throw new Error('replay tuning is not an object');
   const tuning = { ...DEFAULT_TUNING };
   for (const key of Object.keys(DEFAULT_TUNING) as (keyof Tuning)[]) {
     const read = value[key];
-    if (read === undefined && required !== 'all' && !required.has(key)) continue;
+    if (read === undefined && !required.has(key)) continue;
     if (!inTuningRange(key, read)) throw new Error(`replay tuning.${key} is not a number inside the panel range`);
     tuning[key] = read;
   }
@@ -129,7 +129,7 @@ function parseStart(value: unknown, world: World): RunStart {
 function parseV1(raw: Record<string, unknown>, worldNamed: WorldLookup): LoadedReplay {
   const world = worldNamed(V1_WORLD);
   if (!world) throw new Error(`a version 1 replay runs in '${V1_WORLD}', and that world is unknown`);
-  const tuning = parseTuning(raw['tuning'], V1_TUNING_KEYS);
+  const tuning = parseTuning(raw['tuning'], V2_TUNING_KEYS);
   const spawn = parseSpawn(raw['spawn'], world);
   if (!Array.isArray(raw['frames'])) throw new Error('replay frames is not an array');
   const atLevelSpawn = spawn.x === world.spawn.x && spawn.y === world.spawn.y;
@@ -145,12 +145,12 @@ function parseV1(raw: Record<string, unknown>, worldNamed: WorldLookup): LoadedR
 export function parseReplay(json: string, worldNamed: WorldLookup): LoadedReplay {
   const raw: unknown = JSON.parse(json);
   if (!isRecord(raw)) throw new Error('replay is not an object');
-  if (raw['version'] === undefined) return parseV1(raw, worldNamed);
+  if (raw['version'] === undefined || raw['version'] === 1) return parseV1(raw, worldNamed);
   if (raw['version'] !== 2) throw new Error(`replay version ${JSON.stringify(raw['version'])} is not 1 or 2`);
   const id = raw['world'];
   const world = typeof id === 'string' ? worldNamed(id) : undefined;
   if (typeof id !== 'string' || !world) throw new Error(`replay world ${JSON.stringify(id)} is unknown`);
-  const replay = { world: id, tuning: parseTuning(raw['tuning'], 'all'), start: parseStart(raw['start'], world), frames: parseFrameRows(raw['frames']) };
+  const replay = { world: id, tuning: parseTuning(raw['tuning'], V2_TUNING_KEYS), start: parseStart(raw['start'], world), frames: parseFrameRows(raw['frames']) };
   return { replay, world };
 }
 
