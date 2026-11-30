@@ -53,6 +53,14 @@ export const DUCKS: ReadonlySet<RunEvent['kind']> = new Set(['died', 'powerUnloc
 
 const sound = (reverb: number, ...layers: Layer[]): Cue => ({ kind: 'sound', sound: { layers, reverb } });
 
+const D3 = hz(ROOT + 12);
+const A3 = hz(ROOT + 19);
+const D4 = hz(ROOT + 24);
+const F4 = hz(ROOT + 27);
+const A4 = hz(ROOT + 31);
+const C5 = hz(ROOT + 34);
+const D5 = hz(ROOT + 36);
+
 const JUMP = sound(
   0.25,
   { kind: 'tone', wave: 'sine', freq: { from: 360, to: 600 }, gain: 0.22, attack: 0.008, release: 0.09 },
@@ -117,13 +125,13 @@ const DASH = sound(
   { kind: 'tone', wave: 'sine', freq: { from: 300, to: 520 }, gain: 0.08, attack: 0.01, release: 0.12 },
 );
 
-/** A major chord rolled upward as the shrine's spore reaches Umbo. */
+/** The score's root chord rolled upward as the shrine's spore reaches Umbo, so the unlock sits inside the music. */
 const POWER_UNLOCKED = sound(
   0.9,
-  { kind: 'tone', wave: 'sine', freq: { from: 392, to: 392 }, gain: 0.13, attack: 0.04, release: 1.6 },
-  { kind: 'tone', wave: 'sine', freq: { from: 494, to: 494 }, gain: 0.1, attack: 0.04, release: 1.5, delay: 0.09 },
-  { kind: 'tone', wave: 'sine', freq: { from: 587, to: 587 }, gain: 0.09, attack: 0.04, release: 1.4, delay: 0.18 },
-  { kind: 'tone', wave: 'triangle', freq: { from: 784, to: 784 }, gain: 0.05, attack: 0.05, release: 1.3, delay: 0.27 },
+  { kind: 'tone', wave: 'sine', freq: { from: D4, to: D4 }, gain: 0.13, attack: 0.04, release: 1.6 },
+  { kind: 'tone', wave: 'sine', freq: { from: F4, to: F4 }, gain: 0.1, attack: 0.04, release: 1.5, delay: 0.09 },
+  { kind: 'tone', wave: 'sine', freq: { from: A4, to: A4 }, gain: 0.09, attack: 0.04, release: 1.4, delay: 0.18 },
+  { kind: 'tone', wave: 'triangle', freq: { from: D5, to: D5 }, gain: 0.05, attack: 0.05, release: 1.3, delay: 0.27 },
 );
 
 /** Three glassy notes rising, `step` seconds apart, from `root` Hz. */
@@ -164,14 +172,6 @@ const SEED_TAKEN = sound(
   { kind: 'tone', wave: 'sine', freq: { from: 1047, to: 1047 }, gain: 0.11, attack: 0.005, release: 0.35 },
   { kind: 'tone', wave: 'sine', freq: { from: 1568, to: 1568 }, gain: 0.07, attack: 0.005, release: 0.4, delay: 0.06 },
 );
-
-const D3 = hz(ROOT + 12);
-const A3 = hz(ROOT + 19);
-const D4 = hz(ROOT + 24);
-const F4 = hz(ROOT + 27);
-const A4 = hz(ROOT + 31);
-const C5 = hz(ROOT + 34);
-const D5 = hz(ROOT + 36);
 
 const bell = (freq: number, gain: number, delay: number, release: number): Layer => ({
   kind: 'tone',
