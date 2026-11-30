@@ -16,6 +16,8 @@ Run each on `desktop`, `iphone-13`, and `pixel-7`. The gesture is a real `KeyM` 
 - `audio-fuzz`: unlock, then 60 seconds of the seeded tower fuzz. Passes when `voices` sampled every frame never exceeds 16 and the console has no errors.
 - `audio-replay`: unlock, then the `tower-replay` scenario. Passes when the replay ends where it does without audio and jump and landing cues played during it, so sound does not change the simulation.
 - `audio-death`: unlock, then the `fall-death` scenario. Passes when that scenario passes and exactly one `died` and one `respawned` cue played.
+- `audio-interrupted-slide`: unlock, slide on the left wall, suspend the context from the page (an iOS interruption), end the slide while suspended, resume, idle 3 seconds. Passes when `voices` is 0 and `rms` is under 0.003. Before the fix it stayed at 1 voice and `rms` near 0.008.
+- `audio-placed-mid-air`: unlock, jump, and `loadReplay` an idle replay while falling. Passes when no `landed` cue plays in the next 300 ms.
 
 ## Gotchas
 
