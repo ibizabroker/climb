@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { audioScenarios } from './lib/audio.mjs';
 import { crumbleScenarios } from './lib/crumble.mjs';
+import { dashScenarios } from './lib/dash.mjs';
 import { DEVICE_NAMES, HIDDEN_TAB_EMULATION, openPage, parseArgs } from './lib/browser.mjs';
 import { lanternScenarios } from './lib/lanterns.mjs';
 import { menuScenarios } from './lib/menus.mjs';
@@ -289,7 +290,7 @@ scenarios['player-spawn'] = async (session, { outDir, device }) => {
       columnOk,
   };
 };
-Object.assign(scenarios, audioScenarios, crumbleScenarios, lanternScenarios, menuScenarios, movementScenarios, panelScenarios, perfScenarios, pieceScenarios, rockScenarios, runScenarios, shaderScenarios, tallScenarios, thornScenarios, touchScenarios, towerScenarios, umboScenarios, worldScenarios);
+Object.assign(scenarios, audioScenarios, crumbleScenarios, dashScenarios, lanternScenarios, menuScenarios, movementScenarios, panelScenarios, perfScenarios, pieceScenarios, rockScenarios, runScenarios, shaderScenarios, tallScenarios, thornScenarios, touchScenarios, towerScenarios, umboScenarios, worldScenarios);
 
 const PHONES = ['iphone-13', 'pixel-7'];
 const only = (devices, reason) => (device) => (devices.includes(device) ? null : `${reason}, so run it on ${devices.join(' or ')}`);
@@ -305,6 +306,8 @@ const DEVICE_LIMITS = {
   'menu-pause-touch': only(PHONES, 'the pause button shows only on touch screens'),
   'menu-touch-settings': only(PHONES, 'desktop has no touch buttons to resize'),
   'menu-settings-reach': only(PHONES, 'it checks both phone orientations'),
+  'dash-button': only(PHONES, 'desktop shows no touch controls'),
+  'dash-touch': CDP_TOUCH,
   ...Object.fromEntries(
     Object.keys(touchScenarios)
       .filter((touch) => touch !== 'touch-desktop')

@@ -112,7 +112,7 @@ async function playerClip(page) {
 }
 
 /** Saves the device pixels around the player, enlarged without smoothing so each one stays visible. */
-async function shootPlayer(page, path) {
+export async function shootPlayer(page, path) {
   const png = await page.screenshot({ clip: await playerClip(page) });
   const zoomed = await page.evaluate(
     async ({ b64, target }) => {
@@ -137,7 +137,7 @@ async function shootPlayer(page, path) {
 /** Far enough ahead that a slow host cannot pass it first. The loop drops the jump like any long frame. */
 const PAUSE_LEAD_MS = 5000;
 
-async function freezeClock(page) {
+export async function freezeClock(page) {
   await page.waitForTimeout(400);
   const now = await page.evaluate(() => Date.now());
   await page.clock.pauseAt(now + PAUSE_LEAD_MS);
@@ -148,12 +148,12 @@ async function frame(page) {
   return getState(page);
 }
 
-async function until(page, predicate, label, maxFrames = 900) {
+export async function until(page, predicate, label, maxFrames = 900) {
   for (let i = 0; i < maxFrames; i++) {
     const state = await frame(page);
     if (predicate(state.player, state)) return state;
   }
-  throw new Error(`umbo-poses: never reached "${label}"`);
+  throw new Error(`never reached "${label}"`);
 }
 
 /**
