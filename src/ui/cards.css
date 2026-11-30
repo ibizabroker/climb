@@ -1,0 +1,108 @@
+/* Two wordless cards: Biome 1's glyph as a climb begins, and the glyph with the time and the seeds found as it ends. */
+.card {
+  position: absolute;
+  inset: 0;
+  z-index: 19;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.card[hidden] {
+  display: none;
+}
+
+.card-glyph {
+  width: 72px;
+  height: 72px;
+  filter: drop-shadow(0 0 10px rgb(46 230 234 / 0.55));
+}
+
+.card-title {
+  justify-content: flex-start;
+  padding-top: 24vh;
+  animation: card-title 2500ms ease-in-out forwards;
+}
+
+@keyframes card-title {
+  0% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  22% {
+    opacity: 0.9;
+    transform: none;
+  }
+  72% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.card-end {
+  z-index: 20;
+  padding-bottom: var(--touch-zone-height, 0px);
+  background: radial-gradient(ellipse at 50% 45%, rgb(5 6 10 / 0.35), rgb(5 6 10 / 0.8) 80%);
+  animation: card-end 700ms ease-out backwards;
+}
+
+@keyframes card-end {
+  from {
+    opacity: 0;
+  }
+}
+
+.card-end .card-glyph {
+  width: 96px;
+  height: 96px;
+}
+
+.card-time {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: ui-monospace, monospace;
+  font-weight: 600;
+  font-size: 28px;
+  color: #d8d8e0;
+}
+
+.card-best {
+  width: 18px;
+  height: 18px;
+  color: #d8d8e0;
+}
+
+.card-dots {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  max-width: 200px;
+}
+
+/* A seed taken is mint, the colour of what Umbo can use. One missed is an empty ring. */
+.card-dot {
+  width: 10px;
+  height: 10px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 1.5px solid rgb(216 216 224 / 0.55);
+}
+
+.card-dot.taken {
+  background: #52ffc6;
+  border-color: #52ffc6;
+}
+
+#app[data-app='finished'] .menu-pause,
+#app[data-app='finished'] #meter {
+  display: none;
+}
