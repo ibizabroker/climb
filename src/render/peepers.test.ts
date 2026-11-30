@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { TEST_TOWER } from '../level/chunks/test-tower';
 import { worldOf } from '../sim/world';
-import { peeperSites, peeperStops, undersideAt } from './peepers';
+import { peeperSites, peeperStops } from './peepers';
+import { undersideAt } from './rock';
 
 describe('peeperSites', () => {
   const { solids } = worldOf(TEST_TOWER);

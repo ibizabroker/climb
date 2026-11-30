@@ -2,6 +2,7 @@ import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Points, ShaderMateri
 import type { Rect, Vec2 } from '../sim/types';
 import { seeded } from './fungi';
 import { BANDS_GLSL, rgb, type SharedUniforms } from './glsl';
+import { hash12, undersideAt } from './rock';
 import { TERRAIN_COLOR } from './terrain';
 
 const SIZE = 0.85;
@@ -38,40 +39,6 @@ void main() {
   vec3 color = base * 2.0 + hazeAt(h) * 0.22 + glow * (gills * 0.55 + eyes * 1.3) * vPeeper.x;
   gl_FragColor = vec4(color, alpha);
 }`;
-
-/** GLSL's `fract`, `hash12` and `vnoise` from `NOISE` in single precision, so the CPU finds the same lumps the terrain draws. */
-const f32 = Math.fround;
-const fract = (v: number) => f32(v - Math.floor(v));
-function hash12(x: number, y: number): number {
-  let a = fract(f32(x * f32(0.1031)));
-  let b = fract(f32(y * f32(0.1031)));
-  let c = a;
-  const dot = f32(f32(a * f32(b + f32(33.33))) + f32(f32(b * f32(c + f32(33.33))) + f32(c * f32(a + f32(33.33)))));
-  a = f32(a + dot);
-  b = f32(b + dot);
-  c = f32(c + dot);
-  return fract(f32(f32(a + b) * c));
-}
-function vnoise(x: number, y: number): number {
-  const [i, j] = [Math.floor(x), Math.floor(y)];
-  const [u, v] = [x - i, y - j].map((f) => f * f * (3 - 2 * f)) as [number, number];
-  const bottom = hash12(i, j) + (hash12(i + 1, j) - hash12(i, j)) * u;
-  const top = hash12(i, j + 1) + (hash12(i + 1, j + 1) - hash12(i, j + 1)) * u;
-  return bottom + (top - bottom) * v;
-}
-
-/**
- * Height of the drawn rock's underside at `x` under a flat ledge bottom at `bottom`: the terrain shader's lumps, which
- * hang up to about 0.15 tiles below the collision edge or lift up to 0.1 above it. `detail` adds the high tier's fine lumps.
- */
-export function undersideAt(x: number, bottom: number, detail: boolean): number {
-  let y = bottom;
-  for (let k = 0; k < 4; k++) {
-    const fine = detail ? (vnoise(x * 4.7, y * 4.7) - 0.5) * 0.05 : 0;
-    y = bottom - (vnoise(x * 1.6, y * 1.6) - 0.4) * 0.21 - fine;
-  }
-  return y;
-}
 
 /** Where peepers live: under ledges with open air below, never on the floor or under a wall, spread evenly up the climb. */
 export function peeperSites(solids: readonly Rect[], count: number, seed: number): Vec2[] {
