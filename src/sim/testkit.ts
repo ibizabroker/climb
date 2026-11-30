@@ -3,7 +3,7 @@ import { stepPlayer } from './player';
 import { DEFAULT_TUNING, type Tuning } from './tuning';
 import type { InputFrame, Player } from './types';
 import { TEST_TOWER } from '../level/chunks/test-tower';
-import { TEST_ROOM, worldOf, type World } from './world';
+import { FALL_LIMIT_TILES, TEST_ROOM, worldOf, type World } from './world';
 
 /** A stretch of constant input. `jump` and `dash` are the physical buttons. */
 export interface Segment {
@@ -61,5 +61,27 @@ export const GARDEN: World = {
     potions: [{ kind: 'wisp', pos: { x: 15, y: 2 } }],
     seeds: [{ id: 'room:0', pos: { x: 3, y: 4 } }, { id: 'room:1', pos: { x: 16, y: 9 } }],
     sections: [{ id: 'low', bottom: 0, top: 10 }, { id: 'high', bottom: 10, top: 32 }],
+  }),
+};
+
+/**
+ * A ledge 40 tiles over a floor, so walking right off it is a fatal fall. The floor has a lantern, a
+ * crumbler, a hidden platform, a potion, a seed, and a crown shrine at its right end.
+ */
+export const PIT: World = {
+  solids: [
+    { left: 0, bottom: 0, right: 30, top: 1 },
+    { left: 0, bottom: 40, right: 4, top: 41 },
+  ],
+  spawn: { x: 2, y: 41 },
+  fallLimit: FALL_LIMIT_TILES,
+  height: 60,
+  entities: entitiesOf({
+    lanterns: [{ id: 'pit:0', base: { x: 10.5, y: 1 } }],
+    crumblers: [{ rect: { left: 14, bottom: 3, right: 17, top: 4 } }],
+    hidden: [{ rect: { left: 18, bottom: 3, right: 21, top: 4 } }],
+    potions: [{ kind: 'lumen', pos: { x: 12.5, y: 1.5 } }],
+    seeds: [{ id: 'pit:0', pos: { x: 13.5, y: 1.5 } }],
+    shrines: [{ kind: 'crown', base: { x: 26.5, y: 1 } }],
   }),
 };
