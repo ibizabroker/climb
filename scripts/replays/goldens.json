@@ -10,6 +10,17 @@
     "highest": "4013a740da740da9",
     "path": "711e3beb8016a2ed"
   },
+  "proving-dash": {
+    "steps": 410,
+    "x": "4030a00000000000",
+    "y": "4018333333333320",
+    "vx": "0000000000000000",
+    "vy": "c008000000000000",
+    "mode": "wallSlide",
+    "deaths": 0,
+    "highest": "4022c44444444445",
+    "path": "3098dd653fc5b276"
+  },
   "proving-lanterns": {
     "steps": 510,
     "x": "401e000000000000",
