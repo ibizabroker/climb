@@ -216,7 +216,11 @@ void main() {
   // Dust drifting through the shaft breaks it into streaks.
   float dust = 0.55 + 0.7 * vnoise(vec2(vUv.x * 5.0 + vRay.x, vY * 0.06 - time * 0.04));
   vec3 color = hazeAt(clamp(seenHeight(vY, ${RAY_Z.toFixed(1)}) / span, 0.0, 1.0)) * 0.7 * dust;
-  float across = sin(vUv.x * 3.14159);
+  // The shaft's sides waver and it thins and swells along its length, so neither side runs down the screen like a ruled
+  // line.
+  float wobble = vnoise(vec2(vY * 0.11 + vRay.x, time * 0.03)) - 0.5;
+  float across = sin(clamp((vUv.x - 0.5) * (1.0 + 0.6 * wobble) + 0.5 + 0.25 * wobble, 0.0, 1.0) * 3.14159);
+  across *= across;
   float along = smoothstep(0.0, 0.15, vUv.y) * (1.0 - smoothstep(0.35, 1.0, vUv.y));
   float shimmer = 0.65 + 0.35 * sin(time * vRay.y + vRay.x);
   // Shafts fall beside the column, not through it, so only Umbo, its trail and the spores glow inside.
