@@ -1,8 +1,9 @@
+import { entitiesOf } from '../level/entities';
 import { stepPlayer } from './player';
 import { DEFAULT_TUNING, type Tuning } from './tuning';
 import type { InputFrame, Player } from './types';
 import { TEST_TOWER } from '../level/chunks/test-tower';
-import { worldOf, type World } from './world';
+import { TEST_ROOM, worldOf, type World } from './world';
 
 /** A stretch of constant input. `jump` and `dash` are the physical buttons. */
 export interface Segment {
@@ -50,3 +51,15 @@ export function simulate(
 }
 
 export const TOWER: World = worldOf(TEST_TOWER);
+
+/** The test room with two lanterns, a crumbler on the step platform, a potion, two seeds, and two sections. */
+export const GARDEN: World = {
+  ...TEST_ROOM,
+  entities: entitiesOf({
+    lanterns: [{ id: 'room:0', base: { x: 7.5, y: 6 } }, { id: 'room:1', base: { x: 9, y: 15 } }],
+    crumblers: [{ rect: { left: 6, bottom: 5, right: 9, top: 6 } }],
+    potions: [{ kind: 'wisp', pos: { x: 15, y: 2 } }],
+    seeds: [{ id: 'room:0', pos: { x: 3, y: 4 } }, { id: 'room:1', pos: { x: 16, y: 9 } }],
+    sections: [{ id: 'low', bottom: 0, top: 10 }, { id: 'high', bottom: 10, top: 32 }],
+  }),
+};

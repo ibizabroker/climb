@@ -1,0 +1,107 @@
+import type { EntityIndex, EntityKind, PotionKind, Power } from '../level/entities';
+import { msToSteps } from './tuning';
+import type { Player, Side } from './types';
+
+/** One state per entity of kind `K`, in the order of the world's list. Read it with `stateAt` and change it with `withStateAt`. */
+export type PerEntity<K extends EntityKind, T> = readonly T[] & { readonly __per: K };
+
+export function perEntity<K extends EntityKind, E extends { readonly index: EntityIndex<K> }, T>(
+  entities: readonly E[],
+  initial: (entity: E) => T,
+): PerEntity<K, T> {
+  return branded(entities.map(initial));
+}
+
+function branded<K extends EntityKind, T>(states: readonly T[]): PerEntity<K, T> {
+  return states as PerEntity<K, T>;
+}
+
+export function stateAt<K extends EntityKind, T>(states: PerEntity<K, T>, index: EntityIndex<K>): T {
+  const state = states[index];
+  if (state === undefined) throw new RangeError(`no state at index ${index}: the index is from another world`);
+  return state;
+}
+
+/** Returns `states` itself when the entry already holds `state`, so an unchanged list keeps its identity from step to step. */
+export function withStateAt<K extends EntityKind, T>(
+  states: PerEntity<K, T>,
+  index: EntityIndex<K>,
+  state: T,
+): PerEntity<K, T> {
+  if (Object.is(stateAt(states, index), state)) return states;
+  const copy = [...states];
+  copy[index] = state;
+  return branded(copy);
+}
+
+export type RunMode = 'normal' | 'hardcore';
+
+export type Powers = Readonly<Record<Power, boolean>>;
+export const NO_POWERS: Powers = { dash: false };
+
+/** `steps` is whole steps since the phase began, 0 on the step that began it. */
+export type RunPhase =
+  | { readonly kind: 'playing' }
+  /** The player is dead and the screen fades out. The cause is on the player's `dead` mode. */
+  | { readonly kind: 'dying'; readonly steps: number }
+  /** The player is back at the respawn point and the screen fades in. */
+  | { readonly kind: 'arriving'; readonly steps: number };
+
+export type CrumblerState =
+  | { readonly kind: 'standing' }
+  | { readonly kind: 'shaking'; readonly steps: number }
+  /** Not solid. */
+  | { readonly kind: 'gone'; readonly steps: number };
+
+export type PotionSpotState =
+  | { readonly kind: 'ready' }
+  /** Its potion is the active one. */
+  | { readonly kind: 'taken' }
+  /** Its potion has ended. `steps` counts from the end. */
+  | { readonly kind: 'returning'; readonly steps: number };
+
+export interface DashState {
+  readonly charges: number;
+  /** Steps until the next dash may start. */
+  readonly cooldown: number;
+}
+
+export const DASH_CHARGES = 1;
+
+export interface ActivePotion {
+  readonly kind: PotionKind;
+  readonly stepsLeft: number;
+}
+
+/** A potion with this many steps left, or fewer, is ending: 1.5 seconds. */
+export const POTION_ENDING_STEPS = msToSteps(1500);
+
+interface RunCommon {
+  /** Steps since the run started. The hardcore timer and the best times read it. */
+  readonly step: number;
+  readonly player: Player;
+  /** The side of the last sideways input or wall jump. A dash with no direction held goes this way. */
+  readonly facing: Side;
+  readonly phase: RunPhase;
+  readonly taken: PerEntity<'seed', boolean>;
+  readonly potionSpots: PerEntity<'potionSpot', PotionSpotState>;
+  readonly crumblers: PerEntity<'crumbler', CrumblerState>;
+  readonly powers: Powers;
+  readonly dash: DashState;
+  readonly potion: ActivePotion | null;
+  /** The value of `step` when the player reached the crown shrine, or null. */
+  readonly finishedAt: number | null;
+}
+
+/** Hardcore has no lit lanterns and no checkpoint, so only a normal run has the fields. */
+type RunProgress =
+  | {
+      readonly mode: 'normal';
+      /** The lantern a death respawns at, or null for the level spawn. It is always lit. */
+      readonly checkpoint: EntityIndex<'lantern'> | null;
+      readonly lit: PerEntity<'lantern', boolean>;
+    }
+  | { readonly mode: 'hardcore' };
+
+/** Everything the run step reads and writes besides the world, the tuning, and the input. */
+export type RunState = RunCommon & RunProgress;
