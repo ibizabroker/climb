@@ -17,6 +17,7 @@ class Hero:
     dark: list = field(default_factory=list)
     glowing: list = field(default_factory=list)
     caps: list = field(default_factory=list)
+    moss: list = field(default_factory=list)
     # Emission of the glowing parts. A cap whose gills face the camera edge to edge needs less, or its underside
     # saturates to a flat band in the game.
     glow: float = 1.2
@@ -28,7 +29,7 @@ class Hero:
     glow_floor: float = 0.05
 
     def add(self, other):
-        for name in ("parts", "dark", "glowing", "caps"):
+        for name in ("parts", "dark", "glowing", "caps", "moss"):
             getattr(self, name).extend(getattr(other, name))
 
 
@@ -241,8 +242,8 @@ def skirt(name, rng, centre, radius, drop=0.24):
     return grid(name, 10, 120, point)
 
 
-def blob(name, at, size, squash=0.5, rot=None):
-    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=size, location=at)
+def blob(name, at, size, squash=0.5, rot=None, detail=2):
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=detail, radius=size, location=at)
     obj = bpy.context.object
     obj.name = name
     obj.scale = (1, 1, squash)
@@ -261,6 +262,71 @@ def warts(name, rng, cap, count, size, reach=(0.15, 0.85)):
         v = cap.data.vertices[int(rng.uniform(*reach) * (rows - 1)) * segs + rng.randrange(segs)]
         at = v.co + v.normal * size * 0.25
         out.append(blob(f"{name}-wart{k}", at, size * rng.uniform(0.5, 1.3), rng.uniform(0.35, 0.6), v.normal.to_track_quat("Z", "Y").to_euler()))
+    return out
+
+
+def moss(name, rng, objs, count, size, up=0.2):
+    """Cushions of moss scattered over the upward faces of `objs`, so a mound or a stump reads as overgrown."""
+    bpy.context.view_layer.update()
+    spots = []
+    for obj in objs:
+        to_world, turn = obj.matrix_world, obj.matrix_world.to_3x3()
+        for v in list(obj.data.vertices)[::3]:
+            n = (turn @ v.normal).normalized()
+            if n.z > up:
+                spots.append((to_world @ v.co, n))
+    out = []
+    for k in range(count):
+        at, n = rng.choice(spots)
+        grain = size * rng.uniform(0.4, 1.2)
+        out.append(blob(f"{name}-moss{k}", at + n * grain * 0.15, grain, rng.uniform(0.25, 0.5), n.to_track_quat("Z", "Y").to_euler()))
+    return out
+
+
+def rootlets(name, rng, objs, count, length, radius):
+    """Thin roots leaving the foot of `objs` outward over the ground, thick where they leave and tapering into it."""
+    bpy.context.view_layer.update()
+    feet = []
+    for obj in objs:
+        to_world, turn = obj.matrix_world, obj.matrix_world.to_3x3()
+        for v in obj.data.vertices:
+            p, n = to_world @ v.co, (turn @ v.normal).normalized()
+            if 0.02 < p.z < 0.12 and abs(n.z) < 0.5:
+                feet.append((p, math.atan2(n.y, n.x)))
+    out = []
+    for k in range(count):
+        start, a = rng.choice(feet)
+        far = length * rng.uniform(0.5, 1.2)
+        curl = rng.uniform(-2.0, 2.0)
+        curve = bpy.data.curves.new(f"{name}-root{k}", "CURVE")
+        curve.dimensions = "3D"
+        curve.bevel_depth = radius * rng.uniform(0.6, 1.3)
+        curve.bevel_resolution = 2
+        spline = curve.splines.new("POLY")
+        steps = 16
+        spline.points.add(steps)
+        x, y = start.x, start.y
+        for s, pt in enumerate(spline.points):
+            u = s / steps
+            pt.co = (x, y, start.z * (1 - u) ** 1.5 - 0.03 * u + 0.02 * math.sin(math.pi * u), 1)
+            pt.radius = (1 - u) ** 0.8 + 0.05
+            heading = a + curl * u * u + 1.2 * n3(x * 9, y * 9, k * 3.1, Vector((0, 0, 0)))
+            x, y = x + far / steps * math.cos(heading), y + far / steps * math.sin(heading)
+        obj = bpy.data.objects.new(curve.name, curve)
+        bpy.context.scene.collection.objects.link(obj)
+        out.append(obj)
+    return out
+
+
+def sprouts(name, rng, spots):
+    """Tiny mushrooms, (base, height, cap radius, lean) each, their gills lit, on a mound or a stump."""
+    out = Hero()
+    for k, (base, height, r, lean) in enumerate(spots):
+        cap = Cap(r, r * 0.6, dome(1.8, 0.1), attach=r * 0.08, tear=ragged_rim(rng, 0.03, 1), gills=40, gill_depth=0.1, ragged=0.4)
+        centre = Vector(base) + Vector((lean * height, 0, height))
+        part, _, _ = mushroom(f"{name}-sprout{k}", rng, base, cap, tuple(centre), (0, lean * 0.8), r * 0.18, bulb=0.5, sharp=6, taper=0.2, fibres=0.3)
+        part.caps.clear()
+        out.add(part)
     return out
 
 
@@ -526,7 +592,11 @@ def bonnets(seed):
     # A mossy mound of rotten wood they all grow from.
     for k, u in enumerate((0.05, 0.3, 0.5, 0.75)):
         at = log_axis(u) + Vector((0, rng.uniform(-0.1, 0.25), -0.12))
-        hero.parts.append(blob(f"bonnet-mound{k}", at, rng.uniform(0.3, 0.42), rng.uniform(0.3, 0.45)))
+        hero.parts.append(blob(f"bonnet-mound{k}", at, rng.uniform(0.3, 0.42), rng.uniform(0.3, 0.45), detail=4))
+    mound = [p for p in hero.parts if p.name.startswith("bonnet-mound")]
+    hero.moss += moss("bonnet-mound", rng, mound, 200, 0.045)
+    hero.parts += rootlets("bonnet-mound", rng, mound, 16, 0.3, 0.012)
+    hero.add(sprouts("bonnet-mound", rng, [((-0.62, 0.0, 0.2), 0.16, 0.06, -0.3), ((-0.52, -0.05, 0.22), 0.1, 0.04, 0.2), ((0.45, -0.02, 0.2), 0.13, 0.05, 0.35)]))
     hero.glow = 1.0
     return hero
 
@@ -551,6 +621,18 @@ def leaner(seed):
     displace(stump, "VORONOI", 0.08, 0.025, mid=0.55, crackle=True)
     hero.parts.append(stump)
     hero.parts.append(blob("leaner-foot", (-0.55, 0.1, 0.03), 0.36, 0.35))
+    foot = hero.parts[-1]
+    hero.moss += moss("leaner-stump", rng, [stump, foot], 140, 0.04, up=0.3)
+    hero.parts += rootlets("leaner-stump", rng, [stump, foot], 12, 0.28, 0.012)
+    # A few small shelves climbing the stump's side, as on the bracket's trunk.
+    for i, (z, side, reach) in enumerate(((0.35, -1.9, 0.16), (0.55, -1.3, 0.12), (0.72, -2.3, 0.09))):
+        shelf = Cap(reach, reach * 0.3, lambda t: (1 - t + 1e-3, (1 - (1 - t) ** 1.6) ** 0.6), attach=0.02, lobes=lambda a, side=side: 0.1 + 0.9 * ((1 + math.cos(a - side)) / 2) ** 2, pores=True)
+        centre = (-0.2 + 0.17 * math.cos(side), 0.3 + 0.17 * math.sin(side), z)
+        part, top, _ = cap_parts(f"leaner-shelf{i}", rng, shelf, frame_at(centre), 0.1)
+        displace(top, "CLOUDS", 0.03, 0.01)
+        part.caps.clear()
+        hero.add(part)
+    hero.add(sprouts("leaner-stump", rng, [((0.0, 0.05, 0.12), 0.12, 0.045, 0.3), ((0.08, 0.1, 0.06), 0.07, 0.03, 0.5), ((-0.42, 0.1, 0.12), 0.1, 0.035, -0.3)]))
     hero.glow, hero.glow_albedo, hero.glow_floor = 0.35, 0.1, 0.005
     return hero
 
