@@ -14,7 +14,8 @@ with its glow, so the cards follow the height bands. Red and green are stored sR
 red back to linear. Green is also stored square-rooted, so the faint tails of the cones keep enough levels, and the
 shader squares it back. `heroes.json` gives the grid and lists the cards in atlas order, left to right and top to
 bottom, with the band of each card, bottom to top as a fraction of its height, that its caps cover, so the game can
-keep a cap on every screen.
+keep a cap on every screen, and the span across it, left to right, of any dark mouth facing the climber, so the game
+can keep that out from behind the column.
 """
 import json
 import math
@@ -196,11 +197,28 @@ def cap_band(cam, caps):
     return [round(max(0.0, min(ys)), 3), round(min(1.0, max(ys)), 3)]
 
 
+def mouth_span(cam, objs):
+    """The span of the card, left to right as fractions of its width, that dark climber-facing surfaces cover."""
+    if not objs:
+        return None
+    scene = bpy.context.scene
+    depsgraph = bpy.context.evaluated_depsgraph_get()
+    xs = []
+    for obj in objs:
+        mesh = obj.evaluated_get(depsgraph).to_mesh()
+        xs += [world_to_camera_view(scene, cam, obj.matrix_world @ v.co).x for v in list(mesh.vertices)[::7]]
+        obj.evaluated_get(depsgraph).to_mesh_clear()
+    return [round(max(0.0, min(xs)), 3), round(min(1.0, max(xs)), 3)]
+
+
 def hero(name, seed):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     model = SPECIES[name](seed)
     cam = setup_scene()
-    band = cap_band(cam, model.caps)
+    band = {"cap": cap_band(cam, model.caps)}
+    mouth = mouth_span(cam, model.mouth)
+    if mouth:
+        band["mouth"] = mouth
     body, dark, glow = material("body", 0), material("underside", 0, 0.12), material("glow", model.glow, model.glow_albedo, model.glow_floor)
     for obj in model.parts:
         obj.data.materials.append(body)
@@ -271,7 +289,7 @@ if ONLY:
         if name in ONLY:
             card, band = hero(name, seed)
             save(card, OUT / f"{name}.png")
-            print(f"card {name} cap {band}")
+            print(f"card {name} {band}")
 else:
     rendered = [hero(name, seed) for name, seed in HEROES]
     blank = np.zeros_like(rendered[0][0])
@@ -280,5 +298,5 @@ else:
     # Blender images run bottom up, so the first row of cards is the last block of rows in the array.
     rows = [np.concatenate(cells[i:i + COLUMNS], axis=1) for i in range(0, len(cells), COLUMNS)]
     save(np.concatenate(rows[::-1], axis=0), OUT / "heroes.png")
-    cards = [{"name": name, "cap": band} for (name, _), (_, band) in zip(HEROES, rendered)]
+    cards = [{"name": name, **band} for (name, _), (_, band) in zip(HEROES, rendered)]
     (OUT / "heroes.json").write_text(json.dumps({"columns": COLUMNS, "rows": len(rows), "cards": cards}, indent=2) + "\n")

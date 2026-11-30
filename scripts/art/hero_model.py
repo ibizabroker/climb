@@ -18,6 +18,8 @@ class Hero:
     glowing: list = field(default_factory=list)
     caps: list = field(default_factory=list)
     moss: list = field(default_factory=list)
+    # Dark surfaces that face the climber, such as a trumpet's hollow mouth. The game keeps them out from behind the column.
+    mouth: list = field(default_factory=list)
     # Emission of the glowing parts. A cap whose gills face the camera edge to edge needs less, or its underside
     # saturates to a flat band in the game.
     glow: float = 1.2
@@ -32,7 +34,7 @@ class Hero:
     cone: float = 0.0
 
     def add(self, other):
-        for name in ("parts", "dark", "glowing", "caps", "moss"):
+        for name in ("parts", "dark", "glowing", "caps", "moss", "mouth"):
             getattr(self, name).extend(getattr(other, name))
 
 
@@ -116,6 +118,9 @@ class Cap:
     # How much of the gill light old age takes away: spore-stained patches, dark sectors of gills, and a deep shadowed
     # recess around the stipe, so a tilted underside shows plates and shadows instead of one lit plane.
     stain: float = 0.0
+    # Pores only: growth zones ringing the underside, and a speckle of pore mouths, so a shelf seen almost edge-on
+    # shows banded, pitted pores instead of one flat lit plane.
+    zones: int = 0
 
 
 def cap_parts(name, rng, cap, frame, stipe_r):
@@ -152,17 +157,28 @@ def cap_parts(name, rng, cap, frame, stipe_r):
     cone_source(top_obj, frame @ Matrix.Translation((0, 0, min(cap.attach, local(0, 0)[1]) - 0.02)), cap.radius)
     out.parts.append(top_obj)
     out.caps.append(top_obj)
-    if cap.pores:
-        # Bolete pores: the underside itself glows, pitted like a sponge.
-        und = grid(f"{name}-pores", 50, 400, underside, glow=lambda t, a: (1 - t) ** 0.7)
-        displace(und, "VORONOI", 0.022, 0.018, mid=0.3)
-        out.glowing.append(und)
-        return out, top_obj, local
-    # The flesh between the gills glows faintly too, so the gaps between plates don't cut the lit rim into teeth.
     def spores(x, y):
         """1 on clean gills, down to 1 - stain inside the spore-stained patches."""
         s = n3(x * 3.5 / cap.radius, y * 3.5 / cap.radius, 11, off) + 0.5 * n3(x * 9 / cap.radius, y * 9 / cap.radius, 13, off)
         return 1 - cap.stain * min(1.0, max(0.0, (s + 0.1) / 0.25))
+
+    if cap.pores:
+        # Bolete pores: the underside itself glows, pitted like a sponge.
+        def pore_glow(t, a):
+            if not cap.zones:
+                return (1 - t) ** 0.7
+            rr, _ = local(0, a)
+            r = rr + (stipe_r * 0.9 - rr) * t
+            x, y = r * math.cos(a), r * math.sin(a)
+            zone = 0.5 + 0.5 * math.cos(2 * math.pi * cap.zones * t + 2.5 * n3(x * 2, y * 2, 21, off))
+            speck = min(1.0, max(0.0, 0.5 + 1.5 * n3(x * 70, y * 70, 23, off)))
+            return (1 - t) ** 0.7 * (0.35 + 0.65 * zone) * (0.65 + 0.35 * speck) * spores(x, y)
+
+        und = grid(f"{name}-pores", 120 if cap.zones else 50, 400, underside, glow=pore_glow)
+        displace(und, "VORONOI", 0.022, 0.018, mid=0.3)
+        out.glowing.append(und)
+        return out, top_obj, local
+    # The flesh between the gills glows faintly too, so the gaps between plates don't cut the lit rim into teeth.
 
     def sector(a):
         """Runs of neighbouring gills that glow together, then a darker run, so the plates read as ribs."""
@@ -432,11 +448,12 @@ def cluster(seed):
 
 
 def funnel(seed):
-    """A trumpet: a long narrow horn flaring into a wide bell, its wavy rim rolled in and tipped toward the climber so
-    the hollow mouth shows, fine glowing ridges running down its outside into the stipe."""
+    """A trumpet: a long narrow horn flaring into a bell, its wavy rim rolled into a thick lit lip and tipped toward the
+    climber so the dark hollow mouth shows, a few soft ridges fading down the bell's outside."""
     rng = random.Random(seed)
     off = Vector((rng.random() * 90, 0, 0))
-    sr, rim_z, join_z, radius = 0.13, 2.92, 1.6, 1.0
+    # The bell is narrower than the card, so in the near layer its dark mouth fits beside the column.
+    sr, rim_z, join_z, radius = 0.13, 2.92, 1.6, 0.66
     lobes = lambda a: radius * (1 + 0.09 * math.sin(5 * a + 1.3) + 0.06 * n3(math.cos(a) * 3, math.sin(a) * 3, 0, off))
     wave = lambda a: rim_z + 0.09 * math.sin(4 * a + 0.4) + 0.04 * n3(math.cos(a) * 5, math.sin(a) * 5, 1, off)
     # Tipped toward the camera about the horn's foot, so the bell's mouth opens into an ellipse with the dark hollow
@@ -462,7 +479,7 @@ def funnel(seed):
         r, z = r + nr * depth, z + nz * depth
         return Vector((r * math.cos(a), r * math.sin(a), z))
 
-    thick = lambda f: 0.03 + 0.05 * (1 - f)
+    thick = lambda f: 0.06 + 0.04 * (1 - f)
 
     def inner(t, a):
         if t == 1:
@@ -482,7 +499,7 @@ def funnel(seed):
         out_r, out_z = (r0 - r1) / ln, (z0 - z1) / ln
         nr, nz = normal(1, a)
         th = thick(1)
-        c = 0.5 * th
+        c = 0.6 * th
         r = r0 + nr * c * (1 - math.cos(math.pi * t)) + out_r * c * 1.4 * math.sin(math.pi * t)
         z = z0 + nz * c * (1 - math.cos(math.pi * t)) + out_z * c * 1.4 * math.sin(math.pi * t)
         return Vector((r * math.cos(a), r * math.sin(a), z))
@@ -490,14 +507,17 @@ def funnel(seed):
     hero = Hero()
     top = grid("funnel-inner", 110, 400, inner)
     displace(top, "CLOUDS", 0.05, 0.02)
-    hero.parts.append(top)
+    # The hollow is in the dark like gills are, so the mouth reads as a dark opening inside the lit lip, not a lid.
+    hero.dark.append(top)
     hero.caps.append(top)
+    hero.mouth.append(top)
     cone_source(top, tip @ Matrix.Translation((0, 0, join_z + 0.55)), radius * 0.7)
-    # The bell's outside glows faintly between the ridges, brightest where it flares, so it reads as one lit horn
-    # and not as rays on black; the rolled lip glows brightest of all and draws the mouth's outline.
-    sheen = lambda t, a: 0.16 * (1 - t) ** 3 + 0.3 * max(0.0, 1 - t / 0.08) ** 2
+    # The bell's outside glows softly where it flares and fades to dark down the horn, so at game scale it reads as
+    # one lit bell on a dark horn; the thick rolled lip glows brightest of all and draws the mouth's outline. A bright
+    # horn full of ridges read as a curtain of strands.
+    sheen = lambda t, a: 0.22 * max(0.0, 1 - t / 0.45) ** 2.5 + 0.35 * max(0.0, 1 - t / 0.06) ** 2
     hero.glowing.append(grid("funnel-outer", 80, 400, outer, glow=sheen))
-    hero.glowing.append(grid("funnel-lip", 8, 400, lip, glow=lambda t, a: (0.8 * (1 - t) + 0.15) * (0.75 + 0.25 * n3(math.cos(a) * 6, math.sin(a) * 6, 5, off))))
+    hero.glowing.append(grid("funnel-lip", 10, 400, lip, glow=lambda t, a: (0.6 * math.sin(math.pi * min(1, t * 1.4)) + 0.6 * (1 - t) + 0.3) * (0.8 + 0.2 * n3(math.cos(a) * 6, math.sin(a) * 6, 5, off))))
     verts, faces, weights = [], [], []
 
     def ridge(path, bright, seed):
@@ -519,25 +539,26 @@ def funnel(seed):
             # Dim toward the stipe, flickering along the ridge, and dimmer at the sides where ridges seen edge-on
             # pile up into a bright comb.
             facing = 0.5 - 0.5 * math.sin(a)
-            w = f**2.5 * bright * (0.65 + 0.35 * n3(f * 5, seed * 1.7, 2, off)) * (0.6 + 0.4 * facing) * ends ** 0.5
+            w = 0.35 * f**4 * bright * (0.65 + 0.35 * n3(f * 5, seed * 1.7, 2, off)) * (0.6 + 0.4 * facing) * ends ** 0.5
             weights.extend([w, w * 0.6])
         for s in range(len(path) - 1):
             k = base + 2 * s
             faces.append((k, k + 2, k + 3, k + 1))
 
-    # Ridges at uneven spacing, bending together in a flow that wanders around the trumpet, some forking on the
-    # way up and some ending short of the rim. Evenly spaced straight ridges read as a comb.
+    # A few ridges at uneven spacing on the bell only, bending together in a flow that wanders around the trumpet,
+    # some forking on the way up and some ending short of the rim. Evenly spaced straight ridges read as a comb, and
+    # ridges down the whole horn as a curtain.
     flow = lambda a, f: 0.9 * f ** 1.3 * n3(math.cos(a) * 1.8, math.sin(a) * 1.8, 4, off) + 0.12 * n3(math.cos(a) * 5, math.sin(a) * 5, f * 3, off)
     angles = [rng.uniform(0, 1)]
     while angles[-1] < angles[0] + 2 * math.pi - 0.1:
-        angles.append(angles[-1] + 2 * math.pi / 130 * rng.choice((0.5, 0.7, 0.9, 1.1, 1.4, 1.8)))
+        angles.append(angles[-1] + 2 * math.pi / 26 * rng.choice((0.5, 0.7, 0.9, 1.1, 1.4, 1.8)))
     steps = 24
     for g, a0 in enumerate(angles[:-1]):
-        start, end = rng.uniform(0.1, 0.35), rng.uniform(0.9, 0.99)
+        start, end = rng.uniform(0.5, 0.65), rng.uniform(0.9, 0.99)
         bright = rng.uniform(0.55, 1)
         own = rng.uniform(-0.15, 0.15)
         trunk = lambda f, a0=a0, own=own: a0 + flow(a0, f) + own * f
-        fork = rng.uniform(0.3, 0.65) if rng.random() < 0.4 else None
+        fork = rng.uniform(0.68, 0.8) if rng.random() < 0.4 else None
         split = rng.choice((-1, 1)) * rng.uniform(0.05, 0.1)
         if fork is None:
             ridge([(f, trunk(f)) for f in (start + (end - start) * s / steps for s in range(steps + 1))], bright, g)
@@ -549,12 +570,13 @@ def funnel(seed):
             ridge([(f, trunk(f)) for f in lower] + [(f, trunk(f) + split * 0.4 * apart(f)) for f in upper], bright, g)
             ridge([(fork, trunk(fork))] + [(f * 0.97 + 0.03 * end, trunk(f) - split * 0.6 * apart(f)) for f in upper], bright * 0.8, g + 0.5)
     hero.glowing.append(mesh_object("funnel-ridges", verts, faces, weights))
-    for obj in hero.glowing + hero.parts:
+    for obj in hero.glowing + hero.dark:
         obj.matrix_world = tip
     stem, _ = stipe("funnel-stipe", rng, (0, 0, 0), (0, 0, join_z + 0.02), sr, bulb=0.8, sharp=10, taper=0.1, bend=(-0.1, 0))
-    hero.parts.append(stem)
+    # The stipe takes the horn's dark flesh and its low albedo in both passes, so no tone step marks where they meet.
+    hero.dark.append(stem)
     # Ridges facing the camera edge to edge saturate the horn into one flat band at the default emission.
-    hero.glow, hero.glow_floor, hero.cone = 0.6, 0.005, 18
+    hero.glow, hero.glow_albedo, hero.glow_floor, hero.cone = 0.6, 0.12, 0.005, 40
     return hero
 
 
@@ -564,12 +586,20 @@ def bracket(seed):
     off = Vector((rng.random() * 90, 0, 0))
     sr, height = 0.3, 3.0
 
+    # Old wood swells and pinches along its height, knotted by burls, and wavers off plumb, so neither side of the
+    # trunk reads as a ruled line against the sky.
+    burls = [(rng.uniform(0, 2 * math.pi), rng.uniform(0.3, 2.6), rng.uniform(0.1, 0.22)) for _ in range(7)]
+    burls += [(rng.uniform(-0.5, 0.5), z, rng.uniform(0.12, 0.2)) for z in (0.7, 1.5, 2.2)]
+
     def trunk(t, a):
         snap = 0.32 * abs(n3(math.cos(a) * 2.5, math.sin(a) * 2.5, 0, off)) + 0.18 * bump(a, 1.0, 0.5)
         z = t * (height - snap)
         r = sr * (1 + 0.7 * math.exp(-t * 9)) * (1.05 - 0.15 * t)
         r *= 1 + 0.08 * n3(math.cos(a) * 9, math.sin(a) * 9, z * 0.5, off) + 0.05 * math.sin(a * 17 + 3 * n3(math.cos(a) * 1.5, math.sin(a) * 1.5, z, off)) ** 2
-        return Vector((r * math.cos(a), r * math.sin(a), z))
+        r *= 1 + 0.14 * n3(math.cos(a) * 1.2, math.sin(a) * 1.2, z * 2.2, off) + 0.06 * n3(math.cos(a) * 3, math.sin(a) * 3, z * 6, off)
+        r *= 1 + sum(0.3 * bump(a, ba, 0.7) * math.exp(-(((z - bz) / bh) ** 2)) for ba, bz, bh in burls)
+        lean = Vector((0.05 * n3(0, 3, z * 0.9, off) + 0.025 * n3(0, 7, z * 2.4, off), 0.03 * n3(5, 0, z * 0.9, off), 0))
+        return Vector((r * math.cos(a), r * math.sin(a), z)) + lean
 
     def lid(t, a):
         p = trunk(1, a)
@@ -584,11 +614,18 @@ def bracket(seed):
         shape = lambda a, side=side: 0.06 + 0.94 * ((1 + math.cos(a - side)) / 2) ** 2.2
         # Growth zones: concentric ridges, one for each flush of growth, like a turkey tail's.
         zoned = lambda t: (1 - t + 1e-3, (1 - (1 - t) ** 1.6) ** 0.6 + 0.12 * math.sin(t * 30) * (1 - t))
-        cap = Cap(reach, thick, zoned, attach=0.06, lobes=shape, pores=True)
+        # Lobed and notched, its lower edge sagging and lifting along the rim, so the lit underside ends in a broken
+        # line instead of a straight one.
+        rough = ragged_rim(rng, 0.07, 3)
+        wobble = lambda a, k=i: 0.045 * reach * n3(math.cos(a) * 3, math.sin(a) * 3, k * 3.1, off)
+        cap = Cap(reach, thick, zoned, attach=0.06, lobes=shape, tear=rough, sag=wobble, pores=True, zones=5)
         centre = (sr * 0.55 * math.cos(side), sr * 0.55 * math.sin(side), z)
         part, top, _ = cap_parts(f"bracket{i}", rng, cap, frame_at(centre, (0.1 * math.sin(side), -0.12 * math.cos(side))), sr * 0.5)
         displace(top, "CLOUDS", 0.04, 0.025)
         hero.add(part)
+    # Pores facing the camera saturate into a flat pale band at the default emission. The cone comes from a haze
+    # light under each shelf instead, so the shelves' light reaches the haze below them.
+    hero.glow, hero.glow_floor, hero.cone = 0.5, 0.02, 10
     return hero
 
 
