@@ -45,7 +45,7 @@ HAZE_DENSITY = 0.25
 HEROES = [("parasol", 3), ("bolete", 11), ("cluster", 23), ("funnel", 5), ("bracket", 17), ("buttons", 29), ("aged", 31), ("inkcap", 37), ("bonnets", 41), ("leaner", 43)]
 
 
-def material(name, emit, albedo=0.6):
+def material(name, emit, albedo=0.6, floor=0.05):
     mat = bpy.data.materials.new(name)
     nodes, links = mat.node_tree.nodes, mat.node_tree.links
     bsdf = nodes["Principled BSDF"]
@@ -67,7 +67,7 @@ def material(name, emit, albedo=0.6):
         ramp = nodes.new("ShaderNodeMapRange")
         ramp.inputs["From Min"].default_value = 0.0
         ramp.inputs["From Max"].default_value = 1.0
-        ramp.inputs["To Min"].default_value = emit * 0.05
+        ramp.inputs["To Min"].default_value = emit * floor
         ramp.inputs["To Max"].default_value = emit
         links.new(weight.outputs["Fac"], ramp.inputs["Value"])
         links.new(ramp.outputs["Result"], bsdf.inputs["Emission Strength"])
@@ -178,7 +178,7 @@ def hero(name, seed):
     model = SPECIES[name](seed)
     cam = setup_scene()
     band = cap_band(cam, model.caps)
-    body, dark, glow = material("body", 0), material("underside", 0, 0.12), material("glow", model.glow)
+    body, dark, glow = material("body", 0), material("underside", 0, 0.12), material("glow", model.glow, model.glow_albedo, model.glow_floor)
     for obj in model.parts:
         obj.data.materials.append(body)
     # Gills and pores sit in the cap's shadow, so the haze barely lights them; their colour comes from the glow pass.
