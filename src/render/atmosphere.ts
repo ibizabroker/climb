@@ -12,7 +12,7 @@ import {
   UnsignedByteType,
 } from 'three';
 import { seeded } from './fungi';
-import { AURORA_GLSL, BANDS_GLSL, NOISE, type SharedUniforms } from './glsl';
+import { AURORA_GLSL, BANDS_GLSL, bandUniforms, NOISE, type BandUniforms, type SharedUniforms } from './glsl';
 import { COLUMN_WIDTH } from './layout';
 import { windowQuads } from './window';
 
@@ -33,7 +33,6 @@ export const SKY_Z = -150;
 const WELL_PERIOD = 110;
 
 const SKY_FRAGMENT = `
-uniform float span;
 uniform float time;
 uniform float columnFill;
 varying vec2 vWorld;
@@ -46,7 +45,7 @@ float well(float k) {
   return exp(-dot(q, q) * 2.2);
 }
 void main() {
-  float h = clamp(seenHeight(vWorld.y, ${SKY_Z.toFixed(1)}) / span, 0.0, 1.0);
+  float h = seenHeight(vWorld.y, ${SKY_Z.toFixed(1)});
   vec3 color = skyAt(h);
   vec3 haze = hazeAt(h);
   float k = floor(vWorld.y / ${WELL_PERIOD.toFixed(1)});
@@ -66,12 +65,12 @@ void main() {
  * The far sky: deep teal at the bottom, violet up the climb, warm amber near the top, with glowing wells of haze and
  * the violet band's veils.
  */
-export function sky(columnHeight: number, time: { value: number }, columnFill: { value: number }): Mesh {
+export function sky(columnHeight: number, bands: BandUniforms, time: { value: number }, columnFill: { value: number }): Mesh {
   const material = new ShaderMaterial({
     vertexShader: WORLD_VERTEX,
     fragmentShader: SKY_FRAGMENT,
     uniforms: {
-      span: { value: columnHeight },
+      ...bandUniforms(bands),
       time,
       columnFill,
     },
@@ -123,12 +122,11 @@ ${NOISE}
 uniform float time;
 uniform float strength;
 uniform float drift;
-uniform float span;
 uniform float depth;
 varying vec2 vWorld;
 ${BANDS_GLSL}
 void main() {
-  float h = clamp(seenHeight(vWorld.y, depth) / span, 0.0, 1.0);
+  float h = seenHeight(vWorld.y, depth);
   vec3 color = mistAt(h);
   vec2 uv = vec2(vWorld.x / 60.0 + time * drift, vWorld.y / 28.0);
   float n = texture2D(noise, uv).r * 0.65 + texture2D(noise, uv * 2.3 + vec2(-time * drift * 1.7, 0.3)).r * 0.35;
@@ -158,7 +156,7 @@ export function mistSheets(depths: readonly number[], columnHeight: number, unif
         time: uniforms.time,
         strength: { value: z < -50 ? 0.42 : z < -20 ? 0.3 : 0.16 },
         drift: { value: 0.004 + i * 0.003 },
-        span: { value: columnHeight },
+        ...bandUniforms(uniforms),
         depth: { value: z },
       },
       ...backdrop,
@@ -191,7 +189,6 @@ void main() {
 
 const RAY_FRAGMENT = `
 uniform float time;
-uniform float span;
 uniform float columnFill;
 varying vec2 vUv;
 varying vec3 vRay;
@@ -202,7 +199,7 @@ ${BANDS_GLSL}
 void main() {
   // Dust drifting through the shaft breaks it into streaks.
   float dust = 0.55 + 0.7 * vnoise(vec2(vUv.x * 5.0 + vRay.x, vY * 0.06 - time * 0.04));
-  vec3 color = hazeAt(clamp(seenHeight(vY, ${RAY_Z.toFixed(1)}) / span, 0.0, 1.0)) * 0.7 * dust;
+  vec3 color = hazeAt(seenHeight(vY, ${RAY_Z.toFixed(1)})) * 0.7 * dust;
   // The shaft's sides waver and it thins and swells along its length, so neither side runs down the screen like a ruled
   // line.
   float wobble = vnoise(vec2(vY * 0.11 + vRay.x, time * 0.03)) - 0.5;
@@ -218,7 +215,7 @@ void main() {
 }`;
 
 /** Soft slanted shafts of light falling from the sky wells through the canopy, added onto what is behind. */
-export function godRays(columnHeight: number, time: { value: number }, columnFill: { value: number }): Mesh {
+export function godRays(columnHeight: number, bands: BandUniforms, time: { value: number }, columnFill: { value: number }): Mesh {
   const random = seeded(31);
   const positions: number[] = [];
   const uvs: number[] = [];
@@ -259,7 +256,7 @@ export function godRays(columnHeight: number, time: { value: number }, columnFil
   const material = new ShaderMaterial({
     vertexShader: RAY_VERTEX,
     fragmentShader: RAY_FRAGMENT,
-    uniforms: { time, span: { value: columnHeight }, columnFill },
+    uniforms: { time, ...bandUniforms(bands), columnFill },
     ...backdrop,
     blending: AdditiveBlending,
   });

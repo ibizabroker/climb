@@ -79,7 +79,6 @@ const FRAGMENT = `
 uniform sampler2D field;
 uniform vec4 fieldRect;
 uniform float time;
-uniform float span;
 uniform vec3 light;
 uniform vec4 marks[${MARKS}];
 uniform int markCount;
@@ -183,7 +182,7 @@ void main() {
   if (alpha <= 0.0) discard;
   float depth = max(-shape, 0.0);
   float rockDepth = max(-d, 0.0);
-  float h = clamp(p.y / span, 0.0, 1.0);
+  float h = p.y;
   vec3 glow = glowAt(h);
   vec3 haze = hazeAt(h);
   float onMat = 1.0 - smoothstep(-aa, aa, matShape);

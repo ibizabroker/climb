@@ -1,4 +1,5 @@
 import { Vector3, Vector4 } from 'three';
+import { columnDrawHeight } from '../game/camera';
 import { MARKS } from './wake';
 
 /** A hex colour as raw sRGB, for shaders that write display colours directly. */
@@ -6,16 +7,26 @@ export function rgb(hex: number): Vector3 {
   return new Vector3(((hex >> 16) & 255) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255);
 }
 
+/** Where the colour bands hand over, as uniforms: a material that includes `BANDS_GLSL` binds these through `bandUniforms`. */
+export interface BandUniforms {
+  /** Heights in tiles where each of the three handovers starts. */
+  readonly bandLow: { value: Vector3 };
+  /** Heights in tiles where each of the three handovers ends. */
+  readonly bandHigh: { value: Vector3 };
+  /** Camera height in tiles the violet aurora's hem is placed from. */
+  readonly auroraAt: { value: number };
+}
+
+export const bandUniforms = ({ bandLow, bandHigh, auroraAt }: BandUniforms): BandUniforms => ({ bandLow, bandHigh, auroraAt });
+
 /** Uniforms every style material shares, updated once per frame by the stage. */
-export interface SharedUniforms {
+export interface SharedUniforms extends BandUniforms {
   /** Seconds since the page loaded. */
   readonly time: { value: number };
   /** Where Umbo is: x and y in tiles at its chest, z how strongly its presence wakes the world. */
   readonly light: { value: Vector3 };
   /** Height in tiles of the view's centre. */
   readonly camera: { value: number };
-  /** Height of the climb in tiles, for the colour bands. */
-  readonly span: { value: number };
   /** The wake's marks that can light the view this frame, the first `markCount` of them, the `markRings` with a running ring first. */
   readonly marks: { value: Vector4[] };
   readonly markCount: { value: number };
@@ -24,12 +35,14 @@ export interface SharedUniforms {
   readonly columnFill: { value: number };
 }
 
-export function sharedUniforms(span: number): SharedUniforms {
+export function sharedUniforms(heights: BandHeights): SharedUniforms {
   return {
     time: { value: 0 },
     light: { value: new Vector3(0, -100, 0) },
     camera: { value: 0 },
-    span: { value: span },
+    bandLow: { value: new Vector3(...heights.edges.map(({ at, half }) => at - half)) },
+    bandHigh: { value: new Vector3(...heights.edges.map(({ at, half }) => at + half)) },
+    auroraAt: { value: heights.aurora },
     marks: { value: Array.from({ length: MARKS }, () => new Vector4()) },
     markCount: { value: 0 },
     markRings: { value: 0 },
@@ -57,22 +70,49 @@ float vnoise(vec2 p) {
 /**
  * Height bands of the climb, bottom to top: deep teal, violet, a muted dusk, then warm amber spore light near the top.
  * Each band holds its own colours through most of its height, so it reads as its own place, and hands over to the
- * next while the player climbs between the screens where a climb rests: spawn (column height 0 to 35), about 113 m
- * (91 to 130), about 178 m (157 to 196), 224 m (201 to 241) and the top. Those ranges are the tallest phone view
- * around the measured camera heights, out of a span of 283 tiles, so each of those screens shows one band. The dusk
- * band is short and its neighbours close, so its handovers are quick. Each band keeps to about three hues: a dark sky,
- * a lit haze, and one glowing accent. The dusk's glow has already turned warm, so violet turns to amber without a
- * loud rose between them.
+ * next while the player climbs between the screens where a climb rests. `bandHeights` places the handovers in tiles,
+ * so a taller level keeps the same bands rather than stretching them. The test tower's edges were measured
+ * around its resting screens: spawn (column height 0 to 35), about 113 m (91 to 130), about 178 m (157 to 196), 224 m
+ * (201 to 241) and the top. Those ranges are the tallest phone view around the measured camera heights, so each of
+ * those screens shows one band. The dusk band is short and its neighbours close, so its handovers are quick. Each
+ * band keeps to about three hues: a dark sky, a lit haze, and one glowing accent. The dusk's glow has already turned
+ * warm, so violet turns to amber without a loud rose between them.
  */
-export const BAND_EDGES = [
-  { at: 0.223, half: 0.06 },
-  { at: 0.507, half: 0.042 },
-  { at: 0.704, half: 0.017 },
-] as const;
+export interface BandHeights {
+  /** Teal to violet, violet to dusk, dusk to amber: each centred at `at` tiles and blending over `half` tiles either side. */
+  readonly edges: readonly [Handover, Handover, Handover];
+  /** The camera height in tiles the violet aurora's hem is placed from. */
+  readonly aurora: number;
+}
 
-/** GLSL for how far height fraction `h` has crossed one band edge, 0 below it to 1 above it. */
-export const bandEdgeGlsl = ({ at, half }: (typeof BAND_EDGES)[number]) =>
-  `smoothstep(${(at - half).toFixed(3)}, ${(at + half).toFixed(3)}, h)`;
+interface Handover {
+  readonly at: number;
+  readonly half: number;
+}
+
+/** The test tower's height in tiles, which the handovers were placed for. */
+const TUNED_HEIGHT = 250;
+/** The camera height in tiles the test tower's violet aurora hangs from. */
+const TUNED_AURORA = 110;
+
+/**
+ * Where a level of `levelHeight` tiles hands its bands over. A level no taller than the test tower spreads them over
+ * its column as fractions, as the tower and the test room always have. A taller level keeps the tower's handovers at
+ * the tower's heights measured down from its top, so its teal floor grows instead of every band stretching.
+ */
+export function bandHeights(levelHeight: number): BandHeights {
+  const span = columnDrawHeight(Math.min(levelHeight, TUNED_HEIGHT));
+  const raise = Math.max(0, levelHeight - TUNED_HEIGHT);
+  const edge = (at: number, half: number): Handover => ({ at: at * span + raise, half: half * span });
+  return {
+    edges: [edge(0.223, 0.06), edge(0.507, 0.042), edge(0.704, 0.017)],
+    aurora: TUNED_AURORA + raise,
+  };
+}
+
+const EDGE_AXES = ['x', 'y', 'z'] as const;
+
+export const bandEdgeGlsl = (edge: 0 | 1 | 2) => `smoothstep(bandLow.${EDGE_AXES[edge]}, bandHigh.${EDGE_AXES[edge]}, h)`;
 
 /** One colour per height band, as hex, bottom to top. */
 export type Bands = readonly [number, number, number, number];
@@ -93,10 +133,10 @@ const vec3Of = (hex: number) => {
   return `vec3(${x.toFixed(3)}, ${y.toFixed(3)}, ${z.toFixed(3)})`;
 };
 
-/** A GLSL function `vec3 <name>(float h)` that blends the bands at height fraction `h`. */
+/** A GLSL function `vec3 <name>(float h)` that blends the bands at height `h` in tiles. */
 export function bandGlsl(name: string, bands: Bands): string {
   const [c0, c1, c2, c3] = bands.map(vec3Of);
-  const [e1, e2, e3] = BAND_EDGES.map(bandEdgeGlsl);
+  const [e1, e2, e3] = ([0, 1, 2] as const).map(bandEdgeGlsl);
   return `
 vec3 ${name}(float h) {
   return mix(mix(mix(${c0}, ${c1}, ${e1}), ${c2}, ${e2}), ${c3}, ${e3});
@@ -109,13 +149,14 @@ vec3 ${name}(float h) {
  * same screen row as the column, instead of showing the next band's colours far below it.
  */
 export const BANDS_GLSL = [
-  `float seenHeight(float y, float z) {
+  `uniform vec3 bandLow;
+uniform vec3 bandHigh;
+uniform float auroraAt;
+float seenHeight(float y, float z) {
   return cameraPosition.y + (y - cameraPosition.y) * cameraPosition.z / (cameraPosition.z - z);
 }`,
   ...Object.entries(BANDS).map(([name, bands]) => bandGlsl(`${name}At`, bands)),
 ].join('\n');
-
-const [toViolet, toDusk] = BAND_EDGES;
 
 /**
  * The violet band's own light, as GLSL `vec3 aurora(color, world, z, h, amount, fill)`: veils of glowing spores hang
@@ -127,11 +168,11 @@ const [toViolet, toDusk] = BAND_EDGES;
  */
 export const AURORA_GLSL = `
 vec3 aurora(vec3 color, vec2 world, float z, float h, float amount, float fill) {
-  float violet = ${bandEdgeGlsl(toViolet)} * (1.0 - ${bandEdgeGlsl(toDusk)}) * amount;
+  float violet = ${bandEdgeGlsl(0)} * (1.0 - ${bandEdgeGlsl(1)}) * amount;
   if (violet < 0.002) return color;
   float d = cameraPosition.z;
   float across = (world.x - cameraPosition.x) * d / (d - z);
-  float up = seenHeight(world.y, z) - cameraPosition.y - mix(7.0, 3.0, fill) + 0.1 * (cameraPosition.y - 110.0);
+  float up = seenHeight(world.y, z) - cameraPosition.y - mix(7.0, 3.0, fill) + 0.1 * (cameraPosition.y - auroraAt);
   float hem = up - 2.6 * sin(across * 0.21 + time * 0.05) - 2.4 * vnoise(vec2(across * 0.16 + time * 0.03, 1.7));
   float rise = hem > 0.0 ? exp(-hem / 8.0) : exp(-hem * hem * 0.5);
   float rays = 0.45 + 0.55 * vnoise(vec2(across * 0.8 + time * 0.04, hem * 0.04 - time * 0.02));
@@ -149,10 +190,10 @@ const smoothstep = (a: number, b: number, x: number) => {
 const bandColors = new WeakMap<Bands, readonly [Vector3, Vector3, Vector3, Vector3]>();
 
 /** The same blend as `bandGlsl`, on the CPU, written into `out`. */
-export function bandAt(bands: Bands, h: number, out: Vector3): Vector3 {
+export function bandAt(bands: Bands, h: number, heights: BandHeights, out: Vector3): Vector3 {
   let colors = bandColors.get(bands);
   if (!colors) bandColors.set(bands, (colors = bands.map(rgb) as [Vector3, Vector3, Vector3, Vector3]));
   const [c0, c1, c2, c3] = colors;
-  const [e1, e2, e3] = BAND_EDGES.map(({ at, half }) => smoothstep(at - half, at + half, h));
+  const [e1, e2, e3] = heights.edges.map(({ at, half }) => smoothstep(at - half, at + half, h));
   return out.copy(c0).lerp(c1, e1 ?? 0).lerp(c2, e2 ?? 0).lerp(c3, e3 ?? 0);
 }

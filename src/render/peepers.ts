@@ -1,7 +1,7 @@
 import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Points, ShaderMaterial } from 'three';
 import type { Rect, Vec2 } from '../sim/types';
 import { seeded } from './fungi';
-import { BANDS_GLSL, rgb, type SharedUniforms } from './glsl';
+import { BANDS_GLSL, bandUniforms, rgb, type SharedUniforms } from './glsl';
 import { hash12, undersideAt } from './rock';
 import { TERRAIN_COLOR } from './terrain';
 
@@ -21,7 +21,6 @@ void main() {
 }`;
 
 const FRAGMENT = `
-uniform float span;
 uniform vec3 base;
 varying vec3 vPeeper;
 varying float vY;
@@ -31,7 +30,7 @@ void main() {
   float e = length(q / vec2(0.3, 0.26));
   float alpha = smoothstep(1.0, 0.85, e);
   if (alpha <= 0.0) discard;
-  float h = clamp(vY / span, 0.0, 1.0);
+  float h = vY;
   vec3 glow = glowAt(h);
   vec2 eye = vec2(abs(q.x - 0.05 * vPeeper.z) - 0.1, (q.y + 0.03) / max(vPeeper.y, 0.05));
   float eyes = smoothstep(0.065, 0.035, length(eye));
@@ -124,7 +123,7 @@ export function createPeepers(sites: readonly Vec2[], detail: boolean, uniforms:
   const points = new Points(geometry, new ShaderMaterial({
     vertexShader: VERTEX,
     fragmentShader: FRAGMENT,
-    uniforms: { pointScale, span: uniforms.span, base: { value: rgb(TERRAIN_COLOR) } },
+    uniforms: { pointScale, ...bandUniforms(uniforms), base: { value: rgb(TERRAIN_COLOR) } },
     transparent: true,
     depthTest: false,
     depthWrite: false,
