@@ -54,6 +54,8 @@ export type AirOrigin =
   | { readonly via: 'jump' }
   | { readonly via: 'wallJump'; readonly from: Side };
 
+export type DeathCause = 'fall' | 'thorns';
+
 export type PlayerMode =
   | { readonly kind: 'grounded' }
   | {
@@ -71,7 +73,7 @@ export type PlayerMode =
       readonly steps: number;
       readonly fallFrom: number;
     }
-  | { readonly kind: 'dead' };
+  | { readonly kind: 'dead'; readonly cause: DeathCause };
 
 export interface Player {
   /** Feet, the bottom-centre of the body. */
