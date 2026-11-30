@@ -13,6 +13,8 @@ export interface AudioDebug {
 
 export interface AudioEngine {
   play(events: readonly RunEvent[]): void;
+  /** Ends the wall-slide hiss, for a player placed somewhere new between steps. */
+  endSlide(): void;
   setVolume(bus: 'master' | 'music' | 'sfx', volume: number): void;
   debug(): AudioDebug;
   /** Null until the first gesture builds the graph. */
@@ -64,6 +66,13 @@ export function createAudio(target: Window): AudioEngine {
   const pool = createVoicePool(MAX_VOICES - 1);
   const cuesPlayed: AudioDebug['cuesPlayed'] = {};
 
+  const cutSlide = (): void => {
+    if (!slide) return;
+    slide.source.stop();
+    slide.gain.disconnect();
+    slide = null;
+  };
+
   const stopSlide = (): void => {
     if (!graph || !slide) return;
     const { gain, source } = slide;
@@ -91,14 +100,14 @@ export function createAudio(target: Window): AudioEngine {
 
   const unlock = (): void => {
     if (!AudioContextCtor) return;
-    graph ??= buildGraph(AudioContextCtor, volumes);
-    const { ctx } = graph;
-    void ctx.resume().then(
-      () => {
-        if (ctx.state === 'running') for (const type of GESTURES) target.removeEventListener(type, unlock, true);
-      },
-      () => {},
-    );
+    if (!graph) {
+      graph = buildGraph(AudioContextCtor, volumes);
+      const { ctx } = graph;
+      ctx.onstatechange = () => {
+        if (ctx.state !== 'running') cutSlide();
+      };
+    }
+    if (graph.ctx.state !== 'running') void graph.ctx.resume().catch(() => {});
   };
   if (AudioContextCtor) for (const type of GESTURES) target.addEventListener(type, unlock, true);
 
@@ -111,6 +120,7 @@ export function createAudio(target: Window): AudioEngine {
   });
 
   return {
+    endSlide: stopSlide,
     play(events) {
       if (!graph || graph.ctx.state !== 'running') return;
       for (const event of events) {
