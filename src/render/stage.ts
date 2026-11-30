@@ -90,8 +90,26 @@ void main() {
 const UPSCALE_FRAGMENT = `
 uniform sampler2D source;
 uniform vec2 size;
+// Catmull-Rom from five bilinear taps (the four corner taps weigh almost nothing), so the half-resolution scenery
+// keeps crisp edges.
 void main() {
-  gl_FragColor = texture2D(source, gl_FragCoord.xy / size);
+  vec2 texels = vec2(textureSize(source, 0));
+  vec2 p = gl_FragCoord.xy / size * texels;
+  vec2 c = floor(p - 0.5) + 0.5;
+  vec2 f = p - c;
+  vec2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f));
+  vec2 w1 = 1.0 + f * f * (-2.5 + 1.5 * f);
+  vec2 w2 = f * (0.5 + f * (2.0 - 1.5 * f));
+  vec2 w3 = f * f * (-0.5 + 0.5 * f);
+  vec2 w12 = w1 + w2;
+  vec2 t0 = (c - 1.0) / texels;
+  vec2 t3 = (c + 2.0) / texels;
+  vec2 t12 = (c + w2 / w12) / texels;
+  vec4 color = texture2D(source, t12) * w12.x * w12.y
+    + texture2D(source, vec2(t12.x, t0.y)) * w12.x * w0.y + texture2D(source, vec2(t12.x, t3.y)) * w12.x * w3.y
+    + texture2D(source, vec2(t0.x, t12.y)) * w0.x * w12.y + texture2D(source, vec2(t3.x, t12.y)) * w3.x * w12.y;
+  float weight = w12.x * w12.y + w12.x * (w0.y + w3.y) + w12.y * (w0.x + w3.x);
+  gl_FragColor = max(color / weight, 0.0);
 }`;
 
 /** Draws a smaller render of the scenery over the whole canvas. */
