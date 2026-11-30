@@ -41,10 +41,13 @@ export interface ResolutionController {
 }
 
 /**
- * Separate step-down and headroom thresholds, and a hold that doubles after each step up that falls back, keep it from
- * pumping between levels. A step down that gains nothing is undone, so load that pixels cannot fix keeps full scale.
+ * `minScale` is the lowest scale worth drawing at, which replaces any lower step of the ladder. Separate step-down and
+ * headroom thresholds, and a hold that doubles after each step up that falls back, keep it from pumping between levels.
+ * A step down that gains nothing is undone, so load that pixels cannot fix keeps full scale.
  */
-export function createResolutionController(): ResolutionController {
+export function createResolutionController(minScale = 0): ResolutionController {
+  const floor = Math.min(1, Math.max(minScale, RESOLUTION_SCALES.at(-1) ?? 1));
+  const ladder = [...RESOLUTION_SCALES.filter((scale) => scale > floor), floor];
   let level = 0;
   let quietMs = WARMUP_MS;
   let windowMs = 0;
@@ -62,7 +65,7 @@ export function createResolutionController(): ResolutionController {
   let futile: { level: number; gapMs: number; untilMs: number } | null = null;
   let backoffMs = BACKOFF_MS;
 
-  const scale = (): number => RESOLUTION_SCALES[level] ?? 1;
+  const scale = (): number => ladder[level] ?? 1;
   const restartWindow = (): void => {
     windowMs = 0;
     gaps = [];
@@ -100,7 +103,7 @@ export function createResolutionController(): ResolutionController {
       }
       if (probationMs !== null) holdMs = Math.min(holdMs * 2, MAX_HOLD_MS);
       probationMs = null;
-      if (level < RESOLUTION_SCALES.length - 1) {
+      if (level < ladder.length - 1) {
         descent ??= { fromLevel: level, steppedAtGapMs: null };
         descent.steppedAtGapMs = meanGapMs;
         change(level + 1);

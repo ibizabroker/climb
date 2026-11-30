@@ -119,6 +119,13 @@ describe('createResolutionController', () => {
     expect(lastScale(run(20, (scale) => 40 * scale * scale))).toBeLessThan(1);
   });
 
+  it('never steps below the floor it is given, and never moves when the floor is full scale', () => {
+    const phone = run(30, fillBound(80), createResolutionController(1 / 1.5));
+    expect(lowest(phone)).toBeCloseTo(1 / 1.5);
+    expect(changes(phone).map((step) => step.scale)).toEqual([0.85, 0.72, 1 / 1.5]);
+    expect(changes(run(30, fillBound(80), createResolutionController(1)))).toEqual([]);
+  });
+
   it('climbs back to full resolution once the load is gone', () => {
     const controller = createResolutionController();
     expect(lastScale(run(10, fillBound(80), controller))).toBeLessThan(1);
