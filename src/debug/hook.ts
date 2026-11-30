@@ -1,10 +1,11 @@
 import type { AudioDebug } from '../audio/engine';
 import type { CameraState } from '../game/camera';
 import type { PressLatencies } from '../game/press-latency';
-import type { Fade } from '../game/respawn';
 import type { ScriptedInput } from '../input/script';
 import type { ColumnViewport } from '../render/layout';
+import type { LanternId } from '../level/entities';
 import type { Pose } from '../rig/pose';
+import type { ActivePotion, Powers, RunMode, RunPhase, RunState } from '../sim/run-types';
 import type { Tuning } from '../sim/tuning';
 import type { Body, Player } from '../sim/types';
 import type { World } from '../sim/world';
@@ -12,6 +13,36 @@ import type { Settings } from '../store/settings';
 import type { AppState } from '../ui/app';
 
 const MAX_SAMPLES = 1200;
+
+/** The run without its per-entity lists, which the world's size would multiply. */
+export interface RunSummary {
+  step: number;
+  mode: RunMode;
+  phase: RunPhase;
+  /** The lantern a death respawns at, or null for the level spawn. */
+  checkpoint: LanternId | null;
+  /** How many lanterns are lit. */
+  lit: number;
+  powers: Powers;
+  potion: ActivePotion | null;
+  finishedAt: number | null;
+}
+
+export function runSummary(run: RunState, world: World): RunSummary {
+  const normal = run.mode === 'normal' ? run : null;
+  const checkpoint = normal?.checkpoint ?? null;
+  return {
+    step: run.step,
+    mode: run.mode,
+    phase: run.phase,
+    checkpoint: checkpoint === null ? null : (world.entities.lanterns[checkpoint]?.id ?? null),
+    lit: normal?.lit.filter(Boolean).length ?? 0,
+    powers: run.powers,
+    potion: run.potion,
+    finishedAt: run.finishedAt,
+  };
+}
+
 
 export interface PerfSamples {
   frameMs: number[];
@@ -26,10 +57,10 @@ export interface ClimbState {
   tick: number;
   viewport: ColumnViewport;
   player: Player;
+  run: RunSummary;
   camera: CameraState;
   /** Tiles above the spawn: now, the best so far, and the top of the tower. */
   meter: { height: number; best: number; top: number };
-  fade: Fade;
   /** Milliseconds `worldOf` took at load. */
   parseMs: number;
   drawCalls: number;

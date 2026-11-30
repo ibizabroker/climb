@@ -1,34 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { CLEAR, FADE_IN_STEPS, FADE_OUT_STEPS, fadeOpacity, stepFade, type Fade } from './respawn';
+import { ARRIVING_STEPS, DYING_STEPS } from '../sim/run';
+import { fadeOpacity } from './respawn';
 
-function run(steps: number, dead: boolean, from: Fade = CLEAR) {
-  let fade = from;
-  const respawnAt: number[] = [];
-  for (let i = 0; i < steps; i++) {
-    const next = stepFade(fade, dead);
-    fade = next.fade;
-    if (next.respawn) respawnAt.push(i + 1);
-  }
-  return { fade, respawnAt };
-}
-
-describe('stepFade', () => {
-  it('stays clear while the player is alive', () => {
-    expect(run(1000, false).fade).toEqual(CLEAR);
+describe('fadeOpacity', () => {
+  it('is clear while playing', () => {
+    expect(fadeOpacity({ kind: 'playing' })).toBe(0);
   });
 
-  it('respawns once, 400 ms after the death, with the screen black', () => {
-    const { respawnAt } = run(FADE_OUT_STEPS + 20, true);
-    expect(respawnAt).toEqual([FADE_OUT_STEPS + 1]);
-    expect(FADE_OUT_STEPS).toBe(48);
+  it('starts to darken on the step of the death and is black on the last step of the fade out', () => {
+    expect(fadeOpacity({ kind: 'dying', steps: 0 })).toBe(1 / DYING_STEPS);
+    expect(fadeOpacity({ kind: 'dying', steps: DYING_STEPS - 2 })).toBeLessThan(1);
+    expect(fadeOpacity({ kind: 'dying', steps: DYING_STEPS - 1 })).toBe(1);
   });
 
-  it('rises to full black, then returns to clear', () => {
-    const atBlack = run(FADE_OUT_STEPS, true).fade;
-    expect(fadeOpacity(atBlack)).toBe(1);
-    const afterRespawn = run(1, true, atBlack).fade;
-    expect(afterRespawn.phase).toBe('in');
-    expect(run(FADE_IN_STEPS, false, afterRespawn).fade).toEqual(CLEAR);
-    expect(fadeOpacity(CLEAR)).toBe(0);
+  it('is black on the step that respawns, then clears', () => {
+    expect(fadeOpacity({ kind: 'arriving', steps: 0 })).toBe(1);
+    expect(fadeOpacity({ kind: 'arriving', steps: ARRIVING_STEPS - 1 })).toBeCloseTo(1 / ARRIVING_STEPS);
   });
 });

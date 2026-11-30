@@ -1,44 +1,14 @@
-import { msToSteps } from '../sim/tuning';
+import { ARRIVING_STEPS, DYING_STEPS } from '../sim/run';
+import type { RunPhase } from '../sim/run-types';
 
-export const FADE_OUT_STEPS = msToSteps(400);
-export const FADE_IN_STEPS = msToSteps(200);
-
-export interface Fade {
-  readonly phase: 'clear' | 'out' | 'in';
-  readonly steps: number;
-}
-
-export const CLEAR: Fade = { phase: 'clear', steps: 0 };
-
-export interface FadeStep {
-  readonly fade: Fade;
-  /** True on the step the screen is fully black, when the player moves back to spawn. */
-  readonly respawn: boolean;
-}
-
-export function stepFade(fade: Fade, dead: boolean): FadeStep {
-  switch (fade.phase) {
-    case 'clear':
-      return { fade: dead ? { phase: 'out', steps: 1 } : CLEAR, respawn: false };
-    case 'out':
-      return fade.steps >= FADE_OUT_STEPS
-        ? { fade: { phase: 'in', steps: 0 }, respawn: true }
-        : { fade: { phase: 'out', steps: fade.steps + 1 }, respawn: false };
-    case 'in':
-      return {
-        fade: fade.steps + 1 >= FADE_IN_STEPS ? CLEAR : { phase: 'in', steps: fade.steps + 1 },
-        respawn: false,
-      };
-  }
-}
-
-export function fadeOpacity(fade: Fade): number {
-  switch (fade.phase) {
-    case 'clear':
+/** How dark the curtain is. It reaches black on the last step of the fade out and is still black on the step that respawns. */
+export function fadeOpacity(phase: RunPhase): number {
+  switch (phase.kind) {
+    case 'playing':
       return 0;
-    case 'out':
-      return Math.min(1, fade.steps / FADE_OUT_STEPS);
-    case 'in':
-      return 1 - fade.steps / FADE_IN_STEPS;
+    case 'dying':
+      return Math.min(1, (phase.steps + 1) / DYING_STEPS);
+    case 'arriving':
+      return 1 - phase.steps / ARRIVING_STEPS;
   }
 }
