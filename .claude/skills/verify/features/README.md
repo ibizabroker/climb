@@ -32,5 +32,6 @@ This directory is the maintained source for verifying the user-facing behavior o
 - [umbo](umbo.md)
 - [worlds](worlds.md)
 - [audio](audio.md)
+- [music](music.md)
 - [menus](menus.md)
 - [run](run.md)
