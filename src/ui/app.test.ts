@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { simSteps, transition, type AppAction, type AppState } from './app';
+import { scorePlays, simSteps, transition, type AppAction, type AppState } from './app';
 
 const STATES: readonly AppState[] = [
   { kind: 'title' },
@@ -56,5 +56,11 @@ describe('transition', () => {
 describe('simSteps', () => {
   it('steps the sim only while playing', () => {
     expect(STATES.filter(simSteps).map(label)).toEqual(['playing']);
+  });
+});
+
+describe('scorePlays', () => {
+  it('plays the score in a climb and its menus, and not on the title screens', () => {
+    expect(STATES.filter(scorePlays).map(label)).toEqual(['playing', 'paused', 'settings<paused']);
   });
 });
