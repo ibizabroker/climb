@@ -8,6 +8,7 @@ import { shaderScenarios } from './lib/shaders.mjs';
 import { touchScenarios } from './lib/touch.mjs';
 import { towerScenarios } from './lib/tower.mjs';
 import { bodyScreenRectPx, OVERLAYS, pixelBox, showCollisionBox, umboScenarios } from './lib/umbo.mjs';
+import { worldScenarios } from './lib/worlds.mjs';
 
 const HIDDEN_MS = 10_000;
 const STEP_HZ = 120;
@@ -274,7 +275,7 @@ scenarios['player-spawn'] = async (session, { outDir, device }) => {
       columnOk,
   };
 };
-Object.assign(scenarios, movementScenarios, panelScenarios, rockScenarios, shaderScenarios, towerScenarios, touchScenarios, umboScenarios);
+Object.assign(scenarios, movementScenarios, panelScenarios, rockScenarios, shaderScenarios, towerScenarios, touchScenarios, umboScenarios, worldScenarios);
 
 const PHONES = ['iphone-13', 'pixel-7'];
 const only = (devices, reason) => (device) => (devices.includes(device) ? null : `${reason}, so run it on ${devices.join(' or ')}`);
