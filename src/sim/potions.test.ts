@@ -120,6 +120,19 @@ describe('Wisp', () => {
     expect(runEvents(trace[19]!, trace[20]!, world)).toContainEqual({ kind: 'potionEnded' });
   });
 
+  it('leaves a press just above the floor to the jump buffer, so it becomes a ground jump and keeps Wisp', () => {
+    const falling = runAt(2.5, { kind: 'wisp', stepsLeft: 500 }, {
+      pos: { x: 2.5, y: FLOOR + 0.5 },
+      vel: { x: 0, y: -8 },
+      mode: { kind: 'airborne', origin: { via: 'drop' }, steps: 0, bufferedJump: null, fallFrom: FLOOR + 0.5 },
+    });
+    const near = play(falling, { steps: 30, jump: true });
+    const landed = near.findIndex((run) => run.player.vel.y === DEFAULT_TUNING.jumpVelocity);
+    expect(landed).toBeGreaterThan(0);
+    expect(near[landed - 1]!.player.pos.y).toBeLessThan(FLOOR + 0.5);
+    expect(near.at(-1)!.potion?.kind).toBe('wisp');
+  });
+
   it('gives no third jump', () => {
     expect(trace[35]!.player.mode.kind).toBe('airborne');
     expect(trace[35]!.player.vel.y).toBeLessThan(trace[34]!.player.vel.y + 1e-9);
