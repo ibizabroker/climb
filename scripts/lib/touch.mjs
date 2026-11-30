@@ -156,7 +156,7 @@ async function layout(session, { outDir }) {
   const { page } = session;
   await page.waitForTimeout(500);
   const rects = Object.fromEntries(await Promise.all(CONTROLS.map(async (b) => [b, await rectOf(page, b)])));
-  const dash = await page.evaluate(() => document.querySelector('[data-button="dash"]') !== null);
+  const dash = await page.evaluate(() => document.querySelector('[data-button="dash"]')?.getBoundingClientRect().width > 0);
   const screenshot = await shoot(page, outDir, 'touch-layout');
   const { innerWidth, innerHeight } = await page.evaluate(() => ({
     innerWidth: window.innerWidth,

@@ -8,6 +8,8 @@ const JUMP = { left: 280, top: 680, right: 400, bottom: 800 };
 const LAND = { clientX: 100, clientY: 750 };
 const at = (clientX: number) => ({ clientX, clientY: 750 });
 const jumpCentre = { clientX: 340, clientY: 740 };
+const DASH = { left: 220, top: 700, right: 270, bottom: 780 };
+const dashCentre = { clientX: 245, clientY: 740 };
 
 const rectOf = (r: typeof STICK) => ({ ...r, width: 0, height: 0, x: 0, y: 0 }) as DOMRect;
 
@@ -22,6 +24,7 @@ function mockMatchMedia(coarse: boolean): void {
 function mockRects(from: HTMLElement): void {
   (from.querySelector('[data-stick]') as HTMLElement).getBoundingClientRect = () => rectOf(STICK);
   (from.querySelector('[data-button="jump"]') as HTMLElement).getBoundingClientRect = () => rectOf(JUMP);
+  (from.querySelector('[data-button="dash"]') as HTMLElement).getBoundingClientRect = () => rectOf(DASH);
 }
 
 describe('createTouchControls', () => {
@@ -283,5 +286,30 @@ describe('createTouchControls', () => {
     const fine = createTouchControls(other, intents);
     expect(other.querySelector<HTMLElement>('.touch-controls')?.hidden).toBe(true);
     fine.destroy();
+  });
+
+  it('hides Dash and ignores a press on it before the unlock, then writes dash intents after', () => {
+    const dash = root.querySelector('[data-button="dash"]') as HTMLElement;
+    expect(dash.hidden).toBe(true);
+    send('pointerdown', 1, dashCentre);
+    expect(sample()).toMatchObject({ dashHeld: false, dashPressed: false });
+    send('pointerup', 1, dashCentre);
+
+    controls.showDash(true);
+    expect(dash.hidden).toBe(false);
+    send('pointerdown', 2, LAND);
+    send('pointermove', 2, at(180));
+    send('pointerdown', 3, dashCentre);
+    expect(sample()).toMatchObject({ move: 1, dashHeld: true, dashPressed: true, jumpHeld: false });
+    send('pointerup', 3, dashCentre);
+    expect(sample()).toMatchObject({ move: 1, dashHeld: false });
+  });
+
+  it('releases a held Dash when the run loses the dash', () => {
+    controls.showDash(true);
+    send('pointerdown', 1, dashCentre);
+    expect(sample()).toMatchObject({ dashHeld: true });
+    controls.showDash(false);
+    expect(sample()).toMatchObject({ dashHeld: false });
   });
 });
