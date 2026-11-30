@@ -27,6 +27,9 @@ class Hero:
     # Emission of a glowing part's darkest vertices, as a fraction of `glow`. The card stores light sRGB-encoded, so a
     # floor of 0.05 already reads as a quarter lit in the game, and a stained cap's shadows need a lower one.
     glow_floor: float = 0.05
+    # Power, per square unit of cap radius, of a light under each cap that lights only the haze. Dim, stained or edge-on gills
+    # cast too faint a cone on their own.
+    cone: float = 0.0
 
     def add(self, other):
         for name in ("parts", "dark", "glowing", "caps", "moss"):
@@ -146,6 +149,7 @@ def cap_parts(name, rng, cap, frame, stipe_r):
 
     out = Hero()
     top_obj = grid(f"{name}-cap", 110, 400, top)
+    cone_source(top_obj, frame @ Matrix.Translation((0, 0, min(cap.attach, local(0, 0)[1]) - 0.02)), cap.radius)
     out.parts.append(top_obj)
     out.caps.append(top_obj)
     if cap.pores:
@@ -205,6 +209,12 @@ def cap_parts(name, rng, cap, frame, stipe_r):
             faces.append((i, i + 2, i + 3, i + 1))
     out.glowing.append(mesh_object(f"{name}-gills", verts, faces, weights))
     return out, top_obj, local
+
+
+def cone_source(cap, at, radius):
+    """Where the renderer puts the haze light under `cap`: a disc of `radius` at `at`, shining down its -Z."""
+    cap["cone_at"] = [v for row in at for v in row]
+    cap["cone_radius"] = radius
 
 
 def stipe(name, rng, base, tip, radius, bulb=0.9, sharp=14, taper=0.25, bend=(0, 0), fibres=1.0, bands=0.0, rings=90):
@@ -548,7 +558,7 @@ def aged(seed):
     ring = skirt("aged-ring", rng, path(0.7), 0.11, drop=0.35)
     displace(ring, "CLOUDS", 0.05, 0.03)
     hero.parts.append(ring)
-    hero.glow, hero.glow_albedo, hero.glow_floor = 0.75, 0.1, 0.005
+    hero.glow, hero.glow_albedo, hero.glow_floor, hero.cone = 0.75, 0.1, 0.005, 0.5
     return hero
 
 
@@ -574,7 +584,7 @@ def inkcap(seed):
             part.caps.clear()
         hero.add(part)
     hero.parts.append(blob("ink-root", (0.05, 0.05, 0.03), 0.32, 0.35))
-    hero.glow = 1.0
+    hero.glow, hero.cone = 1.0, 0.5
     return hero
 
 
@@ -598,7 +608,7 @@ def bonnets(seed):
     hero.moss += moss("bonnet-mound", rng, mound, 200, 0.045)
     hero.parts += rootlets("bonnet-mound", rng, mound, 16, 0.3, 0.012)
     hero.add(sprouts("bonnet-mound", rng, [((-0.62, 0.0, 0.2), 0.16, 0.06, -0.3), ((-0.52, -0.05, 0.22), 0.1, 0.04, 0.2), ((0.45, -0.02, 0.2), 0.13, 0.05, 0.35)]))
-    hero.glow = 1.0
+    hero.glow, hero.cone = 1.0, 0.5
     return hero
 
 
@@ -634,7 +644,7 @@ def leaner(seed):
         part.caps.clear()
         hero.add(part)
     hero.add(sprouts("leaner-stump", rng, [((0.0, 0.05, 0.12), 0.12, 0.045, 0.3), ((0.08, 0.1, 0.06), 0.07, 0.03, 0.5), ((-0.42, 0.1, 0.12), 0.1, 0.035, -0.3)]))
-    hero.glow, hero.glow_albedo, hero.glow_floor = 0.55, 0.1, 0.005
+    hero.glow, hero.glow_albedo, hero.glow_floor, hero.cone = 0.55, 0.1, 0.005, 0.5
     return hero
 
 
