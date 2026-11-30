@@ -432,24 +432,59 @@ def cluster(seed):
 
 
 def funnel(seed):
-    """An inverted trumpet: a wavy, lobed rim lifted high, glowing ridges running down its outside onto the stipe."""
+    """A trumpet: a long narrow horn flaring into a wide bell, its wavy rim rolled in and tipped toward the climber so
+    the hollow mouth shows, fine glowing ridges running down its outside into the stipe."""
     rng = random.Random(seed)
     off = Vector((rng.random() * 90, 0, 0))
-    sr, rim_z, low_z, join_z, radius = 0.13, 2.92, 2.5, 1.9, 1.0
+    sr, rim_z, join_z, radius = 0.13, 2.92, 1.6, 1.0
     lobes = lambda a: radius * (1 + 0.09 * math.sin(5 * a + 1.3) + 0.06 * n3(math.cos(a) * 3, math.sin(a) * 3, 0, off))
     wave = lambda a: rim_z + 0.09 * math.sin(4 * a + 0.4) + 0.04 * n3(math.cos(a) * 5, math.sin(a) * 5, 1, off)
-
-    def inner(t, a):
-        r = lobes(a) * (1 - t) + 1e-3
-        z = low_z + (wave(a) - low_z) * (1 - t) ** 1.7 + 0.012 * math.sin(r * 38)
-        return Vector((r * math.cos(a), r * math.sin(a), z))
+    # Tipped toward the camera about the horn's foot, so the bell's mouth opens into an ellipse with the dark hollow
+    # inside. Seen level, the flared outside alone read as a fan of rays.
+    tip = Matrix.Translation((0, 0, join_z)) @ Matrix.Rotation(0.38, 4, "X") @ Matrix.Translation((0, 0, -join_z))
 
     def outer_rz(f, a):
-        r = sr * 1.2 + (lobes(a) - sr * 1.2) * f
-        return r, join_z + (wave(a) - join_z) * f ** 1.9
+        """The horn stays narrow for most of its height and flares only near the rim, as a trumpet's bell does."""
+        # The horn's foot matches the stipe's tip, so no collar shows where they meet.
+        r = sr * 0.95 + (lobes(a) - sr * 0.95) * f**2.4
+        return r, join_z + (wave(a) - join_z) * (1 - (1 - f) ** 1.5)
+
+    def normal(f, a):
+        """The outer surface's normal in (r, z), pointing into the horn."""
+        r, z = outer_rz(f, a)
+        r2, z2 = outer_rz(min(1, f + 0.01), a)
+        ln = math.hypot(z2 - z, r2 - r) or 1
+        return -(z2 - z) / ln, (r2 - r) / ln
+
+    def wall(f, a, depth):
+        r, z = outer_rz(f, a)
+        nr, nz = normal(f, a)
+        r, z = r + nr * depth, z + nz * depth
+        return Vector((r * math.cos(a), r * math.sin(a), z))
+
+    thick = lambda f: 0.03 + 0.05 * (1 - f)
+
+    def inner(t, a):
+        if t == 1:
+            _, z = outer_rz(0.2, a)
+            return Vector((0, 0, z + 0.06))
+        f = 1 - 0.8 * t
+        return wall(f, a, thick(f)) + Vector((0, 0, 0.012 * math.sin(f * 40)))
 
     def outer(t, a):
-        r, z = outer_rz(1 - t, a)
+        return wall(1 - t, a, 0)
+
+    def lip(t, a):
+        """The rim rolled inward: a half round from the outside over to the inside wall."""
+        r0, z0 = outer_rz(1, a)
+        r1, z1 = outer_rz(0.99, a)
+        ln = math.hypot(r0 - r1, z0 - z1) or 1
+        out_r, out_z = (r0 - r1) / ln, (z0 - z1) / ln
+        nr, nz = normal(1, a)
+        th = thick(1)
+        c = 0.5 * th
+        r = r0 + nr * c * (1 - math.cos(math.pi * t)) + out_r * c * 1.4 * math.sin(math.pi * t)
+        z = z0 + nz * c * (1 - math.cos(math.pi * t)) + out_z * c * 1.4 * math.sin(math.pi * t)
         return Vector((r * math.cos(a), r * math.sin(a), z))
 
     hero = Hero()
@@ -457,7 +492,12 @@ def funnel(seed):
     displace(top, "CLOUDS", 0.05, 0.02)
     hero.parts.append(top)
     hero.caps.append(top)
-    hero.dark.append(grid("funnel-outer", 60, 400, outer))
+    cone_source(top, tip @ Matrix.Translation((0, 0, join_z + 0.55)), radius * 0.7)
+    # The bell's outside glows faintly between the ridges, brightest where it flares, so it reads as one lit horn
+    # and not as rays on black; the rolled lip glows brightest of all and draws the mouth's outline.
+    sheen = lambda t, a: 0.16 * (1 - t) ** 3 + 0.3 * max(0.0, 1 - t / 0.08) ** 2
+    hero.glowing.append(grid("funnel-outer", 80, 400, outer, glow=sheen))
+    hero.glowing.append(grid("funnel-lip", 8, 400, lip, glow=lambda t, a: (0.55 * (1 - t) + 0.1) * (0.75 + 0.25 * n3(math.cos(a) * 6, math.sin(a) * 6, 5, off))))
     verts, faces, weights = [], [], []
 
     def ridge(path, bright, seed):
@@ -472,14 +512,14 @@ def funnel(seed):
             # Tall where the trumpet flares, sinking into the surface over the last stretch at either end.
             u = s / (len(path) - 1)
             ends = min(1.0, 0.2 + u * 6, (1 - u) * 8)
-            d = 0.035 * math.sin(math.pi * min(1, f) ** 0.6) * ends * (1 + 0.6 * n3(f * 12, seed, 0, off)) + 0.003
+            d = 0.022 * math.sin(math.pi * min(1, f) ** 0.6) * ends * (1 + 0.6 * n3(f * 12, seed, 0, off)) + 0.003
             p = Vector((r * math.cos(a), r * math.sin(a), z))
             q = p + Vector((nr / ln * math.cos(a), nr / ln * math.sin(a), nz / ln)) * -d
             verts.extend([tuple(p), tuple(q)])
             # Dim toward the stipe, flickering along the ridge, and dimmer at the sides where ridges seen edge-on
             # pile up into a bright comb.
             facing = 0.5 - 0.5 * math.sin(a)
-            w = f**1.5 * bright * (0.65 + 0.35 * n3(f * 5, seed * 1.7, 2, off)) * (0.6 + 0.4 * facing) * ends ** 0.5
+            w = f**2.5 * bright * (0.65 + 0.35 * n3(f * 5, seed * 1.7, 2, off)) * (0.6 + 0.4 * facing) * ends ** 0.5
             weights.extend([w, w * 0.6])
         for s in range(len(path) - 1):
             k = base + 2 * s
@@ -490,11 +530,11 @@ def funnel(seed):
     flow = lambda a, f: 0.9 * f ** 1.3 * n3(math.cos(a) * 1.8, math.sin(a) * 1.8, 4, off) + 0.12 * n3(math.cos(a) * 5, math.sin(a) * 5, f * 3, off)
     angles = [rng.uniform(0, 1)]
     while angles[-1] < angles[0] + 2 * math.pi - 0.1:
-        angles.append(angles[-1] + 2 * math.pi / 64 * rng.choice((0.4, 0.6, 0.9, 1.2, 1.6, 2.2)))
+        angles.append(angles[-1] + 2 * math.pi / 130 * rng.choice((0.5, 0.7, 0.9, 1.1, 1.4, 1.8)))
     steps = 24
     for g, a0 in enumerate(angles[:-1]):
-        start, end = rng.uniform(0.0, 0.12), rng.uniform(0.86, 0.99)
-        bright = rng.uniform(0.3, 1)
+        start, end = rng.uniform(0.1, 0.35), rng.uniform(0.9, 0.99)
+        bright = rng.uniform(0.55, 1)
         own = rng.uniform(-0.15, 0.15)
         trunk = lambda f, a0=a0, own=own: a0 + flow(a0, f) + own * f
         fork = rng.uniform(0.3, 0.65) if rng.random() < 0.4 else None
@@ -509,8 +549,12 @@ def funnel(seed):
             ridge([(f, trunk(f)) for f in lower] + [(f, trunk(f) + split * 0.4 * apart(f)) for f in upper], bright, g)
             ridge([(fork, trunk(fork))] + [(f * 0.97 + 0.03 * end, trunk(f) - split * 0.6 * apart(f)) for f in upper], bright * 0.8, g + 0.5)
     hero.glowing.append(mesh_object("funnel-ridges", verts, faces, weights))
+    for obj in hero.glowing + hero.parts:
+        obj.matrix_world = tip
     stem, _ = stipe("funnel-stipe", rng, (0, 0, 0), (0, 0, join_z + 0.02), sr, bulb=0.8, sharp=10, taper=0.1, bend=(-0.1, 0))
     hero.parts.append(stem)
+    # Ridges facing the camera edge to edge saturate the horn into one flat band at the default emission.
+    hero.glow, hero.glow_floor, hero.cone = 0.6, 0.005, 0.8
     return hero
 
 
