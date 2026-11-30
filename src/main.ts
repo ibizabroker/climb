@@ -103,7 +103,7 @@ const runOf = (player: Player): RunState => ({ ...runBase, player, phase: player
 let tick = 0;
 let previous = spawnPlayer(world);
 let current = previous;
-// The player audio last heard. A restart between steps then still ends a wall-slide hiss.
+// The player audio last heard. A placement resets it, so the next step's diff holds no jump from the old spot.
 let heard = current;
 let animator = createAnimator(BLINK_SEED, current, tuning);
 let session: Session = { kind: 'live' };
@@ -117,6 +117,8 @@ let camera = startingCamera();
 
 const restartAt = (spawn: Replay['spawn']): void => {
   previous = current = spawnPlayer({ ...world, spawn });
+  heard = current;
+  audio.endSlide();
   animator = createAnimator(BLINK_SEED, current, tuning);
   camera = startingCamera();
   fade = CLEAR;
