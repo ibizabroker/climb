@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SHAKE_STEPS } from '../sim/crumble';
-import { crumblerLook, FALL_SECONDS, RETURN_SECONDS } from './crumblers';
+import { crumblerLook, cracksOf, FALL_SECONDS, RETURN_SECONDS } from './crumblers';
 
 describe('crumblerLook', () => {
   it('seats a standing crumbler and a returned one once its fade is done', () => {
@@ -30,5 +30,30 @@ describe('crumblerLook', () => {
     expect(at(2).opacity).toBe(0);
     expect(at(0.5, 1).angle).toBeGreaterThan(0);
     expect(at(0.5, -1).angle).toBeLessThan(0);
+  });
+});
+
+describe('cracksOf', () => {
+  const rect = { left: 5, bottom: 3, right: 9, top: 4 };
+
+  it('starts every crack on the top face and keeps it inside the ledge', () => {
+    for (const crack of cracksOf(rect, 0)) {
+      expect(crack[0]![1]).toBe(rect.top);
+      for (const [x0, y0, x1, y1] of crack) {
+        for (const [x, y] of [[x0, y0], [x1, y1]] as const) {
+          expect(x).toBeGreaterThanOrEqual(rect.left);
+          expect(x).toBeLessThanOrEqual(rect.right);
+          expect(y).toBeGreaterThanOrEqual(rect.bottom);
+          expect(y).toBeLessThanOrEqual(rect.top);
+        }
+      }
+    }
+  });
+
+  it('draws one crack for each two tiles and the same cracks every time', () => {
+    expect(cracksOf(rect, 0)).toHaveLength(2);
+    expect(cracksOf({ ...rect, right: 7 }, 0)).toHaveLength(1);
+    expect(cracksOf(rect, 3)).toEqual(cracksOf(rect, 3));
+    expect(cracksOf(rect, 3)).not.toEqual(cracksOf(rect, 4));
   });
 });
