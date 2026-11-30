@@ -33,3 +33,4 @@ This directory is the maintained source for verifying the user-facing behavior o
 - [worlds](worlds.md)
 - [audio](audio.md)
 - [menus](menus.md)
+- [run](run.md)
