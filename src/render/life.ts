@@ -8,7 +8,10 @@ import { createPuffs } from './puffs';
 import type { QualityProfile } from './quality';
 import type { Umbo } from './umbo';
 
-/** The height the creature counts in the quality profiles were tuned for, in tiles. */
+/**
+ * The height the creature counts in the quality profiles were tuned for, in tiles. A taller level gets more of them, so
+ * it keeps the tower's density. A shorter one keeps the tuned counts, as its bands do, so a one-screen room still has life.
+ */
 const TUNED_HEIGHT = 250;
 
 export interface Life {
@@ -34,7 +37,7 @@ export function createLife(
   pointScale: { value: number },
 ): Life {
   const puffs = createPuffs(quality.puffs, uniforms, pointScale, umbo.setSpark);
-  const perHeight = (count: number): number => Math.round((count * height) / TUNED_HEIGHT);
+  const perHeight = (count: number): number => Math.round((count * Math.max(height, TUNED_HEIGHT)) / TUNED_HEIGHT);
   const moths = createMoths(perHeight(quality.moths), solids, height, uniforms, pointScale);
   const peepers = createPeepers(peeperSites(solids, perHeight(quality.peepers), 9), quality.terrainDetail, uniforms, pointScale);
   puffs.points.name = 'puffs';
