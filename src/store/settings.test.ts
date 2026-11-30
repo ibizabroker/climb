@@ -1,5 +1,12 @@
-import { describe, expect, it } from 'vitest';
-import { DEFAULT_SETTINGS, parseSettings, storedQuality } from './settings';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  DEFAULT_SETTINGS,
+  LEGACY_TOUCH_STORAGE_KEY,
+  SETTINGS_STORAGE_KEY,
+  loadSettings,
+  parseSettings,
+  storedQuality,
+} from './settings';
 
 describe('parseSettings', () => {
   it('returns defaults when nothing is stored', () => {
@@ -44,5 +51,36 @@ describe('storedQuality', () => {
   it('lets an explicit tier win over the remembered one', () => {
     expect(storedQuality('high', 'low')).toBe('high');
     expect(storedQuality('low', 'high')).toBe('low');
+  });
+});
+
+describe('loadSettings', () => {
+  const legacy = JSON.stringify({ scale: 1.3, opacity: 0.4 });
+  const stubStorage = (failWrites: boolean) => {
+    const data = new Map([[LEGACY_TOUCH_STORAGE_KEY, legacy]]);
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => data.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        if (failWrites) throw new Error('quota');
+        data.set(key, value);
+      },
+      removeItem: (key: string) => void data.delete(key),
+    });
+    return data;
+  };
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('moves climb.touch.v1 into settings and removes it once the save lands', () => {
+    const data = stubStorage(false);
+    expect(loadSettings().touch).toEqual({ scale: 1.3, opacity: 0.4 });
+    expect(data.has(SETTINGS_STORAGE_KEY)).toBe(true);
+    expect(data.has(LEGACY_TOUCH_STORAGE_KEY)).toBe(false);
+  });
+
+  it('keeps climb.touch.v1 when the save fails, so the next load can migrate it again', () => {
+    const data = stubStorage(true);
+    expect(loadSettings().touch).toEqual({ scale: 1.3, opacity: 0.4 });
+    expect(data.get(LEGACY_TOUCH_STORAGE_KEY)).toBe(legacy);
   });
 });

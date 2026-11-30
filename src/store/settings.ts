@@ -75,11 +75,13 @@ export function parseSettings(raw: string | null, legacyTouch: string | null): S
   };
 }
 
-export function saveSettings(settings: Settings): void {
+/** Returns whether the write landed. A blocked or full store loses only persistence, and the session still works. */
+export function saveSettings(settings: Settings): boolean {
   try {
     localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settings));
+    return true;
   } catch {
-    // Storage is blocked or full, and the session still works without persistence.
+    return false;
   }
 }
 
@@ -88,10 +90,7 @@ export function loadSettings(): Settings {
   try {
     const raw = localStorage.getItem(SETTINGS_STORAGE_KEY);
     const settings = parseSettings(raw, localStorage.getItem(LEGACY_TOUCH_STORAGE_KEY));
-    if (raw === null) {
-      saveSettings(settings);
-      localStorage.removeItem(LEGACY_TOUCH_STORAGE_KEY);
-    }
+    if (raw === null && saveSettings(settings)) localStorage.removeItem(LEGACY_TOUCH_STORAGE_KEY);
     return settings;
   } catch {
     return DEFAULT_SETTINGS;
