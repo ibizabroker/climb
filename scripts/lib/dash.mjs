@@ -11,6 +11,12 @@ const GOLDEN = JSON.parse(readFileSync(new URL('goldens.json', REPLAYS), 'utf8')
 const AGAINST_RIGHT_WALL = 17 - 0.375;
 const FAR_LEDGE = { left: 14, top: 6 };
 const TRAIL_TOLERANCE_TILES = 0.1;
+const STEP_HZ = 120;
+/**
+ * A frame runs one or two steps on the harness clock, and which ticks end a frame repeats every 48 steps (25
+ * frames of 16 ms, or 24 of 1000/60 ms). Pressing so the dash's last step ends a frame lets that frame show it.
+ */
+const CLOCK_PERIOD_STEPS = 48;
 
 function floatBits(value) {
   const view = new DataView(new ArrayBuffer(8));
@@ -112,7 +118,12 @@ async function dashTrail({ page }, { outDir, device }) {
   await press(page, 'right', false);
   const still = await until(page, (p, s) => p.vel.x === 0 && s.tick >= sporeAt.tick + 120, 'standing still');
   const before = await page.screenshot();
-  await press(page, 'dash', true);
+  const dashSteps = Math.ceil((tuning.dashMs / 1000) * STEP_HZ - 1e-9);
+  const ends = new Set();
+  let frames = 0;
+  const { tick: base } = await until(page, (_, s) => ends.add(s.tick % CLOCK_PERIOD_STEPS) && ++frames > 30, 'a clock period');
+  const step = [0, 1].find((s) => ends.has((base + s + dashSteps) % CLOCK_PERIOD_STEPS)) ?? 0;
+  await scriptInput(page, [{ step, button: 'dash', down: true }]);
   const mid = await until(page, (p) => p.mode.kind === 'dash' && p.mode.steps >= 14, 'mid-dash');
   const midPng = await page.screenshot({ path: join(outDir, `dash-trail-${device}.png`) });
   await shootPlayer(page, join(outDir, `dash-pose-${device}.png`));
@@ -122,17 +133,19 @@ async function dashTrail({ page }, { outDir, device }) {
   const y = still.player.pos.y;
   const behind = [{ x: still.player.pos.x + 0.6, y }, { x: mid.player.pos.x - 0.5, y: y + 0.9 }];
   const [beforeRgb, midRgb] = await Promise.all([meanIn(page, before, still, ...behind), meanIn(page, midPng, mid, ...behind)]);
+  const dashedAt = end.events.find(({ tick, event }) => event.kind === 'dashed' && tick >= still.tick)?.tick;
   const distance = end.player.pos.x - still.player.pos.x;
   const expected = (tuning.dashSpeed * tuning.dashMs) / 1000;
   const trailLift = midRgb[1] - beforeRgb[1];
   const checks = {
     unlockEvent: unlocked.events.some(({ event }) => event.kind === 'powerUnlocked'),
+    lastDashStep: end.tick === dashedAt + dashSteps,
     distance: Math.abs(distance - expected) <= TRAIL_TOLERANCE_TILES,
     level: mid.player.pos.y === y,
     trailVisible: trailLift > 8,
     pose: mid.pose.lean > 20,
   };
-  return { screenshot: join(outDir, `dash-trail-${device}.png`), shrineShot, distance, expected, trailLift, beforeRgb, midRgb, lean: mid.pose.lean, checks, pass: Object.values(checks).every(Boolean) };
+  return { screenshot: join(outDir, `dash-trail-${device}.png`), shrineShot, distance, expected, dashedAt, endTick: end.tick, trailLift, beforeRgb, midRgb, lean: mid.pose.lean, checks, inconclusive: !checks.lastDashStep, pass: Object.values(checks).every(Boolean) };
 }
 dashTrail.clock = true;
 
