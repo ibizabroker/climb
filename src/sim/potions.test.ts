@@ -4,13 +4,16 @@ import { loadWorld } from '../level/worlds';
 import { runEvents } from './events';
 import { effectiveTuning, POTIONS, SPOT_RETURN_STEPS } from './potions';
 import { NEW_CLIMB, startRun, stateAt, withStateAt, type ActivePotion, type RunState } from './run-types';
+import { activeWorld } from './solids';
 import { script, simulateRun, type Segment } from './testkit';
 import { DEFAULT_TUNING, msToSteps } from './tuning';
 import { STEP_HZ, type Player } from './types';
 
 const world = loadWorld('proving-potions');
 const FLOOR = 35;
+const LEDGE_TOP = 38;
 const spotOf = (kind: PotionKind) => world.entities.potions.find((spot) => spot.kind === kind)!;
+const ledge = world.entities.hidden[0]!;
 
 /** A fresh run with the player standing at `x` on the floor, or placed as `player` says. */
 function runAt(x: number, potion: ActivePotion | null = null, player: Partial<Player> = {}): RunState {
@@ -75,5 +78,45 @@ describe('taking a potion', () => {
     expect(trace[t]!.potion).toEqual({ kind: 'wisp', stepsLeft: POTIONS.wisp.steps });
     expect(stateAt(trace[t]!.potionSpots, spotOf('feather').index)).toEqual({ kind: 'returning', steps: 0 });
     expect(runEvents(trace[t - 1]!, trace[t]!, world)).toContainEqual({ kind: 'potionTaken', potion: 'wisp' });
+  });
+});
+
+describe('Feather', () => {
+  it('raises a full jump to the apex 0.45 gravity gives', () => {
+    const apex = (potion: ActivePotion | null) => Math.max(...play(runAt(2.5, potion), { steps: 200, jump: true }).map((run) => run.player.pos.y)) - FLOOR;
+    const derived = DEFAULT_TUNING.jumpVelocity ** 2 / (2 * DEFAULT_TUNING.gravity * 0.45);
+    expect(apex({ kind: 'feather', stepsLeft: 1000 })).toBeCloseTo(derived, 0);
+    expect(Math.abs(apex({ kind: 'feather', stepsLeft: 1000 }) - derived)).toBeLessThan(0.1);
+    expect(apex(null)).toBeLessThan(derived / 2);
+  });
+});
+
+describe('Ember', () => {
+  const onWall = (potion: ActivePotion | null) =>
+    play(runAt(1.375, potion, { pos: { x: 1.375, y: 40 }, mode: { kind: 'airborne', origin: { via: 'drop' }, steps: 0, bufferedJump: null, fallFrom: 40 } }), {
+      steps: 240,
+      move: -1,
+    });
+
+  it('holds the player still on a wall for 2 seconds', () => {
+    const trace = onWall({ kind: 'ember', stepsLeft: 1000 });
+    expect(trace.at(-1)!.player.mode.kind).toBe('wallSlide');
+    expect(40 - trace.at(-1)!.player.pos.y).toBeLessThan(0.01);
+    expect(40 - onWall(null).at(-1)!.player.pos.y).toBeGreaterThan(3);
+  });
+});
+
+describe('Lumen', () => {
+  const solid = (run: RunState) => activeWorld(run, world).solids.includes(ledge.rect);
+
+  it('makes the hidden ledge solid only while it lasts', () => {
+    expect(solid(runAt(2.5, { kind: 'lumen', stepsLeft: 5 }))).toBe(true);
+    expect(solid(runAt(2.5))).toBe(false);
+  });
+
+  it('lets a jump under the pod land on the hidden ledge', () => {
+    const trace = play(runAt(spotOf('lumen').pos.x), { steps: 20, jump: true }, { steps: 30, jump: true, move: 1 }, { steps: 60 });
+    expect(trace.at(-1)!.player.pos.y).toBe(LEDGE_TOP);
+    expect(trace.at(-1)!.player.mode.kind).toBe('grounded');
   });
 });
