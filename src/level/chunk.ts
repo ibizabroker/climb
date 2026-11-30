@@ -102,6 +102,11 @@ function rectsOf(chunk: Chunk, char: TileChar, merge: Merge): Rect[] {
     open = next;
   });
   rects.push(...open);
+  return rects;
+}
+
+/** Solids keep discovery order, which seeds the peeper placement. The rest list bottom row first, then left to right. */
+function bottomFirst(rects: Rect[]): Rect[] {
   return rects.sort((a, b) => a.bottom - b.bottom || a.left - b.left);
 }
 
@@ -147,9 +152,9 @@ export function parseChunk(chunk: Chunk): ChunkLevel {
     spawn,
     drafts: {
       lanterns,
-      hazards: rectsOf(chunk, '^', 'block').map((rect) => ({ kind: 'thorns', rect })),
-      crumblers: rectsOf(chunk, '=', 'row').map((rect) => ({ rect })),
-      hidden: rectsOf(chunk, 'h', 'row').map((rect) => ({ rect })),
+      hazards: bottomFirst(rectsOf(chunk, '^', 'block')).map((rect) => ({ kind: 'thorns', rect })),
+      crumblers: bottomFirst(rectsOf(chunk, '=', 'row')).map((rect) => ({ rect })),
+      hidden: bottomFirst(rectsOf(chunk, 'h', 'row')).map((rect) => ({ rect })),
       potions,
       shrines,
       seeds,
