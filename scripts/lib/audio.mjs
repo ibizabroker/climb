@@ -162,6 +162,7 @@ async function audioDeath(session, options) {
   return { ...result, pass: result.pass && heard && result.audioState === 'running' };
 }
 
+/** What the slide hiss adds over the ambience; the hiss alone measured about 0.008. */
 const QUIET_RMS = 0.003;
 const SETTLE_MS = 3000;
 
@@ -192,6 +193,8 @@ async function slideOnLeftWall(page) {
 
 async function audioInterruptedSlide({ page }, { outDir, device }) {
   await unlock(page, device);
+  await page.waitForTimeout(SETTLE_MS);
+  const { rms: ambient } = await readAudio(page);
   await slideOnLeftWall(page);
   const sliding = await readAudio(page);
   await page.evaluate(() => window.__ctx.suspend());
@@ -208,11 +211,13 @@ async function audioInterruptedSlide({ page }, { outDir, device }) {
     screenshot,
     voicesWhileSliding: sliding.voices,
     voicesAfter: after.voices,
+    ambientRms: ambient,
     rmsAfter: after.rms,
-    pass: sliding.voices === 1 && after.voices === 0 && after.rms < QUIET_RMS,
+    pass: sliding.voices === 1 && after.voices === 0 && after.rms < ambient + QUIET_RMS,
   };
 }
-audioInterruptedSlide.initScript = CAPTURE_CONTEXT;
+/** Music at 0, so what remains after the slide is the ambience the scenario measured before it. */
+audioInterruptedSlide.initScript = `${CAPTURE_CONTEXT}\nlocalStorage.setItem('climb.settings.v1', JSON.stringify({ music: 0 }));`;
 
 async function audioPlacedMidAir({ page }, { outDir, device }) {
   await unlock(page, device);
