@@ -115,6 +115,32 @@ export const BANDS_GLSL = [
   ...Object.entries(BANDS).map(([name, bands]) => bandGlsl(`${name}At`, bands)),
 ].join('\n');
 
+const [toViolet, toDusk] = BAND_EDGES;
+
+/**
+ * The violet band's own light, as GLSL `vec3 aurora(color, world, z, h, amount, fill)`: veils of glowing spores hang
+ * high in its sky like an aurora, a bright wavering hem with faint rays rising from it, folding and drifting slowly.
+ * They hang so far off that they barely move as the camera climbs, so they are placed in screen rows and columns, in
+ * column tiles from the view's centre. `amount` scales them and `fill` is `columnFill`: a portrait phone shows only
+ * the column, where giants hide most of the sky, so there the hem hangs lower, in the screen's open middle. Needs
+ * NOISE, BANDS_GLSL and a `time` uniform.
+ */
+export const AURORA_GLSL = `
+vec3 aurora(vec3 color, vec2 world, float z, float h, float amount, float fill) {
+  float violet = ${bandEdgeGlsl(toViolet)} * (1.0 - ${bandEdgeGlsl(toDusk)}) * amount;
+  if (violet < 0.002) return color;
+  float d = cameraPosition.z;
+  float across = (world.x - cameraPosition.x) * d / (d - z);
+  float up = seenHeight(world.y, z) - cameraPosition.y - mix(7.0, 3.0, fill) + 0.1 * (cameraPosition.y - 110.0);
+  float hem = up - 2.6 * sin(across * 0.21 + time * 0.05) - 2.4 * vnoise(vec2(across * 0.16 + time * 0.03, 1.7));
+  float rise = hem > 0.0 ? exp(-hem / 8.0) : exp(-hem * hem * 0.5);
+  float rays = 0.45 + 0.55 * vnoise(vec2(across * 0.8 + time * 0.04, hem * 0.04 - time * 0.02));
+  float fold = 0.3 + 0.7 * smoothstep(0.15, 0.75, vnoise(vec2(across * 0.08 + time * 0.012, 3.1)));
+  float veil = rise * rays * fold * violet;
+  float seam = exp(-hem * hem * 0.35) * fold * violet;
+  return mix(color, hazeAt(h) * 1.3, min(veil * 0.75, 1.0)) + glowAt(h) * (seam * (0.45 + 0.35 * fill) + veil * 0.12) * rays;
+}`;
+
 const smoothstep = (a: number, b: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
