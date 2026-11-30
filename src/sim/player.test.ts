@@ -5,6 +5,7 @@ import { script, simulate, TOWER } from './testkit';
 import { TALLEST_TUNING } from './feel';
 import { DEFAULT_TUNING as T } from './tuning';
 import { IDLE_FRAME, STEP_HZ, STEP_SECONDS as DT, type InputFrame, type Player, type Rect } from './types';
+import { NO_ENTITIES } from '../level/entities';
 import { FALL_LIMIT_TILES, SKY_TILES, TEST_ROOM, type World } from './world';
 
 const FLOOR: Rect = { left: 0, bottom: 0, right: 40, top: 1 };
@@ -13,6 +14,7 @@ const FLAT: World = {
   spawn: { x: 20, y: 1 },
   fallLimit: FALL_LIMIT_TILES,
   height: 100,
+  entities: NO_ENTITIES,
 };
 
 const stepsIn = (ms: number) => Math.round((ms * STEP_HZ) / 1000);

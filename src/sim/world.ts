@@ -1,4 +1,5 @@
 import { parseChunk, type Chunk } from '../level/chunk';
+import { NO_ENTITIES, type Entities } from '../level/entities';
 import type { Player, Rect, Vec2 } from './types';
 
 export const FALL_LIMIT_TILES = 32;
@@ -12,6 +13,8 @@ export interface World {
   /** Tiles the player may fall from the highest point since last standing or catching a wall before dying. */
   readonly fallLimit: number;
   readonly height: number;
+  /** Everything in the level that is not a static solid. */
+  readonly entities: Entities;
 }
 
 function closeColumnAbove(height: number, width: number): Rect[] {
@@ -34,6 +37,7 @@ export function worldOf(chunk: Chunk): World {
     spawn: level.spawn,
     fallLimit: FALL_LIMIT_TILES,
     height: level.height,
+    entities: NO_ENTITIES,
   };
 }
 
@@ -50,4 +54,5 @@ export const TEST_ROOM: World = {
   spawn: { x: 2.5, y: 3 },
   fallLimit: FALL_LIMIT_TILES,
   height: 32,
+  entities: NO_ENTITIES,
 };
