@@ -10,11 +10,6 @@ import type { Quality } from '../render/quality';
 export type QualitySetting = 'auto' | Quality;
 export const QUALITY_SETTINGS: readonly QualitySetting[] = ['auto', 'low', 'high'];
 
-/** The stored tier `chooseQuality` reads: an explicit Low or High, or under Auto the tier `climb.quality` remembers. */
-export function storedQuality(setting: QualitySetting, remembered: string | null): string | null {
-  return setting === 'auto' ? remembered : setting;
-}
-
 export interface Settings {
   /** 0 to 1. */
   readonly music: number;

@@ -1,39 +1,50 @@
+import type { Quality, QualitySource } from '../render/quality';
 import type { PerfSamples } from './hook';
 
 /** Read directly rather than through getState, which clones the whole world. */
 export interface ReadoutState {
-  quality: 'low' | 'high';
-  qualitySource: 'query' | 'stored' | 'device';
+  quality: Quality;
+  qualitySource: QualitySource;
+  /** The tier a first-launch probe saved for the next launch, when it differs from this one. */
+  probedNext: Quality | null;
   pixelRatio: number;
 }
 
 const WINDOW_MS = 5000;
+/** A gap this long is a background tab, a stall or boot, not a rate the player saw. */
+const MAX_GAP_MS = 1000;
 const REFRESH_MS = 500;
 
-export function percentile(values: number[], p: number): number {
+function percentile(values: number[], p: number): number {
   if (values.length === 0) return 0;
   const sorted = [...values].sort((a, b) => a - b);
   return sorted[Math.min(sorted.length - 1, Math.ceil((p / 100) * sorted.length) - 1)] ?? 0;
 }
 
-export function lastWindow(samples: PerfSamples): { frames: number[]; work: number[] } {
+function lastWindow(samples: PerfSamples): { frames: number[]; work: number[] } {
+  const frames: number[] = [];
+  const work: number[] = [];
   let total = 0;
-  let start = samples.frameMs.length;
-  while (start > 0 && total < WINDOW_MS) {
-    start--;
-    total += samples.frameMs[start] ?? 0;
+  for (let i = samples.frameMs.length - 1; i >= 0 && total < WINDOW_MS; i--) {
+    const gap = samples.frameMs[i] ?? 0;
+    if (gap > MAX_GAP_MS) continue;
+    total += gap;
+    frames.push(gap);
+    work.push(samples.workMs[i] ?? 0);
   }
-  return { frames: samples.frameMs.slice(start), work: samples.workMs.slice(start) };
+  return { frames, work };
 }
 
 export function formatReadout(samples: PerfSamples, state: ReadoutState): string {
   const { frames, work } = lastWindow(samples);
   const seconds = frames.reduce((sum, gap) => sum + gap, 0) / 1000;
   const fps = seconds > 0 ? frames.length / seconds : 0;
+  const next = state.probedNext ? `, probe: ${state.probedNext} next` : '';
   return (
+    'last 5 s\n' +
     `${fps.toFixed(0)} fps, gap p50 ${percentile(frames, 50).toFixed(1)} p95 ${percentile(frames, 95).toFixed(1)} ms\n` +
-    `work p95 ${percentile(work, 95).toFixed(2)} ms (last 5 s)\n` +
-    `${state.quality} (${state.qualitySource}), ratio ${state.pixelRatio.toFixed(2)}`
+    `work p95 ${percentile(work, 95).toFixed(2)} ms\n` +
+    `${state.quality} (${state.qualitySource}${next}), ratio ${state.pixelRatio.toFixed(2)}`
   );
 }
 

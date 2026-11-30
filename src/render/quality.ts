@@ -83,18 +83,31 @@ export function deviceQuality({ coarsePointer, shortSide, pixelRatio, cores, mem
   return phone || denseSmall || weak ? 'low' : 'high';
 }
 
-export type QualitySource = 'query' | 'stored' | 'device';
+/** What chose the tier. `stored` is an old `climb.quality` value saved before it recorded its origin. */
+export type QualitySource = 'query' | 'menu' | 'device' | 'probe' | 'stored';
 
 export interface QualityChoice {
   readonly quality: Quality;
   readonly source: QualitySource;
 }
 
-/** `?quality=` wins, then the remembered choice, then the device's own tier. */
-export function chooseQuality(query: string | null, stored: string | null, device: DeviceSignals): QualityChoice {
+/** `climb.quality` holds `high` (old) or `high:device` / `low:probe`. */
+function parseRemembered(raw: string | null): QualityChoice | null {
+  const [tier = null, origin] = raw?.split(':') ?? [];
+  if (!isQuality(tier)) return null;
+  return { quality: tier, source: origin === 'device' || origin === 'probe' ? origin : 'stored' };
+}
+
+/** `?quality=` wins, then the menu's explicit tier, then the remembered one, then the device's own tier. */
+export function chooseQuality(
+  query: string | null,
+  menu: string | null,
+  remembered: string | null,
+  device: DeviceSignals,
+): QualityChoice {
   if (isQuality(query)) return { quality: query, source: 'query' };
-  if (isQuality(stored)) return { quality: stored, source: 'stored' };
-  return { quality: deviceQuality(device), source: 'device' };
+  if (isQuality(menu)) return { quality: menu, source: 'menu' };
+  return parseRemembered(remembered) ?? { quality: deviceQuality(device), source: 'device' };
 }
 
 /** A median frame gap above this, after warm-up on high, means the device cannot hold about 40 fps. */
@@ -131,9 +144,9 @@ export function loadQuality(): string | null {
   }
 }
 
-export function saveQuality(quality: Quality): void {
+export function saveQuality(quality: Quality, source: 'device' | 'probe'): void {
   try {
-    localStorage.setItem(QUALITY_STORAGE_KEY, quality);
+    localStorage.setItem(QUALITY_STORAGE_KEY, `${quality}:${source}`);
   } catch {
     // Storage is blocked, so the next launch picks again.
   }

@@ -28,18 +28,27 @@ describe('deviceQuality', () => {
 });
 
 describe('chooseQuality', () => {
-  it('takes ?quality= over the remembered choice and the device', () => {
-    expect(chooseQuality('high', 'low', PIXEL_7)).toEqual({ quality: 'high', source: 'query' });
-    expect(chooseQuality('low', 'high', DESKTOP)).toEqual({ quality: 'low', source: 'query' });
+  it('takes ?quality= over the menu, the remembered choice and the device', () => {
+    expect(chooseQuality('high', 'low', 'low:probe', PIXEL_7)).toEqual({ quality: 'high', source: 'query' });
+    expect(chooseQuality('low', null, 'high:device', DESKTOP)).toEqual({ quality: 'low', source: 'query' });
   });
 
-  it('takes the remembered choice over the device', () => {
-    expect(chooseQuality(null, 'high', IPHONE_13)).toEqual({ quality: 'high', source: 'stored' });
+  it('takes the menu tier over the remembered one', () => {
+    expect(chooseQuality(null, 'low', 'high:device', DESKTOP)).toEqual({ quality: 'low', source: 'menu' });
+  });
+
+  it('keeps what chose the remembered tier', () => {
+    expect(chooseQuality(null, null, 'high:device', IPHONE_13)).toEqual({ quality: 'high', source: 'device' });
+    expect(chooseQuality(null, null, 'low:probe', DESKTOP)).toEqual({ quality: 'low', source: 'probe' });
+  });
+
+  it('reads an old remembered value that lacks its origin as stored', () => {
+    expect(chooseQuality(null, null, 'high', IPHONE_13)).toEqual({ quality: 'high', source: 'stored' });
   });
 
   it('falls back to the device for a missing or unknown name', () => {
-    expect(chooseQuality('ultra', 'medium', IPHONE_13)).toEqual({ quality: 'low', source: 'device' });
-    expect(chooseQuality(null, null, DESKTOP)).toEqual({ quality: 'high', source: 'device' });
+    expect(chooseQuality('ultra', 'auto', 'medium:probe', IPHONE_13)).toEqual({ quality: 'low', source: 'device' });
+    expect(chooseQuality(null, null, null, DESKTOP)).toEqual({ quality: 'high', source: 'device' });
   });
 });
 
