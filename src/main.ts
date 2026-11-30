@@ -49,12 +49,12 @@ import { meterHeight } from './sim/world';
 const container = document.getElementById('app');
 if (!container) throw new Error('missing #app');
 
+const query = new URLSearchParams(location.search);
 const parseStarted = performance.now();
-const world = loadWorld(worldIdOf(new URLSearchParams(location.search).get('world')) ?? DEFAULT_WORLD);
+const world = loadWorld(worldIdOf(query.get('world')) ?? DEFAULT_WORLD);
 const parseMs = performance.now() - parseStarted;
 const tuning: { -readonly [K in keyof Tuning]: Tuning[K] } = { ...loadTuning() };
 
-const query = new URLSearchParams(location.search);
 let settings = loadSettings();
 const qualityChoice = chooseQuality(query.get('quality'), storedQuality(settings.quality, loadQuality()), readDevice());
 if (qualityChoice.source !== 'stored') saveQuality(qualityChoice.quality);
