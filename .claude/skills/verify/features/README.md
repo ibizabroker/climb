@@ -7,7 +7,7 @@ This directory is the maintained source for verifying the user-facing behavior o
 - Run `.claude/skills/verify/dev.sh start <port>` with a port you own, and `dev.sh doctor <port>` must print `ok`.
 - Run `npm ci && npx playwright install chromium webkit` once per checkout.
 - Never drive a server this run did not start.
-- The game keeps no saved data in this milestone, so there is nothing to seed or reset.
+- Settings persist in `localStorage` under `climb.settings.v1`. Each drive run opens a fresh browser context, so nothing carries between runs.
 
 ## Driving conventions
 
@@ -32,3 +32,4 @@ This directory is the maintained source for verifying the user-facing behavior o
 - [umbo](umbo.md)
 - [worlds](worlds.md)
 - [audio](audio.md)
+- [menus](menus.md)
