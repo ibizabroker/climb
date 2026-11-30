@@ -104,6 +104,30 @@ describe('stepDash', () => {
     expect(jump.pos.x + 0.375).toBeGreaterThan(6.5);
   });
 
+  it('faces the way it dashed off a wall, so a neutral dash after goes that way too', () => {
+    const slide = simulateRun(powered(TEST_ROOM), script({ steps: 40, move: -1 }, { steps: 1, move: -1, jump: true }, { steps: 40, move: -1 }), TEST_ROOM).at(-1)!;
+    const trace = simulateRun(slide, script({ steps: 1, move: -1, dash: true }, { steps: 200 }, { steps: 1, dash: true }), TEST_ROOM);
+    expect(trace[0]!.facing).toBe(1);
+    expect(trace.at(-1)!.player.mode).toMatchObject({ kind: 'dash', side: 1 });
+  });
+
+  it('lets a jump pressed with the dash on the floor win, keeping the charge and making no dash', () => {
+    const start = powered(TEST_ROOM);
+    const trace = simulateRun(start, script({ steps: 1, move: 1, jump: true, dash: true }, { steps: 3, jump: true }), TEST_ROOM);
+    expect(trace[0]!.player.mode).toMatchObject({ kind: 'airborne', origin: { via: 'jump' } });
+    expect(trace.some(dashing)).toBe(false);
+    expect(trace[0]!.dash).toEqual({ charges: 1, cooldown: 0 });
+    expect(runEvents(start, trace[0]!, TEST_ROOM).map((event) => event.kind)).not.toContain('dashed');
+  });
+
+  it('does not dash into a wall the body already touches', () => {
+    const start = placed(powered(TEST_ROOM), 17 - 0.375, 1);
+    const trace = simulateRun(start, script({ steps: 1, move: 1, dash: true }, { steps: 2, move: 1 }), TEST_ROOM);
+    expect(trace.some(dashing)).toBe(false);
+    expect(trace.at(-1)!.dash).toEqual({ charges: 1, cooldown: 0 });
+    expect(runEvents(start, trace[0]!, TEST_ROOM).map((event) => event.kind)).not.toContain('dashed');
+  });
+
   it('keeps the power through a death and refills the charge on respawn', () => {
     const trace = simulateRun(powered(PIT), script({ steps: 60, move: 1 }, { steps: 1, dash: true }, { steps: 600 }), PIT);
     expect(trace.some((run) => run.dash.charges === 0)).toBe(true);
