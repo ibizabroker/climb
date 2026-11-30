@@ -1,4 +1,4 @@
-import { scriptInput, shoot, waitFor } from './movement.mjs';
+import { getState, scriptInput, shoot, waitFor, waitForMode } from './movement.mjs';
 import { HIDDEN_TAB_EMULATION } from './browser.mjs';
 import { fuzzScript, towerScenarios } from './tower.mjs';
 
@@ -162,7 +162,79 @@ async function audioDeath(session, options) {
   return { ...result, pass: result.pass && heard && result.audioState === 'running' };
 }
 
+const QUIET_RMS = 0.003;
+const SETTLE_MS = 3000;
+
+/** Keeps the page's AudioContext reachable so a scenario can suspend and resume it like an iOS interruption. */
+const CAPTURE_CONTEXT = `(() => {
+  const Native = window.AudioContext || window.webkitAudioContext;
+  if (!Native) return;
+  const Wrapped = class extends Native {
+    constructor(...args) {
+      super(...args);
+      window.__ctx = this;
+    }
+  };
+  window.AudioContext = Wrapped;
+  window.webkitAudioContext = Wrapped;
+})();`;
+
+async function slideOnLeftWall(page) {
+  await page.keyboard.down('ArrowLeft');
+  await waitFor(page, () => {
+    const { pos, vel } = window.__climb.getState().player;
+    return vel.x === 0 && pos.x < 2;
+  });
+  await page.keyboard.down('Space');
+  await waitForMode(page, 'wallSlide');
+  await waitFor(page, () => window.__climb.audio().voices === 1);
+}
+
+async function audioInterruptedSlide({ page }, { outDir, device }) {
+  await unlock(page, device);
+  await slideOnLeftWall(page);
+  const sliding = await readAudio(page);
+  await page.evaluate(() => window.__ctx.suspend());
+  await waitFor(page, () => window.__climb.audio().state === 'suspended');
+  await page.keyboard.up('Space');
+  await page.keyboard.up('ArrowLeft');
+  await waitForMode(page, 'grounded');
+  await page.evaluate(() => window.__ctx.resume());
+  await waitFor(page, () => window.__climb.audio().state === 'running');
+  await page.waitForTimeout(SETTLE_MS);
+  const after = await readAudio(page);
+  const screenshot = await shoot(page, outDir, `audio-interrupted-slide-${device}`);
+  return {
+    screenshot,
+    voicesWhileSliding: sliding.voices,
+    voicesAfter: after.voices,
+    rmsAfter: after.rms,
+    pass: sliding.voices === 1 && after.voices === 0 && after.rms < QUIET_RMS,
+  };
+}
+audioInterruptedSlide.initScript = CAPTURE_CONTEXT;
+
+async function audioPlacedMidAir({ page }, { outDir, device }) {
+  await unlock(page, device);
+  const { tuning, world } = await getState(page);
+  await page.keyboard.down('Space');
+  await waitFor(page, () => window.__climb.getState().player.vel.y < -3);
+  await page.keyboard.up('Space');
+  const { cuesPlayed: before } = await readAudio(page);
+  await page.evaluate(
+    ({ tuning, spawn }) => window.__climb.loadReplay(JSON.stringify({ tuning, spawn, frames: [] })),
+    { tuning, spawn: world.spawn },
+  );
+  await page.waitForTimeout(300);
+  const after = await readAudio(page);
+  const played = countsSince(before, after.cuesPlayed);
+  const screenshot = await shoot(page, outDir, `audio-placed-mid-air-${device}`);
+  return { screenshot, played, pass: (played.landed ?? 0) === 0 };
+}
+
 export const audioScenarios = {
+  'audio-interrupted-slide': audioInterruptedSlide,
+  'audio-placed-mid-air': audioPlacedMidAir,
   'audio-silent': audioSilent,
   'audio-unlock': audioUnlock,
   'audio-hidden': audioHidden,
