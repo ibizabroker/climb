@@ -64,4 +64,35 @@ describe('runEvents, from the player', () => {
     expect(pressed).toBe(true);
     expect(kinds(trace).slice(0, 2)).toEqual(['jumped', 'landed']);
   });
+
+  it('reports a wall slide starting, and ending in a landing', () => {
+    const trace = play(TEST_ROOM, 300, (_, step) => ({ ...IDLE_FRAME, move: -1, jumpHeld: step < 20, jumpPressed: step === 0 }));
+    expect(kinds(trace)).toEqual(['jumped', 'wallSlideStarted', 'wallSlideEnded', 'landed']);
+    expect(trace.at(-1)?.player.mode.kind).toBe('grounded');
+  });
+
+  it('reports a wall jump as the slide ending and then the jump', () => {
+    let slideSteps = 0;
+    const trace = play(TEST_ROOM, 80, (player, step) => {
+      if (player.mode.kind === 'wallSlide') slideSteps++;
+      const press = step === 0 || slideSteps === 5;
+      return { ...IDLE_FRAME, move: -1, jumpHeld: true, jumpPressed: press };
+    });
+    expect(kinds(trace).slice(0, 4)).toEqual(['jumped', 'wallSlideStarted', 'wallSlideEnded', 'wallJumped']);
+    const jump = trace.find((s) => s.events.some((e) => e.kind === 'wallJumped'));
+    expect(jump?.events).toEqual([{ kind: 'wallSlideEnded' }, { kind: 'wallJumped' }]);
+  });
+
+  it('reports one death by a fall, and nothing after it', () => {
+    const pit: World = { ...TEST_ROOM, solids: [], spawn: { x: 9, y: 100 } };
+    const trace = play(pit, 600, () => IDLE_FRAME);
+    expect(trace.flatMap((s) => s.events)).toEqual([{ kind: 'died', cause: 'fall' }]);
+  });
+
+  it('reports nothing for a player the step did not advance', () => {
+    const run = startRun(TEST_ROOM, NEW_CLIMB);
+    const jumping = { ...run, player: stepPlayer(run.player, script({ steps: 1, jump: true })[0]!, TEST_ROOM, DEFAULT_TUNING) };
+    expect(runEvents(run, jumping, TEST_ROOM)).toEqual([{ kind: 'jumped' }]);
+    expect(runEvents(jumping, { ...jumping, step: 1 }, TEST_ROOM)).toEqual([]);
+  });
 });
