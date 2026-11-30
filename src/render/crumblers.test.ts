@@ -1,10 +1,10 @@
 import { Mesh } from 'three';
 import { describe, expect, it } from 'vitest';
 import { SHAKE_STEPS } from '../sim/crumble';
-import type { Crumbler } from '../level/entities';
+import { entitiesOf, type Crumbler } from '../level/entities';
 import { NEW_CLIMB, startRun, withStateAt, type CrumblerState } from '../sim/run-types';
 import { PIT } from '../sim/testkit';
-import { crumblerLook, cracksOf, createCrumblers, FALL_SECONDS, RETURN_SECONDS } from './crumblers';
+import { crumblerLook, cracksOf, createCrumblers, FALL_SECONDS, MAX_FALLING, RETURN_SECONDS } from './crumblers';
 import type { TerrainPiece } from './terrain';
 
 describe('crumblerLook', () => {
@@ -78,5 +78,16 @@ describe('createCrumblers reset', () => {
     drawn.reset();
     drawn.frame(withState({ kind: 'standing' }), 4);
     expect(seats.at(-1)).toBe(true);
+  });
+
+  it('draws at most MAX_FALLING fallen pieces, the newest, however many fell', () => {
+    const world = { ...PIT, entities: entitiesOf({ crumblers: Array.from({ length: 6 }, (_, i) => ({ rect: { left: 1, right: 3, bottom: i + 2, top: i + 3 } })) }) };
+    const rows = world.entities.crumblers;
+    const pieces = rows.map((row) => ({ rect: row.rect, mesh: new Mesh(), seat: () => undefined, setOpacity: () => undefined, dispose: () => undefined }) satisfies TerrainPiece);
+    const run = startRun(world, NEW_CLIMB);
+    const crumblers = rows.reduce((all, row, i) => withStateAt(all, row.index, { kind: 'gone', steps: 10 + 10 * i }), run.crumblers);
+    createCrumblers(rows, pieces).frame({ ...run, crumblers }, 0);
+    expect(pieces.filter((piece) => piece.mesh.visible).length).toBe(MAX_FALLING);
+    expect(pieces.slice(0, MAX_FALLING).every((piece) => piece.mesh.visible)).toBe(true);
   });
 });

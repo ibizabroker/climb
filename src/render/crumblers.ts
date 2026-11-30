@@ -10,6 +10,9 @@ export const FALL_SECONDS = 0.9;
 /** Seconds a returned crumbler takes to fade back in before it is part of the rock again. */
 export const RETURN_SECONDS = 0.35;
 
+/** Fallen pieces drawn at once, each its own draw call. Past this the oldest, already mostly faded, vanish early. */
+export const MAX_FALLING = 2;
+
 const GRAVITY = 4.4;
 const TUMBLE = 0.7;
 
@@ -171,6 +174,7 @@ export function createCrumblers(crumblers: readonly Crumbler[], pieces: readonly
       returnedAt.fill(null);
     },
     frame(run, now) {
+      const falling: { piece: TerrainPiece; steps: number }[] = [];
       crumblers.forEach(({ index, rect }, i) => {
         const piece = pieces[i]!;
         const state = run.crumblers[index]!;
@@ -192,7 +196,10 @@ export function createCrumblers(crumblers: readonly Crumbler[], pieces: readonly
         piece.mesh.rotation.z = look.angle;
         piece.mesh.visible = look.opacity > 0;
         piece.setOpacity(look.opacity);
+        if (state.kind === 'gone' && piece.mesh.visible) falling.push({ piece, steps: state.steps });
       });
+      falling.sort((a, b) => a.steps - b.steps);
+      for (const { piece } of falling.slice(MAX_FALLING)) piece.mesh.visible = false;
     },
   };
 }
