@@ -1,18 +1,65 @@
 import type { Rect, Vec2 } from '../sim/types';
+import type { EntityDrafts, PotionKind, Power } from './entities';
 
 export interface Chunk {
   readonly id: string;
   readonly width: number;
-  /** Top row first. `#` is solid, `.` is empty, and `S` is the spawn. */
+  /** Top row first, one character per tile from `TILES`. */
   readonly rows: readonly string[];
 }
 
-export interface Level {
-  readonly solids: readonly Rect[];
-  /** Bottom-centre of the `S` tile. */
-  readonly spawn: Vec2;
-  readonly height: number;
+export type Tile =
+  | { readonly kind: 'solid' }
+  | { readonly kind: 'empty' }
+  | { readonly kind: 'spawn' }
+  | { readonly kind: 'lantern' }
+  | { readonly kind: 'thorns' }
+  | { readonly kind: 'crumbler' }
+  | { readonly kind: 'hidden' }
+  | { readonly kind: 'power'; readonly power: Power }
+  | { readonly kind: 'crown' }
+  | { readonly kind: 'potion'; readonly potion: PotionKind }
+  | { readonly kind: 'seed' };
+
+/**
+ * The tile alphabet. Thorns merge into rectangles like solids. Each horizontal run of crumbler or hidden tiles is one
+ * platform. Lanterns and shrines stand on the bottom of their tile, and potions and seeds float at its centre.
+ */
+export const TILES = {
+  '#': { kind: 'solid' },
+  '.': { kind: 'empty' },
+  S: { kind: 'spawn' },
+  L: { kind: 'lantern' },
+  '^': { kind: 'thorns' },
+  '=': { kind: 'crumbler' },
+  h: { kind: 'hidden' },
+  D: { kind: 'power', power: 'dash' },
+  C: { kind: 'crown' },
+  f: { kind: 'potion', potion: 'feather' },
+  e: { kind: 'potion', potion: 'ember' },
+  w: { kind: 'potion', potion: 'wisp' },
+  u: { kind: 'potion', potion: 'lumen' },
+  '*': { kind: 'seed' },
+} as const satisfies Readonly<Record<string, Tile>>;
+
+export type TileChar = keyof typeof TILES;
+
+export function isTileChar(char: string): char is TileChar {
+  return Object.hasOwn(TILES, char);
 }
+
+/** One chunk in its own coordinates, y up from its bottom row. Drafts are in level order: bottom row first, then left to right. */
+export interface ChunkLevel {
+  readonly width: number;
+  readonly height: number;
+  readonly solids: readonly Rect[];
+  /** Bottom-centre of the `S` tile, or null for a chunk without one. */
+  readonly spawn: Vec2 | null;
+  readonly drafts: Omit<EntityDrafts, 'sections'>;
+}
+
+/** A block grows down while the run below spans the same columns. A row stays one tile tall. */
+type Merge = 'block' | 'row';
 
 interface Run {
   left: number;
@@ -21,37 +68,26 @@ interface Run {
   top: number;
 }
 
-export function parseChunk(chunk: Chunk): Level {
+function rectsOf(chunk: Chunk, char: TileChar, merge: Merge): Rect[] {
   const height = chunk.rows.length;
-  let spawn: Vec2 | null = null;
-  const solids: Rect[] = [];
+  const rects: Rect[] = [];
   let open: Run[] = [];
-
   chunk.rows.forEach((row, index) => {
-    if (row.length !== chunk.width) {
-      throw new Error(
-        `chunk ${chunk.id}: row ${index} is ${row.length} wide, expected ${chunk.width}`,
-      );
-    }
     const bottom = height - 1 - index;
     const runs: Run[] = [];
     let start = -1;
     for (let x = 0; x <= row.length; x++) {
-      const tile = row[x];
-      const solid = tile === '#';
-      if (tile === 'S') {
-        if (spawn) throw new Error(`chunk ${chunk.id}: more than one spawn`);
-        spawn = { x: x + 0.5, y: bottom };
-      } else if (tile !== undefined && tile !== '#' && tile !== '.') {
-        throw new Error(`chunk ${chunk.id}: unknown tile '${tile}' at row ${index}, column ${x}`);
-      }
-      if (solid && start < 0) start = x;
-      if (!solid && start >= 0) {
+      const inside = row[x] === char;
+      if (inside && start < 0) start = x;
+      if (!inside && start >= 0) {
         runs.push({ left: start, right: x, bottom, top: bottom + 1 });
         start = -1;
       }
     }
-
+    if (merge === 'row') {
+      rects.push(...runs);
+      return;
+    }
     const next: Run[] = [];
     for (const run of runs) {
       const above = open.find((o) => o.left === run.left && o.right === run.right);
@@ -62,11 +98,61 @@ export function parseChunk(chunk: Chunk): Level {
         next.push(run);
       }
     }
-    for (const o of open) if (!next.includes(o)) solids.push(o);
+    for (const o of open) if (!next.includes(o)) rects.push(o);
     open = next;
   });
-  solids.push(...open);
+  rects.push(...open);
+  return rects;
+}
 
-  if (!spawn) throw new Error(`chunk ${chunk.id}: no spawn`);
-  return { solids, spawn, height };
+/** Throws on a row of the wrong width or an unknown tile. */
+function checkTiles(chunk: Chunk): void {
+  chunk.rows.forEach((row, index) => {
+    if (row.length !== chunk.width) {
+      throw new Error(`chunk ${chunk.id}: row ${index} is ${row.length} wide, expected ${chunk.width}`);
+    }
+    const x = [...row].findIndex((char) => !isTileChar(char));
+    if (x >= 0) throw new Error(`chunk ${chunk.id}: unknown tile '${row[x]}' at row ${index}, column ${x}`);
+  });
+}
+
+export function parseChunk(chunk: Chunk): ChunkLevel {
+  checkTiles(chunk);
+  const height = chunk.rows.length;
+  let spawn: Vec2 | null = null;
+  const lanterns: EntityDrafts['lanterns'][number][] = [];
+  const shrines: EntityDrafts['shrines'][number][] = [];
+  const potions: EntityDrafts['potions'][number][] = [];
+  const seeds: EntityDrafts['seeds'][number][] = [];
+  for (let y = 0; y < height; y++) {
+    const row = chunk.rows[height - 1 - y]!;
+    for (let x = 0; x < row.length; x++) {
+      const tile: Tile = TILES[row[x] as TileChar];
+      const base = { x: x + 0.5, y };
+      const centre = { x: x + 0.5, y: y + 0.5 };
+      if (tile.kind === 'spawn') {
+        if (spawn) throw new Error(`chunk ${chunk.id}: more than one spawn, the second at row ${height - 1 - y}, column ${x}`);
+        spawn = base;
+      } else if (tile.kind === 'lantern') lanterns.push({ id: `${chunk.id}:${lanterns.length}`, base });
+      else if (tile.kind === 'power') shrines.push({ kind: 'power', base, power: tile.power });
+      else if (tile.kind === 'crown') shrines.push({ kind: 'crown', base });
+      else if (tile.kind === 'potion') potions.push({ kind: tile.potion, pos: centre });
+      else if (tile.kind === 'seed') seeds.push({ id: `${chunk.id}:${seeds.length}`, pos: centre });
+    }
+  }
+  return {
+    width: chunk.width,
+    height,
+    solids: rectsOf(chunk, '#', 'block'),
+    spawn,
+    drafts: {
+      lanterns,
+      hazards: rectsOf(chunk, '^', 'block').map((rect) => ({ kind: 'thorns', rect })),
+      crumblers: rectsOf(chunk, '=', 'row').map((rect) => ({ rect })),
+      hidden: rectsOf(chunk, 'h', 'row').map((rect) => ({ rect })),
+      potions,
+      shrines,
+      seeds,
+    },
+  };
 }
