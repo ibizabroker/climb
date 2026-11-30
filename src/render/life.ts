@@ -8,6 +8,9 @@ import { createPuffs } from './puffs';
 import type { QualityProfile } from './quality';
 import type { Umbo } from './umbo';
 
+/** The height the creature counts in the quality profiles were tuned for, in tiles. */
+const TUNED_HEIGHT = 250;
+
 export interface Life {
   /** The puffs, moths and peepers, to add to the gameplay scene. */
   readonly objects: readonly Object3D[];
@@ -31,8 +34,9 @@ export function createLife(
   pointScale: { value: number },
 ): Life {
   const puffs = createPuffs(quality.puffs, uniforms, pointScale, umbo.setSpark);
-  const moths = createMoths(quality.moths, solids, height, uniforms, pointScale);
-  const peepers = createPeepers(peeperSites(solids, quality.peepers, 9), quality.terrainDetail, uniforms, pointScale);
+  const perHeight = (count: number): number => Math.round((count * height) / TUNED_HEIGHT);
+  const moths = createMoths(perHeight(quality.moths), solids, height, uniforms, pointScale);
+  const peepers = createPeepers(peeperSites(solids, perHeight(quality.peepers), 9), quality.terrainDetail, uniforms, pointScale);
   puffs.points.name = 'puffs';
   moths.points.name = 'moths';
   peepers.points.name = 'peepers';
