@@ -2,10 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { PLAYER_BODY, spawnPlayer, stepPlayer } from '../../sim/player';
 import { DEFAULT_TUNING } from '../../sim/tuning';
 import { IDLE_FRAME, STEP_HZ, type InputFrame, type Player } from '../../sim/types';
-import { FALL_LIMIT_TILES, worldOf, type World } from '../../sim/world';
-
-type Level = World;
+import { FALL_LIMIT_TILES, type World } from '../../sim/world';
 import { NO_ENTITIES } from '../entities';
+import { parseBiome, type Level } from '../biome';
 import { TEST_TOWER, TEST_TOWER_BANDS } from './test-tower';
 import type { Band, Ledge } from './test-tower';
 
@@ -22,7 +21,7 @@ function reach(v: number, rise: number): number {
   return T.runSpeed * (up + down);
 }
 
-const level: Level = worldOf(TEST_TOWER);
+const level: Level = parseBiome([TEST_TOWER]);
 
 function solidAt(x: number, y: number): boolean {
   return level.solids.some((s) => s.left <= x && x < s.right && s.bottom <= y && y < s.top);

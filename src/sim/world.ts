@@ -1,4 +1,4 @@
-import { parseChunk, type Chunk } from '../level/chunk';
+import { parseBiome, type ChunkStack } from '../level/biome';
 import { NO_ENTITIES, type Entities } from '../level/entities';
 import type { Player, Rect, Vec2 } from './types';
 
@@ -30,15 +30,15 @@ export function meterHeight(player: Player, world: World): number {
   return Math.min(world.height - world.spawn.y, Math.max(0, climbed));
 }
 
-export function worldOf(chunk: Chunk): World {
-  const level = parseChunk(chunk);
-  if (!level.spawn) throw new Error(`chunk ${chunk.id}: no spawn`);
+/** Stacks the chunks, bottom first, and closes the column above them. */
+export function worldOf(...chunks: ChunkStack): World {
+  const level = parseBiome(chunks);
   return {
-    solids: [...level.solids, ...closeColumnAbove(level.height, chunk.width)],
+    solids: [...level.solids, ...closeColumnAbove(level.height, level.width)],
     spawn: level.spawn,
     fallLimit: FALL_LIMIT_TILES,
     height: level.height,
-    entities: NO_ENTITIES,
+    entities: level.entities,
   };
 }
 
