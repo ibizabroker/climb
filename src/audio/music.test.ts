@@ -1,20 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { BIOME_1 } from '../level/biome-1';
 import { worldOf } from '../sim/world';
-import { KEYS, musicKeyAt, notesIn, ROOT, SCALE, STREAMS, SLICE_SECONDS, type MusicKey } from './music';
+import { FADE_SECONDS, KEYS, musicKeyAt, notesIn, retune, ROOT, SCALE, soundingAt, STREAMS, SLICE_SECONDS, type MusicKey } from './music';
 
 const MUSIC_KEYS = Object.keys(KEYS) as MusicKey[];
 const SEED = 7;
 
 function play(key: MusicKey, seconds: number, seed = SEED) {
   const notes = [];
-  for (let t = 0; t < seconds; t += SLICE_SECONDS) notes.push(...notesIn(t, key, seed));
+  for (let t = 0; t < seconds; t += SLICE_SECONDS) notes.push(...notesIn(t, KEYS[key], seed));
   return notes;
 }
 
 describe('notesIn', () => {
   it('gives the same notes for the same seed and time, and different ones for another seed', () => {
-    expect(notesIn(41.3, 'gauntlet', SEED)).toEqual(notesIn(41.3, 'gauntlet', SEED));
+    expect(notesIn(41.3, KEYS.gauntlet, SEED)).toEqual(notesIn(41.3, KEYS.gauntlet, SEED));
     expect(play('climb', 60, 1)).not.toEqual(play('climb', 60, 2));
   });
 
@@ -29,7 +29,7 @@ describe('notesIn', () => {
 
   it('never schedules more than 4 notes in any 200 ms window, aligned or not', () => {
     for (const key of MUSIC_KEYS) {
-      for (let t = 0; t < 300; t += 0.037) expect(notesIn(t, key, SEED).length).toBeLessThanOrEqual(4);
+      for (let t = 0; t < 300; t += 0.037) expect(notesIn(t, KEYS[key], SEED).length).toBeLessThanOrEqual(4);
     }
   });
 
@@ -56,18 +56,64 @@ describe('notesIn', () => {
   });
 });
 
+describe('retune', () => {
+  const streamsOf = (key: MusicKey, from: number, to: number, ends = retune(key, null, 0)) => {
+    const heard = new Set<string>();
+    for (let t = from; t < to; t += SLICE_SECONDS) for (const note of notesIn(t, soundingAt(ends, t), SEED)) heard.add(note.stream);
+    return heard;
+  };
+
+  it('keeps the outgoing streams playing for the whole fade, then stops them', () => {
+    const ends = retune('crown', retune('gauntlet', null, 0), 30);
+    expect(streamsOf('crown', 30, 30 + FADE_SECONDS, ends)).toEqual(new Set(KEYS.gauntlet));
+    expect(streamsOf('crown', 30 + FADE_SECONDS, 60, ends).size).toBe(0);
+  });
+
+  it('starts only the new key on a first tune and keeps a stream that both keys share', () => {
+    expect(soundingAt(retune('floor', null, 0), 0)).toEqual(KEYS.floor);
+    const ends = retune('gauntlet', retune('climb', null, 0), 10);
+    expect(soundingAt(ends, 10 + FADE_SECONDS + 1).sort()).toEqual([...KEYS.gauntlet].sort());
+  });
+
+  it('does not restart the fade of a stream already leaving when the key changes again', () => {
+    const ends = retune('crown', retune('floor', retune('climb', null, 0), 10), 12);
+    expect(soundingAt(ends, 14.1)).not.toContain('high');
+    expect(soundingAt(ends, 13.9)).toContain('high');
+  });
+});
+
 describe('musicKeyAt', () => {
   const { sections } = worldOf(...BIOME_1).entities;
 
   it("follows Biome 1's sections from the floor to the crown", () => {
-    expect(musicKeyAt(sections, 5)).toBe('floor');
-    expect(musicKeyAt(sections, 200)).toBe('climb');
-    expect(musicKeyAt(sections, 600)).toBe('gauntlet');
-    expect(musicKeyAt(sections, 690)).toBe('crown');
+    expect(musicKeyAt(sections, 5, null)).toBe('floor');
+    expect(musicKeyAt(sections, 200, null)).toBe('climb');
+    expect(musicKeyAt(sections, 600, null)).toBe('gauntlet');
+    expect(musicKeyAt(sections, 690, null)).toBe('crown');
+  });
+
+  it('holds the key while the player hops on a seam and changes it once they are clear of it', () => {
+    const seam = sections[1]!.bottom;
+    let key: MusicKey = 'floor';
+    for (const y of [seam + 1, seam - 1, seam + 1.5, seam - 0.5, seam + 1]) {
+      key = musicKeyAt(sections, y, key);
+      expect(key).toBe('floor');
+    }
+    key = musicKeyAt(sections, seam + 2.5, key);
+    expect(key).toBe('climb');
+    for (const y of [seam - 1, seam + 1, seam - 1.5]) {
+      key = musicKeyAt(sections, y, key);
+      expect(key).toBe('climb');
+    }
+    expect(musicKeyAt(sections, seam - 2.5, key)).toBe('floor');
+  });
+
+  it('follows a respawn far from the held key at once', () => {
+    expect(musicKeyAt(sections, 5, 'gauntlet')).toBe('floor');
   });
 
   it('plays the climb in a world with no sections or an unnamed one', () => {
-    expect(musicKeyAt([], 10)).toBe('climb');
-    expect(musicKeyAt([{ id: 'test-tower', bottom: 0, top: 250 }], 10)).toBe('climb');
+    expect(musicKeyAt([], 10, null)).toBe('climb');
+    expect(musicKeyAt([{ id: 'test-tower', bottom: 0, top: 250 }], 10, null)).toBe('climb');
   });
 });

@@ -1,5 +1,5 @@
 import { createAudio } from './audio/engine';
-import { musicKeyAt } from './audio/music';
+import { musicKeyAt, type MusicKey } from './audio/music';
 import { copyText } from './debug/clipboard';
 import { installDebugHook, runSummary } from './debug/hook';
 import { createPanel } from './debug/panel';
@@ -284,6 +284,7 @@ const recorder = installDebugHook({
 });
 
 let placedFor: ColumnViewport | null = null;
+let musicKey: MusicKey | null = null;
 let batchStart = 0;
 let batchEnd = 0;
 let batchSteps = 0;
@@ -352,8 +353,8 @@ const loop = createLoop({
     hiddenLedges.frame(current, performance.now() / 1000);
     potions.frame(current);
     stage.setCameraY(camera.y);
-    const music = scorePlays(app) ? musicKeyAt(world.entities.sections, current.player.pos.y) : null;
-    audio.setScene({ music, height: current.player.pos.y / world.height });
+    musicKey = scorePlays(app) ? musicKeyAt(world.entities.sections, current.player.pos.y, musicKey) : null;
+    audio.setScene({ music: musicKey, height: current.player.pos.y / world.height });
     hud.update({
       height: meterHeight(current.player, world),
       best,

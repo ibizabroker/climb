@@ -30,6 +30,8 @@ export const STREAMS = {
 
 export type StreamId = keyof typeof STREAMS;
 
+const STREAM_IDS = Object.keys(STREAMS) as StreamId[];
+
 export const KEYS: Readonly<Record<MusicKey, readonly StreamId[]>> = {
   floor: ['low'],
   climb: ['low', 'high', 'voice'],
@@ -41,6 +43,7 @@ export const ROOT = 38;
 export const SCALE = [0, 3, 5, 7, 10] as const;
 const PULSE_SEMITONES = [0, 0, 7, 5] as const;
 export const SLICE_SECONDS = 0.2;
+export const FADE_SECONDS = 4;
 
 export const hz = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
 
@@ -65,12 +68,12 @@ function noteOf(streamId: StreamId, id: number, n: number, seed: number): Note {
   return { at, stream: streamId, midi, velocity: stream.velocity };
 }
 
-export function notesIn(from: number, key: MusicKey, seed: number): Note[] {
+export function notesIn(from: number, streams: readonly StreamId[], seed: number): Note[] {
   const to = from + SLICE_SECONDS;
   const notes: Note[] = [];
-  for (const streamId of KEYS[key]) {
+  for (const streamId of streams) {
     const stream: Stream = STREAMS[streamId];
-    const id = Object.keys(STREAMS).indexOf(streamId);
+    const id = STREAM_IDS.indexOf(streamId);
     const first = Math.max(0, Math.floor((from - stream.offset - stream.jitter) / stream.period));
     const last = Math.ceil((to - stream.offset + stream.jitter) / stream.period);
     for (let n = first; n <= last; n++) {
@@ -80,6 +83,16 @@ export function notesIn(from: number, key: MusicKey, seed: number): Note[] {
   }
   return notes.sort((a, b) => a.at - b.at);
 }
+
+/** When each stream stops getting notes: never while the key holds it, FADE_SECONDS after the key lets it go, so its gain fades over notes that keep coming. */
+export type StreamEnds = Readonly<Record<StreamId, number>>;
+
+export function retune(key: MusicKey, ends: StreamEnds | null, t: number): StreamEnds {
+  const end = (id: StreamId) => (KEYS[key].includes(id) ? Infinity : Math.min(ends?.[id] ?? -Infinity, t + FADE_SECONDS));
+  return Object.fromEntries(STREAM_IDS.map((id) => [id, end(id)])) as Record<StreamId, number>;
+}
+
+export const soundingAt = (ends: StreamEnds, t: number): StreamId[] => STREAM_IDS.filter((id) => ends[id] > t);
 
 export interface MusicSpan {
   readonly from: number;
@@ -97,10 +110,20 @@ export const SECTION_MUSIC: Readonly<Record<string, readonly MusicSpan[]>> = {
   ],
 };
 
-export function musicKeyAt(sections: readonly Section[], y: number): MusicKey {
+/** Tiles past a key's edge the player must be before the score leaves the key, so hopping on a seam does not toggle it. */
+export const KEY_MARGIN = 2;
+
+function keyAt(sections: readonly Section[], y: number): MusicKey {
   const section = sectionAt(sections, y);
   if (!section) return 'climb';
   let key: MusicKey = 'climb';
   for (const span of SECTION_MUSIC[section.id] ?? []) if (y >= section.bottom + span.from) key = span.key;
   return key;
+}
+
+export function musicKeyAt(sections: readonly Section[], y: number, held: MusicKey | null): MusicKey {
+  const here = keyAt(sections, y);
+  if (held === null || here === held) return here;
+  const near = keyAt(sections, y - KEY_MARGIN) === held || keyAt(sections, y + KEY_MARGIN) === held;
+  return near ? held : here;
 }
