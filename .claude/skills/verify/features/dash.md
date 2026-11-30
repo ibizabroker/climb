@@ -1,6 +1,6 @@
 # Dash
 
-The dash is a power. Touching the dash shrine, a tall fungus whose cap glows mint, unlocks it: a spore flies into Umbo, a chord plays, and the shrine dims. After that, a dash press sends Umbo straight sideways at `dashSpeed` (22 tiles per second) for `dashMs` (180 ms), with no gravity, toward the held side or the facing. A dash off a wall slide leaves the wall. A wall ends a dash, and holding into the wall turns it into a wall slide. The floor, a wall slide, and a respawn refill the one charge, and `dashCooldownMs` (250 ms) runs from one dash's start to the earliest start of the next. A jump press on the floor or in coyote time turns the dash into a jump.
+The dash is a power. Touching the dash shrine, a tall fungus whose cap glows mint, unlocks it: a spore flies into Umbo, a chord plays, and the shrine dims. After that, a dash press sends Umbo straight sideways at `dashSpeed` (22 tiles per second) for `dashMs` (180 ms), with no gravity, toward the held side or the facing. A dash off a wall slide leaves the wall, and the facing turns with it. A dash toward a wall Umbo already touches does not start. A wall ends a dash, and holding into the wall turns it into a wall slide. The floor, a wall slide, and a respawn refill the one charge, and `dashCooldownMs` (250 ms) runs from one dash's start to the earliest start of the next. A jump press on the floor or in coyote time turns the dash into a jump. A jump press anywhere else during the dash is buffered like any other: it fires when the dash reaches a floor, as a wall jump where the dash meets a wall, or on the landing after. A jump that launches on the same step as a dash press wins, and the charge stays.
 
 ## Sub-features
 
@@ -16,7 +16,7 @@ The dash is a power. Touching the dash shrine, a tall fungus whose cap glows min
 
 ## What to read
 
-- `getState().player.mode` is `{ kind: 'dash', side, steps, sinceGround, fallFrom }` during a dash.
+- `getState().player.mode` is `{ kind: 'dash', side, steps, sinceGround, bufferedJump, fallFrom }` during a dash.
 - `getState().run.powers.dash` is true after the shrine.
 - `getState().events` holds `powerUnlocked { power: 'dash' }` on the unlock and `dashed` for each dash.
 - `getState().pose.lean` is about 26 in the dash pose.
@@ -26,7 +26,7 @@ The dash is a power. Touching the dash shrine, a tall fungus whose cap glows min
 Preconditions: `dev.sh doctor <port>` prints `ok`. Each scenario opens `?world=proving-dash` itself.
 
 - **Locked.** Run `node scripts/drive.mjs dash-locked --port <port> --device <device>`. `dashed` is false, `dashEvents` is 0, and `powers.dash` is false.
-- **Trail.** Run `node scripts/drive.mjs dash-trail --port <port> --device <device>`. Every entry of `checks` is true: the unlock event fired, `distance` is within 0.1 of `expected`, the height held mid-dash, `trailLift` (the green the trail adds behind Umbo) is above 8, and `lean` is above 20. Look at `dash-trail-<device>.png`, `dash-pose-<device>.png`, and `dash-shrine-<device>.png`.
+- **Trail.** Run `node scripts/drive.mjs dash-trail --port <port> --device <device>`. Every entry of `checks` is true: the unlock event fired, `lastDashStep` (the frame read ends on the dash's last step: `endTick` is `dashedAt` plus the dash's steps; when a frame ran an extra step the run is inconclusive, so rerun it), `distance` is within 0.1 of `expected`, the height held mid-dash, `trailLift` (the green the trail adds behind Umbo) is above 8, and `lean` is above 20. Look at `dash-trail-<device>.png`, `dash-pose-<device>.png`, and `dash-shrine-<device>.png`.
 - **Gap.** Run `node scripts/drive.mjs dash-gap --port <port> --device <device>`. `mode` is `grounded` and `pos` is on the far ledge (x at least 14, y 6).
 - **Wall.** Run `node scripts/drive.mjs dash-wall --port <port> --device <device>`. `slid` is true, `furthest` is at most 16.625, and `drift` is `[]`.
 - **Button.** Run `node scripts/drive.mjs dash-button --port <port> --device <iphone-13|pixel-7>`. Every entry of `checks` is true. Look at `dash-button-<device>.png`.
