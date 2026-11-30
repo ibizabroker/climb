@@ -1,0 +1,119 @@
+import { describe, expect, it } from 'vitest';
+import { worldOf } from '../sim/world';
+import { startRun, HARDCORE_START, NEW_CLIMB, type RunState } from '../sim/run-types';
+import type { World } from '../sim/world';
+import { bestSteps, completion, parseBests, parseSave, saveOf, withFinish, type Save } from './save';
+
+const room = (id: string, spawn: boolean) => ({
+  id,
+  width: 10,
+  rows: [
+    '#........#',
+    '#.*......#',
+    '#...L....#',
+    '#...##...#',
+    '#........#',
+    '#.......*#',
+    spawn ? '#.S.L....#' : '#..L.....#',
+    '##########',
+  ],
+});
+
+const world: World = worldOf(room('a', true), room('b', false));
+const lanterns = world.entities.lanterns;
+const seeds = world.entities.seeds;
+const upper = lanterns[lanterns.length - 1]!;
+const lower = lanterns[0]!;
+
+const normal = (checkpoint: number | null, taken: number[] = []): RunState =>
+  startRun(world, { ...NEW_CLIMB, checkpoint: checkpoint as never, taken: taken as never, powers: { dash: true } });
+
+const save = (over: Partial<Save> = {}): Save => ({
+  version: 1,
+  world: 'w',
+  lanternId: upper.id,
+  y: upper.base.y,
+  powers: { dash: true },
+  taken: [seeds[0]!.id],
+  steps: 500,
+  ...over,
+});
+const parse = (value: unknown) => parseSave(JSON.stringify(value), world, 'w');
+
+describe('the level fixture', () => {
+  it('has four lanterns and four seeds', () => {
+    expect([lanterns.length, seeds.length]).toEqual([4, 4]);
+  });
+});
+
+describe('save', () => {
+  it('round trips a normal run through its JSON', () => {
+    const run = { ...normal(upper.index, [seeds[0]!.index]), step: 120 };
+    const written = saveOf(run, world, 'w', 380);
+    expect(written).toEqual(save());
+    expect(parse(written)).toEqual({
+      start: { mode: 'normal', checkpoint: upper.index, powers: { dash: true }, taken: [seeds[0]!.index] },
+      steps: 500,
+    });
+  });
+
+  it('writes nothing for hardcore, and nothing before a lantern is lit', () => {
+    expect(saveOf(startRun(world, HARDCORE_START), world, 'w', 0)).toBeNull();
+    expect(saveOf(normal(null), world, 'w', 0)).toBeNull();
+  });
+
+  it.each(['not json', '[1]', '42', 'null', '{}', '{"version":2}'])('reads %s as no save', (raw) => {
+    expect(parseSave(raw, world, 'w')).toBeNull();
+    expect(parseSave(null, world, 'w')).toBeNull();
+  });
+
+  it('ignores a save for another world', () => {
+    expect(parse(save({ world: 'other' }))).toBeNull();
+  });
+
+  it.each([{ steps: -1 }, { steps: 1.5 }, { steps: 'x' }])('rejects %j steps', (over) => {
+    expect(parse({ ...save(), ...over })).toBeNull();
+  });
+
+  it('falls back to the highest lantern at or below the saved height when the id is gone', () => {
+    const renamed = parse(save({ lanternId: 'gone:9', y: upper.base.y }))?.start.checkpoint;
+    expect(renamed).toBe(upper.index);
+    const between = parse(save({ lanternId: 'gone:9', y: lower.base.y + 0.5 }))?.start.checkpoint;
+    expect(between).toBe(lower.index);
+  });
+
+  it('is no save when no lantern is at or below the saved height', () => {
+    expect(parse(save({ lanternId: 'gone:9', y: lower.base.y - 1 }))).toBeNull();
+    expect(parse({ ...save(), lanternId: 'gone:9', y: undefined })).toBeNull();
+  });
+
+  it('defaults a missing or corrupt power to locked, and drops a seed the world lacks', () => {
+    const read = parse({ ...save(), powers: 7, taken: [seeds[1]!.id, 'gone:1'] });
+    expect(read?.start.powers).toEqual({ dash: false });
+    expect(read?.start.taken).toEqual([seeds[1]!.index]);
+  });
+});
+
+describe('best times', () => {
+  it('keeps the fewest steps for each world and mode', () => {
+    let bests = withFinish({}, 'w', 'normal', 900);
+    bests = withFinish(bests, 'w', 'hardcore', 1500);
+    expect(withFinish(bests, 'w', 'normal', 950)).toBe(bests);
+    bests = withFinish(bests, 'w', 'normal', 800);
+    expect([bestSteps(bests, 'w', 'normal'), bestSteps(bests, 'w', 'hardcore'), bestSteps(bests, 'x', 'normal')]).toEqual([800, 1500, null]);
+  });
+
+  it('reads a round trip, and drops a corrupt entry', () => {
+    const stored = JSON.stringify({ version: 1, times: { 'w/normal': 800, 'w/hardcore': 'x', 'w/bad': -3 } });
+    expect(parseBests(stored)).toEqual({ 'w/normal': 800 });
+    expect(parseBests('nope')).toEqual({});
+  });
+});
+
+describe('completion', () => {
+  it('is seeds taken over seeds in the world', () => {
+    expect(completion(normal(null))).toBe(0);
+    expect(completion(normal(null, [seeds[0]!.index]))).toBe(1 / seeds.length);
+    expect(completion(startRun(world, HARDCORE_START))).toBe(0);
+  });
+});
