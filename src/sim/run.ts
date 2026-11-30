@@ -1,3 +1,4 @@
+import { stepCrown } from './crown';
 import { stepCrumblers } from './crumble';
 import { stepDash } from './dash';
 import { stepHazards } from './hazards';
@@ -23,8 +24,9 @@ const PLAYING: RunPhase = { kind: 'playing' };
  * Lanterns come before hazards, so a lantern touched on the step that kills is the respawn point.
  * Hazards come before the rest, so a player they kill shakes no crumbler and takes nothing.
  * Pickups come before potions, so a potion's first step is the one after it was taken.
+ * The crown is last, so the finish holds everything taken on its step.
  */
-const SYSTEMS: readonly SystemStep[] = [stepLanterns, stepHazards, stepCrumblers, stepPickups, stepPotions];
+const SYSTEMS: readonly SystemStep[] = [stepLanterns, stepHazards, stepCrumblers, stepPickups, stepPotions, stepCrown];
 
 /** A respawn is a fresh start from what a death keeps: lit lanterns, the checkpoint, powers, seeds, and the finish. */
 function respawned(run: RunState, world: World): RunState {

@@ -89,6 +89,28 @@ describe('stepRun, a respawn', () => {
   });
 });
 
+describe('stepRun, the crown', () => {
+  const beside = { ...NEW_CLIMB, spawn: { x: 24, y: 1 } };
+  const trace = simulateRun(startRun(PIT, beside), script({ steps: 120, move: 1 }, { steps: 60, move: -1 }), PIT);
+  const first = trace.findIndex((run) => run.finishedAt !== null);
+
+  it('finishes the biome on the first step the player touches the crown shrine', () => {
+    expect(first).toBeGreaterThan(0);
+    expect(trace[first]!.finishedAt).toBe(first + 1);
+    expect(runEvents(trace[first - 1]!, trace[first]!, PIT)).toContainEqual({ kind: 'biomeFinished', steps: first + 1 });
+  });
+
+  it('keeps the first finish time while the run goes on', () => {
+    expect(trace.at(-1)!.finishedAt).toBe(first + 1);
+    expect(trace.at(-1)!.step).toBe(trace.length);
+  });
+
+  it('keeps the finish through a normal death', () => {
+    const fallen = simulateRun({ ...midClimb(), finishedAt: 321 }, WALK_OFF, PIT);
+    expect(fallen.at(-1)!.finishedAt).toBe(321);
+  });
+});
+
 describe('stepRun, the solids', () => {
   const on = (x: number) => startRun(PIT, { ...NEW_CLIMB, spawn: { x, y: 4 } });
   const settle = (run: RunState) => simulateRun(run, script({ steps: 120 }), PIT).at(-1)!;
