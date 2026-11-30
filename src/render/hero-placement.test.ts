@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { capSpan, HERO_CARDS, placeHeroes, stacked, type PlacedHero } from './hero-placement';
-import { screenHeightAt as screenAt } from './layout';
+import { capSpan, HERO_CARDS, mouthSpan, placeHeroes, stacked, type HeroCard, type PlacedHero } from './hero-placement';
+import { COLUMN_BASE_HEIGHT, COLUMN_WIDTH, FOV_DEGREES, screenHeightAt as screenAt } from './layout';
 import { HEROES } from './scenery';
 
 const MARGIN = 120;
@@ -21,6 +21,25 @@ describe.each([120, 260, 400])('placeHeroes on a %i-tile climb', (height) => {
       }, 0);
       expect(seen, `near cap tiles on screen at ${camera}`).toBeGreaterThan(8);
     }
+  });
+
+  it('shows every dark mouth whole beside the column on a landscape screen', () => {
+    const distance = COLUMN_BASE_HEIGHT / 2 / Math.tan((FOV_DEGREES * Math.PI) / 360);
+    // Where a point at depth z lands on the column's plane, as seen from the camera on the column's centre line.
+    const onColumn = (x: number, z: number): number => ((x - COLUMN_WIDTH / 2) * distance) / (distance - z);
+    let mouths = 0;
+    layers.forEach((heroes, layer) => {
+      const z = HEROES[layer]?.z ?? 0;
+      for (const hero of heroes) {
+        const span = mouthSpan(hero);
+        if (!span) continue;
+        mouths++;
+        const [left, right] = [onColumn(span[0], z), onColumn(span[1], z)];
+        expect(left >= COLUMN_WIDTH / 2 || right <= -COLUMN_WIDTH / 2, `mouth ${left.toFixed(1)} to ${right.toFixed(1)} at z ${z}`).toBe(true);
+        expect(Math.max(Math.abs(left), Math.abs(right)), `mouth on a 16:9 screen at z ${z}`).toBeLessThanOrEqual((COLUMN_BASE_HEIGHT * 16) / 9 / 2);
+      }
+    });
+    expect(mouths).toBeGreaterThan(0);
   });
 
   it('never stacks a giant over another of its layer', () => {
@@ -65,5 +84,19 @@ describe.each([260, 400])('a %i-tile climb', (height) => {
       }
     });
     expect(shown.size).toBe(HERO_CARDS.length);
+  });
+});
+
+describe('a card with a dark mouth', () => {
+  const cards: readonly HeroCard[] = HERO_CARDS.map((card) => ({ ...card, mouth: [0.1, 0.9] }));
+
+  it('stands out beside the column, on both sides, whichever way its card is mirrored', () => {
+    const placed = placeHeroes(HEROES, -MARGIN, 260 + MARGIN, cards).flat();
+    const sides = new Set(placed.map((hero) => `${Math.sign(hero.x - COLUMN_WIDTH / 2)} ${hero.flip}`));
+    expect(sides.size).toBe(4);
+    for (const hero of placed) {
+      const [left, right] = mouthSpan(hero, cards) ?? [0, 0];
+      expect(left > COLUMN_WIDTH || right < 0, `mouth ${left.toFixed(1)} to ${right.toFixed(1)}`).toBe(true);
+    }
   });
 });
