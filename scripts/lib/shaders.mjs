@@ -139,11 +139,11 @@ async function drawEachAlone(page, only = null) {
   }, only);
 }
 
-async function loadTier(session, port, tier) {
+async function loadTier(session, port, tier, world) {
   const { page } = session;
   const current = await page.evaluate(() => window.__climb.getState().quality);
-  if (current !== tier) {
-    await page.goto(`http://localhost:${port}/?quality=${tier}`);
+  if (current !== tier || world) {
+    await page.goto(`http://localhost:${port}/?${world ? `world=${world}&` : ''}quality=${tier}`);
     await page.waitForFunction(() => window.__climb !== undefined, null, { timeout: NAVIGATION_TIMEOUT_MS });
   }
   await page.waitForFunction(() => window.__climb.getState().tick > 0, null, { timeout: NAVIGATION_TIMEOUT_MS });
@@ -182,10 +182,10 @@ const shaderConsole = (session) =>
  */
 const unnamedLabels = (tiers) => [...new Set(TIERS.flatMap((tier) => tiers[tier].unnamed))];
 
-async function shaders(session, { port }) {
+async function shaders(session, { port }, world = null) {
   const tiers = {};
   for (const tier of TIERS) {
-    await loadTier(session, port, tier);
+    await loadTier(session, port, tier, world);
     tiers[tier] = await compileAll(session.page);
   }
   const consoleShaderLines = shaderConsole(session);
@@ -200,11 +200,11 @@ async function shaders(session, { port }) {
   };
 }
 
-async function materials(session, { port, outDir, device }) {
+async function materials(session, { port, outDir, device }, world = null) {
   const tiers = {};
   const screenshots = [];
   for (const tier of TIERS) {
-    await loadTier(session, port, tier);
+    await loadTier(session, port, tier, world);
     await hopForPuffs(session.page);
     const results = await drawEachAlone(session.page);
     const blankLabels = () => results.filter((r) => r.drawn && r.lit === 0).map((r) => r.label);
@@ -243,4 +243,8 @@ async function materials(session, { port, outDir, device }) {
 shaders.initScript = SHADER_PROBE;
 materials.initScript = SHADER_PROBE;
 
-export const shaderScenarios = { shaders, materials };
+/** A world with hazards, so the thorn shader compiles and draws too: the default tower has none. */
+const THORN_WORLD = 'proving-thorns';
+const inThorns = (scenario) => Object.assign((session, options) => scenario(session, options, THORN_WORLD), { initScript: SHADER_PROBE });
+
+export const shaderScenarios = { shaders, materials, 'shaders-thorns': inThorns(shaders), 'materials-thorns': inThorns(materials) };
