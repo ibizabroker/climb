@@ -38,7 +38,10 @@ export function parseBiome(chunks: ChunkStack): Level {
     if (chunk.width !== width) throw new Error(`chunk ${chunk.id}: ${chunk.width} wide, expected ${width} like ${chunks[0].id}`);
     const level = parseChunk(chunk);
     if (level.spawn) {
-      if (n > 0) throw new Error(`chunk ${chunk.id}: a spawn outside the first chunk, ${chunks[0].id}`);
+      if (n > 0) {
+        const { x, y } = level.spawn;
+        throw new Error(`chunk ${chunk.id}, row ${level.height - 1 - y}, column ${x - 0.5}: a spawn outside the first chunk, ${chunks[0].id}`);
+      }
       spawn = level.spawn;
     }
     const d = level.drafts;

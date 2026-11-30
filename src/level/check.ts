@@ -1,0 +1,100 @@
+import { worldOf } from '../sim/world';
+import type { ChunkStack } from './biome';
+import type { Chunk } from './chunk';
+import type { WorldSource } from './worlds';
+
+/** Most tiles of climb from one checkpoint (the spawn or a lantern) to the next, or to the top (decision 8). */
+export const LANTERN_GAP_TILES = 90;
+/** How far below a lantern, shrine, or potion the floor may be, and how near a lantern thorns may grow. */
+const NEAR_TILES = 2;
+
+export interface CheckLimits {
+  /** The tallest world the renderer draws, or null while it has no limit. */
+  readonly maxHeight: number | null;
+}
+
+interface Site {
+  readonly chunk: Chunk;
+  readonly row: number;
+}
+
+/** The stacked tiles in biome coordinates, y up, each traceable to the row an author edits. */
+class Grid {
+  private readonly sites: Site[] = [];
+
+  constructor(chunks: ChunkStack) {
+    for (const chunk of chunks) for (let row = chunk.rows.length - 1; row >= 0; row--) this.sites.push({ chunk, row });
+  }
+
+  get height(): number {
+    return this.sites.length;
+  }
+
+  tile(x: number, y: number): string | undefined {
+    const site = this.sites[y];
+    return site?.chunk.rows[site.row]?.[x];
+  }
+
+  /** Every tile, bottom row first. */
+  *tiles(): Generator<{ x: number; y: number; tile: string }> {
+    for (let y = 0; y < this.sites.length; y++) {
+      const site = this.sites[y]!;
+      const row = site.chunk.rows[site.row]!;
+      for (let x = 0; x < row.length; x++) yield { x, y, tile: row[x]! };
+    }
+  }
+
+  at(x: number, y: number, message: string): string {
+    const site = this.sites[Math.min(y, this.sites.length - 1)]!;
+    return `chunk ${site.chunk.id}, row ${site.row}, column ${x}: ${message}`;
+  }
+}
+
+const STANDING = new Set(['L', 'D', 'C']);
+const ON_FLOOR = new Set(['L', 'D', 'C', 'f', 'e', 'w', 'u']);
+
+function placement(grid: Grid): string[] {
+  const problems: string[] = [];
+  for (const { x, y, tile } of grid.tiles()) {
+    if (STANDING.has(tile) && grid.tile(x, y + 1) === '#') problems.push(grid.at(x, y, `'${tile}' overlaps a solid above it`));
+    const floored = Array.from({ length: NEAR_TILES }, (_, d) => grid.tile(x, y - 1 - d)).includes('#');
+    if (ON_FLOOR.has(tile) && !floored) problems.push(grid.at(x, y, `'${tile}' has no floor within ${NEAR_TILES} tiles below`));
+    if (tile !== 'L') continue;
+    for (let dy = -NEAR_TILES; dy <= NEAR_TILES; dy++) {
+      for (let dx = -NEAR_TILES; dx <= NEAR_TILES; dx++) {
+        if (grid.tile(x + dx, y + dy) === '^') problems.push(grid.at(x + dx, y + dy, `thorns within ${NEAR_TILES} tiles of the lantern at column ${x}`));
+      }
+    }
+  }
+  return problems;
+}
+
+function pacing(grid: Grid, chunks: ChunkStack): string[] {
+  const world = worldOf(...chunks);
+  const stops = [world.spawn.y, ...world.entities.lanterns.map((l) => l.base.y), world.height].sort((a, b) => a - b);
+  const problems: string[] = [];
+  for (let i = 1; i < stops.length; i++) {
+    const gap = stops[i]! - stops[i - 1]!;
+    if (gap <= LANTERN_GAP_TILES) continue;
+    const what = i === stops.length - 1 ? 'the top' : 'this lantern';
+    const lantern = world.entities.lanterns.find((l) => l.base.y === stops[i]);
+    problems.push(grid.at(lantern ? lantern.base.x - 0.5 : 0, stops[i]!, `${gap} tiles of climb to ${what} since the last checkpoint, over ${LANTERN_GAP_TILES}`));
+  }
+  return problems;
+}
+
+/** Every problem in one world, each naming the chunk, row, and column to fix. An empty list passes. */
+export function checkWorld(source: WorldSource, limits: CheckLimits): string[] {
+  const tooTall = (height: number) =>
+    limits.maxHeight !== null && height > limits.maxHeight ? [`${height} tiles tall, over the render limit of ${limits.maxHeight}`] : [];
+  if (source.kind === 'built') return tooTall(source.world.height);
+  try {
+    worldOf(...source.chunks);
+  } catch (error) {
+    return [(error as Error).message];
+  }
+  const grid = new Grid(source.chunks);
+  const problems = [...placement(grid), ...(source.kind === 'biome' ? pacing(grid, source.chunks) : [])];
+  const top = source.chunks.at(-1)!;
+  return [...problems, ...tooTall(grid.height).map((message) => `chunk ${top.id}, row 0, column 0: ${message}`)];
+}
