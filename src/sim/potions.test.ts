@@ -127,6 +127,8 @@ describe('Wisp', () => {
 });
 
 describe('Lumen', () => {
+  const onLedge = (stepsLeft: number) =>
+    runAt(13.5, { kind: 'lumen', stepsLeft }, { pos: { x: 13.5, y: LEDGE_TOP } });
   const solid = (run: RunState) => activeWorld(run, world).solids.includes(ledge.rect);
 
   it('makes the hidden ledge solid only while it lasts', () => {
@@ -138,5 +140,31 @@ describe('Lumen', () => {
     const trace = play(runAt(spotOf('lumen').pos.x), { steps: 20, jump: true }, { steps: 30, jump: true, move: 1 }, { steps: 60 });
     expect(trace.at(-1)!.player.pos.y).toBe(LEDGE_TOP);
     expect(trace.at(-1)!.player.mode.kind).toBe('grounded');
+  });
+
+  it('keeps the ledge under the player solid after it ends, until the player leaves it', () => {
+    const trace = play(onLedge(3), { steps: 240 }, { steps: 60, move: -1 }, { steps: 60 });
+    expect(trace[2]!.potion).toBeNull();
+    expect(trace[239]!.player).toMatchObject({ pos: { y: LEDGE_TOP }, mode: { kind: 'grounded' } });
+    expect(solid(trace[239]!)).toBe(true);
+    expect(trace.at(-1)!.player.pos.y).toBe(FLOOR);
+    expect(solid(trace.at(-1)!)).toBe(false);
+  });
+
+  it('does not hold a ledge the player is not standing on when it ends', () => {
+    const trace = play(runAt(2.5, { kind: 'lumen', stepsLeft: 3 }), { steps: 5 });
+    expect(trace.at(-1)!.held.every((held) => !held)).toBe(true);
+    expect(solid(trace.at(-1)!)).toBe(false);
+  });
+
+  it('reports the landing of a buffered jump off the hidden ledge', () => {
+    const falling = runAt(13.5, { kind: 'lumen', stepsLeft: 500 }, {
+      pos: { x: 13.5, y: 40 },
+      mode: { kind: 'airborne', origin: { via: 'drop' }, steps: 0, bufferedJump: null, fallFrom: 40 },
+    });
+    const lands = play(falling, { steps: 120 }).findIndex((run) => run.player.mode.kind === 'grounded');
+    const trace = play(falling, { steps: lands - 3 }, { steps: 10, jump: true });
+    const events = runEvents(trace[lands - 1]!, trace[lands]!, world).map((e) => e.kind);
+    expect(events).toEqual(['landed', 'jumped']);
   });
 });
