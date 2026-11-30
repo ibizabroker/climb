@@ -1,3 +1,4 @@
+import type { PotionKind } from '../level/entities';
 import type { RunEvent } from '../sim/events';
 
 /** Hz. The pitch or cutoff moves exponentially from `from` to `to` across the layer. */
@@ -125,6 +126,45 @@ const POWER_UNLOCKED = sound(
   { kind: 'tone', wave: 'triangle', freq: { from: 784, to: 784 }, gain: 0.05, attack: 0.05, release: 1.3, delay: 0.27 },
 );
 
+/** Three glassy notes rising, `step` seconds apart, from `root` Hz. */
+function arpeggio(root: number, ratios: readonly number[], wave: 'sine' | 'triangle', step: number): Cue {
+  return sound(
+    0.7,
+    ...ratios.map((ratio, n): Layer => ({
+      kind: 'tone',
+      wave,
+      freq: { from: root * ratio, to: root * ratio },
+      gain: 0.12 - 0.02 * n,
+      attack: 0.006,
+      release: 0.45 + 0.15 * n,
+      delay: step * n,
+    })),
+    { kind: 'noise', filter: 'highpass', freq: { from: 5000, to: 7000 }, q: 0.7, gain: 0.03, attack: 0.01, release: 0.25 },
+  );
+}
+
+/** Each potion has its own arpeggio: Feather high and open, Ember low and warm, Wisp quick, Lumen a wide bell. */
+const POTION_TAKEN: Readonly<Record<PotionKind, Cue>> = {
+  feather: arpeggio(784, [1, 1.25, 1.5], 'sine', 0.07),
+  ember: arpeggio(330, [1, 1.2, 1.5], 'triangle', 0.08),
+  wisp: arpeggio(660, [1, 1.5, 2], 'sine', 0.045),
+  lumen: arpeggio(523, [1, 1.5, 2.25], 'sine', 0.1),
+};
+
+const POTION_ENDING = sound(0.3, { kind: 'tone', wave: 'triangle', freq: { from: 1320, to: 1250 }, gain: 0.05, attack: 0.004, release: 0.06 });
+
+const POTION_ENDED = sound(
+  0.6,
+  { kind: 'tone', wave: 'sine', freq: { from: 660, to: 440 }, gain: 0.09, attack: 0.01, release: 0.4 },
+  { kind: 'tone', wave: 'sine', freq: { from: 494, to: 330 }, gain: 0.06, attack: 0.01, release: 0.45, delay: 0.09 },
+);
+
+const SEED_TAKEN = sound(
+  0.5,
+  { kind: 'tone', wave: 'sine', freq: { from: 1047, to: 1047 }, gain: 0.11, attack: 0.005, release: 0.35 },
+  { kind: 'tone', wave: 'sine', freq: { from: 1568, to: 1568 }, gain: 0.07, attack: 0.005, release: 0.4, delay: 0.06 },
+);
+
 /** A padded thump that gets louder and brighter the harder the fall, and stays well under clipping. */
 function landing(speed: number): Cue {
   const hardness = 1 - Math.exp(-speed / 8);
@@ -165,16 +205,20 @@ export function cueFor(event: RunEvent): Cue {
       return CRUMBLED;
     case 'restored':
       return RESTORED;
+    case 'potionTaken':
+      return POTION_TAKEN[event.potion];
+    case 'potionEnding':
+      return POTION_ENDING;
+    case 'potionEnded':
+      return POTION_ENDED;
+    case 'seedTaken':
+      return SEED_TAKEN;
     case 'dashed':
       return DASH;
     case 'powerUnlocked':
       return POWER_UNLOCKED;
     case 'lanternLit':
       return LANTERN_LIT;
-    case 'potionTaken':
-    case 'potionEnding':
-    case 'potionEnded':
-    case 'seedTaken':
     case 'sectionEntered':
     case 'biomeFinished':
       return SILENT;
