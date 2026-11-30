@@ -1,5 +1,5 @@
 import type { HiddenPlatform, PotionKind } from '../level/entities';
-import { contactsAt } from './collide';
+import { isOnTop } from './collide';
 import { PLAYER_BODY } from './player';
 import {
   stateAt,
@@ -65,13 +65,16 @@ function returning(run: RunState, world: World): RunState {
   });
 }
 
-/** Marks each hidden platform the player stands on that was solid for this step's move. */
+/**
+ * Marks each hidden platform that was solid for this step's move and that the player's feet now rest on. It reads
+ * contact, not the player's mode, so any mode that keeps the feet on a ledge holds it. Allocates nothing.
+ */
 function hold(run: RunState, before: RunState, world: World): RunState {
-  const { player } = run;
+  if (before.potion?.kind !== 'lumen' && !run.held.includes(true)) return run;
+  const { pos } = run.player;
   let held = run.held;
   for (const platform of world.entities.hidden) {
-    const standing = player.mode.kind === 'grounded' && contactsAt(player.pos, PLAYER_BODY, [platform.rect]).below;
-    held = withStateAt(held, platform.index, standing && isHiddenSolid(before, platform));
+    held = withStateAt(held, platform.index, isOnTop(pos, PLAYER_BODY, platform.rect) && isHiddenSolid(before, platform));
   }
   return held === run.held ? run : { ...run, held };
 }
