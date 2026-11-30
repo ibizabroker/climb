@@ -5,7 +5,6 @@ import {
   SETTINGS_STORAGE_KEY,
   loadSettings,
   parseSettings,
-  storedQuality,
 } from './settings';
 
 describe('parseSettings', () => {
@@ -39,18 +38,6 @@ describe('parseSettings', () => {
   it('ignores climb.touch.v1 once settings exist', () => {
     const legacy = JSON.stringify({ scale: 1.3, opacity: 0.4 });
     expect(parseSettings(JSON.stringify({ music: 0.5 }), legacy).touch).toEqual(DEFAULT_SETTINGS.touch);
-  });
-});
-
-describe('storedQuality', () => {
-  it('keeps the tier climb.quality remembers under Auto, so an old value carries over', () => {
-    expect(storedQuality('auto', 'low')).toBe('low');
-    expect(storedQuality('auto', null)).toBeNull();
-  });
-
-  it('lets an explicit tier win over the remembered one', () => {
-    expect(storedQuality('high', 'low')).toBe('high');
-    expect(storedQuality('low', 'high')).toBe('low');
   });
 });
 

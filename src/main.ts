@@ -14,7 +14,7 @@ import { bindKeyboard } from './input/keyboard';
 import { createInputScript } from './input/script';
 import { createTouchControls } from './input/touch';
 import { DEFAULT_WORLD, loadWorld, worldIdOf } from './level/worlds';
-import { loadSettings, saveSettings, storedQuality } from './store/settings';
+import { loadSettings, saveSettings } from './store/settings';
 import { PLAYING, simSteps, TITLE, transition, type AppAction, type AppState } from './ui/app';
 import { createMenu } from './ui/menu';
 import { createHud } from './render/hud';
@@ -32,6 +32,7 @@ import {
   PROBE_WARMUP_FRAMES,
   probedQuality,
   QUALITY,
+  type Quality,
   readDevice,
   saveQuality,
 } from './render/quality';
@@ -58,13 +59,14 @@ const parseMs = performance.now() - parseStarted;
 const tuning: { -readonly [K in keyof Tuning]: Tuning[K] } = { ...loadTuning() };
 
 let settings = loadSettings();
-const qualityChoice = chooseQuality(query.get('quality'), storedQuality(settings.quality, loadQuality()), readDevice());
-if (qualityChoice.source !== 'stored') saveQuality(qualityChoice.quality);
+const qualityChoice = chooseQuality(query.get('quality'), settings.quality, loadQuality(), readDevice());
+if (qualityChoice.source === 'device') saveQuality(qualityChoice.quality, 'device');
 const quality = QUALITY[qualityChoice.quality];
 // A first launch the device rated high times its own warm-up and remembers low for the next launch if it is slow.
 // Automated browsers draw in software, so their frame gaps say nothing about the device.
 let probeGaps: number[] | null =
   qualityChoice.source === 'device' && quality.quality === 'high' && !navigator.webdriver ? [] : null;
+let probedNext: Quality | null = null;
 const look = lookNamed(query.get('umbo'));
 const palette = paletteNamed(query.get('palette') ?? look.palette);
 const wake = createWake(PLAYER_BODY);
@@ -333,7 +335,8 @@ function onFrame(): void {
   const stepMs = batchSteps > 0 ? (batchEnd - batchStart) / batchSteps : 0;
   recorder.recordFrame(started - lastFrameAt, finished - started, batchSteps, stepMs);
   if (probeGaps && probeGaps.push(started - lastFrameAt) === PROBE_WARMUP_FRAMES + PROBE_FRAMES) {
-    saveQuality(probedQuality(probeGaps.slice(PROBE_WARMUP_FRAMES)));
+    probedNext = probedQuality(probeGaps.slice(PROBE_WARMUP_FRAMES));
+    saveQuality(probedNext, 'probe');
     probeGaps = null;
   }
   lastFrameAt = started;
@@ -342,7 +345,12 @@ function onFrame(): void {
 
 if (new URLSearchParams(location.search).has('perf')) {
   void import('./debug/readout').then(({ mountReadout }) =>
-    mountReadout(() => ({ quality: quality.quality, qualitySource: qualityChoice.source, pixelRatio: stage.pixelRatio.value })),
+    mountReadout(() => ({
+      quality: quality.quality,
+      qualitySource: qualityChoice.source,
+      probedNext: probedNext !== quality.quality ? probedNext : null,
+      pixelRatio: stage.pixelRatio.value,
+    })),
   );
 }
 
