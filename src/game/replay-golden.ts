@@ -15,7 +15,7 @@ export interface ReplayGolden {
   readonly deaths: number;
   /** The highest the feet reached. */
   readonly highest: string;
-  /** A digest of every step's position and velocity bits. It catches a run that strays and still ends in the same place. */
+  /** A digest of every step's position, velocity, and mode bits. It catches a run that strays and still ends in the same place. */
   readonly path: string;
 }
 
@@ -33,6 +33,19 @@ function shown(field: keyof ReplayGolden, value: unknown): string {
   if (!isFloat) return JSON.stringify(value) ?? 'nothing';
   scratch.setBigUint64(0, BigInt(`0x${value}`));
   return `${value} (${scratch.getFloat64(0)})`;
+}
+
+/**
+ * Every leaf of a value as floats, keys sorted so reordering a literal leaves the digest alone. A tag leads
+ * each leaf, and a string is its length and char codes, so `null`, a number, and a string never collide.
+ */
+function* leaves(value: unknown): Generator<number> {
+  if (value === null) yield 0;
+  else if (typeof value === 'number') yield* [1, value];
+  else if (typeof value === 'string') yield* [2, value.length, ...Array.from(value, (c) => c.charCodeAt(0))];
+  else if (typeof value === 'object') {
+    for (const key of Object.keys(value).sort()) yield* [...leaves(key), ...leaves((value as Record<string, unknown>)[key])];
+  } else throw new Error(`no digest for a ${typeof value}`);
 }
 
 /** Two chained 32-bit FNV-1a hashes, one fed the high word of each float and one the low word. */
@@ -72,7 +85,7 @@ export function goldenOf(json: string): ReplayGolden {
     mode: last.mode.kind,
     deaths,
     highest: floatBits(highest),
-    path: digest(trace.flatMap(({ pos, vel }) => [pos.x, pos.y, vel.x, vel.y])),
+    path: digest(trace.flatMap(({ pos, vel, mode }) => [pos.x, pos.y, vel.x, vel.y, ...leaves(mode)])),
   };
 }
 

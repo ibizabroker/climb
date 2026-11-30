@@ -8,7 +8,7 @@
     "mode": "grounded",
     "deaths": 0,
     "highest": "406f511111111110",
-    "path": "676a9d9b004e2a4e"
+    "path": "22fc2032d5df9726"
   },
   "test-tower-corner": {
     "steps": 1780,
@@ -19,7 +19,7 @@
     "mode": "grounded",
     "deaths": 0,
     "highest": "406f5d3a06d3a06c",
-    "path": "aa5477c0f39b643e"
+    "path": "39dee04646269aa0"
   },
   "test-tower-shaft-edge": {
     "steps": 6629,
@@ -30,7 +30,7 @@
     "mode": "airborne",
     "deaths": 0,
     "highest": "4065317e4b17e4a6",
-    "path": "4f8728b81d9575d1"
+    "path": "2879d3693155be66"
   },
   "test-tower-stairs-edge": {
     "steps": 1810,
@@ -41,6 +41,6 @@
     "mode": "airborne",
     "deaths": 0,
     "highest": "40517a740da740d9",
-    "path": "2e6a029ecb3bf0d3"
+    "path": "3c2a47d9a36fac2b"
   }
 }
