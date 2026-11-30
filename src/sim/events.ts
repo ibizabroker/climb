@@ -1,8 +1,8 @@
 import { POWERS, sectionAt, type EntityIndex, type EntityKind, type PotionKind, type Power } from '../level/entities';
-import { contactsAt } from './collide';
+import { touchedAt } from './collide';
 import { PLAYER_BODY } from './player';
 import { POTION_ENDING_STEPS, stateAt, type PerEntity, type RunState } from './run-types';
-import { activeWorld } from './solids';
+import { activeWorldCopy } from './solids';
 import type { DeathCause, Player } from './types';
 import type { World } from './world';
 
@@ -35,7 +35,7 @@ function landed(before: Player, after: Player, world: World): boolean {
   if (before.mode.kind !== 'airborne' && before.mode.kind !== 'wallSlide') return false;
   if (after.mode.kind === 'grounded') return true;
   const jumped = after.mode.kind === 'airborne' && after.mode.steps === 0 && after.mode.origin.via === 'jump';
-  return jumped && contactsAt(after.pos, PLAYER_BODY, world.solids).below;
+  return jumped && touchedAt(after, PLAYER_BODY, world.solids).below;
 }
 
 function movementEvents(before: Player, after: Player, world: World, events: RunEvent[]): void {
@@ -113,8 +113,8 @@ function worldEvents(prev: RunState, next: RunState, world: World, respawned: bo
  */
 export function runEvents(prev: RunState, next: RunState, world: World): RunEvent[] {
   const events: RunEvent[] = [];
-  // The solids as the step began, because the player moved against those.
-  if (prev.player !== next.player) movementEvents(prev.player, next.player, activeWorld(prev, world), events);
+  // The solids as the step began, because the player moved against those. A copy: the step may still hold the shared list.
+  if (prev.player !== next.player) movementEvents(prev.player, next.player, activeWorldCopy(prev, world), events);
   // A dash sets the cooldown and nothing else raises it. Charges can't show a dash on the step a landing refills it.
   if (next.dash.cooldown > prev.dash.cooldown) events.push({ kind: 'dashed' });
   const respawned = prev.phase.kind === 'dying' && next.phase.kind !== 'dying';
