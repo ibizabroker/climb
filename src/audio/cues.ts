@@ -109,6 +109,22 @@ const RESTORED = sound(
   { kind: 'tone', wave: 'sine', freq: { from: 495, to: 495 }, gain: 0.05, attack: 0.06, release: 0.55, delay: 0.09 },
 );
 
+/** A short rush of air that rises with the dash. */
+const DASH = sound(
+  0.3,
+  { kind: 'noise', filter: 'bandpass', freq: { from: 700, to: 3400 }, q: 1.1, gain: 0.16, attack: 0.012, release: 0.17 },
+  { kind: 'tone', wave: 'sine', freq: { from: 300, to: 520 }, gain: 0.08, attack: 0.01, release: 0.12 },
+);
+
+/** A major chord rolled upward as the shrine's spore reaches Umbo. */
+const POWER_UNLOCKED = sound(
+  0.9,
+  { kind: 'tone', wave: 'sine', freq: { from: 392, to: 392 }, gain: 0.13, attack: 0.04, release: 1.6 },
+  { kind: 'tone', wave: 'sine', freq: { from: 494, to: 494 }, gain: 0.1, attack: 0.04, release: 1.5, delay: 0.09 },
+  { kind: 'tone', wave: 'sine', freq: { from: 587, to: 587 }, gain: 0.09, attack: 0.04, release: 1.4, delay: 0.18 },
+  { kind: 'tone', wave: 'triangle', freq: { from: 784, to: 784 }, gain: 0.05, attack: 0.05, release: 1.3, delay: 0.27 },
+);
+
 /** A padded thump that gets louder and brighter the harder the fall, and stays well under clipping. */
 function landing(speed: number): Cue {
   const hardness = 1 - Math.exp(-speed / 8);
@@ -149,13 +165,15 @@ export function cueFor(event: RunEvent): Cue {
       return CRUMBLED;
     case 'restored':
       return RESTORED;
+    case 'dashed':
+      return DASH;
+    case 'powerUnlocked':
+      return POWER_UNLOCKED;
     case 'lanternLit':
       return LANTERN_LIT;
-    case 'dashed':
     case 'potionTaken':
     case 'potionEnding':
     case 'potionEnded':
-    case 'powerUnlocked':
     case 'seedTaken':
     case 'sectionEntered':
     case 'biomeFinished':
