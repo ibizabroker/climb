@@ -37,10 +37,13 @@ export function createWake(body: Body): Wake {
         lastTrail = null;
         return;
       }
-      if (was !== 'grounded' && mode.kind === 'grounded') mark(pos.x, pos.y, now, STRENGTH.land);
+      // A dash keeps its height, so its end is no landing, and only a jump out of it takes off.
+      const fromDash = was === 'dash';
+      const launched = mode.kind === 'airborne' && mode.steps === 0 && (mode.origin.via === 'jump' || mode.origin.via === 'wallJump');
+      if (was !== 'grounded' && mode.kind === 'grounded' && !fromDash) mark(pos.x, pos.y, now, STRENGTH.land);
       else if (was !== 'wallSlide' && mode.kind === 'wallSlide') {
         mark(pos.x + mode.side * body.halfWidth, pos.y + body.height * 0.5, now, STRENGTH.grab);
-      } else if (was !== 'airborne' && mode.kind === 'airborne') mark(pos.x, pos.y, now, STRENGTH.takeoff);
+      } else if (was !== 'airborne' && mode.kind === 'airborne' && (!fromDash || launched)) mark(pos.x, pos.y, now, STRENGTH.takeoff);
       const centre = { x: pos.x, y: pos.y + body.height * 0.4 };
       if (!lastTrail || Math.hypot(centre.x - lastTrail.x, centre.y - lastTrail.y) > TRAIL_SPACING) {
         mark(centre.x, centre.y, now, STRENGTH.trail);
