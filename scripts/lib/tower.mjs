@@ -229,7 +229,7 @@ const FUZZ_SEED = 42;
 const FUZZ_STEPS = 60 * STEP_HZ;
 const FUZZ_BUTTONS = ['left', 'right', 'jump'];
 
-function fuzzScript(seed, steps) {
+export function fuzzScript(seed, steps) {
   const random = mulberry32(seed);
   const held = new Set();
   const events = [];

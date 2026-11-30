@@ -1,9 +1,12 @@
 import { scriptInput, shoot, waitFor } from './movement.mjs';
 import { HIDDEN_TAB_EMULATION } from './browser.mjs';
+import { fuzzScript, towerScenarios } from './tower.mjs';
 
+const STEP_HZ = 120;
 const JUMPS = 5;
 const JUMP_GAP_STEPS = 150;
 const HIDDEN_MS = 5000;
+const FUZZ_STEPS = 60 * STEP_HZ;
 const MAX_VOICES = 16;
 const AUDIBLE_RMS = 0.01;
 
@@ -114,8 +117,56 @@ async function audioHidden({ page }, { outDir, device }) {
 }
 audioHidden.initScript = HIDDEN_TAB_EMULATION;
 
+async function audioFuzz({ page }, { outDir, device }) {
+  await unlock(page, device);
+  const { cuesPlayed: before } = await readAudio(page);
+  await startAudioTracking(page);
+  const base = await scriptInput(page, fuzzScript(42, FUZZ_STEPS));
+  await page.waitForFunction((end) => window.__climb.getState().tick > end, base + FUZZ_STEPS, {
+    polling: 'raf',
+    timeout: 2 * FUZZ_STEPS * (1000 / STEP_HZ),
+  });
+  const seen = await stopAudioTracking(page);
+  const after = await readAudio(page);
+  const screenshot = await shoot(page, outDir, 'audio-fuzz');
+  return {
+    screenshot,
+    frames: seen.frames,
+    maxVoices: seen.maxVoices,
+    maxRms: seen.maxRms,
+    states: seen.states,
+    played: countsSince(before, after.cuesPlayed),
+    pass: seen.frames > 0 && seen.maxVoices <= MAX_VOICES && after.state === 'running',
+  };
+}
+
+/** Runs a tower scenario with audio live, so its own pass proves that sound changes nothing in the simulation. */
+const withAudio = (name) =>
+  async function (session, options) {
+    await unlock(session.page, options.device);
+    const { cuesPlayed: before } = await readAudio(session.page);
+    const result = await towerScenarios[name](session, options);
+    const after = await readAudio(session.page);
+    return { ...result, audioState: after.state, played: countsSince(before, after.cuesPlayed) };
+  };
+
+async function audioReplay(session, options) {
+  const result = await withAudio('tower-replay')(session, options);
+  const heard = (result.played.jumped ?? 0) > 0 && (result.played.landed ?? 0) > 0;
+  return { ...result, pass: result.pass && heard && result.audioState === 'running' };
+}
+
+async function audioDeath(session, options) {
+  const result = await withAudio('fall-death')(session, options);
+  const heard = result.played.died === 1 && result.played.respawned === 1;
+  return { ...result, pass: result.pass && heard && result.audioState === 'running' };
+}
+
 export const audioScenarios = {
   'audio-silent': audioSilent,
   'audio-unlock': audioUnlock,
   'audio-hidden': audioHidden,
+  'audio-fuzz': audioFuzz,
+  'audio-replay': audioReplay,
+  'audio-death': audioDeath,
 };
