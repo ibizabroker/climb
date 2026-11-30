@@ -17,6 +17,7 @@ import { DEFAULT_WORLD, loadWorld, worldIdOf } from './level/worlds';
 import { loadSettings, saveSettings } from './store/settings';
 import { PLAYING, simSteps, TITLE, transition, type AppAction, type AppState } from './ui/app';
 import { createMenu } from './ui/menu';
+import { createHiddenLedges } from './render/hidden';
 import { createHud } from './render/hud';
 import { createLanterns } from './render/lanterns';
 import { createCrumblers } from './render/crumblers';
@@ -81,9 +82,14 @@ const hud = createHud(container);
 if (world.entities.hazards.length > 0) stage.scene.add(createThorns(world.entities.hazards, world.solids, stage.uniforms));
 const lanterns = createLanterns(world.entities.lanterns, stage.uniforms);
 if (world.entities.lanterns.length > 0) stage.scene.add(lanterns.mesh);
-const terrain = createTerrain(world.solids, world.entities.crumblers.map((c) => c.rect), world.height, columnDrawHeight(world.height), stage.uniforms, quality);
+const crumblerRects = world.entities.crumblers.map(({ rect }) => rect);
+// Crumblers come first: they find their piece by index, hidden ledges by rect.
+const terrain = createTerrain(world.solids, [...crumblerRects, ...world.entities.hidden.map(({ rect }) => rect)], world.height, columnDrawHeight(world.height), stage.uniforms, quality);
 const crumblers = createCrumblers(world.entities.crumblers, terrain.pieces);
-stage.scene.add(...terrain.strips, ...terrain.pieces.map((piece) => piece.mesh), ...crumblers.objects);
+stage.scene.add(...terrain.strips, ...terrain.pieces.slice(0, crumblerRects.length).map((piece) => piece.mesh), ...crumblers.objects);
+const hiddenLedges = createHiddenLedges(world.entities.hidden, terrain.pieces);
+// A level with no hidden ledge has no mesh, and three.js logs an error for an `add` given nothing.
+for (const mesh of hiddenLedges.meshes) stage.scene.add(mesh);
 const playerView = createPlayerView(stage.scene, PLAYER_BODY, palette, look);
 stage.setUmbo(playerView.umbo, look.emissive.size > 0);
 const dashTrail = createDashTrail(playerView.umbo, palette.light);
@@ -337,6 +343,7 @@ const loop = createLoop({
     lanterns.frame(current.mode === 'normal' ? current.lit : null, current.player.pos.y, performance.now() / 1000);
     life.frame(playerView.umbo.object.position.x, playerView.umbo.object.position.y, performance.now() / 1000);
     crumblers.frame(current, performance.now() / 1000);
+    hiddenLedges.frame(current, performance.now() / 1000);
     stage.setCameraY(camera.y);
     hud.update({
       height: meterHeight(current.player, world),
