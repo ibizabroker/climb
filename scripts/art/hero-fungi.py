@@ -112,17 +112,18 @@ def haze_volume():
 
 
 def cone_lights(caps, box, energy):
-    """A disc of light under each cap that lights only the haze, so a cap whose gills are dim or face away still casts
-    a cone as bright as the other species'. Nothing but the haze shadows it: a stipe's straight shadow cut the cone
-    into ruled edges."""
+    """A spot of light under each cap that lights only the haze, so a cap whose gills are dim or face away still casts
+    a cone as bright as the other species'. A spot fans out from under the cap with soft sides; a disc lit the haze
+    from a flat plane whose edge showed as a ruled line wherever the cap was torn. Nothing but the haze shadows it:
+    a stipe's straight shadow cut the cone into ruled edges."""
     haze_only = bpy.data.collections.new("haze-only")
     haze_only.objects.link(box)
     for k, cap in enumerate(caps):
         radius = cap["cone_radius"]
-        light = bpy.data.lights.new(f"cone{k}", "AREA")
-        light.shape = "DISK"
-        light.size = radius * 1.1
-        light.spread = math.radians(90)
+        light = bpy.data.lights.new(f"cone{k}", "SPOT")
+        light.spot_size = math.radians(100)
+        light.spot_blend = 1.0
+        light.shadow_soft_size = radius * 0.6
         # By the cap's area, so a small cap of a troop casts a smaller cone than a giant's.
         light.energy = energy * radius * radius
         obj = bpy.data.objects.new(light.name, light)

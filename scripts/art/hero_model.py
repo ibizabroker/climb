@@ -554,7 +554,7 @@ def funnel(seed):
     stem, _ = stipe("funnel-stipe", rng, (0, 0, 0), (0, 0, join_z + 0.02), sr, bulb=0.8, sharp=10, taper=0.1, bend=(-0.1, 0))
     hero.parts.append(stem)
     # Ridges facing the camera edge to edge saturate the horn into one flat band at the default emission.
-    hero.glow, hero.glow_floor, hero.cone = 0.6, 0.005, 0.8
+    hero.glow, hero.glow_floor, hero.cone = 0.6, 0.005, 18
     return hero
 
 
@@ -625,7 +625,7 @@ def aged(seed):
     ring = skirt("aged-ring", rng, path(0.7), 0.11, drop=0.35)
     displace(ring, "CLOUDS", 0.05, 0.03)
     hero.parts.append(ring)
-    hero.glow, hero.glow_albedo, hero.glow_floor, hero.cone = 0.75, 0.1, 0.005, 0.5
+    hero.glow, hero.glow_albedo, hero.glow_floor, hero.cone = 0.75, 0.1, 0.005, 12
     return hero
 
 
@@ -651,7 +651,7 @@ def inkcap(seed):
             part.caps.clear()
         hero.add(part)
     hero.parts.append(blob("ink-root", (0.05, 0.05, 0.03), 0.32, 0.35))
-    hero.glow, hero.cone = 1.0, 0.5
+    hero.glow, hero.cone = 1.0, 12
     return hero
 
 
@@ -675,7 +675,7 @@ def bonnets(seed):
     hero.moss += moss("bonnet-mound", rng, mound, 200, 0.045)
     hero.parts += rootlets("bonnet-mound", rng, mound, 16, 0.3, 0.012)
     hero.add(sprouts("bonnet-mound", rng, [((-0.62, 0.0, 0.2), 0.16, 0.06, -0.3), ((-0.52, -0.05, 0.22), 0.1, 0.04, 0.2), ((0.45, -0.02, 0.2), 0.13, 0.05, 0.35)]))
-    hero.glow, hero.cone = 1.0, 0.5
+    hero.glow, hero.cone = 1.0, 12
     return hero
 
 
@@ -711,7 +711,7 @@ def leaner(seed):
         part.caps.clear()
         hero.add(part)
     hero.add(sprouts("leaner-stump", rng, [((0.0, 0.05, 0.12), 0.12, 0.045, 0.3), ((0.08, 0.1, 0.06), 0.07, 0.03, 0.5), ((-0.42, 0.1, 0.12), 0.1, 0.035, -0.3)]))
-    hero.glow, hero.glow_albedo, hero.glow_floor, hero.cone = 0.55, 0.1, 0.005, 0.5
+    hero.glow, hero.glow_albedo, hero.glow_floor, hero.cone = 0.55, 0.1, 0.005, 12
     return hero
 
 
