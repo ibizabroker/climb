@@ -113,7 +113,9 @@ export async function openPage({ device, port, video, outDir, cpuThrottle, initS
   if (!title) await ctx.addInitScript(START_IN_PLAY);
   if (initScript) await ctx.addInitScript(initScript);
   const page = await ctx.newPage();
-  if (clock) await page.clock.install();
+  if (clock) await page.clock.install(clock.time === undefined ? undefined : { time: clock.time });
+  // A clock paused before the page loads runs no frame the harness did not ask for, so every run draws the same pixels.
+  if (clock?.paused) await page.clock.pauseAt(clock.time);
 
   const consoleErrors = [];
   const consoleLog = [];
