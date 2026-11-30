@@ -5,7 +5,7 @@ import stipeHalfUrl from '../art/fungi/stalk-stipe-half.webp';
 import stipeUrl from '../art/fungi/stalk-stipe.webp';
 import atlasLayout from '../art/fungi/stalks.json';
 import { seeded } from './fungi';
-import { BANDS_GLSL } from './glsl';
+import { BANDS_GLSL, bandUniforms, type BandUniforms } from './glsl';
 import { COLUMN_WIDTH } from './layout';
 import type { QualityProfile } from './quality';
 import { windowQuads } from './window';
@@ -59,7 +59,6 @@ void main() {
 
 const FRAGMENT = `
 uniform sampler2D atlas;
-uniform float span;
 uniform float time;
 uniform float shade;
 uniform float rim;
@@ -89,7 +88,7 @@ void main() {
 #else
   vec4 card = texture2D(atlas, vUv, blur);
 #endif
-  float h = clamp(vWorld.y / span, 0.0, 1.0);
+  float h = vWorld.y;
   vec3 sky = skyAt(h);
   vec3 color = sky * shade + hazeAt(h) * card.r * card.r * rim;
   // Nothing in the scenery is as dark as the terrain fill, so the column checks can tell them apart.
@@ -105,7 +104,7 @@ void main() {
   gl_FragColor = vec4(color * card.b + light, card.b);
 }`;
 
-function layerMesh(atlas: Texture, quads: readonly Quad[], layer: StalkLayer, span: number, time: { value: number }, defines: Record<string, string> = {}): Mesh {
+function layerMesh(atlas: Texture, quads: readonly Quad[], layer: StalkLayer, bands: BandUniforms, time: { value: number }, defines: Record<string, string> = {}): Mesh {
   const positions = quads.flatMap((q) => q.positions);
   const uvs = quads.flatMap((q) => q.uvs);
   const geometry = new BufferGeometry();
@@ -117,7 +116,7 @@ function layerMesh(atlas: Texture, quads: readonly Quad[], layer: StalkLayer, sp
     defines,
     uniforms: {
       atlas: { value: atlas },
-      span: { value: span },
+      ...bandUniforms(bands),
       time,
       shade: { value: layer.shade },
       rim: { value: layer.rim },
@@ -167,7 +166,7 @@ const byHeight = (sides: readonly (readonly Quad[])[]): Quad[] => sides.flat().s
  * the frame, the two sides out of step, so the column is rarely framed on both sides. Bracket clusters grow from
  * the inner edge toward the column.
  */
-export function stalks(layer: StalkLayer, size: QualityProfile['stalkAtlas'], bottom: number, top: number, span: number, time: { value: number }): Group {
+export function stalks(layer: StalkLayer, size: QualityProfile['stalkAtlas'], bottom: number, top: number, bands: BandUniforms, time: { value: number }): Group {
   const random = seeded(layer.seed);
   const stipe = new TextureLoader().load(ATLASES[size].stipe);
   stipe.wrapT = RepeatWrapping;
@@ -217,8 +216,8 @@ export function stalks(layer: StalkLayer, size: QualityProfile['stalkAtlas'], bo
     ornaments.push(cluster);
   }
   const group = new Group();
-  const stipeMesh = layerMesh(stipe, byHeight(strips), layer, span, time, { STIPE: '', SEAM: '0.12' });
-  const cardMesh = layerMesh(cards, byHeight(ornaments), layer, span, time);
+  const stipeMesh = layerMesh(stipe, byHeight(strips), layer, bands, time, { STIPE: '', SEAM: '0.12' });
+  const cardMesh = layerMesh(cards, byHeight(ornaments), layer, bands, time);
   stipeMesh.name = 'stipe';
   cardMesh.name = 'cards';
   group.add(stipeMesh, cardMesh);
