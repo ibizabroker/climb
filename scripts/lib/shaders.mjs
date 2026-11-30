@@ -247,4 +247,7 @@ materials.initScript = SHADER_PROBE;
 const THORN_WORLD = 'proving-thorns';
 const inThorns = (scenario) => Object.assign((session, options) => scenario(session, options, THORN_WORLD), { initScript: SHADER_PROBE });
 
-export const shaderScenarios = { shaders, materials, 'shaders-thorns': inThorns(shaders), 'materials-thorns': inThorns(materials) };
+/** A world with a lantern, so the lantern shader compiles and draws too: the default tower has none. */
+const LANTERN_WORLD = 'proving-lanterns';
+const inLanterns = (scenario) => Object.assign((session, options) => scenario(session, options, LANTERN_WORLD), { initScript: SHADER_PROBE });
+export const shaderScenarios = { shaders, materials, 'shaders-thorns': inThorns(shaders), 'materials-thorns': inThorns(materials), 'shaders-lanterns': inLanterns(shaders), 'materials-lanterns': inLanterns(materials) };
