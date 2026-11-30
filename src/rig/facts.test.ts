@@ -98,7 +98,7 @@ describe('readFacts', () => {
 
   it('reads a dash as its own motion that faces the way it goes, whatever the stick says', () => {
     const at = spawnPlayer(TEST_ROOM);
-    const dashing: Player = { ...at, vel: { x: -22, y: 0 }, mode: { kind: 'dash', side: -1, steps: 3, sinceGround: 0, fallFrom: at.pos.y } };
+    const dashing: Player = { ...at, vel: { x: -22, y: 0 }, mode: { kind: 'dash', side: -1, steps: 3, sinceGround: 0, bufferedJump: null, fallFrom: at.pos.y } };
     const facts = readFacts(1, at, dashing, { ...IDLE_FRAME, move: 1 }, DEFAULT_TUNING);
     expect(facts).toMatchObject({ facing: -1, forward: 22, rise: 0, motion: { kind: 'dash' }, events: [] });
   });

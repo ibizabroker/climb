@@ -81,6 +81,8 @@ export type PlayerMode =
       readonly steps: number;
       /** Whole steps since the feet last stood on a floor during the dash, or null for a dash begun off the floor. */
       readonly sinceGround: number | null;
+      /** Whole steps since a jump press found nothing to jump from, or null. */
+      readonly bufferedJump: number | null;
       readonly fallFrom: number;
     }
   | { readonly kind: 'dead'; readonly cause: DeathCause };
