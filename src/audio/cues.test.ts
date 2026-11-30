@@ -52,6 +52,7 @@ const cutoff = (speed: number) => {
   return noise ? noise.freq.from : NaN;
 };
 
+/** Events whose mechanic's PR has not landed. That PR adds the cue and takes its event off this list. */
 describe('cueFor', () => {
   it('gives every run event a cue and sounds the movement ones', () => {
     for (const event of Object.values(SAMPLES)) expect(cueFor(event)).toBeDefined();
@@ -62,6 +63,10 @@ describe('cueFor', () => {
     const cues = [SAMPLES.crumbleStarted, SAMPLES.crumbled, SAMPLES.restored].map(cueFor);
     for (const cue of cues) expect(cue.kind).toBe('sound');
     expect(new Set(cues.map((cue) => JSON.stringify(cue))).size).toBe(3);
+  });
+
+  it('sounds every event', () => {
+    for (const event of Object.values(SAMPLES)) expect(cueFor(event).kind, event.kind).not.toBe('silent');
   });
 
   it('turns the wall slide loop on and off', () => {
