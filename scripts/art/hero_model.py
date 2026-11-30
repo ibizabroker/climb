@@ -436,16 +436,17 @@ def funnel(seed):
             # Ridges stand out along the outer surface's normal.
             nr, nz = -(z2 - z), (r2 - r)
             ln = math.hypot(nr, nz) or 1
-            # Tall where the trumpet flares, sinking into the surface at both ends.
+            # Tall where the trumpet flares, sinking into the surface over the last stretch at either end.
             u = s / (len(path) - 1)
-            d = 0.035 * math.sin(math.pi * min(1, f) ** 0.6) * math.sin(math.pi * (0.1 + 0.9 * u)) * (1 + 0.6 * n3(f * 12, seed, 0, off)) + 0.003
+            ends = min(1.0, 0.2 + u * 6, (1 - u) * 8)
+            d = 0.035 * math.sin(math.pi * min(1, f) ** 0.6) * ends * (1 + 0.6 * n3(f * 12, seed, 0, off)) + 0.003
             p = Vector((r * math.cos(a), r * math.sin(a), z))
             q = p + Vector((nr / ln * math.cos(a), nr / ln * math.sin(a), nz / ln)) * -d
             verts.extend([tuple(p), tuple(q)])
             # Dim toward the stipe, flickering along the ridge, and dimmer at the sides where ridges seen edge-on
             # pile up into a bright comb.
             facing = 0.5 - 0.5 * math.sin(a)
-            w = f**1.5 * bright * (0.65 + 0.35 * n3(f * 5, seed * 1.7, 2, off)) * (0.35 + 0.65 * facing) * math.sin(math.pi * (0.05 + 0.95 * u)) ** 0.3
+            w = f**1.5 * bright * (0.65 + 0.35 * n3(f * 5, seed * 1.7, 2, off)) * (0.6 + 0.4 * facing) * ends ** 0.5
             weights.extend([w, w * 0.6])
         for s in range(len(path) - 1):
             k = base + 2 * s
@@ -459,7 +460,7 @@ def funnel(seed):
         angles.append(angles[-1] + 2 * math.pi / 64 * rng.choice((0.4, 0.6, 0.9, 1.2, 1.6, 2.2)))
     steps = 24
     for g, a0 in enumerate(angles[:-1]):
-        start, end = rng.uniform(0.0, 0.12), rng.uniform(0.8, 0.98)
+        start, end = rng.uniform(0.0, 0.12), rng.uniform(0.86, 0.99)
         bright = rng.uniform(0.3, 1)
         own = rng.uniform(-0.15, 0.15)
         trunk = lambda f, a0=a0, own=own: a0 + flow(a0, f) + own * f
@@ -633,7 +634,7 @@ def leaner(seed):
         part.caps.clear()
         hero.add(part)
     hero.add(sprouts("leaner-stump", rng, [((0.0, 0.05, 0.12), 0.12, 0.045, 0.3), ((0.08, 0.1, 0.06), 0.07, 0.03, 0.5), ((-0.42, 0.1, 0.12), 0.1, 0.035, -0.3)]))
-    hero.glow, hero.glow_albedo, hero.glow_floor = 0.35, 0.1, 0.005
+    hero.glow, hero.glow_albedo, hero.glow_floor = 0.55, 0.1, 0.005
     return hero
 
 
