@@ -4,39 +4,75 @@ import { seeded } from './fungi';
 import { BANDS_GLSL, type SharedUniforms } from './glsl';
 import { COLUMN_WIDTH } from './layout';
 
+/** Width of a moth's sprite in tiles; its open wings span about seven tenths of it. */
+const SIZE = 1.0;
+/** Fading dots a fleeing moth leaves behind it, and how many seconds of its flight they span. */
+const TRAIL = 3;
+const TRAIL_SPAN = 0.22;
+
 const VERTEX = `
-attribute vec3 moth;
+attribute vec4 moth;
+attribute vec2 pose;
 uniform float pointScale;
-uniform float time;
-varying float vFlap;
+varying float vOpen;
 varying float vAlarm;
 varying float vHue;
 varying float vY;
+varying float vTrail;
+varying float vPx;
+varying vec2 vTurn;
 void main() {
   vAlarm = moth.y;
   vHue = moth.z;
   vY = position.y;
-  vFlap = abs(sin(time * (5.0 + moth.y * 13.0) + moth.x));
+  vTrail = pose.y;
+  vOpen = mix(0.9, 0.12 + 0.88 * (0.5 + 0.5 * cos(moth.x)), moth.w);
+  vTurn = vec2(cos(pose.x), sin(pose.x));
   vec4 view = modelViewMatrix * vec4(position, 1.0);
-  gl_PointSize = 0.75 * pointScale / -view.z;
+  vPx = (pose.y > 0.0 ? 0.3 : ${SIZE.toFixed(2)}) * pointScale / -view.z;
+  gl_PointSize = vPx;
   gl_Position = projectionMatrix * view;
 }`;
 
 const FRAGMENT = `
 uniform float span;
-varying float vFlap;
+varying float vOpen;
 varying float vAlarm;
 varying float vHue;
 varying float vY;
+varying float vTrail;
+varying float vPx;
+varying vec2 vTurn;
 ${BANDS_GLSL}
 void main() {
-  vec2 q = gl_PointCoord - 0.5;
-  vec2 wing = vec2(abs(q.x) - 0.1 - 0.12 * vFlap, q.y + 0.04 * (1.0 - vFlap));
-  float w = smoothstep(1.0, 0.4, length(wing / vec2(0.05 + 0.09 * vFlap, 0.16)));
-  float body = smoothstep(1.0, 0.3, length(q / vec2(0.035, 0.09)));
+  vec2 q = vec2(gl_PointCoord.x - 0.5, 0.5 - gl_PointCoord.y);
   float h = clamp(vY / span, 0.0, 1.0);
   vec3 color = mix(glowAt(h), hazeAt(h) * 1.8, vHue);
-  gl_FragColor = vec4(color * (w * 0.5 + body * 1.1) * (1.0 + 0.6 * vAlarm), 1.0);
+  if (vTrail > 0.0) {
+    float g = max(0.0, 1.0 - dot(q, q) * 4.0);
+    gl_FragColor = vec4(color * g * g * vTrail, 1.0);
+    return;
+  }
+  q = mat2(vTurn.x, -vTurn.y, vTurn.y, vTurn.x) * q;
+  float px = 1.0 / vPx;
+  // Seen from behind: the wings fold toward the body as they beat, so x past the body shrinks with the opening.
+  vec2 w = vec2((abs(q.x) - 0.025) / vOpen, q.y);
+  // Forewings taper to a point out at the tip, swept a little up; hindwings are small and round beneath them.
+  vec2 f = w - vec2(0.2, 0.06);
+  f = vec2(f.x * 0.97 + f.y * 0.26, f.y * 0.97 - f.x * 0.26);
+  float fore = length(f / vec2(0.21, 0.12 - 0.05 * clamp(f.x / 0.21, -1.0, 1.0)));
+  float hind = length((w - vec2(0.1, -0.08)) / vec2(0.1, 0.085));
+  float edge = 1.4 * px / max(vOpen, 0.3) / 0.1;
+  float wing = smoothstep(1.0 + edge * 0.5, 1.0 - edge * 0.5, min(fore, hind)) * step(0.0, abs(q.x) - 0.01);
+  float rim = smoothstep(0.45, 0.95, min(fore, hind));
+  float eye = smoothstep(0.32, 0.12, length(f / vec2(0.21, 0.12) - vec2(0.2, 0.05)));
+  vec2 b = q / vec2(max(0.028, 0.6 * px), 0.13);
+  float body = smoothstep(1.0, 0.4, length(b - vec2(0.0, 0.05)));
+  vec2 a = vec2(abs(q.x), q.y - 0.14);
+  float antenna = step(0.0, a.y) * step(a.y, 0.1) * smoothstep(px, 0.0, abs(a.x - a.y * 0.7)) * 0.5;
+  float halo = 0.06 * exp(-dot(q, q) * 24.0);
+  float light = wing * (0.22 + 0.45 * rim + 0.7 * eye) * (1.0 + 0.4 * (1.0 - vOpen)) + body * 1.1 + antenna + halo;
+  gl_FragColor = vec4(color * light * (1.0 + 0.6 * vAlarm), 1.0);
 }`;
 
 /** Tiles from Umbo inside which a moth takes fright, and how hard it flies off. */
@@ -50,14 +86,16 @@ export interface Moths {
 }
 
 /**
- * Spore moths: a few soft lights that flutter in lazy loops in the air behind the ledges and scatter when Umbo
- * comes close, then drift home. They draw before the terrain, so a ledge always covers them.
+ * Spore moths: a few small glowing moths that flutter in lazy loops in the air behind the ledges, beating their wings
+ * as they climb and gliding as they sink. When Umbo comes close they scatter, beating hard and shedding a short trail
+ * of light, then drift home. They draw before the terrain, so a ledge always covers them.
  */
 export function createMoths(count: number, solids: readonly Rect[], height: number, uniforms: SharedUniforms, pointScale: { value: number }): Moths {
   const random = seeded(11);
   const inRock = (x: number, y: number) => solids.some((r) => x > r.left - 1 && x < r.right + 1 && y > r.bottom - 1 && y < r.top + 1);
-  // Per moth: home x, y, then x, y, vx, vy, phase, and alarm from 0 to 1.
-  const state = new Float32Array(count * 8);
+  // Per moth: home x, y, then x, y, vx, vy, wander phase, alarm from 0 to 1, wingbeat phase, and lean.
+  const STRIDE = 10;
+  const state = new Float32Array(count * STRIDE);
   for (let i = 0; i < count; i++) {
     let x = 0;
     let y = 0;
@@ -65,18 +103,26 @@ export function createMoths(count: number, solids: readonly Rect[], height: numb
       x = 2 + random() * (COLUMN_WIDTH - 4);
       y = 6 + ((i + random()) / count) * (height - 10);
     }
-    state.set([x, y, x, y, 0, 0, random() * 6.28, 0], i * 8);
+    state.set([x, y, x, y, 0, 0, random() * 6.28, 0, random() * 6.28, 0], i * STRIDE);
   }
-  const positions = new BufferAttribute(new Float32Array(count * 3), 3).setUsage(DynamicDrawUsage);
-  const looks = new BufferAttribute(new Float32Array(count * 3), 3).setUsage(DynamicDrawUsage);
-  for (let i = 0; i < count; i++) looks.setXYZ(i, state[i * 8 + 6] ?? 0, 0, random() * 0.6);
+  // The moths first, then each moth's trail dots.
+  const vertices = count * (1 + TRAIL);
+  const positions = new BufferAttribute(new Float32Array(vertices * 3), 3).setUsage(DynamicDrawUsage);
+  const looks = new BufferAttribute(new Float32Array(vertices * 4), 4).setUsage(DynamicDrawUsage);
+  const poses = new BufferAttribute(new Float32Array(vertices * 2), 2).setUsage(DynamicDrawUsage);
+  for (let i = 0; i < count; i++) {
+    const hue = random() * 0.6;
+    looks.setZ(i, hue);
+    for (let k = 0; k < TRAIL; k++) looks.setZ(count + i * TRAIL + k, hue);
+  }
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', positions);
   geometry.setAttribute('moth', looks);
+  geometry.setAttribute('pose', poses);
   const points = new Points(geometry, new ShaderMaterial({
     vertexShader: VERTEX,
     fragmentShader: FRAGMENT,
-    uniforms: { pointScale, time: uniforms.time, span: uniforms.span },
+    uniforms: { pointScale, span: uniforms.span },
     transparent: true,
     depthTest: false,
     depthWrite: false,
@@ -92,7 +138,7 @@ export function createMoths(count: number, solids: readonly Rect[], height: numb
       const dt = last === 0 ? 0 : Math.min(0.05, now - last);
       last = now;
       for (let i = 0; i < count; i++) {
-        const o = i * 8;
+        const o = i * STRIDE;
         const phase = state[o + 6] ?? 0;
         const x = state[o + 2] ?? 0;
         const y = state[o + 3] ?? 0;
@@ -117,11 +163,27 @@ export function createMoths(count: number, solids: readonly Rect[], height: numb
         state[o + 4] = vx;
         state[o + 5] = vy;
         state[o + 7] = alarm;
+        // The wingbeat runs on its own clock, so a change of pace never jumps the wings.
+        const beat = ((state[o + 8] ?? 0) + dt * (11 + 22 * alarm)) % (Math.PI * 2);
+        const lean = (state[o + 9] ?? 0) + (Math.max(-0.5, Math.min(0.5, -vx * 0.14)) - (state[o + 9] ?? 0)) * Math.min(1, dt * 6);
+        state[o + 8] = beat;
+        state[o + 9] = lean;
         positions.setXYZ(i, x, y, -1.2);
+        looks.setX(i, beat);
         looks.setY(i, alarm);
+        looks.setW(i, Math.min(1, Math.max(alarm * 2, 0.2 + vy * 1.6)));
+        poses.setX(i, lean);
+        const trail = alarm * Math.min(1, Math.hypot(vx, vy) / 3) * 0.45;
+        for (let k = 1; k <= TRAIL; k++) {
+          const j = count + i * TRAIL + k - 1;
+          const back = (TRAIL_SPAN * k) / TRAIL;
+          positions.setXYZ(j, x - vx * back, trail > 0.01 ? y - vy * back : -100, -1.2);
+          poses.setY(j, Math.max(1e-3, trail * (1 - k / (TRAIL + 1))));
+        }
       }
       positions.needsUpdate = true;
       looks.needsUpdate = true;
+      poses.needsUpdate = true;
     },
   };
 }
