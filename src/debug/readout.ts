@@ -1,4 +1,7 @@
-import type { PerfSamples } from './hook';
+import type { ClimbState, PerfSamples } from './hook';
+
+/** Read directly rather than through getState, which clones the whole world. */
+export type ReadoutState = Pick<ClimbState, 'quality' | 'qualitySource' | 'pixelRatio' | 'resolutionScale'>;
 
 const WINDOW_MS = 5000;
 const REFRESH_MS = 500;
@@ -19,7 +22,7 @@ function lastWindow(samples: PerfSamples): { frames: number[]; work: number[] } 
   return { frames: samples.frameMs.slice(start), work: samples.workMs.slice(start) };
 }
 
-export function mountReadout(): void {
+export function mountReadout(state: () => ReadoutState): void {
   const element = document.createElement('pre');
   element.style.cssText =
     'position:fixed;left:4px;top:4px;margin:0;padding:4px 6px;font:11px monospace;' +
@@ -29,8 +32,11 @@ export function mountReadout(): void {
     const perf = window.__climb?.perf();
     if (!perf) return;
     const { frames, work } = lastWindow(perf);
+    const { quality, qualitySource, pixelRatio, resolutionScale } = state();
+    const fps = frames.length / (frames.reduce((sum, gap) => sum + gap, 0) / 1000);
     element.textContent =
-      `gap p50 ${percentile(frames, 50).toFixed(1)} p95 ${percentile(frames, 95).toFixed(1)} ms\n` +
-      `work p95 ${percentile(work, 95).toFixed(2)} ms (last 5 s)`;
+      `${fps.toFixed(0)} fps, gap p50 ${percentile(frames, 50).toFixed(1)} p95 ${percentile(frames, 95).toFixed(1)} ms\n` +
+      `work p95 ${percentile(work, 95).toFixed(2)} ms (last 5 s)\n` +
+      `${quality} (${qualitySource}), ratio ${pixelRatio.toFixed(2)}, scale ${resolutionScale.toFixed(2)}`;
   }, REFRESH_MS);
 }

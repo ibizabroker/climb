@@ -296,7 +296,14 @@ function onFrame(): void {
 }
 
 if (new URLSearchParams(location.search).has('perf')) {
-  void import('./debug/readout').then(({ mountReadout }) => mountReadout());
+  void import('./debug/readout').then(({ mountReadout }) =>
+    mountReadout(() => ({
+      quality: quality.quality,
+      qualitySource: qualityChoice.source,
+      pixelRatio: stage.pixelRatio.value,
+      resolutionScale,
+    })),
+  );
 }
 
 console.log(`climb: loop ${STEP_HZ}Hz`);
