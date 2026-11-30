@@ -55,8 +55,11 @@ export interface Field {
   readonly bottom: number;
 }
 
-/** Bakes one window of the field. Outside the column's walls and below its floor counts as solid. `left` and `bottom` are whole texels. */
-export function bakeField(solids: readonly Rect[], left: number, bottom: number, width: number, height: number): Field {
+/**
+ * Bakes one window of the field. Outside the column's walls and below its floor counts as solid unless `walls` is false.
+ * `left` and `bottom` are whole texels.
+ */
+export function bakeField(solids: readonly Rect[], left: number, bottom: number, width: number, height: number, walls = true): Field {
   // The mask reaches RADIUS texels past the window, so every texel's whole search lies inside it.
   const mw = width + 2 * RADIUS;
   const mh = height + 2 * RADIUS;
@@ -67,7 +70,7 @@ export function bakeField(solids: readonly Rect[], left: number, bottom: number,
     for (let a = 0; a < mw; a++) {
       const x = maskLeft + (a + 0.5) / TEXELS_PER_TILE;
       const y = maskBottom + (b + 0.5) / TEXELS_PER_TILE;
-      solid[b * mw + a] = x < 0 || x > COLUMN_WIDTH || y < 0 ? 1 : 0;
+      solid[b * mw + a] = walls && (x < 0 || x > COLUMN_WIDTH || y < 0) ? 1 : 0;
     }
   }
   for (const rect of solids) {
@@ -321,10 +324,11 @@ void main() {
 }`;
 
 /** Draws `area` of the column out of `field`. The quad's corners are world positions, so abutting areas share an edge exactly. */
-function fieldMesh(field: Field, area: Rect, uniforms: SharedUniforms, quality: QualityProfile): Mesh {
+function fieldMesh(field: Field, area: Rect, uniforms: SharedUniforms, quality: QualityProfile) {
   const texture = new DataTexture(field.data, field.width, field.height, RedFormat, UnsignedByteType);
   texture.minFilter = texture.magFilter = LinearFilter;
   texture.needsUpdate = true;
+  const opacity = { value: 1 };
   const material = new ShaderMaterial({
     vertexShader: VERTEX,
     fragmentShader: FRAGMENT,
@@ -334,7 +338,7 @@ function fieldMesh(field: Field, area: Rect, uniforms: SharedUniforms, quality: 
       field: { value: texture },
       fieldRect: { value: new Vector4(field.left, field.bottom, field.width / TEXELS_PER_TILE, field.height / TEXELS_PER_TILE) },
       base: { value: rgb(TERRAIN_COLOR) },
-      opacity: { value: 1 },
+      opacity,
     },
     transparent: true,
     depthWrite: false,
@@ -343,37 +347,108 @@ function fieldMesh(field: Field, area: Rect, uniforms: SharedUniforms, quality: 
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new Float32BufferAttribute([left, top, 0, right, top, 0, left, bottom, 0, right, bottom, 0], 3));
   geometry.setIndex([0, 2, 1, 2, 3, 1]);
-  return new Mesh(geometry, material);
+  return { mesh: new Mesh(geometry, material), texture, opacity };
 }
 
 /**
- * `solids` drawn in the ledge style inside `area`, as a mesh of its own with its own small field: for solids that come
- * and go, which stay out of `createTerrain`'s solids. The column's walls and floor count as solid here too, and the
- * rock's lumps and fungi reach 0.45 tiles past a solid, so `area` wants that margin around what it shows. The look is
- * anchored where the piece was built: moving the mesh moves the drawing with it, rock pattern and all.
+ * Rebakes the texels of `field` that a change to the solids inside `rect` can reach, from `solids`. Says whether any
+ * texel of the field lies in reach.
  */
-export function createTerrainPiece(solids: readonly Rect[], area: Rect, uniforms: SharedUniforms, quality: QualityProfile): Mesh {
-  const left = Math.floor((area.left - PAD) * TEXELS_PER_TILE);
-  const bottom = Math.floor((area.bottom - PAD) * TEXELS_PER_TILE);
-  const width = Math.ceil((area.right + PAD) * TEXELS_PER_TILE) - left;
-  const height = Math.ceil((area.top + PAD) * TEXELS_PER_TILE) - bottom;
-  return fieldMesh(bakeField(solids, left / TEXELS_PER_TILE, bottom / TEXELS_PER_TILE, width, height), area, uniforms, quality);
+function rebakeAround(field: Field, rect: Rect, solids: readonly Rect[]): boolean {
+  const i0 = Math.max(0, Math.floor((rect.left - field.left) * TEXELS_PER_TILE) - RADIUS);
+  const i1 = Math.min(field.width, Math.ceil((rect.right - field.left) * TEXELS_PER_TILE) + RADIUS);
+  const j0 = Math.max(0, Math.floor((rect.bottom - field.bottom) * TEXELS_PER_TILE) - RADIUS);
+  const j1 = Math.min(field.height, Math.ceil((rect.top - field.bottom) * TEXELS_PER_TILE) + RADIUS);
+  if (i0 >= i1 || j0 >= j1) return false;
+  const patch = bakeField(solids, field.left + i0 / TEXELS_PER_TILE, field.bottom + j0 / TEXELS_PER_TILE, i1 - i0, j1 - j0);
+  for (let j = 0; j < patch.height; j++) {
+    field.data.set(patch.data.subarray(j * patch.width, (j + 1) * patch.width), (j0 + j) * field.width + i0);
+  }
+  return true;
+}
+
+/** How far past a solid the shader can draw, in tiles: lumps and fungi stop 0.45 tiles out. */
+const PIECE_MARGIN = 0.5;
+
+/**
+ * A solid that comes and goes, such as a crumbler or a Lumen ledge. Seated, it is in the terrain's own field, so it
+ * draws exactly as a baked solid, joined to any rock it touches. Loose, the field around it is rebaked as if it had
+ * never been there, and `mesh` draws it alone.
+ */
+export interface TerrainPiece {
+  readonly rect: Rect;
+  /**
+   * The piece alone, shown while it is loose. Moving it moves its rock and pattern with it, and it is lit, woken and
+   * coloured where it is now. The column's walls are not in its field, so it never carries a piece of wall away.
+   */
+  readonly mesh: Mesh;
+  /** Seats the piece in the terrain or takes it out. Each change rebakes a few hundred texels around it. */
+  seat(seated: boolean): void;
+  /** Fades the loose mesh, from 0, gone, to 1. */
+  setOpacity(opacity: number): void;
+  /** Frees the loose mesh's field texture, material and geometry, and takes it out of the scene. */
+  dispose(): void;
+}
+
+export interface Terrain {
+  /** One mesh per strip of the column. */
+  readonly strips: readonly Mesh[];
+  /** One per rect `createTerrain` was given as a piece, in its order, each seated. */
+  readonly pieces: readonly TerrainPiece[];
 }
 
 /**
  * The solids drawn as one organic silhouette: lumpy rock with mycelium veins, fungi on its faces, and the wake Umbo
  * leaves lighting both. One mesh per strip of the column, and three.js skips the strips the camera cannot see.
+ * `pieces` are solids that come and go; they start seated.
  */
 export function createTerrain(
   solids: readonly Rect[],
+  pieces: readonly Rect[],
   height: number,
   columnHeight: number,
   uniforms: SharedUniforms,
   quality: QualityProfile,
-): Mesh[] {
-  return terrainStrips(solids, height, columnHeight).map((strip, k) => {
-    const mesh = fieldMesh(strip.field, { left: 0, right: COLUMN_WIDTH, bottom: strip.bottom, top: strip.top }, uniforms, quality);
-    mesh.name = `terrain-strip-${k}`;
-    return mesh;
+): Terrain {
+  const seated = new Set(pieces);
+  const strips = terrainStrips([...solids, ...pieces], height, columnHeight).map((strip, k) => {
+    const drawn = fieldMesh(strip.field, { left: 0, right: COLUMN_WIDTH, bottom: strip.bottom, top: strip.top }, uniforms, quality);
+    drawn.mesh.name = `terrain-strip-${k}`;
+    return { field: strip.field, ...drawn };
   });
+  return {
+    strips: strips.map(({ mesh }) => mesh),
+    pieces: pieces.map((rect, k) => {
+      const area = { left: rect.left - PIECE_MARGIN, right: rect.right + PIECE_MARGIN, bottom: rect.bottom - PIECE_MARGIN, top: rect.top + PIECE_MARGIN };
+      const left = Math.floor((area.left - PAD) * TEXELS_PER_TILE);
+      const bottom = Math.floor((area.bottom - PAD) * TEXELS_PER_TILE);
+      const width = Math.ceil((area.right + PAD) * TEXELS_PER_TILE) - left;
+      const height = Math.ceil((area.top + PAD) * TEXELS_PER_TILE) - bottom;
+      const field = bakeField([rect], left / TEXELS_PER_TILE, bottom / TEXELS_PER_TILE, width, height, false);
+      const { mesh, texture, opacity } = fieldMesh(field, area, uniforms, quality);
+      mesh.name = `terrain-piece-${k}`;
+      mesh.visible = false;
+      return {
+        rect,
+        mesh,
+        seat(on: boolean) {
+          if (seated.has(rect) === on) return;
+          if (on) seated.add(rect);
+          else seated.delete(rect);
+          mesh.visible = !on;
+          const now = [...solids, ...seated];
+          for (const strip of strips) if (rebakeAround(strip.field, rect, now)) strip.texture.needsUpdate = true;
+        },
+        setOpacity(value: number) {
+          opacity.value = value;
+        },
+        dispose() {
+          mesh.removeFromParent();
+          mesh.geometry.dispose();
+          mesh.material.dispose();
+          texture.dispose();
+        },
+      };
+    }),
+  };
 }

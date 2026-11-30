@@ -8,7 +8,7 @@ import type { Rect } from '../sim/types';
 import { bandHeights, sharedUniforms } from './glsl';
 import { COLUMN_WIDTH } from './layout';
 import { QUALITY } from './quality';
-import { bakeField, createTerrain, createTerrainPiece, MAX_LEVEL_TILES, terrainStrips, type Field } from './terrain';
+import { bakeField, createTerrain, MAX_LEVEL_TILES, terrainStrips, type Field } from './terrain';
 
 const TEXELS = 4;
 const REACH = 1.5;
@@ -140,7 +140,7 @@ describe('terrainStrips', () => {
 describe('createTerrain', () => {
   it('makes one named mesh per strip, drawing the whole column between them', () => {
     const columnHeight = columnDrawHeight(tall.height);
-    const meshes = createTerrain(tall.solids, tall.height, columnHeight, sharedUniforms(bandHeights(tall.height)), QUALITY.high);
+    const meshes = createTerrain(tall.solids, [], tall.height, columnHeight, sharedUniforms(bandHeights(tall.height)), QUALITY.high).strips;
     expect(new Set(meshes.map((m) => m.name)).size).toBe(meshes.length);
     expect(meshes.every((m) => m.name !== '' && m.frustumCulled)).toBe(true);
     let top = 0;
@@ -159,15 +159,59 @@ describe('createTerrain', () => {
   });
 });
 
-describe('createTerrainPiece', () => {
-  it('draws its area out of a small field of its own', () => {
-    const area = { left: 6.5, right: 10.5, bottom: 99.5, top: 101.5 };
-    const piece = createTerrainPiece([{ left: 7, right: 10, bottom: 100, top: 101 }], area, sharedUniforms(bandHeights(250)), QUALITY.high);
-    const box = drawn(piece);
-    expect([box.min.x, box.max.x, box.min.y, box.max.y]).toEqual([area.left, area.right, area.bottom, area.top]);
-    const { width, height, data } = fieldOf(piece).image;
-    expect([width, height]).toEqual([(4 + 4) * TEXELS, (2 + 4) * TEXELS]);
-    expect(data?.[(height / 2) * width + width / 2]).toBeLessThan(127);
-    expect(data?.[0]).toBe(255);
+describe('terrain pieces', () => {
+  const build = (solids: readonly Rect[], pieces: readonly Rect[], level = tower) =>
+    createTerrain(solids, pieces, level.height, columnDrawHeight(level.height), sharedUniforms(bandHeights(level.height)), QUALITY.high);
+  const bytes = (meshes: readonly Mesh[]) => meshes.map((mesh) => Array.from(fieldOf(mesh).image.data ?? []));
+  const without = (solids: readonly Rect[], ...gone: Rect[]) => solids.filter((s) => !gone.includes(s));
+  const at = (left: number, bottom: number) => tower.solids.find((s) => s.left === left && s.bottom === bottom && s.top === bottom + 1);
+
+  it.each([
+    ['joined to the left wall', at(0, 104)],
+    ['free', at(9, 59)],
+  ])('draws a seated %s ledge from the same field as a baked one, and a loose one from the field of a level without it', (_, rect) => {
+    if (!rect) throw new Error('no such ledge in the tower');
+    const terrain = build(without(tower.solids, rect), [rect]);
+    const [piece] = terrain.pieces;
+    expect(bytes(terrain.strips)).toEqual(bytes(build(tower.solids, []).strips));
+    piece?.seat(false);
+    expect(bytes(terrain.strips)).toEqual(bytes(build(without(tower.solids, rect), []).strips));
+    piece?.seat(true);
+    expect(bytes(terrain.strips)).toEqual(bytes(build(tower.solids, []).strips));
+  });
+
+  it('keeps a seated neighbour while the piece beside it goes, across a seam between strips', () => {
+    const seam = terrainStrips(tall.solids, tall.height, columnDrawHeight(tall.height))[1]?.bottom ?? 0;
+    const a = { left: 4, right: 8, bottom: seam - 1, top: seam };
+    const b = { left: 8, right: 11, bottom: seam - 1, top: seam + 1 };
+    const solids = tall.solids.filter((s) => s.right <= 2 || s.left >= 13 || s.top < seam - 4 || s.bottom > seam + 4);
+    const terrain = build(solids, [a, b], tall);
+    terrain.pieces[0]?.seat(false);
+    expect(bytes(terrain.strips)).toEqual(bytes(build([...solids, b], [], tall).strips));
+  });
+
+  it('shows the loose mesh only while the piece is out, drawn from a field of the piece alone', () => {
+    const rect = { left: 0, right: 4, bottom: 100, top: 101 };
+    const [piece] = build(tower.solids, [rect]).pieces;
+    if (!piece) throw new Error('no piece');
+    expect(piece.mesh.visible).toBe(false);
+    piece.seat(false);
+    expect(piece.mesh.visible).toBe(true);
+    const box = drawn(piece.mesh);
+    expect([box.min.x, box.max.x, box.min.y, box.max.y]).toEqual([-0.5, 4.5, 99.5, 101.5]);
+    const { width, height, data } = fieldOf(piece.mesh).image;
+    expect(data?.[(height / 2) * width + width / 2 - 2 * TEXELS]).toBeLessThan(127);
+    expect(data?.[(height / 2) * width]).toBe(255);
+  });
+
+  it('frees the loose mesh and its field texture on dispose', () => {
+    const [piece] = build(tower.solids, [{ left: 7, right: 10, bottom: 100, top: 101 }]).pieces;
+    if (!piece) throw new Error('no piece');
+    const texture = fieldOf(piece.mesh);
+    let freed = 0;
+    texture.addEventListener('dispose', () => freed++);
+    piece.mesh.geometry.addEventListener('dispose', () => freed++);
+    piece.dispose();
+    expect(freed).toBe(2);
   });
 });
