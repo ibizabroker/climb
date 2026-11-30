@@ -1,6 +1,11 @@
+import { Mesh } from 'three';
 import { describe, expect, it } from 'vitest';
 import { SHAKE_STEPS } from '../sim/crumble';
-import { crumblerLook, cracksOf, FALL_SECONDS, RETURN_SECONDS } from './crumblers';
+import type { Crumbler } from '../level/entities';
+import { NEW_CLIMB, startRun, withStateAt, type CrumblerState } from '../sim/run-types';
+import { PIT } from '../sim/testkit';
+import { crumblerLook, cracksOf, createCrumblers, FALL_SECONDS, RETURN_SECONDS } from './crumblers';
+import type { TerrainPiece } from './terrain';
 
 describe('crumblerLook', () => {
   it('seats a standing crumbler and a returned one once its fade is done', () => {
@@ -55,5 +60,23 @@ describe('cracksOf', () => {
     expect(cracksOf({ ...rect, right: 7 }, 0)).toHaveLength(1);
     expect(cracksOf(rect, 3)).toEqual(cracksOf(rect, 3));
     expect(cracksOf(rect, 3)).not.toEqual(cracksOf(rect, 4));
+  });
+});
+
+describe('createCrumblers reset', () => {
+  const crumbler: Crumbler = PIT.entities.crumblers[0]!;
+  const withState = (state: CrumblerState) => ({ ...startRun(PIT, NEW_CLIMB), crumblers: withStateAt(startRun(PIT, NEW_CLIMB).crumblers, crumbler.index, state) });
+  const seats: boolean[] = [];
+  const piece = { rect: crumbler.rect, mesh: new Mesh(), seat: (seated: boolean) => seats.push(seated), setOpacity: () => undefined, dispose: () => undefined } satisfies TerrainPiece;
+
+  it('fades a returned crumbler in, but not one a respawn restored', () => {
+    const drawn = createCrumblers([crumbler], [piece]);
+    drawn.frame(withState({ kind: 'gone', steps: 10 }), 1);
+    drawn.frame(withState({ kind: 'standing' }), 2);
+    expect(seats.at(-1)).toBe(false);
+    drawn.frame(withState({ kind: 'gone', steps: 10 }), 3);
+    drawn.reset();
+    drawn.frame(withState({ kind: 'standing' }), 4);
+    expect(seats.at(-1)).toBe(true);
   });
 });

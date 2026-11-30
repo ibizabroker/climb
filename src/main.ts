@@ -136,6 +136,7 @@ const place = (run: RunState): void => {
   audio.endSlide();
   animator = createAnimator(BLINK_SEED, run.player, tuning);
   camera = cameraAt(run);
+  crumblers.reset();
 };
 
 function startRecording(): void {
