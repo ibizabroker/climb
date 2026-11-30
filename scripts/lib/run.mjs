@@ -117,14 +117,15 @@ function buttonEvents(frames) {
 const clickPanel = (page, label) =>
   page.evaluate((text) => [...document.querySelectorAll('.lil-gui button')].find((b) => b.textContent === text).click(), label);
 
-const atRest = (page, mode, afterStep, timeout) =>
+/** While recording, waits for a tick past `afterTick`, the game tick that the last scripted event lands on. */
+const atRest = (page, mode, afterTick, timeout) =>
   page.waitForFunction(
-    ({ mode, afterStep }) => {
-      const { replay, player, run } = window.__climb.getState();
-      const moved = replay.mode !== 'recording' || replay.step > afterStep;
+    ({ mode, afterTick }) => {
+      const { tick, replay, player, run } = window.__climb.getState();
+      const moved = replay.mode !== 'recording' || tick > afterTick;
       return replay.mode === mode && moved && run.phase.kind === 'playing' && player.mode.kind === 'grounded' && player.vel.x === 0;
     },
-    { mode, afterStep },
+    { mode, afterTick },
     { polling: 'raf', timeout },
   );
 
@@ -149,8 +150,8 @@ async function recordDeath({ page }, { outDir, device }) {
   await page.waitForFunction(() => window.__climb !== undefined);
   await watchRun(page);
   await clickPanel(page, 'Record');
-  await scriptInput(page, events);
-  await atRest(page, 'recording', step, timeout);
+  const base = await scriptInput(page, events);
+  await atRest(page, 'recording', base + step, timeout);
   await clickPanel(page, 'Stop');
   const recorded = (await getState(page)).player;
   const watched = await stopWatching(page);
