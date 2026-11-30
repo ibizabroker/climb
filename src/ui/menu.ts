@@ -122,7 +122,8 @@ export function createMenu({ root, settings: initial, dispatch, onSettings, onQu
   pauseButton.setAttribute('role', 'button');
   pauseButton.setAttribute('aria-label', 'Pause');
   pauseButton.innerHTML = iconSvg('pause');
-  pauseButton.addEventListener('click', () => dispatch({ kind: 'pause' }));
+  // Not click: Chromium fires click only for the primary pointer, so a tap during another finger's hold would be lost.
+  pauseButton.addEventListener('pointerup', () => dispatch({ kind: 'pause' }));
   root.append(overlay, pauseButton);
 
   let settings = initial;
