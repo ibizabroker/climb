@@ -13,14 +13,14 @@ const WET = 0.6;
 const PAD = {
   wave: 'sawtooth',
   detune: 7,
-  gain: { floor: 0.05, climb: 0.045, gauntlet: 0.04, crown: 0.06 },
+  gain: { floor: 0.08, climb: 0.07, gauntlet: 0.065, crown: 0.095 },
   cutoff: { floor: 380, climb: 620, gauntlet: 900, crown: 520 },
 } as const;
 
 const PARTS: Readonly<Record<Part, { wave: OscillatorType; gain: number; attack: number; release: number }>> = {
-  pluck: { wave: 'triangle', gain: 0.1, attack: 0.008, release: 2.4 },
-  voice: { wave: 'sine', gain: 0.07, attack: 0.9, release: 3.4 },
-  bass: { wave: 'sine', gain: 0.2, attack: 0.02, release: 0.5 },
+  pluck: { wave: 'triangle', gain: 0.16, attack: 0.008, release: 2.4 },
+  voice: { wave: 'sine', gain: 0.11, attack: 0.9, release: 3.4 },
+  bass: { wave: 'sine', gain: 0.3, attack: 0.02, release: 0.5 },
 };
 
 const hz = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
