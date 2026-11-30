@@ -51,6 +51,9 @@ export const SLIDE = {
 
 const SILENT: Cue = { kind: 'silent' };
 
+/** Events that duck the music for a moment, whatever their own cue. */
+export const DUCKS: ReadonlySet<RunEvent['kind']> = new Set(['died', 'powerUnlocked']);
+
 const sound = (reverb: number, ...layers: Layer[]): Cue => ({ kind: 'sound', sound: { layers, reverb } });
 
 const JUMP = sound(
