@@ -49,7 +49,7 @@ async function open(page, query = '') {
   await page.waitForTimeout(300);
 }
 
-/** The device pixels of the cap's bloom, from just left of the stalk to 1.8 tiles right of it, clear of the player standing left of it. */
+/** The device pixels of the pods and their light, from just left of the stalk to 2.3 tiles right of it, clear of the player standing left of it. */
 async function lanternClip(page, lantern) {
   const { viewport, camera } = await getState(page);
   const screen = page.viewportSize();
@@ -58,7 +58,7 @@ async function lanternClip(page, lantern) {
   const left = COLUMN_WIDTH / 2 - viewport.visibleWidth / 2;
   const x = (lantern.base.x - left) * tile;
   const y = viewport.letterbox.top + (camera.y + viewport.visibleHeight / 2 - lantern.base.y) * tile;
-  return { x: Math.max(0, x - 0.5 * tile), y: Math.max(0, y - 2.6 * tile), width: 2.3 * tile, height: 2.2 * tile };
+  return { x: Math.max(0, x - 0.5 * tile), y: Math.max(0, y - 4.6 * tile), width: 2.8 * tile, height: 4.2 * tile };
 }
 
 async function crop(page, lantern) {
@@ -157,7 +157,32 @@ async function lanternHighest({ page }, { outDir, device }) {
   };
 }
 
-/** Starts a hardcore climb from the menu and walks into the lower lantern: nothing lights, and it draws as it did unlit. */
+/** Samples every frame whether the body overlaps the lantern's 1 by 2 tile trigger, as `touchesBase` in the sim does. */
+function watchOverlap(page, base) {
+  return page.evaluate((at) => {
+    const watch = { touched: false, running: true };
+    const sample = () => {
+      if (!watch.running) return;
+      const { player, body } = window.__climb.getState();
+      const { x, y } = player.pos;
+      if (x + body.halfWidth > at.x - 0.5 && x - body.halfWidth < at.x + 0.5 && y + body.height > at.y && y < at.y + 2) watch.touched = true;
+      requestAnimationFrame(sample);
+    };
+    window.__lanternWatch = watch;
+    sample();
+  }, base);
+}
+
+const stopOverlap = (page) =>
+  page.evaluate(() => {
+    window.__lanternWatch.running = false;
+    return window.__lanternWatch.touched;
+  });
+
+/**
+ * Starts a hardcore climb from the menu and walks into the lower lantern: the body overlaps it, nothing lights, and it
+ * draws as it did unlit. Then Restart from the pause menu begins a Hardcore run again, not a Normal one.
+ */
 async function lanternHardcore({ page }, { outDir, device }) {
   await open(page);
   await page.locator('[aria-label="New climb"]').click();
@@ -165,22 +190,38 @@ async function lanternHardcore({ page }, { outDir, device }) {
   await waitFor(page, () => window.__climb.getState().app === 'playing');
   const { world, run: start } = await getState(page);
   const lantern = world.entities.lanterns[0];
+  await watchOverlap(page, lantern.base);
   await play(page, [{ steps: 55, move: 1 }, { steps: 40 }]);
   await atRest(page);
   const unlit = await crop(page, lantern);
   await play(page, [{ steps: 30, move: 1 }, { steps: 40 }, { steps: 70, move: -1 }, { steps: 60 }]);
   await atRest(page);
   await page.waitForTimeout(BLOOM_SETTLE_MS);
+  const overlapped = await stopOverlap(page);
   const { run } = await getState(page);
   const screenshot = await shoot(page, outDir, `lantern-hardcore-${device}`);
   const touched = await crop(page, lantern);
+  await page.keyboard.press('Escape');
+  await waitFor(page, () => window.__climb.getState().app === 'paused');
+  await page.locator('[aria-label="Restart"]').click();
+  await waitFor(page, () => window.__climb.getState().app === 'playing');
+  const { run: restarted, player } = await getState(page);
   return {
     screenshot,
-    mode: [start.mode, run.mode],
+    overlapped,
+    mode: [start.mode, run.mode, restarted.mode],
     lit: run.lit,
     checkpoint: run.checkpoint,
+    restartedAt: player.pos,
     brightness: { before: unlit, after: touched },
-    pass: start.mode === 'hardcore' && run.mode === 'hardcore' && run.lit === 0 && run.checkpoint === null && touched <= unlit * 1.02,
+    pass:
+      overlapped &&
+      start.mode === 'hardcore' &&
+      run.mode === 'hardcore' &&
+      restarted.mode === 'hardcore' &&
+      run.lit === 0 &&
+      run.checkpoint === null &&
+      touched <= unlit * 1.02,
   };
 }
 lanternHardcore.title = true;
