@@ -1,5 +1,5 @@
 import type { Crumbler } from '../level/entities';
-import { contactsAt, overlapsSolid } from './collide';
+import { overlapsSolid, touchedAt } from './collide';
 import { PLAYER_BODY } from './player';
 import { stateAt, withStateAt, type CrumblerState, type SystemStep } from './run-types';
 import { msToSteps } from './tuning';
@@ -17,12 +17,10 @@ export function isCrumblerSolid(state: CrumblerState): boolean {
   return state.kind !== 'gone';
 }
 
-/** Whether the player stands on the crumbler or wall-slides against its side. A player in the air or dashing past it does not count. */
+/** Whether the player stands on the crumbler, wall-slides against it, or jumped or wall jumped off it this step. A player in the air or dashing past it does not count. */
 function isBearingOn(player: Player, { rect }: Crumbler): boolean {
-  const { mode } = player;
-  if (mode.kind !== 'grounded' && mode.kind !== 'wallSlide') return false;
-  const contacts = contactsAt(player.pos, PLAYER_BODY, [rect]);
-  return mode.kind === 'grounded' ? contacts.below : mode.side === 1 ? contacts.right : contacts.left;
+  const { below, left, right } = touchedAt(player, PLAYER_BODY, [rect]);
+  return below || left || right;
 }
 
 function advance(state: CrumblerState, crumbler: Crumbler, player: Player): CrumblerState {
