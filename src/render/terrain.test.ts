@@ -1,4 +1,4 @@
-import { Box3, type Mesh } from 'three';
+import { Box3, type DataTexture, type Mesh, type ShaderMaterial } from 'three';
 import { describe, expect, it } from 'vitest';
 import { columnDrawHeight } from '../game/camera';
 import { parseChunk } from '../level/chunk';
@@ -8,7 +8,7 @@ import type { Rect } from '../sim/types';
 import { bandHeights, sharedUniforms } from './glsl';
 import { COLUMN_WIDTH } from './layout';
 import { QUALITY } from './quality';
-import { bakeField, createTerrain, terrainStrips, type Field } from './terrain';
+import { bakeField, createTerrain, createTerrainPiece, MAX_LEVEL_TILES, terrainStrips, type Field } from './terrain';
 
 const TEXELS = 4;
 const REACH = 1.5;
@@ -42,6 +42,7 @@ const row = (field: Field, y: number): Uint8Array => {
 };
 
 const drawn = (mesh: Mesh) => new Box3().setFromObject(mesh);
+const fieldOf = (mesh: Mesh) => (mesh.material as ShaderMaterial).uniforms.field?.value as DataTexture;
 
 describe('bakeField', () => {
   it('holds the distance to the nearest solid edge at every texel of a stretch of the tower', () => {
@@ -149,5 +150,24 @@ describe('createTerrain', () => {
       top = box.max.y;
     }
     expect(top).toBe(columnHeight);
+  });
+
+  it('takes a level of MAX_LEVEL_TILES in textures of at most 2048 texels', () => {
+    for (const { field } of terrainStrips([], MAX_LEVEL_TILES, columnDrawHeight(MAX_LEVEL_TILES))) {
+      expect(field.height).toBeLessThanOrEqual(2048);
+    }
+  });
+});
+
+describe('createTerrainPiece', () => {
+  it('draws its area out of a small field of its own', () => {
+    const area = { left: 6.5, right: 10.5, bottom: 99.5, top: 101.5 };
+    const piece = createTerrainPiece([{ left: 7, right: 10, bottom: 100, top: 101 }], area, sharedUniforms(bandHeights(250)), QUALITY.high);
+    const box = drawn(piece);
+    expect([box.min.x, box.max.x, box.min.y, box.max.y]).toEqual([area.left, area.right, area.bottom, area.top]);
+    const { width, height, data } = fieldOf(piece).image;
+    expect([width, height]).toEqual([(4 + 4) * TEXELS, (2 + 4) * TEXELS]);
+    expect(data?.[(height / 2) * width + width / 2]).toBeLessThan(127);
+    expect(data?.[0]).toBe(255);
   });
 });

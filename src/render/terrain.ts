@@ -26,6 +26,12 @@ const PAD = 2;
 
 /** The largest texture size every WebGL2 device must support, in texels on a side. */
 const MAX_FIELD_ROWS = 2048;
+/**
+ * The tallest level the terrain is built for. The field bakes at load in time that grows with height: about 100 ms for
+ * 750 tiles on a Pixel 7 preset at a quarter of CPU speed, so about half a second here. The shader's float world
+ * coordinates are not the limit: drawn 16384 and 65536 tiles up, the rock showed no banding or jitter.
+ */
+export const MAX_LEVEL_TILES = 4096;
 const RADIUS = Math.ceil(REACH * TEXELS_PER_TILE);
 /** The length of a texel offset by its squared length: the bake compares whole squared lengths and looks the length up once. */
 const OFFSET_LENGTH: number[] = [];
@@ -330,6 +336,20 @@ function fieldMesh(field: Field, area: Rect, uniforms: SharedUniforms, quality: 
   geometry.setAttribute('position', new Float32BufferAttribute([left, top, 0, right, top, 0, left, bottom, 0, right, bottom, 0], 3));
   geometry.setIndex([0, 2, 1, 2, 3, 1]);
   return new Mesh(geometry, material);
+}
+
+/**
+ * `solids` drawn in the ledge style inside `area`, as a mesh of its own with its own small field: for solids that come
+ * and go, which stay out of `createTerrain`'s solids. The column's walls and floor count as solid here too, and the
+ * rock's lumps and fungi reach 0.45 tiles past a solid, so `area` wants that margin around what it shows. The look is
+ * anchored where the piece was built: moving the mesh moves the drawing with it, rock pattern and all.
+ */
+export function createTerrainPiece(solids: readonly Rect[], area: Rect, uniforms: SharedUniforms, quality: QualityProfile): Mesh {
+  const left = Math.floor((area.left - PAD) * TEXELS_PER_TILE);
+  const bottom = Math.floor((area.bottom - PAD) * TEXELS_PER_TILE);
+  const width = Math.ceil((area.right + PAD) * TEXELS_PER_TILE) - left;
+  const height = Math.ceil((area.top + PAD) * TEXELS_PER_TILE) - bottom;
+  return fieldMesh(bakeField(solids, left / TEXELS_PER_TILE, bottom / TEXELS_PER_TILE, width, height), area, uniforms, quality);
 }
 
 /**
