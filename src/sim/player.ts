@@ -76,7 +76,7 @@ function isWallCatch(slide: Extract<PlayerMode, { kind: 'wallSlide' }>): boolean
   return heldSteps >= msToSteps(WALL_CATCH_MS);
 }
 
-function fallStart(mode: PlayerMode, y: number): number {
+export function fallStart(mode: PlayerMode, y: number): number {
   switch (mode.kind) {
     case 'airborne':
     case 'dash':
