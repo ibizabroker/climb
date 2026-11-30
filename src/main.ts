@@ -60,7 +60,9 @@ const palette = paletteNamed(query.get('palette') ?? look.palette);
 const wake = createWake(PLAYER_BODY);
 const stage = createStage(container, columnDrawHeight(world.height), quality, wake.marks);
 const hud = createHud(container);
-stage.scene.add(createTerrain(world.solids, world.height, columnDrawHeight(world.height), stage.uniforms, quality));
+const terrain = createTerrain(world.solids, world.height, columnDrawHeight(world.height), stage.uniforms, quality);
+terrain.name = 'terrain';
+stage.scene.add(terrain);
 const playerView = createPlayerView(stage.scene, PLAYER_BODY, palette, look);
 stage.setUmbo(playerView.umbo, look.emissive.size > 0);
 let stuck = 0;
@@ -69,7 +71,10 @@ const spores = look.spores
       if (stuck++ % 3 === 0) wake.mark(x, y, now, 0.7);
     })
   : null;
-if (spores) stage.scene.add(spores.points);
+if (spores) {
+  spores.points.name = 'spores';
+  stage.scene.add(spores.points);
+}
 let sporeBurst = 0;
 const life = createLife(world.solids, world.height, PLAYER_BODY, playerView.umbo, quality, stage.uniforms, stage.pointScale);
 stage.scene.add(...life.objects);

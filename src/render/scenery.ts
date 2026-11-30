@@ -39,22 +39,29 @@ export function createScenery(
   });
   const [farthest, far, near] = HEROES.map((layer, i) => heroLayer(layer, placed[i] ?? [], atlas, columnHeight, uniforms.time, uniforms.columnFill));
   const [mistFar, ...mistNear] = mistSheets(quality.mistDepths, columnHeight, uniforms);
-  const layers: Object3D[] = [
-    sky(columnHeight, uniforms.time),
-    ...[farthest, mistFar, far].filter((layer) => layer !== undefined),
-    ...(quality.godRays ? [godRays(columnHeight, uniforms.time, uniforms.columnFill)] : []),
-    ...(near ? [near] : []),
-    ...mistNear,
-    motes({ count: quality.motesBack, near: -6, far: -90, seed: 5 }, uniforms, pixelRatio),
-    stalks(FOREGROUND, quality.stalkAtlas, bottom, top, columnHeight, uniforms.time),
+  // Each layer's name is its label in the render check, so it must stay stable and unique.
+  const layers: [string, Object3D | undefined][] = [
+    ['sky', sky(columnHeight, uniforms.time)],
+    ['heroes-farthest', farthest],
+    ['mist-far', mistFar],
+    ['heroes-far', far],
+    ['god-rays', quality.godRays ? godRays(columnHeight, uniforms.time, uniforms.columnFill) : undefined],
+    ['heroes-near', near],
+    ...mistNear.map((mist, i): [string, Object3D] => [`mist-near-${i}`, mist]),
+    ['motes-back', motes({ count: quality.motesBack, near: -6, far: -90, seed: 5 }, uniforms, pixelRatio)],
+    ['stalks', stalks(FOREGROUND, quality.stalkAtlas, bottom, top, columnHeight, uniforms.time)],
   ];
   const scenery = new Group();
   scenery.name = 'scenery';
-  layers.forEach((layer, order) => {
+  let order = 0;
+  for (const [name, layer] of layers) {
+    if (!layer) continue;
+    layer.name = name;
+    const renderOrder = order++;
     layer.traverse((part) => {
-      part.renderOrder = order;
+      part.renderOrder = renderOrder;
     });
     scenery.add(layer);
-  });
+  }
   return scenery;
 }
