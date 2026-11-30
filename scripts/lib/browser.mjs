@@ -91,12 +91,13 @@ export function parseArgs(argv, { valueFlags = [], boolFlags = [] } = {}) {
   return { positional, flags };
 }
 
-export async function openPage({ device, port, video, outDir, cpuThrottle, initScript, html, clock, query }) {
+export async function openPage({ device, port, video, outDir, cpuThrottle, initScript, html, clock, query, deviceScaleFactor }) {
   const preset = PRESETS[device];
   if (!preset) {
     throw new Error(`unknown device "${device}", expected one of ${DEVICE_NAMES.join(', ')}`);
   }
   const context = { ...preset.context };
+  if (deviceScaleFactor) context.deviceScaleFactor = deviceScaleFactor;
   if (video) context.recordVideo = { dir: outDir, size: context.viewport };
 
   const browser = await preset.engine.launch(preset.engine === chromium ? { args: CHROMIUM_GPU_ARGS } : {});

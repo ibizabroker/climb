@@ -336,6 +336,7 @@ const session = await openPage({
   outDir,
   initScript: name === 'hide-resume' && mode === 'hidden' ? HIDDEN_TAB_EMULATION : scenarios[name].initScript,
   clock: Boolean(scenarios[name].clock),
+  deviceScaleFactor: device === 'desktop' ? scenarios[name].desktopScaleFactor : undefined,
   query: flags.query,
 });
 try {
