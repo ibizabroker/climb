@@ -1,4 +1,5 @@
 import { createAudio } from './audio/engine';
+import { musicKeyAt } from './audio/music';
 import { copyText } from './debug/clipboard';
 import { installDebugHook, runSummary } from './debug/hook';
 import { createPanel } from './debug/panel';
@@ -15,7 +16,7 @@ import { createInputScript } from './input/script';
 import { createTouchControls } from './input/touch';
 import { DEFAULT_WORLD, loadWorld, worldIdOf } from './level/worlds';
 import { loadSettings, saveSettings } from './store/settings';
-import { PLAYING, simSteps, TITLE, transition, type AppAction, type AppState } from './ui/app';
+import { PLAYING, scorePlays, simSteps, TITLE, transition, type AppAction, type AppState } from './ui/app';
 import { createMenu } from './ui/menu';
 import { createHiddenLedges } from './render/hidden';
 import { createHud } from './render/hud';
@@ -351,6 +352,8 @@ const loop = createLoop({
     hiddenLedges.frame(current, performance.now() / 1000);
     potions.frame(current);
     stage.setCameraY(camera.y);
+    const music = scorePlays(app) ? musicKeyAt(world.entities.sections, current.player.pos.y) : null;
+    audio.setScene({ music, height: current.player.pos.y / world.height });
     hud.update({
       height: meterHeight(current.player, world),
       best,
