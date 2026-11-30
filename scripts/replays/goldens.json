@@ -1,14 +1,14 @@
 {
   "proving-dash": {
-    "steps": 410,
+    "steps": 470,
     "x": "4030a00000000000",
-    "y": "4018333333333320",
+    "y": "4018000000000000",
     "vx": "0000000000000000",
-    "vy": "c008000000000000",
-    "mode": "wallSlide",
+    "vy": "0000000000000000",
+    "mode": "grounded",
     "deaths": 0,
     "highest": "4022c44444444445",
-    "path": "3098dd653fc5b276"
+    "path": "4ad34b134ad2ba9d"
   },
   "test-tower-clear": {
     "steps": 8220,
