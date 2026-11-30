@@ -1,10 +1,15 @@
+import { readFileSync } from 'node:fs';
 import { getState, scriptInput, shoot, waitFor } from './movement.mjs';
 
 const FLOOR = 35;
 const LEDGE_TOP = 38;
 const STEP_HZ = 120;
+const SPOT_RETURN_STEPS = 3 * STEP_HZ;
 
-/** How each pod is taken, as `testkit.script` segments. */
+const REPLAYS = new URL('../replays/', import.meta.url);
+const replayText = (name) => readFileSync(new URL(`${name}.json`, REPLAYS), 'utf8');
+
+/** The same inputs as the proving replays, as `testkit.script` segments. */
 const TAKE = {
   feather: [{ steps: 18, move: 1 }, { steps: 24, jump: true }, { steps: 260 }],
   ember: [{ steps: 60, move: -1 }, { steps: 30, move: -1, jump: true }],
@@ -66,6 +71,7 @@ const inProvingWorld = (scenario) => async (session, options) => {
 };
 
 const ofKind = (events, kind) => events.filter((event) => event.kind === kind);
+const spotIndex = (state, kind) => state.world.entities.potions.findIndex((spot) => spot.kind === kind);
 
 async function feather({ page }, { outDir }) {
   const { tuning } = await getState(page);
@@ -129,11 +135,73 @@ async function lumen({ page }, { outDir }) {
   };
 }
 
+async function spotReturn({ page }, { outDir }) {
+  const state = await getState(page);
+  const index = spotIndex(state, 'wisp');
+  await watch(page);
+  await play(page, [...TAKE.wisp, { steps: 20, jump: true }, { steps: SPOT_RETURN_STEPS + 60 }]);
+  const { samples, events } = await stopWatching(page);
+  const screenshot = await shoot(page, outDir, 'potion-return');
+  const ended = ofKind(events, 'potionEnded')[0]?.tick;
+  const ready = samples.find((s) => ended !== undefined && s.tick > ended && s.spots[index] === 'ready')?.tick;
+  const returnedAfter = ready !== undefined && ended !== undefined ? ready - ended : null;
+  const frameSteps = Math.max(...samples.slice(1).map((s, i) => s.tick - samples[i].tick));
+  return { screenshot, ended, ready, returnedAfter, frameSteps, pass: returnedAfter !== null && Math.abs(returnedAfter - SPOT_RETURN_STEPS) <= frameSteps };
+}
+
+async function seedDeath({ page }, { outDir }) {
+  await watch(page);
+  await play(page, [{ steps: 200, move: 1 }, { steps: 400 }]);
+  const { events } = await stopWatching(page);
+  const end = await getState(page);
+  const screenshot = await shoot(page, outDir, 'potion-seed');
+  const kinds = events.map((e) => e.kind).filter((k) => ['seedTaken', 'died', 'respawned'].includes(k));
+  return { screenshot, kinds, seeds: end.run.seeds, phase: end.run.phase.kind, pass: kinds.join() === 'seedTaken,died,respawned' && end.run.seeds === 1 };
+}
+
+function floatBits(value) {
+  const view = new DataView(new ArrayBuffer(8));
+  view.setFloat64(0, value);
+  return view.getBigUint64(0).toString(16).padStart(16, '0');
+}
+
+function playToEnd(page, text) {
+  return page.evaluate(
+    (json) =>
+      new Promise((resolve) => {
+        window.__climb.loadReplay(json);
+        const sample = () => {
+          const state = window.__climb.getState();
+          if (state.replay.mode === 'playing') requestAnimationFrame(sample);
+          else resolve(state.player);
+        };
+        requestAnimationFrame(sample);
+      }),
+    text,
+  );
+}
+
+async function replays({ page }, { outDir, device }) {
+  const goldens = JSON.parse(replayText('goldens'));
+  const results = {};
+  for (const kind of Object.keys(TAKE)) {
+    const name = `proving-potions-${kind}`;
+    const player = await playToEnd(page, replayText(name));
+    const end = { x: floatBits(player.pos.x), y: floatBits(player.pos.y), vx: floatBits(player.vel.x), vy: floatBits(player.vel.y), mode: player.mode.kind };
+    results[name] = Object.keys(end).filter((key) => end[key] !== goldens[name][key]);
+  }
+  const screenshot = await shoot(page, outDir, `potion-replays-${device}`);
+  return { screenshot, drift: results, pass: Object.values(results).every((drift) => drift.length === 0) };
+}
+
 export const potionScenarios = Object.fromEntries(
   Object.entries({
     'potion-feather': feather,
     'potion-ember': ember,
     'potion-wisp': wisp,
     'potion-lumen': lumen,
+    'potion-return': spotReturn,
+    'potion-seed': seedDeath,
+    'potion-replays': replays,
   }).map(([name, scenario]) => [name, inProvingWorld(scenario)]),
 );
