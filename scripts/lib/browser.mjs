@@ -99,6 +99,9 @@ export function parseArgs(argv, { valueFlags = [], boolFlags = [] } = {}) {
   return { positional, flags };
 }
 
+/** How far past an installed clock's start a paused clock stops. */
+const PAUSE_AFTER_MS = 1000;
+
 export async function openPage({ device, port, video, outDir, cpuThrottle, initScript, html, clock, query, title = false }) {
   const preset = PRESETS[device];
   if (!preset) {
@@ -115,7 +118,9 @@ export async function openPage({ device, port, video, outDir, cpuThrottle, initS
   const page = await ctx.newPage();
   if (clock) await page.clock.install(clock.time === undefined ? undefined : { time: clock.time });
   // A clock paused before the page loads runs no frame the harness did not ask for, so every run draws the same pixels.
-  if (clock?.paused) await page.clock.pauseAt(clock.time);
+  // It pauses a second past its start: install's clock has already ticked, and pausing at the start itself throws
+  // "Cannot fast-forward to the past" whenever a millisecond passed between the two calls.
+  if (clock?.paused) await page.clock.pauseAt(clock.time + PAUSE_AFTER_MS);
 
   const consoleErrors = [];
   const consoleLog = [];
