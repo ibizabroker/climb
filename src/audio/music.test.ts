@@ -1,15 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { BIOME_1 } from '../level/biome-1';
 import { worldOf } from '../sim/world';
-import { KEYS, musicKeyAt, notesIn, ROOT, SCALE, STREAMS, WINDOW, type MusicKey } from './music';
+import { KEYS, musicKeyAt, notesIn, ROOT, SCALE, STREAMS, SLICE_SECONDS, type MusicKey } from './music';
 
 const MUSIC_KEYS = Object.keys(KEYS) as MusicKey[];
 const SEED = 7;
 
-/** Every note from 0 to `seconds`, window by window, the way the player asks for them. */
 function play(key: MusicKey, seconds: number, seed = SEED) {
   const notes = [];
-  for (let t = 0; t < seconds; t += WINDOW) notes.push(...notesIn(t, key, seed));
+  for (let t = 0; t < seconds; t += SLICE_SECONDS) notes.push(...notesIn(t, key, seed));
   return notes;
 }
 

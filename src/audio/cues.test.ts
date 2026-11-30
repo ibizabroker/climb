@@ -49,7 +49,6 @@ const cutoff = (speed: number) => {
   return noise ? noise.freq.from : NaN;
 };
 
-/** Events whose mechanic's PR has not landed. That PR adds the cue and takes its event off this list. */
 const PENDING: readonly RunEvent['kind'][] = [
   'lanternLit',
   'crumbleStarted',

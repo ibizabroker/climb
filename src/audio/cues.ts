@@ -1,4 +1,5 @@
 import type { RunEvent } from '../sim/events';
+import { hz, ROOT } from './music';
 
 /** Hz. The pitch or cutoff moves exponentially from `from` to `to` across the layer. */
 export interface Glide {
@@ -50,7 +51,6 @@ export const SLIDE = {
 
 const SILENT: Cue = { kind: 'silent' };
 
-/** Events that duck the music for a moment, whatever their own cue. */
 export const DUCKS: ReadonlySet<RunEvent['kind']> = new Set(['died', 'powerUnlocked']);
 
 const sound = (reverb: number, ...layers: Layer[]): Cue => ({ kind: 'sound', sound: { layers, reverb } });
@@ -86,14 +86,13 @@ const SPORE_BLOOM = sound(
   { kind: 'tone', wave: 'sine', freq: { from: 588, to: 588 }, gain: 0.1, attack: 0.3, release: 1.2, delay: 0.08 },
 );
 
-/** D minor pentatonic, the score's scale, so the cues that mark progress sit inside the music. */
-const D3 = 146.83;
-const A3 = 220;
-const D4 = 293.66;
-const F4 = 349.23;
-const A4 = 440;
-const C5 = 523.25;
-const D5 = 587.33;
+const D3 = hz(ROOT + 12);
+const A3 = hz(ROOT + 19);
+const D4 = hz(ROOT + 24);
+const F4 = hz(ROOT + 27);
+const A4 = hz(ROOT + 31);
+const C5 = hz(ROOT + 34);
+const D5 = hz(ROOT + 36);
 
 const bell = (freq: number, gain: number, delay: number, release: number): Layer => ({
   kind: 'tone',
@@ -105,10 +104,8 @@ const bell = (freq: number, gain: number, delay: number, release: number): Layer
   delay,
 });
 
-/** A quiet rising fifth as a new stretch of the climb begins. */
 const SECTION_CHIME = sound(0.8, bell(A4, 0.07, 0, 1.4), bell(D5, 0.06, 0.2, 1.8));
 
-/** The crown: the root chord blooming up from the bass, slow enough to sit over the pad. */
 const CROWN_BLOOM = sound(
   0.9,
   { kind: 'tone', wave: 'triangle', freq: { from: D3, to: D3 }, gain: 0.12, attack: 0.4, release: 3.5 },
