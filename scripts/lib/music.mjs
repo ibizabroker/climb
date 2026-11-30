@@ -4,13 +4,15 @@ import { unlock } from './audio.mjs';
 import { scriptInput, shoot, waitFor } from './movement.mjs';
 import { towerScenarios } from './tower.mjs';
 
-const MAX_VOICES = 16;
+const MAX_LIVE_NOTES = 16;
 const FADE_IN_MS = 5000;
 const LISTEN_MS = 20_000;
 const MUSIC_RMS = 0.005;
 const AMBIENCE_RMS = 0.0005;
 const DUCKED = 0.55;
 const RECORD_MS = 30_000;
+const SETTLE_MS = 800;
+const KEY_FADE_MS = 4000;
 
 const readAudio = (page) => page.evaluate(() => window.__climb.audio());
 const appState = (page) => page.evaluate(() => window.__climb.getState().app);
@@ -24,14 +26,15 @@ async function press(page, key, holdMs = 40) {
 
 async function listenUntil(page, until) {
   await page.evaluate(() => {
-    const seen = { frames: 0, minRms: Infinity, maxRms: 0, maxVoices: 0, minDuck: 1, keys: [] };
+    const seen = { frames: 0, minRms: Infinity, maxRms: 0, maxVoices: 0, maxLive: 0, minDuck: 1, keys: [] };
     let listening = true;
     const sample = () => {
-      const { rms, voices, duck, music } = window.__climb.audio();
+      const { rms, voices, live, duck, music } = window.__climb.audio();
       seen.frames++;
       seen.minRms = Math.min(seen.minRms, rms);
       seen.maxRms = Math.max(seen.maxRms, rms);
       seen.maxVoices = Math.max(seen.maxVoices, voices);
+      seen.maxLive = Math.max(seen.maxLive, live);
       seen.minDuck = Math.min(seen.minDuck, duck);
       if (seen.keys.at(-1) !== music) seen.keys.push(music);
       if (listening) requestAnimationFrame(sample);
@@ -81,7 +84,7 @@ async function musicClimb({ page }, { outDir, device }) {
     music: after.music,
     notes,
     seen,
-    pass: after.music === 'climb' && seen.minRms > MUSIC_RMS && seen.maxVoices < MAX_VOICES && notes > 0,
+    pass: after.music === 'climb' && seen.minRms > MUSIC_RMS && seen.maxLive < MAX_LIVE_NOTES && notes > 0,
   };
 }
 
@@ -152,18 +155,47 @@ async function musicVolume({ page }, { outDir, device }) {
 }
 musicVolume.title = true;
 
+const sounding = (streams, ids) => ids.every((id) => streams[id].gain > 0.99 && streams[id].live > 0);
+
 async function musicSections({ page }, { outDir, device, port }) {
   await openBiome1(page, port);
   await unlock(page, device);
   const heard = [];
+  const streamsIn = {};
   for (const { y, key } of BIOME_1_HEIGHTS) {
     await placeAt(page, y);
-    await page.waitForTimeout(800);
-    const { music } = await readAudio(page);
+    await page.waitForTimeout(key === 'gauntlet' ? KEY_FADE_MS + SETTLE_MS : SETTLE_MS);
+    const { music, streams, notes } = await readAudio(page);
+    streamsIn[key] = streams;
     const { player } = await page.evaluate(() => window.__climb.getState());
-    heard.push({ y: player.pos.y, expected: key, music, screenshot: await shoot(page, outDir, `music-key-${key}-${device}`) });
+    heard.push({ y: player.pos.y, expected: key, music, notes, screenshot: await shoot(page, outDir, `music-key-${key}-${device}`) });
   }
-  return { heard, pass: heard.every((h) => h.music === h.expected) };
+  await page.waitForTimeout(KEY_FADE_MS / 2);
+  const lateFade = await readAudio(page);
+  await page.waitForTimeout(KEY_FADE_MS / 2);
+  const faded = await readAudio(page);
+  await page.waitForTimeout(KEY_FADE_MS / 2);
+  const settled = await readAudio(page);
+  const crown = heard.find((h) => h.expected === 'crown');
+  const fade = {
+    runGain: streamsIn.crown.run.gain,
+    notesDuringFade: lateFade.notes - crown.notes,
+    notesAfterFade: settled.notes - faded.notes,
+    runGainAfter: faded.streams.run.gain,
+  };
+  return {
+    heard,
+    gauntletStreams: streamsIn.gauntlet,
+    fade,
+    pass:
+      heard.every((h) => h.music === h.expected) &&
+      sounding(streamsIn.gauntlet, ['low', 'run', 'voice', 'pulse']) &&
+      fade.runGain > 0.05 &&
+      fade.runGain < 0.95 &&
+      fade.notesDuringFade > 0 &&
+      fade.notesAfterFade === 0 &&
+      fade.runGainAfter === 0,
+  };
 }
 
 async function musicDuck(session, options) {
