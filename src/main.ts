@@ -285,6 +285,7 @@ const loop = createLoop({
     // The step that finds the replay over leaves the run where the replay's last frame put it.
     if (!ended) current = stepRun(current, input, world, stepTuning);
     const events = runEvents(previous, current, world);
+    recorder.recordEvents(tick, events);
     audio.play(events);
     if (events.some((event) => event.kind === 'respawned')) place(current);
     else animator.step(previous.player, current.player, input, stepTuning);
