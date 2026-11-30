@@ -85,13 +85,14 @@ Scenarios:
 - `materials` loads both tiers, makes Umbo hop so the landing puffs spores, then draws every object alone on a camera layer nothing else uses and counts the pixels it lit. It fails when three.js issued a draw call for an object and the object lit no pixel, which is how a broken or blank shader looks. `blank` lists those objects, `lit` gives every object's pixel count, and `notDrawn` lists objects with no draw call, such as the hidden collision box. Run it on `desktop` only, because phones show only the column and the side stalks fall outside it.
 - `rock` draws the terrain's rock lumps from `ROCK_GLSL` on the GPU under flat ledge bottoms and compares the drawn underside with `undersideAt` in `src/render/rock.ts`, which render code uses to sit things against the rock. It fails when the two differ by 0.001 tiles or more, with and without the high tier's fine lumps. It lives here and not in `npm test` because it needs a browser with WebGL2, and CI has none.
 - `worlds-boot` boots `?world=<id>` for every id in the world registry and one unknown id, and checks the page built the registry's world. See `features/worlds.md`.
+- `death-replay` and `record-death` play and record a run that dies and respawns. See `features/run.md`.
 - The `touch-*` scenarios drive the thumbstick and Jump with CDP touches on `pixel-7` and with in-page pointer events on `iphone-13`. See `features/touch.md`.
 
 To add a scenario, add a function to the `scenarios` object in `scripts/drive.mjs`. It receives the session (`page`, `cdp` on Chromium, `consoleErrors`, `consoleLog`) and returns an object with `pass` and a `screenshot` path. A scenario function may carry an `initScript` property, which runs in the page before the game's modules, as `SHADER_PROBE` in `scripts/lib/shaders.mjs` does.
 
 ### State
 
-Read state with `await page.evaluate(() => window.__climb.getState())`, which returns `{ tick, viewport, player: { pos, vel, mode }, body, world: { solids, spawn }, tuning, pose }`, where `pose` is Umbo's pose for the latest step. `quality` is the tier (`low` or `high`), `qualitySource` says what chose it (`query`, `stored`, or `device`), and `pixelRatio` is the renderer's capped pixel ratio. A fresh context picks by device: phones and small dense screens get low at pixel ratio 1.5, desktops high at 2. The choice is stored in `localStorage` under `climb.quality`, so pass `--query quality=high` to drive a phone on high. `player.mode.kind` is `grounded`, `airborne`, `wallSlide`, or `dead`. Read timing with `window.__climb.perf()`, which returns `frameMs`, `workMs`, `stepMs`, and `stepsPerFrame` sample arrays, one entry per frame. Do not set state through the page.
+Read state with `await page.evaluate(() => window.__climb.getState())`, which returns `{ tick, viewport, player: { pos, vel, mode }, run, events, body, world: { solids, spawn }, tuning, pose }`, where `pose` is Umbo's pose for the latest step. `run` holds the step count, the mode, the fade phase, the checkpoint, and the powers, and `events` lists the run events of the last 120 steps. See `features/run.md`. `quality` is the tier (`low` or `high`), `qualitySource` says what chose it (`query`, `stored`, or `device`), and `pixelRatio` is the renderer's capped pixel ratio. A fresh context picks by device: phones and small dense screens get low at pixel ratio 1.5, desktops high at 2. The choice is stored in `localStorage` under `climb.quality`, so pass `--query quality=high` to drive a phone on high. `player.mode.kind` is `grounded`, `airborne`, `wallSlide`, or `dead`. Read timing with `window.__climb.perf()`, which returns `frameMs`, `workMs`, `stepMs`, and `stepsPerFrame` sample arrays, one entry per frame. Do not set state through the page.
 
 ### Scripted input
 
@@ -102,6 +103,8 @@ Read state with `await page.evaluate(() => window.__climb.getState())`, which re
 `scripts/replays/goldens.json` holds where every replay in `scripts/replays/` ends: the step count, the final position and velocity as the hex bits of each float, the final mode, the deaths, the highest point, and a digest of every step. `npm test -- replays` fails when a replay ends anywhere else, and names the replay and the first field that differs.
 
 A change that is not meant to move a replay must leave this test green. When a change is meant to move one, run `npm run replays:update`, commit `goldens.json` with the change, and name each changed golden and its reason in the PR body. A new replay file needs the same command.
+
+A replay file is version 2: `{ version, world, tuning, start, frames }`, where `world` is a world id, `start` names its lantern and seeds by id, and each row of `frames` is `[steps, move, jumpHeld, jumpPressed, dashHeld, dashPressed]` with 0 or 1 for each button. The four test-tower replays from milestone 1 are version 1, one object per step, and still load.
 
 ### Frame time
 
