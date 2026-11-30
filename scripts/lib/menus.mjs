@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import { HIDDEN_TAB_EMULATION } from './browser.mjs';
-import { checkWordless } from './wordless.mjs';
+import { checkWordless, plantedWordCaught } from './wordless.mjs';
 
 const state = (page) => page.evaluate(() => window.__climb.getState());
 const app = async (page) => (await state(page)).app;
@@ -48,15 +48,14 @@ async function title(session, { outDir, device }) {
   const after = await state(page);
   const screenshot = await shoot(page, outDir, `title-${device}`);
   const wordless = await checkWordless(page);
-  await page.evaluate(() => document.querySelector('#menu .menu-panel')?.insertAdjacentHTML('beforeend', '<span id="planted">Play</span>'));
-  const planted = await checkWordless(page);
-  await page.evaluate(() => document.querySelector('#planted')?.remove());
-  const leverCatches = !planted.pass && planted.words.some((w) => w.text === 'Play');
+  const caught = await plantedWordCaught(page);
+  const leverCatches = Object.values(caught).every(Boolean);
   return {
     screenshot,
     app: after.app,
     ticks: [before.tick, after.tick],
     wordless,
+    caught,
     leverCatches,
     pass: after.app === 'title' && before.tick === 0 && after.tick === 0 && wordless.pass && leverCatches,
   };
