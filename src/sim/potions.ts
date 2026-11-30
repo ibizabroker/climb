@@ -1,11 +1,88 @@
-import type { HiddenPlatform } from '../level/entities';
-import type { ActivePotion, RunState, SystemStep } from './run-types';
-import type { Tuning } from './tuning';
+import type { HiddenPlatform, PotionKind } from '../level/entities';
+import {
+  stateAt,
+  withStateAt,
+  type ActivePotion,
+  type PotionSpotState,
+  type RunState,
+  type SystemStep,
+} from './run-types';
+import { touchesTile } from './triggers';
+import { msToSteps, type Tuning } from './tuning';
+import type { World } from './world';
 
-/** The tuning the player moves with while `potion` lasts. No potion changes it yet. */
-export const effectiveTuning: (tuning: Tuning, potion: ActivePotion | null) => Tuning = (tuning) => tuning;
+interface PotionRule {
+  /** How long the effect lasts. Wisp also ends when its jump is used. */
+  readonly steps: number;
+  /** The tuning the player moves with while it lasts. Wisp and Lumen act elsewhere and leave it alone. */
+  readonly tune?: (tuning: Tuning) => Tuning;
+}
+
+export const POTIONS: Readonly<Record<PotionKind, PotionRule>> = {
+  feather: {
+    steps: msToSteps(8000),
+    tune: (t) => ({ ...t, gravity: t.gravity * 0.45, maxFallSpeed: t.maxFallSpeed * 0.5 }),
+  },
+  ember: { steps: msToSteps(6000), tune: (t) => ({ ...t, wallSlideSpeed: 0 }) },
+  wisp: { steps: msToSteps(8000) },
+  lumen: { steps: msToSteps(10000) },
+};
+
+/** A spot comes back this long after its potion's effect ends. */
+export const SPOT_RETURN_STEPS = msToSteps(3000);
+
+export function effectiveTuning(tuning: Tuning, potion: ActivePotion | null): Tuning {
+  const tune = potion && POTIONS[potion.kind].tune;
+  return tune ? tune(tuning) : tuning;
+}
 
 export const isHiddenSolid: (run: RunState, platform: HiddenPlatform) => boolean = (run) => run.potion?.kind === 'lumen';
 
-/** Takes the potion the player touches, counts the active one down, and returns spent spots. Nothing is taken yet. */
-export const stepPotions: SystemStep = (run) => run;
+const READY: PotionSpotState = { kind: 'ready' };
+const TAKEN: PotionSpotState = { kind: 'taken' };
+const JUST_ENDED: PotionSpotState = { kind: 'returning', steps: 0 };
+
+function mapSpots(run: RunState, world: World, next: (state: PotionSpotState) => PotionSpotState): RunState {
+  let spots = run.potionSpots;
+  for (const { index } of world.entities.potions) spots = withStateAt(spots, index, next(stateAt(spots, index)));
+  return spots === run.potionSpots ? run : { ...run, potionSpots: spots };
+}
+
+/** Ends the active potion. Only its spot is taken, and that spot starts coming back. */
+function ended(run: RunState, world: World): RunState {
+  return { ...mapSpots(run, world, (state) => (state.kind === 'taken' ? JUST_ENDED : state)), potion: null };
+}
+
+function returning(run: RunState, world: World): RunState {
+  return mapSpots(run, world, (state) => {
+    if (state.kind !== 'returning') return state;
+    return state.steps + 1 >= SPOT_RETURN_STEPS ? READY : { kind: 'returning', steps: state.steps + 1 };
+  });
+}
+
+function countDown(run: RunState, world: World): RunState {
+  const { potion } = run;
+  if (!potion) return run;
+  if (potion.stepsLeft <= 1) return ended(run, world);
+  return { ...run, potion: { ...potion, stepsLeft: potion.stepsLeft - 1 } };
+}
+
+/** The first ready spot the player touches replaces the active potion. */
+function take(run: RunState, world: World): RunState {
+  const spot = world.entities.potions.find(
+    ({ index, pos }) => stateAt(run.potionSpots, index).kind === 'ready' && touchesTile(run.player, pos),
+  );
+  if (!spot) return run;
+  const replaced = run.potion ? ended(run, world) : run;
+  return {
+    ...replaced,
+    potionSpots: withStateAt(replaced.potionSpots, spot.index, TAKEN),
+    potion: { kind: spot.kind, stepsLeft: POTIONS[spot.kind].steps },
+  };
+}
+
+/**
+ * Takes the potion the player touches, counts the active one down, and returns spent spots.
+ * Spots already coming back count first, so a spot spent on this step starts its 3 seconds at 0.
+ */
+export const stepPotions: SystemStep = (run, { world }) => take(countDown(returning(run, world), world), world);
