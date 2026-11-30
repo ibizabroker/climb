@@ -13,10 +13,21 @@ const FAR_LEDGE = { left: 14, top: 6 };
 const TRAIL_TOLERANCE_TILES = 0.1;
 const STEP_HZ = 120;
 /**
- * A frame runs one or two steps on the harness clock, and which ticks end a frame repeats every 48 steps (25
- * frames of 16 ms, or 24 of 1000/60 ms). Pressing so the dash's last step ends a frame lets that frame show it.
+ * The harness clock fires a frame every 16 ms, and each runs one or two 120 Hz steps, so the ticks a frame ends on
+ * repeat every 25 frames, 48 steps. Pressing so the dash's last step ends a frame lets that frame show it.
  */
+const FRAME_GRID_MS = 16;
 const CLOCK_PERIOD_STEPS = 48;
+
+/** Like `until`, but advances the clock one frame at a time, so no frame goes unread. */
+async function untilEachFrame(page, predicate, label, maxFrames = 900) {
+  for (let i = 0; i < maxFrames; i++) {
+    await page.clock.runFor(FRAME_GRID_MS);
+    const state = await getState(page);
+    if (predicate(state.player, state)) return state;
+  }
+  throw new Error(`never reached "${label}"`);
+}
 
 function floatBits(value) {
   const view = new DataView(new ArrayBuffer(8));
@@ -121,13 +132,13 @@ async function dashTrail({ page }, { outDir, device }) {
   const dashSteps = Math.ceil((tuning.dashMs / 1000) * STEP_HZ - 1e-9);
   const ends = new Set();
   let frames = 0;
-  const { tick: base } = await until(page, (_, s) => ends.add(s.tick % CLOCK_PERIOD_STEPS) && ++frames > 30, 'a clock period');
+  const { tick: base } = await untilEachFrame(page, (_, s) => ends.add(s.tick % CLOCK_PERIOD_STEPS) && ++frames > 30, 'a clock period');
   const step = [0, 1].find((s) => ends.has((base + s + dashSteps) % CLOCK_PERIOD_STEPS)) ?? 0;
   await scriptInput(page, [{ step, button: 'dash', down: true }]);
-  const mid = await until(page, (p) => p.mode.kind === 'dash' && p.mode.steps >= 14, 'mid-dash');
+  const mid = await untilEachFrame(page, (p) => p.mode.kind === 'dash' && p.mode.steps >= 14, 'mid-dash');
   const midPng = await page.screenshot({ path: join(outDir, `dash-trail-${device}.png`) });
   await shootPlayer(page, join(outDir, `dash-pose-${device}.png`));
-  const end = await until(page, (p) => p.mode.kind !== 'dash', 'the end of the dash');
+  const end = await untilEachFrame(page, (p) => p.mode.kind !== 'dash', 'the end of the dash');
   await press(page, 'dash', false);
 
   const y = still.player.pos.y;
