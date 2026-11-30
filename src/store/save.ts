@@ -1,5 +1,6 @@
 import { POWERS, type Lantern } from '../level/entities';
 import { NO_POWERS, type Powers, type RunMode, type RunStart, type RunState } from '../sim/run-types';
+import type { RunEvent } from '../sim/events';
 import type { World } from '../sim/world';
 
 export const SAVE_STORAGE_KEY = 'climb.save.v1';
@@ -14,6 +15,8 @@ export interface Save {
   readonly y: number;
   readonly powers: Powers;
   readonly taken: readonly string[];
+  /** Where each seed in `taken` stood, in step with it. Absent in older saves, which trust the id. */
+  readonly takenAt?: readonly (readonly [number, number])[];
   /** Steps climbed across every session of this climb. */
   readonly steps: number;
 }
@@ -42,20 +45,23 @@ export function saveOf(run: RunState, world: World, worldId: string, offset: num
   if (run.mode !== 'normal' || run.checkpoint === null) return null;
   const lantern = world.entities.lanterns[run.checkpoint];
   if (!lantern) return null;
+  const takenSeeds = world.entities.seeds.filter((seed) => run.taken[seed.index]);
   return {
     version: 1,
     world: worldId,
     lanternId: lantern.id,
     y: lantern.base.y,
     powers: run.powers,
-    taken: world.entities.seeds.filter((seed) => run.taken[seed.index]).map((seed) => seed.id),
+    taken: takenSeeds.map((seed) => seed.id),
+    takenAt: takenSeeds.map((seed) => [seed.pos.x, seed.pos.y] as const),
     steps: offset + run.step,
   };
 }
 
 function lanternFor(lanterns: readonly Lantern[], id: unknown, y: unknown): Lantern | null {
+  if (typeof y !== 'number') return null;
   const named = lanterns.find((lantern) => lantern.id === id);
-  if (named || typeof y !== 'number') return named ?? null;
+  if (named && named.base.y === y) return named;
   let best: Lantern | null = null;
   for (const lantern of lanterns) {
     if (lantern.base.y <= y && (best === null || lantern.base.y > best.base.y)) best = lantern;
@@ -65,8 +71,8 @@ function lanternFor(lanterns: readonly Lantern[], id: unknown, y: unknown): Lant
 
 /**
  * Reads a stored save. Null when nothing usable is stored, the save is for another world, or no lantern
- * of this world stands where it did, so the title offers no Continue. A lantern an edit renamed falls back
- * to the highest one at or below its saved height, and a seed the world no longer has is dropped.
+ * of this world stands where it did, so the title offers no Continue. A lantern whose id now names another
+ * height falls back to the highest one at or below its saved height, and a seed that is gone or moved is dropped.
  */
 export function parseSave(raw: string | null, world: World, worldId: string): Resume | null {
   const stored = parseJson(raw);
@@ -77,9 +83,21 @@ export function parseSave(raw: string | null, world: World, worldId: string): Re
   const saved = isRecord(stored['powers']) ? stored['powers'] : {};
   const powers: Powers = { ...NO_POWERS, ...Object.fromEntries(POWERS.map((power) => [power, saved[power] === true])) };
   const ids = Array.isArray(stored['taken']) ? stored['taken'] : [];
-  const taken = world.entities.seeds.filter((seed) => ids.includes(seed.id)).map((seed) => seed.index);
+  const at = Array.isArray(stored['takenAt']) ? stored['takenAt'] : null;
+  const taken = world.entities.seeds
+    .filter((seed) => {
+      const slot = ids.indexOf(seed.id);
+      if (slot < 0) return false;
+      const pos: unknown = at?.[slot];
+      return at === null || (Array.isArray(pos) && pos[0] === seed.pos.x && pos[1] === seed.pos.y);
+    })
+    .map((seed) => seed.index);
   return { start: { mode: 'normal', checkpoint: lantern.index, powers, taken }, steps };
 }
+
+/** A lit lantern, a seed, or a power changes what a save holds. */
+export const changesSave = (events: readonly RunEvent[]): boolean =>
+  events.some((event) => event.kind === 'lanternLit' || event.kind === 'seedTaken' || event.kind === 'powerUnlocked');
 
 /** Each storage call returns whether it landed or what it found. A blocked store loses only persistence. */
 export function loadSave(world: World, worldId: string): Resume | null {
