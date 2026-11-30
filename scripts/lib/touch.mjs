@@ -15,7 +15,7 @@ import {
 const CONTROLS = ['stick', 'jump'];
 const controlSelector = (name) => (name === 'stick' ? '[data-stick]' : `[data-button="${name}"]`);
 
-async function rectOf(page, name, selector = controlSelector(name)) {
+export async function rectOf(page, name, selector = controlSelector(name)) {
   return page.evaluate((query) => {
     const el = document.querySelector(query);
     if (!el) return null;
@@ -31,7 +31,7 @@ async function centreOf(page, button) {
 
 const STICK_PUSH_RATIO = 0.4;
 
-async function stickPoints(page) {
+export async function stickPoints(page) {
   const r = await rectOf(page, 'stick');
   const land = { x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 };
   const push = r.height * STICK_PUSH_RATIO;
@@ -125,7 +125,7 @@ function createPointerRig(page) {
   };
 }
 
-const createRig = (session) => (session.cdp ? createCdpRig(session.cdp) : createPointerRig(session.page));
+export const createRig = (session) => (session.cdp ? createCdpRig(session.cdp) : createPointerRig(session.page));
 
 const SHAFT_START = { x: 7.3, y: 126 };
 const TOP_PLATFORM_X = 14;
