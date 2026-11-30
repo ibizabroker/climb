@@ -84,6 +84,29 @@ function wallGoals(): Goals {
   };
 }
 
+/** Leaning hard into the dash with the cap pinned back, the tassels straight behind, and the eyes set. */
+function dashGoals(): Goals {
+  const D = M.dash;
+  const posed = withFeet(standing(), D.footBack, D.footFront);
+  posed.lean = D.lean;
+  posed.armBack = D.armBack;
+  posed.armFront = D.armFront;
+  posed.capDx = M.cap.dash.dx;
+  posed.lid = M.eyes.determined.lid;
+  posed.core = M.core.dash;
+  return {
+    posed,
+    rootX: 0,
+    squash: M.squash.dash,
+    capLift: M.cap.lift.dash,
+    capTilt: M.cap.tilt.dash,
+    tasselBack: M.tassel.dashTrail,
+    tasselFront: M.tassel.dashTrail,
+    lookX: M.eyes.look.maxX,
+    lookY: 0,
+  };
+}
+
 export function goalsFor(facts: RigFacts, gait: Gait, scale: RigScale): Goals {
   switch (facts.motion.kind) {
     case 'ground': {
@@ -94,5 +117,7 @@ export function goalsFor(facts: RigFacts, gait: Gait, scale: RigScale): Goals {
       return airGoals(facts, facts.motion.fallTiles, scale);
     case 'wall':
       return wallGoals();
+    case 'dash':
+      return dashGoals();
   }
 }

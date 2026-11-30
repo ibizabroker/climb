@@ -23,6 +23,10 @@ export interface Tuning {
   readonly wallJumpLockMs: number;
   /** Widest sideways nudge that slips a rising body past a ledge corner. */
   readonly cornerCorrection: number;
+  readonly dashSpeed: number;
+  readonly dashMs: number;
+  /** From the start of one dash to the earliest start of the next. */
+  readonly dashCooldownMs: number;
 }
 
 export const DEFAULT_TUNING: Tuning = {
@@ -41,6 +45,10 @@ export const DEFAULT_TUNING: Tuning = {
   wallJumpVelocityY: 17,
   wallJumpLockMs: 150,
   cornerCorrection: 0.25,
+  // The Umbo spec's dash, which src/rig/facts.test.ts holds these to.
+  dashSpeed: 22,
+  dashMs: 180,
+  dashCooldownMs: 250,
 };
 
 interface TuningRange {
@@ -65,6 +73,10 @@ export const TUNING_RANGES: Readonly<Record<keyof Tuning, TuningRange>> = {
   wallJumpVelocityY: { min: 0, max: 40, step: 0.1 },
   wallJumpLockMs: { min: 0, max: 500, step: 1 },
   cornerCorrection: { min: 0, max: 0.5, step: 0.01 },
+  dashSpeed: { min: 5, max: 60, step: 0.5 },
+  dashMs: { min: 20, max: 500, step: 1 },
+  // At least one step, so every dash raises the cooldown and reports itself.
+  dashCooldownMs: { min: 10, max: 1000, step: 1 },
 };
 
 /** False for NaN and infinities too. */

@@ -55,4 +55,16 @@ describe('createRig', () => {
     expect(Math.min(...takeoff.map((pose) => pose.eye.open))).toBe(1);
     expect(both[6]!.tasselBack - takeoff[6]!.tasselBack).toBeGreaterThan(10);
   });
+
+  it("leans into a dash on the spec's lean, with the cap pinned back, the tassels straight behind, and the lids set", () => {
+    const DASH: RigFacts = { facing: 1, forward: M.dash.speedTilesPerSec, rise: 0, motion: { kind: 'dash' }, events: [] };
+    const held = poses(() => DASH, 22).at(-1)!;
+    expect(held.lean).toBeCloseTo(M.dash.lean, 1);
+    expect(held.armBack).toBeCloseTo(M.dash.armBack, 1);
+    expect(held.footFront.turn).toBeCloseTo(M.dash.footFront[2], 1);
+    expect(held.eye.lid).toBeCloseTo(M.eyes.determined.lid, 2);
+    expect(held.cap.tilt).toBeLessThan(M.cap.restTilt);
+    expect(held.tasselBack).toBeGreaterThan(M.tassel.dashTrail / 2);
+    expect(held.tasselFront).toBeGreaterThan(M.tassel.dashTrail / 2);
+  });
 });
