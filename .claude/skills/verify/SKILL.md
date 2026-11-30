@@ -49,11 +49,11 @@ Run this after every change that touches a shader, a material, or a scene, befor
 npm run check:render -- --port 5181
 ```
 
-It starts its own Vite server on the port, runs `shaders`, `materials`, and `rock` on `desktop`, prints each JSON line, and stops the server. It exits 0 only when all three pass. On the loaded SwiftShader host a run takes a few minutes, mostly page loads.
+It starts its own Vite server on the port, runs `shaders`, `materials`, and `rock` on `desktop`, prints each JSON line, and stops the server. It exits 0 only when all three pass. A run takes a minute or two.
 
 ## Drive
 
-Every scenario prints one JSON line with a `pass` field and a `status`. Exit 0 is pass, exit 1 is fail, and exit 3 is inconclusive. Inconclusive means the harness could not judge, for example a tap the page heard late on a loaded machine. Rerun it on an idle machine and never count it as a pass. List the scenarios with `node scripts/drive.mjs list`.
+A scenario that cannot judge a device refuses it before launching a browser: it prints why and exits 2. `DEVICE_LIMITS` in `scripts/drive.mjs` lists them. Every scenario prints one JSON line with a `pass` field and a `status`. Exit 0 is pass, exit 1 is fail, and exit 3 is inconclusive. Inconclusive means the harness could not judge, for example a tap the page heard late on a loaded machine. Rerun it on an idle machine and never count it as a pass. List the scenarios with `node scripts/drive.mjs list`.
 
 ```
 node scripts/drive.mjs <scenario> --port 5180 --device <desktop|iphone-13|pixel-7> --out /tmp/swarm-<pr>/worker-<n>
@@ -65,6 +65,8 @@ node scripts/drive.mjs <scenario> --port 5180 --device <desktop|iphone-13|pixel-
 | `iphone-13` | WebKit | 390x844, DPR 3 | Touch. Portrait. Full screen, no browser chrome. |
 | `pixel-7` | Chromium | 412x915, DPR 2.625 | Touch. Portrait. Supports CDP touch and `--cpu-throttle`. |
 
+On macOS the harness launches Chromium with `CHROMIUM_GPU_ARGS` from `scripts/lib/browser.mjs`, so `desktop` and `pixel-7` render on the GPU through ANGLE on Metal, as WebKit already does. Without them headless Chromium uses SwiftShader software GL, which takes seconds per frame and fails every real-time scenario on time alone.
+
 Add `--video` to record a video into `--out`.
 
 Scenarios:
@@ -73,7 +75,7 @@ Scenarios:
 - `column` screenshots `<device>-column.png` and measures the grey column in pixels. On `desktop` it passes when the column is centered and 9:16 within 1 percent. On phones it passes when the column spans the full width and `viewport.visibleHeight` is at most 42.
 - `resize` resizes the desktop window from 1440x900 to 800x1200 and checks the column keeps its aspect.
 - `ultrawide` sets 2560x1080 and checks the column is centered at 9:16.
-- `no-zoom` sends a pinch and a vertical swipe by CDP touch on Chromium and passes when `visualViewport.scale` is 1 and `scrollY` is 0. WebKit has no CDP, and synthetic gesture events never zoom the page, so on `iphone-13` it prints `"result":"inconclusive"` with a reason and `pass:false`. iOS pinch blocking is verified only on a real device.
+- `no-zoom` sends a pinch and a vertical swipe by CDP touch and passes when `visualViewport.scale` is 1 and `scrollY` is 0. It runs on `desktop` and `pixel-7`. WebKit has no CDP touch and synthetic gesture events never zoom the page, so iOS pinch blocking is verified only on a real device.
 - `tick-rate` reads `getState().tick` across 5 seconds measured inside the page. It passes within 2 percent of 120 steps per second. On a loaded host it can read low, because the 8-step catch-up cap drops time by design.
 - `hide-resume` emulates a hidden tab from the harness (default `--mode hidden`): an init script makes `document.visibilityState` and `hidden` report hidden, fires `visibilitychange`, holds `requestAnimationFrame` callbacks, and shows the page after 10 seconds. It passes when zero ticks advance while hidden, the resume frame ran at most 8 steps, and about 60 ticks advance in the next 500 ms. `--mode stall` stalls the main thread for 10 seconds instead.
 
