@@ -31,7 +31,7 @@ export interface HeroLayer {
  * differ by species; `node scripts/art/cone-balance.mjs` measures them and prints these gains, capped here at 2 so
  * the faintest cones are lifted without their streaks burning out.
  */
-const CONE_GAIN: Readonly<Record<string, number>> = { parasol: 1.68, bolete: 0.43, cluster: 1.01, funnel: 2, bracket: 0.55, buttons: 1.01, aged: 2, inkcap: 2, bonnets: 2, leaner: 2 };
+const CONE_GAIN: Readonly<Record<string, number>> = { parasol: 1.68, bolete: 0.43, cluster: 1.01, funnel: 1.26, bracket: 0.55, buttons: 1.01, aged: 1.22, inkcap: 1.35, bonnets: 1.35, leaner: 1.22 };
 
 const VERTEX = `
 attribute float phase;
