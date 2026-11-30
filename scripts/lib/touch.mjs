@@ -145,9 +145,6 @@ async function placeAt(page, spawn) {
 const THUMB_MOVE = 1;
 const THUMB_JUMP = 2;
 
-function requireChromium(session) {
-  if (!session.cdp) throw new Error('touch scenarios that send CDP touches need a Chromium device, use --device pixel-7');
-}
 
 const openSkySpawn = async (page) => ({ x: TOP_PLATFORM_X, y: (await getState(page)).world.height });
 
@@ -197,7 +194,6 @@ async function desktopNoTouch(session, { outDir }) {
 }
 
 async function setUpJump(session) {
-  requireChromium(session);
   const { page } = session;
   const rig = createRig(session);
   const stick = await stickPoints(page);
@@ -616,7 +612,6 @@ async function stickJump(session, { outDir }) {
 }
 
 async function wallClimb(session, { outDir }) {
-  requireChromium(session);
   const { page } = session;
   const rig = createRig(session);
   const stick = await stickPoints(page);
@@ -686,7 +681,6 @@ async function wallClimb(session, { outDir }) {
 const INSETS = { top: 47, left: 44, bottom: 34, right: 44 };
 
 async function safeArea(session, { outDir }) {
-  requireChromium(session);
   const { page, cdp } = session;
   await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: INSETS });
   await page.reload();
@@ -767,7 +761,6 @@ const TAP_LEAD_MS = 300;
 const TAP_APEX_RATIO = 0.75;
 
 async function fuzz(session, { outDir }) {
-  requireChromium(session);
   const { page } = session;
   const rig = createRig(session);
   const stick = await stickPoints(page);
@@ -849,7 +842,6 @@ async function fuzz(session, { outDir }) {
 }
 
 async function latency(session) {
-  requireChromium(session);
   const { page } = session;
   const rig = createRig(session);
   const centres = { jump: await centreOf(page, 'jump') };
@@ -966,7 +958,6 @@ const SCALE_FIT_CASES = [
 const MIN_JUMP_GAP_PX = 16;
 
 async function scaleFit(session) {
-  requireChromium(session);
   const { page, cdp } = session;
   await page.evaluate(() => localStorage.setItem('climb.touch.v1', JSON.stringify({ scale: 1.5, opacity: 0.6 })));
   const cases = [];
