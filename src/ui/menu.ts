@@ -22,7 +22,7 @@ type Item =
 
 /** A screen is rows of items. Up and down move between rows, left and right within one or along a slider. */
 type Screen = readonly (readonly Item[])[];
-type MenuKind = Exclude<AppState['kind'], 'playing'>;
+type MenuKind = Exclude<AppState['kind'], 'playing' | 'finished'>;
 
 const SLIDER_STEPS = 10;
 
@@ -242,6 +242,7 @@ export function createMenu({ root, settings: initial, dispatch, canContinue, onS
 
   function onKey(event: KeyboardEvent): void {
     const nav = NAV_KEYS[event.code];
+    if (state.kind === 'finished') return;
     if (state.kind === 'playing') {
       if ((event.code === 'Escape' || event.code === 'KeyP') && !event.repeat) dispatch({ kind: 'pause' });
       return;
@@ -269,8 +270,9 @@ export function createMenu({ root, settings: initial, dispatch, canContinue, onS
       const from = state.kind;
       state = next;
       root.dataset.app = next.kind;
-      overlay.hidden = next.kind === 'playing';
-      if (next.kind === 'playing') overlay.replaceChildren();
+      const bare = next.kind === 'playing' || next.kind === 'finished';
+      overlay.hidden = bare;
+      if (bare) overlay.replaceChildren();
       else render(next.kind, from);
     },
     place(viewport) {
