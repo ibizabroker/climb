@@ -20,6 +20,12 @@ class Hero:
     # Emission of the glowing parts. A cap whose gills face the camera edge to edge needs less, or its underside
     # saturates to a flat band in the game.
     glow: float = 1.2
+    # Albedo of the glowing parts in the glow pass. Dense gills light each other, which evens out a stained underside,
+    # so the stained caps take a low one.
+    glow_albedo: float = 0.6
+    # Emission of a glowing part's darkest vertices, as a fraction of `glow`. The card stores light sRGB-encoded, so a
+    # floor of 0.05 already reads as a quarter lit in the game, and a stained cap's shadows need a lower one.
+    glow_floor: float = 0.05
 
     def add(self, other):
         for name in ("parts", "dark", "glowing", "caps"):
@@ -103,6 +109,9 @@ class Cap:
     pores: bool = False
     # Radial grooves running in from the rim, as fine as `striate` times the radius deep.
     striate: float = 0.0
+    # How much of the gill light old age takes away: spore-stained patches, dark sectors of gills, and a deep shadowed
+    # recess around the stipe, so a tilted underside shows plates and shadows instead of one lit plane.
+    stain: float = 0.0
 
 
 def cap_parts(name, rng, cap, frame, stipe_r):
@@ -145,7 +154,21 @@ def cap_parts(name, rng, cap, frame, stipe_r):
         out.glowing.append(und)
         return out, top_obj, local
     # The flesh between the gills glows faintly too, so the gaps between plates don't cut the lit rim into teeth.
-    out.glowing.append(grid(f"{name}-under", 40, 300, underside, glow=lambda t, a: 0.12 * (1 - t) ** 0.7))
+    def spores(x, y):
+        """1 on clean gills, down to 1 - stain inside the spore-stained patches."""
+        s = n3(x * 3.5 / cap.radius, y * 3.5 / cap.radius, 11, off) + 0.5 * n3(x * 9 / cap.radius, y * 9 / cap.radius, 13, off)
+        return 1 - cap.stain * min(1.0, max(0.0, (s + 0.1) / 0.25))
+
+    def sector(a):
+        """Runs of neighbouring gills that glow together, then a darker run, so the plates read as ribs."""
+        return 1 - cap.stain * 0.9 * min(1.0, max(0.0, 0.5 + 2.5 * n3(math.cos(a) * 9, math.sin(a) * 9, 17, off)))
+
+    def flesh(t, a):
+        rr, _ = local(0, a)
+        r = rr + (stipe_r * 0.9 - rr) * t
+        return 0.12 * (1 - t) ** (0.7 + 2 * cap.stain) * spores(r * math.cos(a), r * math.sin(a))
+
+    out.glowing.append(grid(f"{name}-under", 40, 300, underside, glow=flesh))
 
     # The gills end along one wandering line, and their free edges hang by a noise that neighbouring gills share, so
     # the lit underside ends in a soft, uneven fringe. Noise per gill made a saw-toothed edge where the front gills
@@ -160,7 +183,7 @@ def cap_parts(name, rng, cap, frame, stipe_r):
         rr, _ = local(0, a)
         start = stipe_r * 1.15 if g % 3 == 0 else stipe_r + (rr - stipe_r) * rng.uniform(0.35, 0.65)
         end = rr * reach(a)
-        depth = cap.gill_depth * cap.radius
+        depth = cap.gill_depth * cap.radius * (rng.uniform(1 - 0.5 * cap.stain, 1 + cap.stain) if cap.stain else 1)
         wave, phase = rng.uniform(0, 0.03) * cap.ragged, rng.random() * 6
         # Some gills glow less than their neighbours, so the underside reads as plates, not a lit disc.
         bright = rng.uniform(1 - 0.7 * cap.ragged, 1)
@@ -174,7 +197,8 @@ def cap_parts(name, rng, cap, frame, stipe_r):
             d = depth * hang(x, y) * math.sin(math.pi * min(1.0, f) ** 0.7) + 0.004
             verts += [tuple(frame @ Vector((x, y, z - 0.003))), tuple(frame @ Vector((x, y, z - d)))]
             # The free edge glows dimmer than the root, so the fringe fades out instead of ending on a bright line.
-            weights += [f * bright, f * bright * 0.3]
+            lit = f ** (1 + 2 * cap.stain) * bright * sector(aa) * spores(x, y)
+            weights += [lit, lit * 0.3]
         for s in range(steps):
             i = base + 2 * s
             faces.append((i, i + 2, i + 3, i + 1))
@@ -424,13 +448,14 @@ def aged(seed):
     rough = ragged_rim(rng, 0.06, 5)
     tear = lambda a: rough(a) + 0.55 * bump(a, math.pi - 0.35, 0.4)
     sag = lambda a: 0.42 * bump(a, 0.1, 1.2) - 0.1 * bump(a, 2.2, 0.8)
-    cap = Cap(1.0, 0.46, dome(2.6, 0.06), attach=0.04, tear=tear, sag=sag, gills=280, gill_depth=0.05, ragged=0.5, striate=0.03)
+    cap = Cap(1.0, 0.46, dome(2.6, 0.06), attach=0.04, tear=tear, sag=sag, gills=280, gill_depth=0.05, ragged=0.5, striate=0.03, stain=0.8)
     hero, top, path = mushroom("aged", rng, (-0.15, 0, 0), cap, (0.12, 0, 2.55), (-0.06, 0.36), 0.11, bulb=1.0, bend=(-0.32, 0), fibres=1.6)
     displace(top, "VORONOI", 0.2, 0.07, mid=0.6, crackle=True)
     displace(top, "CLOUDS", 0.04, 0.015)
     ring = skirt("aged-ring", rng, path(0.7), 0.11, drop=0.35)
     displace(ring, "CLOUDS", 0.05, 0.03)
     hero.parts.append(ring)
+    hero.glow, hero.glow_albedo, hero.glow_floor = 0.75, 0.1, 0.005
     return hero
 
 
@@ -485,7 +510,7 @@ def leaner(seed):
     rng = random.Random(seed)
     off = Vector((rng.random() * 90, 0, 0))
     sag = lambda a: 0.18 * bump(a, 0.0, 1.4)
-    cap = Cap(0.82, 0.3, dome(2.2, 0.08), attach=0.03, tear=ragged_rim(rng, 0.06, 3), sag=sag, gills=260, ragged=0.5, striate=0.03)
+    cap = Cap(0.82, 0.3, dome(2.2, 0.08), attach=0.03, tear=ragged_rim(rng, 0.06, 3), sag=sag, gills=260, ragged=0.5, striate=0.03, stain=0.7)
     hero, top, path = mushroom("leaner", rng, (-0.72, 0, 0), cap, (0.42, 0, 2.7), (0.0, 0.15), 0.09, bulb=1.2, sharp=10, bend=(-0.55, 0), fibres=1.4)
     displace(top, "VORONOI", 0.12, 0.05, mid=0.6, crackle=True)
     hero.parts += warts("leaner", rng, top, 30, 0.05, (0.3, 0.9))
@@ -500,7 +525,7 @@ def leaner(seed):
     displace(stump, "VORONOI", 0.08, 0.025, mid=0.55, crackle=True)
     hero.parts.append(stump)
     hero.parts.append(blob("leaner-foot", (-0.55, 0.1, 0.03), 0.36, 0.35))
-    hero.glow = 0.35
+    hero.glow, hero.glow_albedo, hero.glow_floor = 0.35, 0.1, 0.005
     return hero
 
 
