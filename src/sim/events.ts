@@ -2,6 +2,7 @@ import { POWERS, sectionAt, type EntityIndex, type EntityKind, type PotionKind, 
 import { contactsAt } from './collide';
 import { PLAYER_BODY } from './player';
 import { POTION_ENDING_STEPS, stateAt, type PerEntity, type RunState } from './run-types';
+import { activeWorld } from './solids';
 import type { DeathCause, Player } from './types';
 import type { World } from './world';
 
@@ -112,7 +113,8 @@ function worldEvents(prev: RunState, next: RunState, world: World, respawned: bo
  */
 export function runEvents(prev: RunState, next: RunState, world: World): RunEvent[] {
   const events: RunEvent[] = [];
-  if (prev.player !== next.player) movementEvents(prev.player, next.player, world, events);
+  // The solids as the step began, because the player moved against those.
+  if (prev.player !== next.player) movementEvents(prev.player, next.player, activeWorld(prev, world), events);
   // A dash sets the cooldown and nothing else raises it. Charges can't show a dash on the step a landing refills it.
   if (next.dash.cooldown > prev.dash.cooldown) events.push({ kind: 'dashed' });
   const respawned = prev.phase.kind === 'dying' && next.phase.kind !== 'dying';

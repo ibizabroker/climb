@@ -113,9 +113,9 @@ describe('stepRun, the crown', () => {
 
 describe('stepRun, the solids', () => {
   const on = (x: number) => startRun(PIT, { ...NEW_CLIMB, spawn: { x, y: 4 } });
-  const settle = (run: RunState) => simulateRun(run, script({ steps: 120 }), PIT).at(-1)!;
+  const settle = (run: RunState) => simulateRun(run, script({ steps: 40 }), PIT).at(-1)!;
 
-  it('stands on a crumbler and falls through one that is gone', () => {
+  it('stands on a crumbler while it shakes and falls through one that is gone', () => {
     const standing = on(15.5);
     const gone = { ...standing, crumblers: withStateAt(standing.crumblers, crumbler.index, { kind: 'gone' as const, steps: 0 }) };
     expect(settle(standing).player.pos.y).toBe(4);
