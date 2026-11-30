@@ -1,6 +1,6 @@
 import { worldOf } from '../sim/world';
 import type { ChunkStack } from './biome';
-import type { Chunk } from './chunk';
+import { isTileChar, TILES, type Chunk, type Tile } from './chunk';
 import type { WorldSource } from './worlds';
 
 /** Most tiles of climb from one checkpoint (the spawn or a lantern) to the next, or to the top (decision 8). */
@@ -30,9 +30,10 @@ class Grid {
     return this.sites.length;
   }
 
-  tile(x: number, y: number): string | undefined {
+  kind(x: number, y: number): Tile['kind'] | undefined {
     const site = this.sites[y];
-    return site?.chunk.rows[site.row]?.[x];
+    const char = site?.chunk.rows[site.row]?.[x];
+    return char !== undefined && isTileChar(char) ? TILES[char].kind : undefined;
   }
 
   /** Every tile, bottom row first. */
@@ -50,19 +51,21 @@ class Grid {
   }
 }
 
-const STANDING = new Set(['L', 'D', 'C']);
-const ON_FLOOR = new Set(['L', 'D', 'C', 'f', 'e', 'w', 'u']);
+/** Kinds two tiles tall, so the tile above must be open. */
+const STANDING = new Set<Tile['kind']>(['lantern', 'power', 'crown']);
+const ON_FLOOR = new Set<Tile['kind']>([...STANDING, 'potion']);
 
 function placement(grid: Grid): string[] {
   const problems: string[] = [];
   for (const { x, y, tile } of grid.tiles()) {
-    if (STANDING.has(tile) && grid.tile(x, y + 1) === '#') problems.push(grid.at(x, y, `'${tile}' overlaps a solid above it`));
-    const floored = Array.from({ length: NEAR_TILES }, (_, d) => grid.tile(x, y - 1 - d)).includes('#');
-    if (ON_FLOOR.has(tile) && !floored) problems.push(grid.at(x, y, `'${tile}' has no floor within ${NEAR_TILES} tiles below`));
-    if (tile !== 'L') continue;
+    const kind = grid.kind(x, y)!;
+    if (STANDING.has(kind) && grid.kind(x, y + 1) === 'solid') problems.push(grid.at(x, y, `'${tile}' overlaps a solid above it`));
+    const floored = Array.from({ length: NEAR_TILES }, (_, d) => grid.kind(x, y - 1 - d)).includes('solid');
+    if (ON_FLOOR.has(kind) && !floored) problems.push(grid.at(x, y, `'${tile}' has no floor within ${NEAR_TILES} tiles below`));
+    if (kind !== 'lantern') continue;
     for (let dy = -NEAR_TILES; dy <= NEAR_TILES; dy++) {
       for (let dx = -NEAR_TILES; dx <= NEAR_TILES; dx++) {
-        if (grid.tile(x + dx, y + dy) === '^') problems.push(grid.at(x + dx, y + dy, `thorns within ${NEAR_TILES} tiles of the lantern at column ${x}`));
+        if (grid.kind(x + dx, y + dy) === 'thorns') problems.push(grid.at(x + dx, y + dy, `thorns within ${NEAR_TILES} tiles of the lantern at column ${x}`));
       }
     }
   }
