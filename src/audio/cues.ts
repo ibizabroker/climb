@@ -91,6 +91,24 @@ const LANTERN_LIT = sound(
   { kind: 'tone', wave: 'triangle', freq: { from: 1047, to: 1047 }, gain: 0.05, attack: 0.012, release: 1.2, delay: 0.18 },
 );
 
+const CRUMBLE_STARTED = sound(
+  0.3,
+  { kind: 'tone', wave: 'triangle', freq: { from: 120, to: 90 }, gain: 0.05, attack: 0.04, release: 0.35 },
+  { kind: 'noise', filter: 'lowpass', freq: { from: 420, to: 260 }, q: 0.9, gain: 0.07, attack: 0.04, release: 0.35 },
+);
+
+const CRUMBLED = sound(
+  0.45,
+  { kind: 'tone', wave: 'sine', freq: { from: 180, to: 60 }, gain: 0.14, attack: 0.01, release: 0.4 },
+  { kind: 'noise', filter: 'lowpass', freq: { from: 1100, to: 200 }, q: 0.7, gain: 0.16, attack: 0.01, release: 0.5 },
+);
+
+const RESTORED = sound(
+  0.6,
+  { kind: 'tone', wave: 'sine', freq: { from: 330, to: 330 }, gain: 0.08, attack: 0.06, release: 0.5 },
+  { kind: 'tone', wave: 'sine', freq: { from: 495, to: 495 }, gain: 0.05, attack: 0.06, release: 0.55, delay: 0.09 },
+);
+
 /** A padded thump that gets louder and brighter the harder the fall, and stays well under clipping. */
 function landing(speed: number): Cue {
   const hardness = 1 - Math.exp(-speed / 8);
@@ -125,15 +143,18 @@ export function cueFor(event: RunEvent): Cue {
       return event.cause === 'fall' ? FALL_DEATH : THORN_DEATH;
     case 'respawned':
       return SPORE_BLOOM;
+    case 'crumbleStarted':
+      return CRUMBLE_STARTED;
+    case 'crumbled':
+      return CRUMBLED;
+    case 'restored':
+      return RESTORED;
     case 'lanternLit':
       return LANTERN_LIT;
     case 'dashed':
     case 'potionTaken':
     case 'potionEnding':
     case 'potionEnded':
-    case 'crumbleStarted':
-    case 'crumbled':
-    case 'restored':
     case 'powerUnlocked':
     case 'seedTaken':
     case 'sectionEntered':
