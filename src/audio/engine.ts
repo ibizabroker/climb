@@ -178,7 +178,6 @@ export function createAudio(target: Window): AudioEngine {
         if (event.kind === 'sectionEntered' && !chimes) continue;
         const cue = cueFor(event);
         if (DUCKS.has(event.kind)) duck(graph);
-        if (cue.kind === 'silent') continue;
         if (cue.kind === 'slide') {
           if (cue.on) startSlide(graph);
           else stopSlide();

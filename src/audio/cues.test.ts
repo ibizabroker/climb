@@ -27,20 +27,6 @@ const SAMPLES: Record<RunEvent['kind'], RunEvent> = {
   biomeFinished: { kind: 'biomeFinished', steps: 1 },
 };
 
-const MOVEMENT: RunEvent[] = [
-  SAMPLES.jumped,
-  SAMPLES.wallJumped,
-  SAMPLES.landed,
-  SAMPLES.wallSlideStarted,
-  SAMPLES.wallSlideEnded,
-  { kind: 'died', cause: 'fall' },
-  { kind: 'died', cause: 'thorns' },
-  SAMPLES.respawned,
-  SAMPLES.lanternLit,
-  SAMPLES.dashed,
-  SAMPLES.powerUnlocked,
-];
-
 function layersOf(cue: Cue): readonly Layer[] {
   return cue.kind === 'sound' ? cue.sound.layers : [];
 }
@@ -53,19 +39,14 @@ const cutoff = (speed: number) => {
 };
 
 describe('cueFor', () => {
-  it('gives every run event a cue and sounds the movement ones', () => {
-    for (const event of Object.values(SAMPLES)) expect(cueFor(event)).toBeDefined();
-    for (const event of MOVEMENT) expect(cueFor(event).kind).not.toBe('silent');
-  });
-
   it('sounds the three crumbler cues, each unlike the others', () => {
     const cues = [SAMPLES.crumbleStarted, SAMPLES.crumbled, SAMPLES.restored].map(cueFor);
     for (const cue of cues) expect(cue.kind).toBe('sound');
     expect(new Set(cues.map((cue) => JSON.stringify(cue))).size).toBe(3);
   });
 
-  it('sounds every event', () => {
-    for (const event of Object.values(SAMPLES)) expect(cueFor(event).kind, event.kind).not.toBe('silent');
+  it('sounds every event: each one plays a sound or turns the slide loop', () => {
+    for (const event of Object.values(SAMPLES)) expect(['sound', 'slide'], event.kind).toContain(cueFor(event).kind);
   });
 
   it('turns the wall slide loop on and off', () => {
@@ -107,7 +88,7 @@ describe('cueFor', () => {
 
   it('measures a sound by its longest layer including delay', () => {
     const cue = cueFor(SAMPLES.respawned);
-    if (cue.kind !== 'sound') throw new Error('respawn is silent');
+    if (cue.kind !== 'sound') throw new Error('respawn has no sound');
     expect(soundLength(cue.sound)).toBeCloseTo(0.08 + 0.3 + 1.2);
   });
 });
