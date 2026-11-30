@@ -441,7 +441,7 @@ def funnel(seed):
     wave = lambda a: rim_z + 0.09 * math.sin(4 * a + 0.4) + 0.04 * n3(math.cos(a) * 5, math.sin(a) * 5, 1, off)
     # Tipped toward the camera about the horn's foot, so the bell's mouth opens into an ellipse with the dark hollow
     # inside. Seen level, the flared outside alone read as a fan of rays.
-    tip = Matrix.Translation((0, 0, join_z)) @ Matrix.Rotation(0.38, 4, "X") @ Matrix.Translation((0, 0, -join_z))
+    tip = Matrix.Translation((0, 0, join_z)) @ Matrix.Rotation(0.26, 4, "X") @ Matrix.Translation((0, 0, -join_z))
 
     def outer_rz(f, a):
         """The horn stays narrow for most of its height and flares only near the rim, as a trumpet's bell does."""
@@ -497,7 +497,7 @@ def funnel(seed):
     # and not as rays on black; the rolled lip glows brightest of all and draws the mouth's outline.
     sheen = lambda t, a: 0.16 * (1 - t) ** 3 + 0.3 * max(0.0, 1 - t / 0.08) ** 2
     hero.glowing.append(grid("funnel-outer", 80, 400, outer, glow=sheen))
-    hero.glowing.append(grid("funnel-lip", 8, 400, lip, glow=lambda t, a: (0.55 * (1 - t) + 0.1) * (0.75 + 0.25 * n3(math.cos(a) * 6, math.sin(a) * 6, 5, off))))
+    hero.glowing.append(grid("funnel-lip", 8, 400, lip, glow=lambda t, a: (0.8 * (1 - t) + 0.15) * (0.75 + 0.25 * n3(math.cos(a) * 6, math.sin(a) * 6, 5, off))))
     verts, faces, weights = [], [], []
 
     def ridge(path, bright, seed):
