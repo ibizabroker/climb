@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { runEvents, type RunEvent } from './events';
 import { stepPlayer } from './player';
-import { NEW_CLIMB, startRun, type RunState } from './run-types';
-import { script } from './testkit';
+import { HARDCORE_START, NEW_CLIMB, POTION_ENDING_STEPS, startRun, withStateAt, type NormalRun, type RunState } from './run-types';
+import { GARDEN, script } from './testkit';
 import { DEFAULT_TUNING } from './tuning';
 import { IDLE_FRAME, type InputFrame, type Player } from './types';
 import { TEST_ROOM, type World } from './world';
@@ -94,5 +94,50 @@ describe('runEvents, from the player', () => {
     const jumping = { ...run, player: stepPlayer(run.player, script({ steps: 1, jump: true })[0]!, TEST_ROOM, DEFAULT_TUNING) };
     expect(runEvents(run, jumping, TEST_ROOM)).toEqual([{ kind: 'jumped' }]);
     expect(runEvents(jumping, { ...jumping, step: 1 }, TEST_ROOM)).toEqual([]);
+  });
+});
+
+describe('runEvents, from the run', () => {
+  const start = startRun(GARDEN, NEW_CLIMB);
+  const { lanterns, crumblers, potions, seeds } = GARDEN.entities;
+  const lantern = lanterns[1]!.index;
+  const crumbler = crumblers[0]!.index;
+  const spot = potions[0]!.index;
+  const seed = seeds[1]!.index;
+  const crumbling = (state: NormalRun['crumblers'][number]) => ({ crumblers: withStateAt(start.crumblers, crumbler, state) });
+  const wisp = (stepsLeft: number) => ({ potion: { kind: 'wisp' as const, stepsLeft } });
+  const dying = { phase: { kind: 'dying' as const, steps: 47 } };
+  const above = { player: { ...start.player, pos: { x: 9, y: 10 } } };
+
+  it.each<[string, Partial<NormalRun>, Partial<NormalRun>, RunEvent[]]>([
+    ['a lantern lighting', {}, { lit: withStateAt(start.lit, lantern, true) }, [{ kind: 'lanternLit', lantern }]],
+    ['a potion taken', {}, { potionSpots: withStateAt(start.potionSpots, spot, { kind: 'taken' }), ...wisp(960) }, [{ kind: 'potionTaken', potion: 'wisp' }]],
+    ['a potion running down', wisp(POTION_ENDING_STEPS + 2), wisp(POTION_ENDING_STEPS + 1), []],
+    ['a potion starting to end', wisp(POTION_ENDING_STEPS + 1), wisp(POTION_ENDING_STEPS), [{ kind: 'potionEnding' }]],
+    ['a potion still ending', wisp(POTION_ENDING_STEPS), wisp(POTION_ENDING_STEPS - 1), []],
+    ['a potion ending', wisp(1), { potion: null }, [{ kind: 'potionEnded' }]],
+    ['a crumbler starting to shake', {}, crumbling({ kind: 'shaking', steps: 0 }), [{ kind: 'crumbleStarted', crumbler }]],
+    ['a crumbler still shaking', crumbling({ kind: 'shaking', steps: 0 }), crumbling({ kind: 'shaking', steps: 1 }), []],
+    ['a crumbler falling', crumbling({ kind: 'shaking', steps: 53 }), crumbling({ kind: 'gone', steps: 0 }), [{ kind: 'crumbled', crumbler }]],
+    ['a crumbler growing back', crumbling({ kind: 'gone', steps: 360 }), crumbling({ kind: 'standing' }), [{ kind: 'restored', crumbler }]],
+    ['a shaking crumbler reset by a respawn', crumbling({ kind: 'shaking', steps: 9 }), crumbling({ kind: 'standing' }), []],
+    ['the dash unlocking', {}, { powers: { dash: true } }, [{ kind: 'powerUnlocked', power: 'dash' }]],
+    ['a seed taken', {}, { taken: withStateAt(start.taken, seed, true) }, [{ kind: 'seedTaken', seed }]],
+    ['a dash spending its charge', {}, { dash: { charges: 0, cooldown: 30 } }, [{ kind: 'dashed' }]],
+    ['a dash charge refilling', { dash: { charges: 0, cooldown: 0 } }, {}, []],
+    ['a fade-out going on', { phase: { kind: 'dying', steps: 46 } }, dying, []],
+    ['a respawn', dying, { phase: { kind: 'arriving', steps: 0 } }, [{ kind: 'respawned' }]],
+    ['a climb into the next section', {}, above, [{ kind: 'sectionEntered', section: 'high' }]],
+    ['a fall back into the section below', above, {}, [{ kind: 'sectionEntered', section: 'low' }]],
+    ['the crown shrine reached', {}, { finishedAt: 7200 }, [{ kind: 'biomeFinished', steps: 7200 }]],
+    ['a step that changes nothing but the count', {}, { step: 1 }, []],
+  ])('reports %s', (_, before, after, events) => {
+    expect(runEvents({ ...start, ...before }, { ...start, ...after }, GARDEN)).toEqual(events);
+  });
+
+  it('reports a hardcore restart after a death as a respawn and no more', () => {
+    const fresh = startRun(GARDEN, HARDCORE_START);
+    const dead: RunState = { ...fresh, ...dying, ...above, powers: { dash: true }, finishedAt: 9 };
+    expect(runEvents(dead, fresh, GARDEN)).toEqual([{ kind: 'respawned' }, { kind: 'sectionEntered', section: 'low' }]);
   });
 });
