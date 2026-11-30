@@ -102,7 +102,7 @@ function rectsOf(chunk: Chunk, char: TileChar, merge: Merge): Rect[] {
     open = next;
   });
   rects.push(...open);
-  return rects;
+  return rects.sort((a, b) => a.bottom - b.bottom || a.left - b.left);
 }
 
 /** Throws on a row of the wrong width or an unknown tile. */
