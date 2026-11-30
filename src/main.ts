@@ -17,6 +17,7 @@ import { DEFAULT_WORLD, loadWorld, worldIdOf } from './level/worlds';
 import { loadSettings, saveSettings, storedQuality } from './store/settings';
 import { PLAYING, simSteps, TITLE, transition, type AppAction, type AppState } from './ui/app';
 import { createMenu } from './ui/menu';
+import { createHiddenLedges } from './render/hidden';
 import { createHud } from './render/hud';
 import { createLife } from './render/life';
 import { createPlayerView } from './render/player-view';
@@ -70,8 +71,11 @@ const palette = paletteNamed(query.get('palette') ?? look.palette);
 const wake = createWake(PLAYER_BODY);
 const stage = createStage(container, columnDrawHeight(world.height), bandHeights(world.height), quality, wake.marks);
 const hud = createHud(container);
-const terrain = createTerrain(world.solids, [], world.height, columnDrawHeight(world.height), stage.uniforms, quality);
+const terrain = createTerrain(world.solids, world.entities.hidden.map(({ rect }) => rect), world.height, columnDrawHeight(world.height), stage.uniforms, quality);
 stage.scene.add(...terrain.strips);
+const hiddenLedges = createHiddenLedges(world.entities.hidden, terrain.pieces);
+// A level with no hidden ledge has no mesh, and three.js logs an error for an `add` given nothing.
+for (const mesh of hiddenLedges.meshes) stage.scene.add(mesh);
 const playerView = createPlayerView(stage.scene, PLAYER_BODY, palette, look);
 stage.setUmbo(playerView.umbo, look.emissive.size > 0);
 let stuck = 0;
@@ -310,6 +314,7 @@ const loop = createLoop({
       sporeBurst = 0;
     }
     life.frame(playerView.umbo.object.position.x, playerView.umbo.object.position.y, performance.now() / 1000);
+    hiddenLedges.frame(current, performance.now() / 1000);
     stage.setCameraY(camera.y);
     hud.update({
       height: meterHeight(current.player, world),
