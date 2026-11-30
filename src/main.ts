@@ -1,13 +1,13 @@
 import { createAudio } from './audio/engine';
 import { copyText } from './debug/clipboard';
-import { installDebugHook } from './debug/hook';
+import { installDebugHook, runSummary } from './debug/hook';
 import { createPanel } from './debug/panel';
 import { parseReplay, stringifyReplay } from './debug/replay-json';
 import { loadTuning, saveTuning } from './debug/storage';
 import { cameraView, columnDrawHeight, followCamera, type CameraState } from './game/camera';
 import { createLoop, STEP_HZ } from './game/loop';
 import { createPressLatency } from './game/press-latency';
-import { CLEAR, fadeOpacity, stepFade } from './game/respawn';
+import { fadeOpacity } from './game/respawn';
 import { worldNamed } from './game/worlds';
 import { createIntents } from './input/intents';
 import { bindKeyboard } from './input/keyboard';
@@ -40,11 +40,11 @@ import { createSpores } from './render/spores';
 import { createWake } from './render/wake';
 import { createAnimator } from './rig/animator';
 import { runEvents } from './sim/events';
-import { PLAYER_BODY, spawnPlayer, stepPlayer } from './sim/player';
-import { playReplay, recordReplay, type Replay, type ReplayRecorder } from './sim/replay';
-import { NEW_CLIMB, startRun, type RunPhase, type RunStart, type RunState } from './sim/run-types';
+import { PLAYER_BODY } from './sim/player';
+import { recordReplay, type Replay, type ReplayRecorder } from './sim/replay';
+import { stepRun } from './sim/run';
+import { NEW_CLIMB, startRun, type RunStart, type RunState } from './sim/run-types';
 import type { Tuning } from './sim/tuning';
-import type { InputFrame, Player } from './sim/types';
 import { meterHeight } from './sim/world';
 
 const container = document.getElementById('app');
@@ -96,43 +96,39 @@ const touchControls = createTouchControls(container, intents, settings.touch, (a
 type Session =
   | { readonly kind: 'live' }
   | { readonly kind: 'recording'; readonly recorder: ReplayRecorder }
-  | { readonly kind: 'playing'; readonly replay: Replay; readonly trace: readonly RunState[]; index: number };
+  | { readonly kind: 'playing'; readonly replay: Replay; index: number };
 
 const BLINK_SEED = 1;
 
 const audio = createAudio(window);
-const runBase = startRun(world, NEW_CLIMB);
-const RUN_PLAYING: RunPhase = { kind: 'playing' };
-const DYING: RunPhase = { kind: 'dying', steps: 0 };
-const runOf = (player: Player): RunState => ({ ...runBase, player, phase: player.mode.kind === 'dead' ? DYING : RUN_PLAYING });
+
+/** Where a new climb and a recording begin. */
+const start: RunStart = NEW_CLIMB;
 
 let tick = 0;
-let previous = spawnPlayer(world);
-let current = previous;
-// The player audio last heard. A placement resets it, so the next step's diff holds no jump from the old spot.
-let heard = current;
-let animator = createAnimator(BLINK_SEED, current, tuning);
+let previous: RunState = startRun(world, start);
+let current: RunState = previous;
+let animator = createAnimator(BLINK_SEED, current.player, tuning);
 let session: Session = { kind: 'live' };
 let lastReplay: Replay | null = null;
-let fade = CLEAR;
 let best = 0;
 
 const viewOf = () => cameraView(stage.getViewport().visibleHeight, world.height, tuning);
-const startingCamera = (): CameraState => ({ y: viewOf().minY });
-let camera = startingCamera();
+/** The camera with no easing left to do, for a player who was just placed. */
+const cameraAt = (run: RunState): CameraState => followCamera({ y: run.player.pos.y }, run.player, viewOf());
+let camera = cameraAt(current);
 
-const restartAt = (start: RunStart): void => {
-  previous = current = startRun(world, start).player;
-  heard = current;
+/** A placed player has no step before it: nothing draws between the old place and the new one. */
+const place = (run: RunState): void => {
+  previous = current = run;
   audio.endSlide();
-  animator = createAnimator(BLINK_SEED, current, tuning);
-  camera = startingCamera();
-  fade = CLEAR;
+  animator = createAnimator(BLINK_SEED, run.player, tuning);
+  camera = cameraAt(run);
 };
 
 function startRecording(): void {
-  restartAt(NEW_CLIMB);
-  session = { kind: 'recording', recorder: recordReplay(worldId, NEW_CLIMB, tuning) };
+  place(startRun(world, start));
+  session = { kind: 'recording', recorder: recordReplay(worldId, start, tuning) };
   panel.setStatus('recording');
 }
 
@@ -144,8 +140,8 @@ function stopRecording(): void {
 }
 
 function play(replay: Replay): void {
-  restartAt(replay.start);
-  session = { kind: 'playing', replay, trace: playReplay(replay, world), index: 0 };
+  place(startRun(world, replay.start));
+  session = { kind: 'playing', replay, index: 0 };
   panel.setStatus('replaying');
 }
 
@@ -179,7 +175,7 @@ function dispatch(action: AppAction): void {
   if (state === app) return;
   const at = performance.now();
   if (effect) {
-    restartAt(NEW_CLIMB);
+    place(startRun(world, start));
     session = { kind: 'live' };
   }
   // A jump still physically down stays held across a pause, so resuming mid-jump does not cut it short.
@@ -214,10 +210,10 @@ const recorder = installDebugHook({
   getState: () => ({
     tick,
     viewport: stage.getViewport(),
-    player: current,
+    player: current.player,
+    run: runSummary(current, world),
     camera,
-    meter: { height: meterHeight(current, world), best, top: world.height - world.spawn.y },
-    fade,
+    meter: { height: meterHeight(current.player, world), best, top: world.height - world.spawn.y },
     parseMs,
     drawCalls: stage.drawCalls(),
     triangles: stage.triangles(),
@@ -269,38 +265,34 @@ const loop = createLoop({
       recorder.recordPressLatency(latency);
     }
     previous = current;
-    let animated: { input: InputFrame; tuning: Tuning } = { input: frame, tuning };
+    let input = frame;
+    let stepTuning: Tuning = tuning;
+    let ended = false;
     if (session.kind === 'playing') {
-      const next = session.trace[session.index];
-      const input = session.replay.frames[session.index];
-      if (next && input) {
-        current = next.player;
-        animated = { input, tuning: session.replay.tuning };
+      const recorded = session.replay.frames[session.index];
+      if (recorded) {
+        input = recorded;
+        stepTuning = session.replay.tuning;
         session.index++;
       } else {
         session = { kind: 'live' };
         panel.setStatus('replay finished');
+        ended = true;
       }
-    } else {
-      if (session.kind === 'recording') session.recorder.push(frame);
-      current = stepPlayer(current, frame, world, tuning);
+    } else if (session.kind === 'recording') {
+      session.recorder.push(frame);
     }
-    const faded = stepFade(fade, current.mode.kind === 'dead');
-    fade = faded.fade;
-    if (faded.respawn) {
-      previous = current = spawnPlayer(world);
-      animator = createAnimator(BLINK_SEED, current, tuning);
-      camera = startingCamera();
-    } else {
-      animator.step(previous, current, animated.input, animated.tuning);
-    }
-    audio.play(runEvents(runOf(heard), runOf(current), world));
-    heard = current;
-    wake.step(previous, current, performance.now() / 1000);
-    life.step(previous, current, performance.now() / 1000);
-    if (previous.mode.kind !== current.mode.kind && current.mode.kind !== 'dead') sporeBurst += 3;
-    camera = followCamera(camera, current, viewOf());
-    best = Math.max(best, meterHeight(current, world));
+    // The step that finds the replay over leaves the run where the replay's last frame put it.
+    if (!ended) current = stepRun(current, input, world, stepTuning);
+    const events = runEvents(previous, current, world);
+    audio.play(events);
+    if (events.some((event) => event.kind === 'respawned')) place(current);
+    else animator.step(previous.player, current.player, input, stepTuning);
+    wake.step(previous.player, current.player, performance.now() / 1000);
+    life.step(previous.player, current.player, performance.now() / 1000);
+    if (previous.player.mode.kind !== current.player.mode.kind && current.player.mode.kind !== 'dead') sporeBurst += 3;
+    camera = followCamera(camera, current.player, viewOf());
+    best = Math.max(best, meterHeight(current.player, world));
     tick++;
     batchSteps++;
     batchEnd = performance.now();
@@ -310,18 +302,18 @@ const loop = createLoop({
       placedFor = stage.getViewport();
       menu.place(placedFor);
     }
-    playerView.draw(previous, current, alpha, animator.pose());
+    playerView.draw(previous.player, current.player, alpha, animator.pose());
     if (spores) {
       const { x, y } = playerView.umbo.object.position;
-      spores.update(x, y + 0.75, Math.hypot(current.vel.x, current.vel.y), sporeBurst, performance.now() / 1000);
+      spores.update(x, y + 0.75, Math.hypot(current.player.vel.x, current.player.vel.y), sporeBurst, performance.now() / 1000);
       sporeBurst = 0;
     }
     life.frame(playerView.umbo.object.position.x, playerView.umbo.object.position.y, performance.now() / 1000);
     stage.setCameraY(camera.y);
     hud.update({
-      height: meterHeight(current, world),
+      height: meterHeight(current.player, world),
       best,
-      fade: fadeOpacity(fade),
+      fade: fadeOpacity(current.phase),
       viewport: stage.getViewport(),
     });
     stage.render();
