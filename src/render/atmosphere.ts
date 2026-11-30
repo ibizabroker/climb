@@ -14,6 +14,7 @@ import {
 import { seeded } from './fungi';
 import { AURORA_GLSL, BANDS_GLSL, NOISE, type SharedUniforms } from './glsl';
 import { COLUMN_WIDTH } from './layout';
+import { windowQuads } from './window';
 
 const WORLD_VERTEX = `
 varying vec2 vWorld;
@@ -222,6 +223,7 @@ export function godRays(columnHeight: number, time: { value: number }, columnFil
   const positions: number[] = [];
   const uvs: number[] = [];
   const rays: number[] = [];
+  const spans: [number, number][] = [];
   const z = RAY_Z;
   for (let top = 30; top < columnHeight + 60; top += 38 + random() * 22) {
     const count = 3 + Math.floor(random() * 3);
@@ -241,6 +243,7 @@ export function godRays(columnHeight: number, time: { value: number }, columnFil
         [x0 + dx + spread, top - length],
         [x0 + dx - spread, top - length],
       ] as const;
+      spans.push([top - length, top]);
       const corner = (k: number) => corners[k] ?? corners[0];
       for (const k of [0, 3, 2, 0, 2, 1]) {
         positions.push(corner(k)[0], corner(k)[1], z);
@@ -262,5 +265,6 @@ export function godRays(columnHeight: number, time: { value: number }, columnFil
   });
   const mesh = new Mesh(geometry, material);
   mesh.frustumCulled = false;
+  windowQuads(mesh, z, spans);
   return mesh;
 }
