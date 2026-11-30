@@ -153,6 +153,33 @@ const rectOf = (page, selector) =>
 
 const overlaps = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 
+/** One finger holds the stick, a second taps pause: Chromium fires click only for the primary pointer, so a click handler never hears the second. */
+async function pauseWhileStickHeld({ page, cdp }) {
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => window.__climb.getState().app === 'playing', null, { timeout: 3000 });
+  const stick = await rectOf(page, '[data-stick]');
+  const pause = await rectOf(page, '.menu-pause');
+  const touch = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+  const x = stick.left + stick.width * 0.3;
+  const y = (stick.top + stick.bottom) / 2;
+  const finger = (dx) => ({ x: x + dx, y, id: 1 });
+  await touch('touchStart', [finger(0)]);
+  for (let i = 1; i <= 6; i++) {
+    await touch('touchMove', [finger(i * 12)]);
+    await page.waitForTimeout(30);
+  }
+  await page.waitForTimeout(300);
+  const velBefore = (await state(page)).player.vel.x;
+  const tap = { x: pause.left + pause.width / 2, y: pause.top + pause.height / 2, id: 2 };
+  await touch('touchStart', [finger(72), tap]);
+  await page.waitForTimeout(80);
+  await touch('touchEnd', [tap]);
+  await page.waitForTimeout(500);
+  const after = await state(page);
+  await touch('touchEnd', []);
+  return { app: after.app, velBefore };
+}
+
 async function pauseTouch(session, { outDir, device }) {
   const { page } = session;
   await page.waitForTimeout(800);
@@ -181,14 +208,16 @@ async function pauseTouch(session, { outDir, device }) {
     button.right <= insets.width - insets.right &&
     button.width >= 44;
   const clearOfMeter = button !== null && meter !== null && !overlaps(button, meter);
+  const heldStick = session.cdp ? await pauseWhileStickHeld(session) : null;
   return {
     screenshots: [playingShot, screenshot],
+    heldStick,
     button,
     meter,
     insets,
     app: after.app,
     wordless: { playing: playingWordless, paused: wordless },
-    pass: inside && clearOfMeter && after.app === 'paused' && playingWordless.pass && wordless.pass,
+    pass: inside && clearOfMeter && after.app === 'paused' && playingWordless.pass && wordless.pass && (heldStick === null || heldStick.app === 'paused'),
   };
 }
 
