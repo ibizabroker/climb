@@ -34,3 +34,19 @@ export function diffPngs(page, a, b) {
     return { pixels: x.width * x.height, changed, maxDelta, diffPng: btoa(binary) };
   }, [a, b]);
 }
+
+/** The sum of every pixel's red, green and blue in a PNG given as base64, decoded in `page`. */
+export function brightness(page, png) {
+  return page.evaluate(async (b64) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${b64}`;
+    await image.decode();
+    const canvas = new OffscreenCanvas(image.width, image.height);
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(image, 0, 0);
+    const { data } = ctx.getImageData(0, 0, image.width, image.height);
+    let sum = 0;
+    for (let i = 0; i < data.length; i += 4) sum += data[i] + data[i + 1] + data[i + 2];
+    return sum;
+  }, png);
+}
