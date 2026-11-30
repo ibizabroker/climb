@@ -6,7 +6,7 @@ import type { ColumnViewport } from '../render/layout';
 import type { LanternId } from '../level/entities';
 import type { Pose } from '../rig/pose';
 import type { RunEvent } from '../sim/events';
-import type { ActivePotion, Powers, RunMode, RunPhase, RunState } from '../sim/run-types';
+import type { ActivePotion, PotionSpotState, Powers, RunMode, RunPhase, RunState } from '../sim/run-types';
 import type { Tuning } from '../sim/tuning';
 import type { Body, Player } from '../sim/types';
 import type { World } from '../sim/world';
@@ -27,6 +27,10 @@ export interface RunSummary {
   lit: number;
   powers: Powers;
   potion: ActivePotion | null;
+  /** Each potion spot's state, in the world's order. */
+  potionSpots: readonly PotionSpotState[];
+  /** How many seeds are taken. */
+  seeds: number;
   finishedAt: number | null;
 }
 
@@ -41,6 +45,8 @@ export function runSummary(run: RunState, world: World): RunSummary {
     lit: normal?.lit.filter(Boolean).length ?? 0,
     powers: run.powers,
     potion: run.potion,
+    potionSpots: run.potionSpots,
+    seeds: run.taken.filter(Boolean).length,
     finishedAt: run.finishedAt,
   };
 }
