@@ -1,15 +1,12 @@
-import { KEYS, notesIn, ROOT, STREAMS, WINDOW, type MusicKey, type Note, type Part, type StreamId } from './music';
+import { hz, KEYS, notesIn, ROOT, SLICE_SECONDS, STREAMS, type MusicKey, type Note, type Part, type StreamId } from './music';
 import { SILENCE, TAIL } from './synth';
 
-/** Seconds a key change takes to cross-fade the layers, and the score takes to rise from silence. */
 const FADE = 4;
 const STOP_FADE = 2;
-/** Notes are scheduled this far ahead of the context clock, so a slow frame never starves them. */
 const LOOKAHEAD = 0.1;
 const SEED = 1;
 const WET = 0.6;
 
-/** The drone: two oscillators a few cents apart on the root, under a low-pass that opens as the climb tightens. */
 const PAD = {
   wave: 'sawtooth',
   detune: 7,
@@ -23,14 +20,10 @@ const PARTS: Readonly<Record<Part, { wave: OscillatorType; gain: number; attack:
   bass: { wave: 'sine', gain: 0.3, attack: 0.02, release: 0.5 },
 };
 
-const hz = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
-
 interface Band {
   key: MusicKey;
-  /** Context time of music time 0. */
   readonly startedAt: number;
-  /** Context time up to which notes are scheduled. */
-  until: number;
+  scheduledUntil: number;
   readonly out: GainNode;
   readonly pad: {
     readonly oscs: readonly OscillatorNode[];
@@ -41,10 +34,8 @@ interface Band {
 }
 
 export interface Score {
-  /** Each frame: the key to play, or null to fade out. A new key cross-fades, and null then a key starts over. */
   update(key: MusicKey | null): void;
   readonly key: MusicKey | null;
-  /** Notes scheduled since boot. */
   readonly notes: number;
 }
 
@@ -54,7 +45,6 @@ const glide = (param: AudioParam, to: number, now: number) => {
   param.linearRampToValueAtTime(to, now + FADE);
 };
 
-/** Plays the score into `dry`, and into `wet` for the reverb. */
 export function createScore(ctx: BaseAudioContext, dry: AudioNode, wet: AudioNode): Score {
   let band: Band | null = null;
   let notes = 0;
@@ -98,7 +88,7 @@ export function createScore(ctx: BaseAudioContext, dry: AudioNode, wet: AudioNod
     return {
       key,
       startedAt: now,
-      until: now,
+      scheduledUntil: now,
       out,
       pad: { oscs, filter, gain: padGain },
       streams,
@@ -148,11 +138,10 @@ export function createScore(ctx: BaseAudioContext, dry: AudioNode, wet: AudioNod
       }
       if (!band) band = begin(key, now);
       else if (band.key !== key) retune(band, key, now);
-      // A frame late past the lookahead drops the notes it missed rather than playing them all at once.
-      if (band.until < now) band.until = now;
-      while (band.until < now + LOOKAHEAD) {
-        for (const note of notesIn(band.until - band.startedAt, key, SEED)) play(band, note);
-        band.until += WINDOW;
+      if (band.scheduledUntil < now) band.scheduledUntil = now;
+      while (band.scheduledUntil < now + LOOKAHEAD) {
+        for (const note of notesIn(band.scheduledUntil - band.startedAt, key, SEED)) play(band, note);
+        band.scheduledUntil += SLICE_SECONDS;
       }
     },
     get key() {

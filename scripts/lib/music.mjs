@@ -1,10 +1,10 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { unlock } from './audio.mjs';
 import { scriptInput, shoot, waitFor } from './movement.mjs';
 import { towerScenarios } from './tower.mjs';
 
 const MAX_VOICES = 16;
-/** The score fades in over 4 seconds; sampling starts after it. */
 const FADE_IN_MS = 5000;
 const LISTEN_MS = 20_000;
 const MUSIC_RMS = 0.005;
@@ -22,14 +22,6 @@ async function press(page, key, holdMs = 40) {
   await page.waitForTimeout(80);
 }
 
-/** A real gesture so the browser grants user activation: a key nothing binds, or a touch on the sky above the column's controls. */
-async function unlock(page, device) {
-  if (device === 'desktop') await page.keyboard.press('KeyM');
-  else await page.touchscreen.tap(page.viewportSize().width / 2, 40);
-  await waitFor(page, () => window.__climb.audio().state === 'running');
-}
-
-/** Samples `audio()` every frame inside the page until `until` settles, and returns the extremes. */
 async function listenUntil(page, until) {
   await page.evaluate(() => {
     const seen = { frames: 0, minRms: Infinity, maxRms: 0, maxVoices: 0, minDuck: 1, keys: [] };
@@ -56,7 +48,6 @@ async function listenUntil(page, until) {
 
 const listen = async (page, ms) => (await listenUntil(page, page.waitForTimeout(ms))).seen;
 
-/** Puts Umbo on a Biome 1 ledge at height `y` through a replay of idle frames, which `loadReplay` checks like any file. */
 async function placeAt(page, y) {
   await page.evaluate((y) => {
     const { tuning } = window.__climb.getState();
@@ -65,7 +56,6 @@ async function placeAt(page, y) {
   }, y);
 }
 
-/** Feet on a left ledge of the Biome 1 placeholder in each music key's span. */
 const BIOME_1_HEIGHTS = [
   { y: 7, key: 'floor' },
   { y: 199, key: 'climb' },
@@ -95,7 +85,6 @@ async function musicClimb({ page }, { outDir, device }) {
   };
 }
 
-/** The title plays only the ambience; New Climb starts the score, pause keeps it, and Quit stops it. */
 async function musicTitle({ page }, { outDir, device }) {
   await unlock(page, device);
   await page.waitForTimeout(3000);
@@ -132,7 +121,6 @@ async function musicTitle({ page }, { outDir, device }) {
 }
 musicTitle.title = true;
 
-/** Music at 0 from Settings: the bus reads 0 while the score keeps time and cues still sound. */
 async function musicVolume({ page }, { outDir, device }) {
   await page.waitForTimeout(800);
   await press(page, 'ArrowDown');
@@ -178,7 +166,6 @@ async function musicSections({ page }, { outDir, device, port }) {
   return { heard, pass: heard.every((h) => h.music === h.expected) };
 }
 
-/** A death ducks the music 6 dB for half a second, and the duck lifts after. */
 async function musicDuck(session, options) {
   const { page } = session;
   await unlock(page, options.device);
@@ -195,7 +182,6 @@ async function musicDuck(session, options) {
   };
 }
 
-/** Taps every connection into the speakers so a MediaRecorder hears exactly what the player does. */
 const TAP_OUTPUT = `(() => {
   const connect = AudioNode.prototype.connect;
   AudioNode.prototype.connect = function (target, ...rest) {
@@ -208,7 +194,6 @@ const TAP_OUTPUT = `(() => {
   };
 })();`;
 
-/** 30 seconds of master output across Biome 1's four keys, with a few jumps, saved as music.webm for the operator. */
 async function musicRecord({ page }, { outDir, device, port }) {
   await openBiome1(page, port);
   await unlock(page, device);

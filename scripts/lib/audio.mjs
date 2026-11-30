@@ -26,7 +26,7 @@ async function gesture(page, device) {
   return 'tap';
 }
 
-async function unlock(page, device) {
+export async function unlock(page, device) {
   const via = await gesture(page, device);
   await waitFor(page, () => window.__climb.audio().state === 'running');
   return via;
@@ -162,8 +162,8 @@ async function audioDeath(session, options) {
   return { ...result, pass: result.pass && heard && result.audioState === 'running' };
 }
 
-/** What the slide hiss adds over the ambience; the hiss alone measured about 0.008. */
-const QUIET_RMS = 0.003;
+const SLIDE_RESIDUE_RMS = 0.003;
+const MUTE_MUSIC = `localStorage.setItem('climb.settings.v1', JSON.stringify({ music: 0 }));`;
 const SETTLE_MS = 3000;
 
 /** Keeps the page's AudioContext reachable so a scenario can suspend and resume it like an iOS interruption. */
@@ -213,11 +213,10 @@ async function audioInterruptedSlide({ page }, { outDir, device }) {
     voicesAfter: after.voices,
     ambientRms: ambient,
     rmsAfter: after.rms,
-    pass: sliding.voices === 1 && after.voices === 0 && after.rms < ambient + QUIET_RMS,
+    pass: sliding.voices === 1 && after.voices === 0 && after.rms < ambient + SLIDE_RESIDUE_RMS,
   };
 }
-/** Music at 0, so what remains after the slide is the ambience the scenario measured before it. */
-audioInterruptedSlide.initScript = `${CAPTURE_CONTEXT}\nlocalStorage.setItem('climb.settings.v1', JSON.stringify({ music: 0 }));`;
+audioInterruptedSlide.initScript = `${CAPTURE_CONTEXT}\n${MUTE_MUSIC}`;
 
 async function audioPlacedMidAir({ page }, { outDir, device }) {
   await unlock(page, device);

@@ -13,20 +13,15 @@ export interface AudioDebug {
   cuesPlayed: Partial<Record<RunEvent['kind'], number>>;
   rms: number;
   music: MusicKey | null;
-  /** Score notes scheduled since boot. */
   notes: number;
   buses: Record<Bus, number>;
-  /** The music's duck gain, 1 when not ducked. */
   duck: number;
 }
 
 type Bus = 'master' | 'music' | 'sfx';
 
-/** What the player hears besides cues, set every frame. */
 export interface Scene {
-  /** Null on the title, where only the ambience plays. */
   readonly music: MusicKey | null;
-  /** The player's height over the level's, 0..1. */
   readonly height: number;
 }
 
@@ -34,7 +29,6 @@ export interface AudioEngine {
   play(events: readonly RunEvent[]): void;
   /** Ends the wall-slide hiss, for a player placed somewhere new between steps. */
   endSlide(): void;
-  /** The player's volumes from settings, 0..1. */
   setVolumes(volumes: Readonly<Record<'music' | 'sfx', number>>): void;
   setScene(scene: Scene): void;
   debug(): AudioDebug;
@@ -42,7 +36,6 @@ export interface AudioEngine {
 
 const DEFAULT_VOLUME = 0.8;
 const GESTURES = ['pointerup', 'touchend', 'keydown'] as const;
-/** -6 dB under a death or an unlock, held this many seconds. */
 const DUCK = { gain: 0.5, hold: 0.5, fall: 0.05, rise: 0.3 } as const;
 
 interface Graph {
@@ -50,7 +43,6 @@ interface Graph {
   readonly master: GainNode;
   readonly music: GainNode;
   readonly sfx: GainNode;
-  /** Between the score and the music bus, so a duck never touches the player's volume. */
   readonly duck: GainNode;
   readonly score: Score;
   readonly ambience: Ambience;

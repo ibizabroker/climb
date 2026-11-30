@@ -5,7 +5,6 @@ export interface AmbienceMix {
   readonly cave: number;
 }
 
-/** Gains at a height over the level's, 0..1: the cave's low rumble gives way to wind, which is louder. */
 export function ambienceAt(height: number): AmbienceMix {
   const h = Math.min(1, Math.max(0, height));
   return { wind: 0.012 + 0.05 * h, cave: 0.035 * (1 - h) };
@@ -19,16 +18,13 @@ const WIND = {
 } as const;
 const CAVE = { filter: 'lowpass', cutoff: 170, q: 0.5 } as const;
 const RISE = 3;
-/** Seconds for the bed to follow the player's height. */
-const FOLLOW = 1.5;
-/** A height change smaller than this sends no new automation, so the bed costs nothing while the player stands. */
-const STEP = 0.002;
+const FOLLOW_TIME_CONSTANT = 1.5;
+const MIN_HEIGHT_CHANGE = 0.002;
 
 export interface Ambience {
   update(height: number): void;
 }
 
-/** Two looped noise beds into `out`, rising from silence. A slow oscillator sweeps the wind's band for gusts. */
 export function createAmbience(stage: Stage, out: AudioNode): Ambience {
   const { ctx } = stage;
   const now = ctx.currentTime;
@@ -55,10 +51,10 @@ export function createAmbience(stage: Stage, out: AudioNode): Ambience {
   let applied: number | null = null;
   return {
     update(height) {
-      if (applied !== null && Math.abs(height - applied) < STEP) return;
+      if (applied !== null && Math.abs(height - applied) < MIN_HEIGHT_CHANGE) return;
       const at = ctx.currentTime;
       const mix = ambienceAt(height);
-      const lag = applied === null ? RISE / 3 : FOLLOW;
+      const lag = applied === null ? RISE / 3 : FOLLOW_TIME_CONSTANT;
       wind.gain.setTargetAtTime(mix.wind, at, lag);
       cave.gain.setTargetAtTime(mix.cave, at, lag);
       applied = height;
