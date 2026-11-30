@@ -18,6 +18,7 @@ import { loadSettings, saveSettings, storedQuality } from './store/settings';
 import { PLAYING, simSteps, TITLE, transition, type AppAction, type AppState } from './ui/app';
 import { createMenu } from './ui/menu';
 import { createHud } from './render/hud';
+import { createLanterns } from './render/lanterns';
 import { createLife } from './render/life';
 import { createPlayerView } from './render/player-view';
 import { paletteNamed } from './render/umbo-atlas';
@@ -72,6 +73,8 @@ const stage = createStage(container, columnDrawHeight(world.height), bandHeights
 const hud = createHud(container);
 const terrain = createTerrain(world.solids, [], world.height, columnDrawHeight(world.height), stage.uniforms, quality);
 stage.scene.add(...terrain.strips);
+const lanterns = createLanterns(world.entities.lanterns, stage.uniforms);
+stage.scene.add(lanterns.mesh);
 const playerView = createPlayerView(stage.scene, PLAYER_BODY, palette, look);
 stage.setUmbo(playerView.umbo, look.emissive.size > 0);
 let stuck = 0;
@@ -309,6 +312,7 @@ const loop = createLoop({
       spores.update(x, y + 0.75, Math.hypot(current.player.vel.x, current.player.vel.y), sporeBurst, performance.now() / 1000);
       sporeBurst = 0;
     }
+    lanterns.frame(current.mode === 'normal' ? current.lit : null, current.player.pos.y, performance.now() / 1000);
     life.frame(playerView.umbo.object.position.x, playerView.umbo.object.position.y, performance.now() / 1000);
     stage.setCameraY(camera.y);
     hud.update({
