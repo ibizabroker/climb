@@ -411,16 +411,26 @@ async function touchSettings(session, { outDir, device }) {
   const wordless = await checkWordless(page);
   const panel = await rectOf(page, '#menu .menu-panel');
   const zone = await rectOf(page, '.touch-controls');
+  // The row also keeps Dash's room, so a narrow screen can run out of width before the buttons reach the full scale.
+  const row = await page.evaluate(() => {
+    const box = (q) => document.querySelector(q).getBoundingClientRect();
+    const [stick, jump] = [box('[data-stick]'), box('[data-button="jump"]')];
+    // Dash, hidden before its unlock, is 0.8 of Jump with a 12 px gap to Jump and 16 px to the stick.
+    return { stickLeft: stick.left, slack: jump.left - stick.right - 16 - 0.8 * jump.width - 12, jumpRight: innerWidth - jump.right };
+  });
+  const rowFull = Math.abs(row.stickLeft - 16) < 0.5 && Math.abs(row.slack) < 0.5 && Math.abs(row.jumpRight - 16) < 0.5;
+  const grew = jumpAfter.width / jumpBefore.width;
   return {
     screenshot,
     settings,
     jumpWidth: [jumpBefore.width, jumpAfter.width],
+    rowFull,
     stickHeight: stickHeight.height,
     opacity,
     panelClearOfControls: panel.bottom <= zone.top + 0.5,
     wordless,
     pass:
-      Math.abs(jumpAfter.width / jumpBefore.width - 1.5) < 0.02 &&
+      (Math.abs(grew - 1.5) < 0.02 || (grew > 1 && rowFull)) &&
       Math.abs(opacity.jump - 0.2) < 0.01 &&
       Math.abs(opacity.stick - 0.2) < 0.01 &&
       opacity.visible === 'visible' &&
