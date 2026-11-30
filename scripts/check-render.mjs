@@ -15,7 +15,7 @@ const server = await createServer({ root, server: { port, strictPort: true }, lo
 await server.listen();
 let failed = 0;
 try {
-  for (const scenario of ['shaders', 'materials', 'rock']) {
+  for (const scenario of ['shaders', 'materials', 'shaders-lanterns', 'materials-lanterns', 'rock']) {
     const run = spawn(
       process.execPath,
       [join(root, 'scripts/drive.mjs'), scenario, '--port', String(port), '--device', 'desktop', '--out', outDir],
