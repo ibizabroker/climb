@@ -18,7 +18,7 @@ export interface QualityProfile {
   readonly godRays: boolean;
   /** Fine terrain detail: grass blades, hanging roots, a second noise octave. */
   readonly terrainDetail: boolean;
-  /** Resolution of the scenery behind the column, as a fraction of the canvas's. Below 1 it renders to a smaller target, scaled up. */
+  /** Resolution of the scenery behind the column, as a fraction of the canvas's, before the stage's own cap of one pixel per CSS pixel. Below 1 it renders to a smaller target, scaled up. */
   readonly sceneryScale: number;
   /** The highest canvas pixels per CSS pixel. Above it the browser upscales the canvas. */
   readonly maxPixelRatio: number;
