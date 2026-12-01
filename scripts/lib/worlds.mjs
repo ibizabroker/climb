@@ -3,19 +3,19 @@ import { runnerImport } from 'vite';
 
 const root = new URL('../..', import.meta.url).pathname;
 
-/** Every registered world id with its height and lantern count, read from the registry the game boots from. */
+/** Every registered world id with its height and lantern count, read from the registry the game boots from, and an unknown id that falls back to the default. */
 async function registeredWorlds() {
   const { module } = await runnerImport(join(root, 'src/level/worlds.ts'), { root, logLevel: 'error' });
   return Object.keys(module.WORLDS).map((id) => {
     const world = module.loadWorld(id);
     return { id, height: world.height, lanterns: world.entities.lanterns.length };
-  });
+  }).concat({ id: 'no-such-world', fallback: module.DEFAULT_WORLD });
 }
 
 /** Boots `?world=<id>` for every registered id and an unknown one, and reads back the world the page built. */
 async function worldsBoot(session, { outDir, port, device }) {
   const { page, consoleErrors } = session;
-  const worlds = [...(await registeredWorlds()), { id: 'no-such-world', fallback: 'test-tower' }];
+  const worlds = await registeredWorlds();
   const byId = Object.fromEntries(worlds.map((w) => [w.id, w]));
   const results = [];
   for (const world of worlds) {

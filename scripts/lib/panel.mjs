@@ -1,3 +1,4 @@
+import { devQuery } from './browser.mjs';
 import { join } from 'node:path';
 import { movementScenarios } from './movement.mjs';
 
@@ -9,7 +10,7 @@ async function openFresh(page, query, storage) {
     localStorage.clear();
     if (value !== null) localStorage.setItem('climb.tuning.v1', value);
   }, storage);
-  await page.goto(`${origin}/${query}`);
+  await page.goto(`${origin}/${devQuery(query)}`);
   await ready(page);
 }
 
