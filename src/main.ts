@@ -457,5 +457,6 @@ if (new URLSearchParams(location.search).has('perf')) {
   );
 }
 
+stage.compileAll();
 console.log(`climb: loop ${STEP_HZ}Hz`);
 requestAnimationFrame(onFrame);
