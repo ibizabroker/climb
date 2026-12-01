@@ -65,7 +65,7 @@ function searchHop(run, hop, before) {
       const frames = before.frames.concat(hit.frames, idleFrames(STEP_HZ));
       const { rows } = measure(before.run, frames, { after: before.frames.length, stopAtBelow: true });
       const below = rows.filter((r) => r.below);
-      const short = below.length ? [] : rhythm(before.run, frames, { after: before.frames.length }).filter((f) => f.below);
+      const short = below.length ? [] : rhythm(before.run, frames, { after: before.frames.length, stopAtBelow: true }).filter((f) => f.below);
       if (below.length === 0 && short.length === 0) return hit;
       const narrowest = below.length ? Math.min(...below.map((r) => r.joint)) : BAR;
       const landed = short.length ? Math.min(...short.map((f) => f.landed)) : Infinity;
