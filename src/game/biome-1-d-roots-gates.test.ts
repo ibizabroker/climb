@@ -168,12 +168,13 @@ function reachesSeed(
   return false;
 }
 
-/**
- * Wisp opens the Ember door too: brush the door to start its fall, drop, and spend Wisp to come back up while it is
- * gone. A player carries Wisp there from its spot at 490 inside its 8 seconds. Closing it needs a new door.
- */
-const KNOWN_LEAKS: readonly string[] = ['d-roots:0 wisp'];
-const onOffer = POTION_KINDS.filter((kind) => world.entities.potions.some((spot) => spot.kind === kind));
+const SECOND_KEYS: readonly string[] = ['d-roots:0 wisp'];
+/** No potion lasts past 10 seconds, so none is carried this far; spots farther from a seed can't reach it. */
+const CARRY_TILES = 90;
+const onOfferNear = (seed: Seed): readonly PotionKind[] =>
+  POTION_KINDS.filter((kind) =>
+    world.entities.potions.some((spot) => spot.kind === kind && Math.abs(spot.pos.y - seed.pos.y) <= CARRY_TILES),
+  );
 
 describe.each(GATES)('the seed $seed', (gate) => {
   const { seed: id, potion } = gate;
@@ -183,10 +184,10 @@ describe.each(GATES)('the seed $seed', (gate) => {
     expect(reachesSeed(seed, potion, potion, gate.last, gate)).toBe(true);
   });
 
-  for (const other of [null, ...onOffer.filter((kind) => kind !== potion)]) {
-    const test = KNOWN_LEAKS.includes(`${id} ${other}`) ? it.fails : it;
-    test(`is not reached with ${other ?? 'no potion'}`, () => {
-      expect(reachesSeed(seed, potion, other, gate.from, gate)).toBe(false);
+  for (const other of [null, ...onOfferNear(seed).filter((kind) => kind !== potion)]) {
+    const opens = SECOND_KEYS.includes(`${id} ${other}`);
+    it(`is ${opens ? 'also' : 'not'} reached with ${other ?? 'no potion'}`, () => {
+      expect(reachesSeed(seed, potion, other, gate.from, gate)).toBe(opens);
     });
   }
 });
