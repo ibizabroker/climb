@@ -16,8 +16,7 @@ interface Handover {
 }
 
 /**
- * A biome's colours: four bands, bottom to top, each holding a dark sky, a lit haze and one glowing accent. Each band
- * holds its colours through most of its height, so it reads as its own place, and hands over to the next while the
+ * A biome's colours: four bands, bottom to top. Each band holds its colours through most of its height, so it reads as its own place, and hands over to the next while the
  * player climbs between the screens where a climb rests.
  */
 export interface BandSet {
@@ -42,9 +41,9 @@ const TUNED_HEIGHT = 250;
 const TUNED_AURORA = 110;
 
 /**
- * The test tower's bands, which every dev world shows. The edges were measured around the tower's resting screens:
- * spawn (column height 0 to 35), about 113 m (91 to 130), about 178 m (157 to 196), 224 m (201 to 241) and the top,
- * the tallest phone view around each, so each of those screens shows one band. A level no taller than the tower
+ * The test tower's bands, which every dev world shows. The edges were placed between the tower's resting screens, in
+ * tiles of column height: spawn (0 to 35), 113 (91 to 130), 178 (157 to 196), 224 (201 to 241) and the top, the
+ * tallest phone view around each. A level no taller than the tower
  * spreads them over its column as fractions; a taller one keeps the tower's handovers under its top, so its teal floor
  * grows instead of every band stretching.
  */

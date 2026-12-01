@@ -8,10 +8,7 @@ import { NEW_CLIMB, startRun } from '../sim/run-types';
 import { STEP_HZ } from '../sim/types';
 import { worldNamed } from './worlds';
 
-/**
- * The expert clear is the five section clears joined at their seams, about 2 minutes 15 seconds. The plan's 180 to
- * 360 seconds was a guess before the sections existed; the floor here keeps a shortcut past a section from passing.
- */
+/** The floor keeps a route that skips a section from passing. */
 const EXPERT_SECONDS = { min: 120, max: 360 };
 
 describe('biome-1-clear, the whole biome from a new climb', () => {

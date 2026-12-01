@@ -154,7 +154,7 @@ function solve(run, goal, { depth = 10, beam = 80 } = {}) {
 
 const idle = (f) => !f.move && !f.jumpHeld && !f.dashHeld;
 
-/** Walks `steps` toward `dir`, then idles until the feet stop on the ledge. */
+/** Walks each [dir, steps] in `moves`, then idles until the feet stop: null if the feet leave the ground. */
 function settle(run, moves) {
   let r = run;
   const frames = [];
@@ -220,7 +220,7 @@ function* approaches(moving, x) {
 /**
  * Plays a section's replay, recorded from its entry lantern, from where the run stands: it stops on the replay's
  * entry ledge as near the lantern as a walk gets, then plays the replay's inputs up to its closing idle. A hop passes
- * when the run ends standing where the replay ends, with no death.
+ * when the run ends grounded at the height the replay ends, with no death.
  */
 function replayHop(run, name) {
   const { replay } = parseReplay(readFileSync(`${root}scripts/replays/${name}.json`, 'utf8'), worldNamed);
