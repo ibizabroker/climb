@@ -40,7 +40,11 @@ export const PLAYING: AppState = { kind: 'playing' };
 
 export const simSteps = (state: AppState): boolean => state.kind === 'playing';
 
-export const scorePlays = (state: AppState): boolean =>
+/** The climb's menus and its end card keep the score playing, so the crown's ending chord rings out. */
+export const scorePlays = (state: AppState): boolean => savesOnLeave(state) || state.kind === 'finished';
+
+/** A live climb is worth saving when the player leaves it; the end card is past saving, and quitting there must not rewrite the save. */
+export const savesOnLeave = (state: AppState): boolean =>
   state.kind === 'playing' || state.kind === 'paused' || (state.kind === 'settings' && state.from === 'paused');
 
 /** An action the current screen does not offer leaves the state as it is. */
