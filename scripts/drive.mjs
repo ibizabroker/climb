@@ -12,6 +12,7 @@ import { DEVICE_NAMES, HIDDEN_TAB_EMULATION, openPage, parseArgs } from './lib/b
 import { hudScenarios } from './lib/hud.mjs';
 import { lanternScenarios } from './lib/lanterns.mjs';
 import { hollowScenarios } from './lib/hollow.mjs';
+import { controlsScenarios } from './lib/controls.mjs';
 import { menuScenarios } from './lib/menus.mjs';
 import { movementScenarios } from './lib/movement.mjs';
 import { musicScenarios } from './lib/music.mjs';
@@ -300,7 +301,7 @@ scenarios['player-spawn'] = async (session, { outDir, device }) => {
       columnOk,
   };
 };
-Object.assign(scenarios, audioScenarios, biome1Scenarios, biome1AScenarios, crumbleScenarios, dashScenarios, dRootsScenarios, eCrownScenarios, hollowScenarios, hudScenarios, lanternScenarios, menuScenarios, movementScenarios, musicScenarios, panelScenarios, perfScenarios, pieceScenarios, potionScenarios, rockScenarios, runScenarios, saveScenarios, shaderScenarios, shrineScenarios, tallScenarios, thornScenarios, touchScenarios, towerScenarios, umboScenarios, worldScenarios);
+Object.assign(scenarios, audioScenarios, biome1Scenarios, biome1AScenarios, controlsScenarios, crumbleScenarios, dashScenarios, dRootsScenarios, eCrownScenarios, hollowScenarios, hudScenarios, lanternScenarios, menuScenarios, movementScenarios, musicScenarios, panelScenarios, perfScenarios, pieceScenarios, potionScenarios, rockScenarios, runScenarios, saveScenarios, shaderScenarios, shrineScenarios, tallScenarios, thornScenarios, touchScenarios, towerScenarios, umboScenarios, worldScenarios);
 
 const PHONES = ['iphone-13', 'pixel-7'];
 const only = (devices, reason) => (device) => (devices.includes(device) ? null : `${reason}, so run it on ${devices.join(' or ')}`);
