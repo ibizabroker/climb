@@ -63,6 +63,9 @@ export function createTouchControls(
   const { jump: jumpButton, dash: dashButton } = buttons;
   dashButton.hidden = true;
   dashButton.innerHTML = DASH_ICON;
+  dashButton.addEventListener('animationend', (event) => {
+    if (event.animationName === 'touch-dash-glint') dashButton.classList.remove('glint');
+  });
   const insetProbe = document.createElement('div');
   insetProbe.className = 'touch-inset-probe';
   container.append(stickRegion, dashButton, jumpButton, insetProbe);
