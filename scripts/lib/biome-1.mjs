@@ -1,14 +1,23 @@
 import { readFileSync } from 'node:fs';
 import { runnerImport } from 'vite';
+import { unlock } from './audio.mjs';
 import { timerText } from './hud.mjs';
-import { getState, scriptInput, shoot, waitFor } from './movement.mjs';
+import { getState, isInsideSolid, scriptInput, shoot, waitFor } from './movement.mjs';
 import { press } from './save.mjs';
+import { fuzzScript } from './tower.mjs';
+import { checkWordless } from './wordless.mjs';
 
 const ROOT = new URL('../../', import.meta.url).pathname;
 const load = async (path) => (await runnerImport(`${ROOT}${path}`, { root: ROOT, logLevel: 'error' })).module;
 const replayText = (name) => readFileSync(new URL(`../replays/${name}.json`, import.meta.url), 'utf8');
 
+const STEP_HZ = 120;
 const SHOT_EVERY = 50;
+const FUZZ_STEPS = 5 * 60 * STEP_HZ;
+const MAX_VOICES = 16;
+/** The menus, the HUD and the cards: everything on screen that is not the world. */
+const UI = '#menu, .menu-pause, #meter, .card';
+
 function floatBits(value) {
   const view = new DataView(new ArrayBuffer(8));
   view.setFloat64(0, value);
@@ -154,9 +163,105 @@ async function biomeHardcoreBest({ page }, { outDir, device, port }) {
   return { screenshot, base, steps: expected.steps, time: card.time, bests, end, checks, pass: Object.values(checks).every(Boolean) };
 }
 
-biomeHardcoreBest.title = true;
+/** Lane 6: a fresh profile starts Normal, lights the first lantern, reloads, and continues there. */
+async function biomeContinue({ page }, { outDir, device, port }) {
+  await freshTitle(page, port);
+  const freshLabels = await page.evaluate(() => [...document.querySelectorAll('#menu [aria-label]')].map((el) => el.getAttribute('aria-label')));
+  await press(page, 'Enter');
+  await press(page, 'Enter');
+  await waitFor(page, () => window.__climb.getState().app === 'playing');
+  await scriptInput(page, [{ step: 0, button: 'right', down: true }, { step: 40, button: 'right', down: false }]);
+  await waitFor(page, () => window.__climb.getState().run.checkpoint !== null);
+  const lit = await getState(page);
+  const lantern = lit.world.entities.lanterns.find((l) => l.id === lit.run.checkpoint);
+  await page.reload();
+  await page.waitForFunction(() => window.__climb !== undefined);
+  await page.waitForTimeout(500);
+  const labels = await page.evaluate(() => [...document.querySelectorAll('#menu [aria-label]')].map((el) => el.getAttribute('aria-label')));
+  await press(page, 'Enter');
+  await waitFor(page, () => window.__climb.getState().app === 'playing');
+  const resumed = await getState(page);
+  const screenshot = await shoot(page, outDir, `biome-1-continue-${device}`);
+  const checks = {
+    freshHasNoContinue: !freshLabels.includes('Continue'),
+    litFirstLantern: lantern?.id === lit.world.entities.lanterns[0].id,
+    continueOffered: labels[0] === 'Continue',
+    resumedAtLantern: resumed.run.checkpoint === lantern?.id && resumed.player.pos.x === lantern.base.x && resumed.player.pos.y === lantern.base.y,
+  };
+  return { screenshot, lantern: lantern?.id, labels, resumed: resumed.player.pos, checks, pass: Object.values(checks).every(Boolean) };
+}
+
+/** Lane 7: five minutes of seeded random input from the spawn, sampled every frame for a body inside rock and the voice count. */
+async function biomeFuzz({ page, consoleErrors }, { outDir, device, port }) {
+  await page.goto(`http://localhost:${port}/?world=biome-1`);
+  await page.waitForFunction(() => window.__climb !== undefined);
+  await unlock(page, device);
+  const { body, world } = await getState(page);
+  await page.evaluate(() => {
+    const seen = { samples: [], maxVoices: 0 };
+    const sample = () => {
+      const { tick, player } = window.__climb.getState();
+      seen.samples.push({ tick, pos: player.pos, mode: player.mode.kind });
+      seen.maxVoices = Math.max(seen.maxVoices, window.__climb.audio().voices);
+      if (!window.__climbFuzzDone) requestAnimationFrame(sample);
+    };
+    window.__climbFuzz = seen;
+    requestAnimationFrame(sample);
+  });
+  const base = await scriptInput(page, fuzzScript(15, FUZZ_STEPS));
+  await page.waitForFunction((end) => window.__climb.getState().tick > end, base + FUZZ_STEPS, { polling: 1000, timeout: 2 * FUZZ_STEPS * (1000 / STEP_HZ) });
+  const { samples, maxVoices } = await page.evaluate(() => {
+    window.__climbFuzzDone = true;
+    return window.__climbFuzz;
+  });
+  const inside = samples.filter((s) => s.mode !== 'dead' && isInsideSolid(s.pos, body, world.solids));
+  const screenshot = await shoot(page, outDir, `biome-1-fuzz-${device}`);
+  const checks = { noConsoleErrors: consoleErrors.length === 0, neverInsideRock: inside.length === 0 && samples.length > 0, voicesUnder16: maxVoices < MAX_VOICES };
+  return { screenshot, frames: samples.length, highest: Math.max(...samples.map((s) => s.pos.y)), maxVoices, firstInside: inside[0] ?? null, checks, pass: Object.values(checks).every(Boolean) };
+}
+
+/** Lane 8: no letter on the title, in play, at pause, in settings, or on the end card of Biome 1. */
+async function biomeWordless({ page }, { outDir, device, port }) {
+  await freshTitle(page, port);
+  const seen = { title: await checkWordless(page, UI) };
+  const shots = [await shoot(page, outDir, `biome-1-wordless-title-${device}`)];
+  await press(page, 'Enter');
+  await press(page, 'Enter');
+  await waitFor(page, () => window.__climb.getState().app === 'playing');
+  await page.waitForTimeout(3200);
+  seen.play = await checkWordless(page, UI);
+  await press(page, 'Escape');
+  await waitFor(page, () => window.__climb.getState().app === 'paused');
+  seen.pause = await checkWordless(page, UI);
+  shots.push(await shoot(page, outDir, `biome-1-wordless-pause-${device}`));
+  await press(page, 'Escape');
+  await waitFor(page, () => window.__climb.getState().app === 'playing');
+  await page.goto(`http://localhost:${port}/`);
+  await page.waitForFunction(() => window.__climb !== undefined);
+  await page.waitForTimeout(500);
+  const labels = await page.evaluate(() => [...document.querySelectorAll('#menu [aria-label]')].map((el) => el.getAttribute('aria-label')));
+  for (let i = 0; i < labels.indexOf('Settings'); i++) await press(page, 'ArrowDown');
+  await press(page, 'Enter');
+  await waitFor(page, () => window.__climb.getState().app === 'settings');
+  seen.settings = await checkWordless(page, UI);
+  shots.push(await shoot(page, outDir, `biome-1-wordless-settings-${device}`));
+  await page.goto(`http://localhost:${port}/?world=biome-1&play`);
+  await page.waitForFunction(() => window.__climb !== undefined);
+  await page.evaluate((json) => window.__climb.loadReplay(json), replayText('biome-1-e-crown-clear'));
+  await page.waitForFunction(() => window.__climb.getState().app === 'finished', null, { polling: 'raf', timeout: 120_000 });
+  await page.waitForTimeout(700);
+  seen.endCard = await checkWordless(page, UI);
+  shots.push(await shoot(page, outDir, `biome-1-wordless-end-card-${device}`));
+  const checks = Object.fromEntries(Object.entries(seen).map(([where, result]) => [where, result.pass]));
+  return { screenshot: shots.at(-1), shots, words: Object.values(seen).flatMap((r) => r.words ?? []), checks, pass: Object.values(checks).every(Boolean) };
+}
+
+for (const scenario of [biomeHardcoreBest, biomeContinue, biomeWordless]) scenario.title = true;
 
 export const biome1Scenarios = {
   'biome-clear': biomeClear,
   'biome-hardcore-best': biomeHardcoreBest,
+  'biome-continue': biomeContinue,
+  'biome-fuzz': biomeFuzz,
+  'biome-wordless': biomeWordless,
 };
