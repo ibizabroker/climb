@@ -9,9 +9,10 @@ const PRESETS = {
     engine: chromium,
     context: { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 },
   },
-  'desktop-retina': {
+  /** A 14-inch MacBook at its default scaled resolution: the screen the operator plays on. */
+  laptop: {
     engine: chromium,
-    context: { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 },
+    context: { viewport: { width: 1512, height: 982 }, deviceScaleFactor: 2 },
   },
   ultrawide: {
     engine: chromium,
