@@ -19,14 +19,14 @@ describe('parseSettings', () => {
   it('loads an old save with no bindings, and defaults a corrupt one on its own', () => {
     const old = { music: 0.2, sfx: 0.4, quality: 'high', touch: { scale: 1, opacity: 0.5 } };
     expect(parseSettings(JSON.stringify(old), null)).toEqual({ ...old, bindings: DEFAULT_SETTINGS.bindings });
-    const settings = parseSettings(JSON.stringify({ ...old, bindings: { jump: ['KeyJ', null], left: 42, dash: ['KeyJ', null] } }), null);
+    const settings = parseSettings(JSON.stringify({ ...old, bindings: { jump: ['KeyJ'], left: 42, dash: ['KeyJ'] } }), null);
     expect(settings.bindings).toEqual(DEFAULT_SETTINGS.bindings);
     expect(settings.music).toBe(0.2);
     expect(parseSettings(JSON.stringify({ ...old, bindings: 'WASD' }), null).bindings).toEqual(DEFAULT_SETTINGS.bindings);
   });
 
   it('keeps every valid field and defaults only the corrupt one', () => {
-    const stored = { music: 0, sfx: 0.3, quality: 'low', touch: { scale: 1.5, opacity: 0.2 }, bindings: { ...DEFAULT_SETTINGS.bindings, jump: ['KeyJ', null] } };
+    const stored = { music: 0, sfx: 0.3, quality: 'low', touch: { scale: 1.5, opacity: 0.2 }, bindings: { ...DEFAULT_SETTINGS.bindings, jump: ['KeyJ'] } };
     expect(parseSettings(JSON.stringify(stored), null)).toEqual(stored);
     expect(parseSettings(JSON.stringify({ ...stored, music: 2 }), null)).toEqual({
       ...stored,
