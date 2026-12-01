@@ -5,8 +5,9 @@
 // replay, { replay: <name in scripts/replays> }. `end` idles that many steps. --hardcore also writes the same inputs
 // as a hardcore run, checked the same way. A ledge or seed hop searches plain moves first and dashes only when they
 // find no route, or from the start when its `opts` say `dash: true`; `opts` also take the beam's `depth` and `beam`.
-// --fair takes, of the shortest few routes a hop's search finds, the first whose presses all meet the bar of
-// scripts/lib/fairness.mjs (plain moves, then dashes), and says when none does.
+// A route with `potions: false` never searches a path that picks up a potion. --fair takes, of the shortest few routes
+// a hop's search finds, the first whose presses all meet the bar of scripts/lib/fairness.mjs (plain moves, then
+// dashes), and says when none does.
 // Coordinates are the whole biome's. The search runs in the whole biome, and the written replay is parsed and played
 // again; the tool exits 1 and writes nothing unless that run ends where the search did, with the same lanterns and seeds.
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -47,7 +48,8 @@ const idleFrames = (n) => Array.from({ length: n }, () => frame(0, false, false)
  * bar, plain moves before dashes. With none, the one whose narrowest window is widest, and a warning.
  */
 function searchHop(run, hop) {
-  const tries = hop.opts?.dash || !run.powers.dash ? [hop.opts] : [hop.opts, { ...hop.opts, dash: true }];
+  const base = { ...(route.potions === false ? { potions: false } : {}), ...hop.opts };
+  const tries = base.dash || !run.powers.dash ? [base] : [base, { ...base, dash: true }];
   if (!fair) {
     for (const opts of tries) {
       const [best] = solve(run, hop, opts);
