@@ -1,6 +1,6 @@
 # Upper roots (Biome 1, section d)
 
-Section d spans biome heights 400 to 560 and is the twist of Biome 1: the dash with crumbling ledges and thorns. The main route needs no potion. Three secret routes each hold a seed: Ember opens a crumbling door in a thorn crevice, Wisp lifts Umbo into a cave through a slit in its floor, and Lumen shows hidden ledges up to a roofed alcove.
+Section d spans biome heights 400 to 560 and is the twist of Biome 1: the dash with crumbling ledges and thorns. The main route needs no potion. Three secret routes each hold a seed: Ember opens a crumbling door in a thorn crevice, Wisp lifts Umbo into a cave through a slit in its floor, and Lumen shows four hidden ledges up to a sealed vault entered through a slit in its floor.
 
 ## Sub-features
 
@@ -12,7 +12,7 @@ Section d spans biome heights 400 to 560 and is the twist of Biome 1: the dash w
 ## How to get to it (user POV)
 
 - Open `?world=biome-1&start=d-roots:0`. Umbo stands on the entry lantern with the dash. `d-roots:1` is the lantern at 478.
-- The Ember pod sits on the block top at 447, beside the crevice. The Wisp pod sits on the ledge at 490 under the cave. The Lumen pod sits on the ledge at 520.
+- The Ember pod sits on the block top at 447, left of the crevice, so the walk to it never crosses the crevice's mouth. The Wisp pod sits on the ledge at 490 under the cave. The Lumen pod sits on the ledge at 520.
 
 ## What to read
 
@@ -33,4 +33,4 @@ Preconditions:
 
 ## Replays
 
-Both replays start at `d-roots:0` with `powers.dash` true. `src/game/biome-1-d-roots.test.ts` plays them and asserts a grounded finish at 559, no deaths, no potion on the clear route, and each seed taken after its potion.
+Both replays start at `d-roots:0` with `powers.dash` true. `src/game/biome-1-d-roots.test.ts` plays them and asserts a grounded finish at 559, no deaths, no potion on the clear route, and each seed taken after its potion. `src/game/biome-1-d-roots-gates.test.ts` searches the moves near each seed and asserts that only its own potion reaches it; Wisp at the Ember door is a known leak.
