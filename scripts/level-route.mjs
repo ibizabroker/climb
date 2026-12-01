@@ -12,7 +12,7 @@
 // again; the tool exits 1 and writes nothing unless that run ends where the search did, with the same lanterns and seeds.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { runnerImport } from 'vite';
-import { createFairness, width } from './lib/fairness.mjs';
+import { createFairness } from './lib/fairness.mjs';
 import { createSearch, dead, frame, kind } from './lib/route-search.mjs';
 
 const root = new URL('..', import.meta.url).pathname;
@@ -44,9 +44,10 @@ const { measure } = createFairness({ world, tuning, stepRun, activeWorldCopy, PL
 const idleFrames = (n) => Array.from({ length: n }, () => frame(0, false, false));
 
 /**
- * The route a search hop takes: the shortest, or with --fair the first of the shortest few whose presses all meet the
- * bar, plain moves before dashes. With none, the one whose narrowest window is widest, and a warning. `before` is the
- * run and inputs of the hop before, so a press early in this hop is measured against what came before it.
+ * The route a search hop takes: the shortest, or with --fair the first of the shortest few that meets the bar of
+ * scripts/lib/fairness.mjs, plain moves before dashes. With none, the one whose narrowest window is widest, and a
+ * warning. `before` is the run and inputs of the hop before, so a press early in this hop is measured against what came
+ * before it.
  */
 function searchHop(run, hop, before) {
   const base = { ...(route.potions === false ? { potions: false } : {}), ...hop.opts };
@@ -65,11 +66,11 @@ function searchHop(run, hop, before) {
       const { rows } = measure(before.run, frames, { after: before.frames.length, stopAtBelow: true });
       const below = rows.filter((r) => r.below);
       if (below.length === 0) return hit;
-      const narrowest = Math.min(...below.map((r) => width(r.timing)));
-      if (!fallback || narrowest > fallback.narrowest) fallback = { hit, narrowest, below };
+      const narrowest = Math.min(...below.map((r) => r.joint));
+      if (!fallback || narrowest > fallback.narrowest) fallback = { hit, narrowest, where: below[0] };
     }
   }
-  if (fallback) console.log(`  FAIR: no route meets the bar; taking one with a ${Math.round((fallback.narrowest * 1000) / STEP_HZ)} ms window at (${fallback.below[0].x.toFixed(1)}, ${fallback.below[0].y})`);
+  if (fallback) console.log(`  FAIR: no route meets the bar; taking one with a ±${Math.round((fallback.narrowest * 1000) / STEP_HZ)} ms window at (${fallback.where.x.toFixed(1)}, ${fallback.where.y})`);
   return fallback?.hit ?? null;
 }
 

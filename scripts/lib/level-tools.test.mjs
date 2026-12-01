@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { startRun } from '../../src/sim/run-types.ts';
 import { stepRun } from '../../src/sim/run.ts';
+import { activeWorldCopy } from '../../src/sim/solids.ts';
+import { PLAYER_BODY } from '../../src/sim/player.ts';
 import { DEFAULT_TUNING } from '../../src/sim/tuning.ts';
+import { STEP_HZ } from '../../src/sim/types.ts';
 import { worldOf } from '../../src/sim/world.ts';
+import { createFairness } from './fairness.mjs';
 import { createSearch, frame } from './route-search.mjs';
 
 const tuning = DEFAULT_TUNING;
@@ -63,5 +67,30 @@ describe('route search', { timeout: 60_000 }, () => {
     const { solve } = createSearch({ world, tuning, stepRun });
     expect(solve(run, goalOf(3), { depth: 2, potions: false })).toEqual([]);
     expect(solve(run, goalOf(3), { depth: 2 })[0]?.run.potion?.kind).toBe('lumen');
+  });
+});
+
+describe('fairness', { timeout: 60_000 }, () => {
+  const bar = Math.round((50 * STEP_HZ) / 1000);
+  const measured = (gap, ceiling) => {
+    const world = room(gap, 0, { ceiling });
+    const run = standing(world);
+    const [hit] = createSearch({ world, tuning, stepRun }).solve(run, goalOf(gap), { depth: 2 });
+    const { measure } = createFairness({ world, tuning, stepRun, activeWorldCopy, PLAYER_BODY, STEP_HZ, bar });
+    return measure(run, [...hit.frames, ...idle(STEP_HZ)]).rows.filter((r) => !r.optional);
+  };
+
+  it('passes a jump across a short gap, which lands over a wide window of press times and holds', () => {
+    const [row] = measured(2);
+    expect(row.p.kind).toBe('jump');
+    expect(row.joint).toBe(bar);
+    expect(row.below).toBe(false);
+  });
+
+  it('fails a jump under a thorn ceiling, which lands only with a hold a few steps long', () => {
+    const [row] = measured(4, 8);
+    expect(row.p.kind).toBe('jump');
+    expect(row.joint).toBeLessThan(bar);
+    expect(row.below).toBe(true);
   });
 });

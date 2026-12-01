@@ -1,68 +1,66 @@
-// The fairness measure behind scripts/route-fairness.mjs and level-route's --fair: how far each jump or dash press of
-// a run can move, and how much a jump's hold can change, while the run still lands alive on the ledge it lands on next.
+// The fairness measure behind scripts/route-fairness.mjs and level-route's --fair.
 //
-// A press is judged over its flight: from the ground contact it starts from, or is made after, to the next one. A moved
-// press keeps every input before it, or waits with the last one (as if the player waited or ran on a little), and keeps
-// the presses later in the same flight. If those inputs miss the ledge, a search steers the rest of the flight, a stick
-// choice every 50 ms, with the same kinds of press the flight had, as a player reacts. A press the run lands without is
-// optional and never fails the bar, as is a hop that lands back on its own ledge. A press's window is the run of press
-// times around the run's own that land, since a player aims for the middle of it, not for one step. A hold length counts
-// when some press time within the bar's half window lands with it, as a player who holds longer presses a little earlier
-// or later.
+// The window: how far each jump or dash press can move, and how much a jump's hold can change, while the run still
+// lands alive on the ledge it lands on next. A press is judged over its flight, from the ground contact it starts
+// from, or is made after, to the next one. The moved press must fire itself: a press too early for the jump buffer, or
+// made before the jump before it is let go, fails. A reacting player plays the rest of the flight. Each later wall
+// jump fires as long after the wall jump becomes possible as the replay's did, and each later dash or jump as long
+// after the press before it fired, and a wall reached again short of the ledge is jumped off again. The stick follows
+// the replay from the last press, or, if that misses, a search steers it every 50 ms. Nothing else is pressed. Early and late are each measured to the full cap at the replay's
+// hold. Timing and hold are judged together: a press meets the bar when some aim near the replay's lands for every
+// press time and every hold within the bar of it. A press the run lands without, pressing nothing else in the flight,
+// is optional.
 
-export const width = (w) => w.minus + w.plus;
 
 /**
- * `bar` is in steps: each required press lands over a window of 2 * bar press times, a jump over a window of 2 * bar
- * hold lengths, and no flight needs two presses with windows under 3 * bar.
+ * `bar` is in steps: each required press lands for every press time and hold within `bar` steps of some aim. Early,
+ * late, and the hold's sides are measured up to 3 * bar steps, for the report.
  */
 export function createFairness({ world, tuning, stepRun, activeWorldCopy, PLAYER_BODY, STEP_HZ, bar, beam = 80 }) {
   const BAR = bar;
-  const WIDTH = 2 * BAR;
-  const SNUG = 3 * BAR;
-  const REACT = 6;
-  const BEAM = beam;
+  const CAP = 3 * BAR;
+  const REACT = Math.round(STEP_HZ / 20);
+  const AGAIN = 3;
   const MS = 1000 / STEP_HZ;
+  const BUFFER = Math.round(tuning.jumpBufferMs / MS);
+  // Past this many steps a held jump rises no differently, so longer holds are the same hold.
+  const RISE = Math.ceil(((tuning.jumpVelocity * (1 - tuning.jumpCutMultiplier)) / tuning.gravity) * STEP_HZ) + 2;
+  const effective = (hold) => Math.min(hold, RISE);
   const mode = (run) => run.player.mode;
   const dead = (run) => mode(run).kind === 'dead' || run.phase.kind === 'dying';
   const grounded = (run) => mode(run).kind === 'grounded';
   const launched = (prev, run, via) => mode(run).kind === 'airborne' && mode(run).origin.via === via && (mode(prev).kind !== 'airborne' || mode(prev).origin.via !== via || mode(run).steps < mode(prev).steps);
   const jumpFires = (prev, run) => launched(prev, run, 'jump') || launched(prev, run, 'wallJump');
   const dashed = (prev, run) => mode(run).kind === 'dash' && mode(prev).kind !== 'dash';
-  /** The top of the floor under the feet, within a step's fall of them, counting the crumblers and hidden ledges standing then. */
+  const frameOf = (move, jumpHeld, jumpPressed, dash) => ({ move, jumpHeld, jumpPressed, dashHeld: dash, dashPressed: dash });
+  const canWallJump = (run, move) => launched(run, stepRun(run, frameOf(move, true, true, false), world, tuning), 'wallJump');
+
+  /** The floor under the feet, within a step's fall of them, counting the crumblers and hidden ledges standing then. */
   function floorUnder(run) {
     const { x, y } = run.player.pos;
-    const tops = activeWorldCopy(run, world).solids.filter((s) => s.left < x + PLAYER_BODY.halfWidth && s.right > x - PLAYER_BODY.halfWidth && s.top <= y + 1e-6 && s.top > y - 0.6).map((s) => s.top);
-    return tops.length ? Math.max(...tops) : null;
+    const under = activeWorldCopy(run, world).solids.filter((s) => s.left < x + PLAYER_BODY.halfWidth && s.right > x - PLAYER_BODY.halfWidth && s.top <= y + 1e-6 && s.top > y - 0.6);
+    return under.length ? under.reduce((a, b) => (b.top > a.top ? b : a)) : null;
   }
+  /** Whether the feet stand on `ledge`. */
+  const standsOn = (run, ledge) => grounded(run) && run.player.pos.y === ledge.top && run.player.pos.x > ledge.left - PLAYER_BODY.halfWidth && run.player.pos.x < ledge.right + PLAYER_BODY.halfWidth;
 
-  /**
-   * Measures the presses of `frames` played from `start` whose run stands between `from` and `to` when they are made,
-   * and from step `after` on. `onRow` sees each row as it is measured; `stopAtBelow` ends at the first row below the bar.
-   */
-  function measure(start, frames, { from = -Infinity, to = Infinity, after = 0, onRow = () => {}, stopAtBelow = false } = {}) {
+  /** The replay's presses, each with its flight and how a reacting player would time it after the press before. */
+  function read(start, frames) {
     const trace = [];
     for (let run = start, i = 0; i < frames.length; i++) trace.push((run = stepRun(run, frames[i], world, tuning)));
     const before = (i) => (i === 0 ? start : trace[i - 1]);
+    // A step on a floor, or a jump off one. A coyote jump, past the floor's edge, does not count, nor does a jump out
+    // of a dash, which belongs to the dash's flight.
+    const contact = (t) => grounded(trace[t]) || (launched(before(t), trace[t], 'jump') && mode(before(t)).kind !== 'dash' && floorUnder(trace[t]) !== null);
 
-    /**
-     * A step that stands on a floor, or jumps off one. A coyote jump, past the floor's edge, does not count, nor does a jump
-     * out of a dash, which belongs to the dash's flight.
-     */
-    const contact = (t) =>
-      grounded(trace[t]) || (launched(before(t), trace[t], 'jump') && mode(before(t)).kind !== 'dash' && floorUnder(trace[t]) !== null);
-
-    /** Each press that did something: the step it fired, and the flight it belongs to, ending at the next ground contact. */
     const presses = [];
-    const buffer = Math.round(tuning.jumpBufferMs / MS);
     for (let i = 0; i < frames.length; i++) {
       const f = frames[i];
       if (!f.jumpPressed && !f.dashPressed) continue;
       const dash = !f.jumpPressed;
       let fire = null;
-      for (let t = i; t < Math.min(frames.length, i + buffer + 1) && fire === null; t++) {
-        const prev = before(t);
-        if (dash ? dashed(prev, trace[t]) : jumpFires(prev, trace[t])) fire = t;
+      for (let t = i; t < Math.min(frames.length, i + BUFFER + 1) && fire === null; t++) {
+        if (dash ? dashed(before(t), trace[t]) : jumpFires(before(t), trace[t])) fire = t;
         if (t > i && (frames[t].jumpPressed || frames[t].dashPressed)) break;
       }
       if (fire === null) continue;
@@ -71,151 +69,263 @@ export function createFairness({ world, tuning, stepRun, activeWorldCopy, PLAYER
       let end = fire + 1;
       while (end < trace.length && !contact(end)) end++;
       if (end >= trace.length) continue;
-      const goal = { x: trace[end].player.pos.x, y: floorUnder(trace[end]) };
+      const ledge = floorUnder(trace[end]);
+      const goal = { x: trace[end].player.pos.x, y: ledge.top, ledge };
       const kind = dash ? 'dash' : launched(before(fire), trace[fire], 'wallJump') ? 'wall jump' : 'jump';
-      presses.push({ i, fire, kind, hold, end, goal });
+      presses.push({ i, fire, kind, hold: dash ? 0 : effective(hold), end, goal });
     }
+    for (const [n, p] of presses.entries()) {
+      const prev = presses[n - 1];
+      p.prev = prev?.end === p.end ? prev : null;
+      p.release = prev && prev.kind !== 'dash' ? prev.i + prev.hold : -1;
+      p.cue = p.kind === 'wall jump' ? 'wall' : 'fire';
+      if (p.cue === 'wall') {
+        let first = p.i;
+        while (first - 1 > p.release && canWallJump(before(first - 1), frames[first - 1].move)) first--;
+        p.delay = p.i - first;
+      } else {
+        p.delay = p.prev ? p.i - p.prev.fire : 0;
+      }
+    }
+    return { before, presses };
+  }
 
-    const strip = (f) => ({ ...f, jumpPressed: false, jumpHeld: false, dashPressed: false, dashHeld: false });
+  function createJudge(frames, { before, presses }) {
+    /**
+     * The presses after `p` in its flight, then, if the flight wall jumps, as many more wall jumps like its last as
+     * `AGAIN`: a player who reaches a wall still short of the ledge jumps off it again.
+     */
+    const later = (p) => {
+      const rest = presses.filter((q) => q.prev && q.i > p.i && q.end === p.end);
+      const wall = [p, ...rest].findLast((q) => q.cue === 'wall');
+      return wall ? [...rest, ...Array(AGAIN).fill({ ...wall, again: true })] : rest;
+    };
 
     /**
-     * The inputs with press `p` moved by `shift` and held `hold` steps (0: no press), and every press that fires at or after
-     * the flight's end taken out. `wait` fills a later press with the input before it instead of the inputs after it.
+     * 1 when the run stands on the goal ledge, -1 when it dies or lands anywhere else, 0 while it is on its way. Before it
+     * leaves the ground it is on its way, unless the goal is the ledge it stands on.
      */
-    function variant(p, shift, hold, wait) {
-      const out = frames.slice(0, p.end + STEP_HZ);
-      for (const q of presses) if (q.i > p.i && q.fire >= p.end) for (let t = q.i; t < q.i + Math.max(q.hold, 1) && t < out.length; t++) out[t] = strip(out[t]);
-      const span = p.kind === 'dash' ? 1 : p.hold;
-      for (let t = p.i; t < p.i + span; t++) out[t] = p.kind === 'dash' ? { ...out[t], dashPressed: false, dashHeld: false } : strip(out[t]);
-      if (wait && shift > 0) out.splice(p.i, 0, ...Array(shift).fill(strip(frames[Math.max(0, p.i - 1)])));
-      const at = p.i + shift;
-      for (let t = at; t < at + (p.kind === 'dash' ? 1 : hold) && t < out.length; t++) {
-        out[t] = p.kind === 'dash' ? { ...out[t], dashPressed: t === at, dashHeld: true } : { ...out[t], jumpHeld: true, jumpPressed: t === at };
-      }
-      return { input: out, first: Math.max(0, Math.min(p.i, at)), at };
-    }
-
-    /** 1 when the run stands on the goal ledge, -1 when it stands anywhere else or dies, 0 while it is still on its way. */
     function judge(p, run, left) {
       if (dead(run)) return -1;
-      if (!grounded(run) || !(left || p.goal.y === before(p.i).player.pos.y)) return 0;
-      return run.player.pos.y === p.goal.y && Math.abs(run.player.pos.x - p.goal.x) < 4 ? 1 : -1;
+      if (!grounded(run)) return 0;
+      if (standsOn(run, p.goal.ledge)) return 1;
+      return left ? -1 : 0;
     }
 
-    /** Plays `input` from step `first`; returns the run at step `stop` if it gets there undecided, else the verdict. */
-    function playFrom(p, input, first, stop) {
+    /**
+     * The run at step `at`, where press `p` is made, after standing (`wait`) or running on from its replay time; null if
+     * a jump press there comes before the jump before it is let go, or the run dies first.
+     */
+    function lead(p, at, wait) {
+      if (p.kind !== 'dash' && at <= p.release) return null;
+      const first = Math.min(p.i, at);
       let run = before(first);
       let left = !grounded(run);
-      for (let t = first; t < Math.min(input.length, stop); t++) {
-        run = stepRun(run, input[t], world, tuning);
+      for (let t = first; t < at; t++) {
+        const move = wait ? (frames[p.i - 1]?.move ?? 0) : frames[t].move;
+        run = stepRun(run, frameOf(move, t < p.release, false, false), world, tuning);
         left ||= !grounded(run);
-        const v = t >= p.i ? judge(p, run, left) : dead(run) ? -1 : 0;
-        if (v) return { verdict: v };
+        if (dead(run)) return null;
       }
       return { run, left };
     }
 
-    const later = (p) => presses.filter((q) => q.i > p.i && q.fire < p.end);
+    /**
+     * One step of the reacting player from `node`. `stick` is the stick, or undefined to follow the replay from the last
+     * press. Returns the next node and the verdict on it.
+     */
+    function advance(p, script, node, stick) {
+      const { t } = node;
+      const next = { ...node, t: t + 1 };
+      const q = node.fired ? script[node.k] : null;
+      const anchor = node.fired ? node.fireIdx + (t - node.fireT) : p.i + (t - node.at);
+      const replayMove = (i) => frames[Math.max(0, Math.min(i, frames.length - 1))].move;
+      let move = stick ?? replayMove(q ? Math.min(anchor, q.i - 1) : anchor);
+      let jumpPressed = false;
+      let dash = false;
+      if (!node.fired && t === node.at && !node.none) {
+        if (p.kind === 'dash') dash = true;
+        else {
+          jumpPressed = true;
+          next.holdEnd = t + node.hold;
+        }
+      }
+      if (q && (q.kind === 'dash' || t > node.holdEnd)) {
+        let press = false;
+        if (q.cue === 'wall') {
+          if (node.since === null && canWallJump(node.run, move)) next.since = 0;
+          if (next.since !== null) {
+            press = next.since >= node.delays[node.k];
+            next.since = press ? null : next.since + 1;
+          }
+        } else press = t - node.fireT >= node.delays[node.k];
+        if (press) {
+          if (stick === undefined) move = replayMove(q.i);
+          if (q.kind === 'dash') dash = true;
+          else {
+            jumpPressed = true;
+            next.holdEnd = t + q.hold;
+          }
+          next.k = node.k + 1;
+          next.fireT = t;
+          next.fireIdx = q.i;
+        }
+      }
+      const run = stepRun(node.run, frameOf(move, jumpPressed || t < next.holdEnd, jumpPressed, dash), world, tuning);
+      next.run = run;
+      next.left = node.left || !grounded(run);
+      if (!node.fired) {
+        if (t >= node.at && (p.kind === 'dash' ? dashed(node.run, run) : jumpFires(node.run, run))) {
+          next.fired = true;
+          next.fireT = t;
+          next.fireIdx = p.fire;
+        } else if (t >= node.at + BUFFER) return { node: next, verdict: -1 };
+      }
+      return { node: next, verdict: t >= p.i || node.none ? judge(p, run, next.left) : dead(run) ? -1 : 0 };
+    }
 
-    /** Steers the flight from `run`: a stick choice every REACT steps, with the jump held to `heldUntil`, and the presses this flight's later presses allow. */
-    function steer(p, run, left, step, heldUntil) {
-      const extra = later(p);
-      // The flight's own jumps, this press's included, so a missed wall jump can be followed by another as a player would.
-      const holds = [p, ...extra].filter((q) => q.kind !== 'dash').map((q) => q.hold);
-      const jumpHolds = holds.length ? [...new Set([Math.min(...holds), Math.max(...holds)])] : [];
-      const canDash = extra.some((q) => q.kind === 'dash');
-      const key = (r, t, held) =>
-        `${mode(r).kind}${mode(r).side ?? ''}:${Math.min(mode(r).steps ?? 0, 20)}:${Math.max(0, held - t)}:${Math.round(r.player.pos.x * 6)}:${Math.round(r.player.pos.y * 6)}:${Math.round(r.player.vel.x)}:${Math.round(r.player.vel.y)}:${r.dash.charges}`;
-      // Height first: a node below the ledge is scored by the climb left, so the beam keeps climbers over nodes that hover
-      // beside the ledge's lip; above it, by the way across.
+    /** Steers the flight from `start`, a stick choice every REACT steps, with the script's presses as the player reacts. */
+    function steer(p, script, start, stop) {
+      const key = (n) => {
+        const r = n.run;
+        return `${n.fired}:${n.k}:${n.since}:${Math.max(0, n.holdEnd - n.t)}:${Math.min(n.t - n.fireT, 60)}:${mode(r).kind}${mode(r).side ?? ''}:${Math.min(mode(r).steps ?? 0, 20)}:${Math.round(r.player.pos.x * 6)}:${Math.round(r.player.pos.y * 6)}:${Math.round(r.player.vel.x)}:${Math.round(r.player.vel.y)}:${r.dash.charges}`;
+      };
+      // Height first: a node below the ledge is scored by the climb left, so the beam keeps climbers over nodes that
+      // hover beside the ledge's lip; above it, by the way across.
       const dist = (r) => {
         const below = p.goal.y + 0.5 - r.player.pos.y;
         return below > 0 ? below * 3 + 4 : Math.abs(r.player.pos.x - p.goal.x);
       };
-      let layer = [{ run, left, t: step, held: heldUntil }];
+      let layer = [start];
       const seen = new Set();
-      const limit = p.end - p.i + 2 * STEP_HZ;
-      for (let n = 0; n * REACT < limit && layer.length; n++) {
+      while (layer.length && layer[0].t < stop) {
         const next = [];
         for (const node of layer) {
-          const options = [];
-          const press = { move: 0, jumpHeld: true, jumpPressed: true, dashHeld: false, dashPressed: false };
-          const jumps = jumpHolds.length && jumpFires(node.run, stepRun(node.run, press, world, tuning)) ? jumpHolds : [];
-          for (const move of [-1, 0, 1]) {
-            options.push({ move, press: null });
-            for (const hold of jumps) options.push({ move, press: 'jump', hold });
-            if (canDash && node.run.dash.charges > 0 && move !== 0) options.push({ move, press: 'dash' });
-          }
-          for (const o of options) {
-            let r = node.run;
-            let left = node.left;
-            const held = o.press === 'jump' ? node.t + o.hold : node.held;
+          for (const stick of [-1, 0, 1]) {
+            let n = node;
             let verdict = 0;
-            for (let s = 0; s < REACT && !verdict; s++) {
-              const t = node.t + s;
-              const f = { move: o.move, jumpHeld: t < held, jumpPressed: o.press === 'jump' && s === 0, dashHeld: o.press === 'dash' && s === 0, dashPressed: o.press === 'dash' && s === 0 };
-              r = stepRun(r, f, world, tuning);
-              left ||= !grounded(r);
-              verdict = judge(p, r, left);
-            }
+            for (let s = 0; s < REACT && !verdict; s++) ({ node: n, verdict } = advance(p, script, n, stick));
             if (verdict === 1) return true;
             if (verdict === -1) continue;
-            const k = key(r, node.t + REACT, held);
+            const k = key(n);
             if (seen.has(k)) continue;
             seen.add(k);
-            next.push({ run: r, left, t: node.t + REACT, held });
+            next.push(n);
           }
         }
         next.sort((a, b) => dist(a.run) - dist(b.run));
-        layer = next.slice(0, BEAM);
+        layer = next.slice(0, beam);
       }
       return false;
     }
 
-    /** Whether the run lands on the press's ledge with the press moved by `shift` and held `hold` steps. */
-    function works(p, shift, hold) {
-      for (const wait of shift > 0 ? [false, true] : [false]) {
-        const v = variant(p, shift, hold, wait);
-        const played = playFrom(p, v.input, v.first, p.end + Math.max(shift, 0) + STEP_HZ);
-        if (played.verdict === 1) return true;
-        const steered = playFrom(p, v.input, v.first, v.at + 1);
-        let heldUntil = v.at + hold;
-        if (p.kind === 'dash') for (heldUntil = v.at; v.input[heldUntil]?.jumpHeld; ) heldUntil++;
-        if (!steered.verdict && steer(p, steered.run, steered.left, v.at + 1, heldUntil)) return true;
+    /**
+     * Whether the reacting player lands press `p`'s flight with the press made at `at` and held `hold` steps (or not made,
+     * with `none`), and each later press of the flight `delays[k]` steps after its cue. The search steers from the step
+     * after the press, or with `steerAfterLast`, only once the flight's last press is made.
+     */
+    function lands(p, { at, hold = p.hold, none = false, delays, steerAfterLast = false }) {
+      // Without the press, nothing is pressed in its place: a later press of the flight would only stand in for it.
+      const script = none ? [] : later(p);
+      const stop = p.end + Math.max(0, at - p.i) + STEP_HZ;
+      for (const wait of at > p.i ? [false, true] : [false]) {
+        const led = lead(p, at, wait);
+        if (!led) continue;
+        const start = { run: led.run, left: led.left, t: at, at, hold, none, fired: none, k: 0, since: null, fireT: none ? at : -1, fireIdx: p.i, holdEnd: none ? -1 : p.release, delays };
+        let node = start;
+        let verdict = 0;
+        while (!verdict && node.t < stop) ({ node, verdict } = advance(p, script, node, undefined));
+        if (verdict === 1) return true;
+        // The search never steers before the press is made, so it never chooses how the measured press is made.
+        let made = start;
+        do ({ node: made, verdict } = advance(p, script, made, undefined));
+        while (!verdict && steerAfterLast && made.t < stop && !(made.fired && (made.k >= script.length || script[made.k].again)));
+        if (!verdict && steer(p, script, made, stop)) return true;
       }
       return false;
     }
 
-    /** How many steps, up to `cap`, a change can grow one step at a time while the run still lands on its ledge. */
-    function reach(test, cap) {
-      let n = 0;
-      while (n < cap && test(n + 1)) n++;
-      return n;
-    }
+    return { later, lands };
+  }
 
-    /** The steps a change can take one way, then the other, until together they make `cap`. */
-    function window(test, cap) {
-      const plus = reach((n) => test(n), cap);
-      return { minus: reach((n) => test(-n), cap - plus), plus };
+  /**
+   * The press times that land at each hold within 2 * bar steps of the replay's: for each, the run of shifts, up to the
+   * cap either way, around the shift within the bar of the replay's press that lands first. A dash has one hold.
+   */
+  function windows(works, p) {
+    const holds = p.kind === 'dash' ? [0] : [...new Set(Array.from({ length: 4 * BAR + 1 }, (_, j) => p.hold - 2 * BAR + j).filter((h) => h >= 1).map(effective))];
+    const seeds = [0, ...Array.from({ length: BAR }, (_, k) => [k + 1, -k - 1]).flat()];
+    const out = new Map();
+    for (const h of holds) {
+      const seed = seeds.find((s) => works(s, h));
+      if (seed === undefined) continue;
+      let lo = seed;
+      let hi = seed;
+      while (lo > -CAP && works(lo - 1, h)) lo--;
+      while (hi < CAP && works(hi + 1, h)) hi++;
+      out.set(h, { lo, hi });
     }
+    return out;
+  }
 
+  /**
+   * The largest k up to the bar for which some aim within the bar of the replay's press and hold lands at every press
+   * time and hold within k steps of it.
+   */
+  function joint(spans, p) {
+    const at = (h) => (p.kind === 'dash' ? spans.get(0) : h >= 1 ? spans.get(effective(h)) : undefined);
+    const fits = (s0, h0, k) => {
+      for (let h = h0 - k; h <= h0 + k; h++) {
+        const span = at(h);
+        if (!span || span.lo > s0 - k || span.hi < s0 + k) return false;
+        if (p.kind === 'dash') break;
+      }
+      return true;
+    };
+    for (let k = BAR; k >= 0; k--) {
+      for (let s0 = -BAR; s0 <= BAR; s0++) for (let h0 = p.hold - BAR; h0 <= p.hold + BAR; h0++) if (fits(s0, h0, k)) return k;
+    }
+    return -1;
+  }
+
+  /**
+   * Measures the presses of `frames` played from `start` whose run stands between `from` and `to` when they are made,
+   * and from step `after` on. `onRow` sees each row as it is measured; `stopAtBelow` ends at the first row below the bar.
+   */
+  function measure(start, frames, { from = -Infinity, to = Infinity, after = 0, onRow = () => {}, stopAtBelow = false } = {}) {
+    const replay = read(start, frames);
+    const { before, presses } = replay;
+    const { later, lands } = createJudge(frames, replay);
     const rows = [];
     for (const p of presses) {
       const y = before(p.i).player.pos.y;
       if (y < from || y > to || p.i < after) continue;
       const x = before(p.i).player.pos.x;
-      const sameLedge = p.goal.y === y && p.kind === 'jump';
+      const delays = later(p).map((q) => q.delay);
       let row;
-      if (sameLedge || playFrom(p, variant(p, 0, 0, false).input, p.i, p.end + STEP_HZ).verdict === 1) {
+      if (lands(p, { at: p.i, none: true, delays })) {
         row = { p, x, y, optional: true };
       } else {
-        const timing = window((n) => works(p, n, p.hold), SNUG);
-        const shifts = [0, ...Array.from({ length: BAR }, (_, k) => [k + 1, -k - 1]).flat()];
-        const holds = (h) => h >= 1 && shifts.some((k) => works(p, k, h));
-        const hold = p.kind === 'dash' ? null : window((n) => holds(p.hold + n), WIDTH);
-        const snug = rows.find((r) => r.p.end === p.end && r.timing && width(r.timing) < SNUG);
-        const chained = width(timing) < SNUG && snug !== undefined;
-        row = { p, x, y, timing, hold, chained, below: width(timing) < WIDTH || (hold !== null && width(hold) < WIDTH) || chained };
+        const tried = new Map();
+        const works = (s, h) => {
+          const key = `${s}:${h}`;
+          if (!tried.has(key)) tried.set(key, lands(p, { at: p.i + s, hold: h, delays }));
+          return tried.get(key);
+        };
+        const spans = windows(works, p);
+        const own = spans.get(p.hold);
+        const early = own && own.lo <= 0 && own.hi >= 0 ? -own.lo : 0;
+        const late = own && own.lo <= 0 && own.hi >= 0 ? own.hi : 0;
+        const covers = (h) => (spans.get(effective(h))?.lo ?? 1) <= 0 && (spans.get(effective(h))?.hi ?? -1) >= 0;
+        const side = (dir) => {
+          let n = 0;
+          while (n < 2 * BAR && p.hold + dir * (n + 1) >= 1 && covers(p.hold + dir * (n + 1))) n++;
+          return n;
+        };
+        const holdShort = p.kind === 'dash' ? null : side(-1);
+        const holdLong = p.kind === 'dash' ? null : side(1);
+        const k = joint(spans, p);
+        row = { p, x, y, early, late, holdShort, holdLong, full: p.kind !== 'dash' && p.hold + holdLong >= RISE, joint: k, below: k < BAR };
       }
       rows.push(row);
       onRow(row);
@@ -224,5 +334,5 @@ export function createFairness({ world, tuning, stepRun, activeWorldCopy, PLAYER
     return { rows, presses: presses.length };
   }
 
-  return { measure, WIDTH, SNUG, MS };
+  return { measure, BAR, CAP, MS };
 }
