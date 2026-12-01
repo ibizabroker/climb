@@ -100,6 +100,10 @@ Read state with `await page.evaluate(() => window.__climb.getState())`, which re
 
 `window.__climb.scriptInput(events)` schedules input by simulation step and returns the tick that step 0 counts from. Each event is `{ step, button, down }`, where `button` is `left`, `right`, `jump`, or `dash`, and step 0 is the next step to run. A `dash` reaches the input frame as `dashHeld` and `dashPressed`, and dashes once the run has the dash power. See `features/dash.md`. The event at step `k` shows first in the state at tick `base + k + 1`. The events go through the same intents as key events. Use it when a check depends on which step an input lands on, because key events sent from Node land on steps that depend on host speed.
 
+### Unit tests
+
+`npm test` runs the fast vitest project: every `src/**/*.test.ts` except `*.slow.test.ts`, including the replay goldens below. Name a test file `*.slow.test.ts` when it searches a section for gates or seeds and takes seconds of CPU; `npm run test:slow` runs those, and CI runs it as its own step after `npm test`. Run both before you open a PR that touches section data.
+
 ### Replay goldens
 
 `scripts/replays/goldens.json` holds where every replay in `scripts/replays/` ends: the step count, the final position and velocity as the hex bits of each float, the final mode, the deaths, the highest point, and a digest of every step. `npm test -- replays` fails when a replay ends anywhere else, and names the replay and the first field that differs.
