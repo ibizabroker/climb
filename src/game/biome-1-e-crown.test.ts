@@ -52,10 +52,11 @@ describe('e-crown, the gauntlet and the crown', () => {
     expect(events.some((e) => e.kind === 'dashed')).toBe(true);
   });
 
-  it('takes every seed of the section on the secrets replay, each after a potion', () => {
+  it('takes a potion before each seed of the section on the secrets replay', () => {
     const { events } = play('biome-1-e-crown-secrets');
+    const picks = events.filter((e) => e.kind === 'potionTaken' || e.kind === 'seedTaken').map((e) => e.kind);
+    expect(picks).toEqual(['potionTaken', 'seedTaken', 'potionTaken', 'seedTaken']);
     const seeds = events.filter((e) => e.kind === 'seedTaken').map((e) => world.entities.seeds[e.seed]!.id);
     expect(seeds.sort()).toEqual(ours(world.entities.seeds).map((s) => s.id).sort());
-    expect(events.filter((e) => e.kind === 'potionTaken').length).toBeGreaterThanOrEqual(2);
   });
 });
