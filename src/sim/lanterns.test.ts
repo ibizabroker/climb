@@ -3,7 +3,7 @@ import { loadWorld } from '../level/worlds';
 import { runEvents } from './events';
 import { startAtLantern } from './lanterns';
 import { stepRun } from './run';
-import { HARDCORE_START, NEW_CLIMB, startRun, withStateAt, type NormalRun, type RunState } from './run-types';
+import { GAMER_START, NEW_CLIMB, startRun, withStateAt, type NormalRun, type RunState } from './run-types';
 import { script, simulateRun } from './testkit';
 import { DEFAULT_TUNING } from './tuning';
 import type { World } from './world';
@@ -59,10 +59,10 @@ describe('stepLanterns', () => {
     expect(normal(stepRun(atUpper, script({ steps: 1 })[0]!, world, DEFAULT_TUNING)).checkpoint).toBe(upper.index);
   });
 
-  it('never lights in hardcore, and the run keeps no lantern state', () => {
-    const start = startRun(world, HARDCORE_START);
+  it('never lights in a gamer run, and the run keeps no lantern state', () => {
+    const start = startRun(world, GAMER_START);
     const trace = simulateRun({ ...start, player: { ...start.player, pos: lower.base } }, script({ steps: 30 }), world);
-    expect(trace.at(-1)).toMatchObject({ mode: 'hardcore' });
+    expect(trace.at(-1)).toMatchObject({ mode: 'gamer' });
     expect(trace.at(-1)).not.toHaveProperty('lit');
     expect(trace.flatMap((step, i) => runEvents(trace[i - 1] ?? start, step, world)).some((event) => event.kind === 'lanternLit')).toBe(false);
   });

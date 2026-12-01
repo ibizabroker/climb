@@ -112,7 +112,7 @@ export interface Lanterns {
   readonly mesh: Mesh;
   /**
    * Draws each lantern lit or not and sets the lamps that light the rock near the nearest lit ones. `lit` is null in a
-   * run with no lit lanterns to show, such as hardcore, where every lantern looks like an unlit one. `now` is in seconds.
+   * run with no lit lanterns to show, such as a gamer run, where every lantern looks like an unlit one. `now` is in seconds.
    */
   frame(lit: readonly boolean[] | null, playerY: number, now: number): void;
 }

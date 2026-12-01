@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { parseReplay, stringifyReplay } from './replay-json';
 import { playReplay, type Replay } from '../sim/replay';
 import { stepRun } from '../sim/run';
-import { HARDCORE_START, NEW_CLIMB, startRun, type RunState } from '../sim/run-types';
+import { GAMER_START, NEW_CLIMB, startRun, type RunState } from '../sim/run-types';
 import { GARDEN, PIT, script, TOWER } from '../sim/testkit';
 import { IDLE_FRAME } from '../sim/types';
 import { DEFAULT_TUNING, TUNING_RANGES, type Tuning } from '../sim/tuning';
@@ -30,16 +30,16 @@ describe('parseReplay, version 2', () => {
     expect(parseReplay(JSON.stringify(v2), worldNamed).world).toBe(GARDEN);
   });
 
-  it('reads a hardcore start and a start at the spawn', () => {
-    expect(parse({ ...v2, start: { mode: 'hardcore' } }).start).toEqual(HARDCORE_START);
+  it('reads a gamer start and a start at the spawn', () => {
+    expect(parse({ ...v2, start: { mode: 'gamer' } }).start).toEqual(GAMER_START);
     expect(parse({ ...v2, start: { ...start, checkpoint: null, taken: [] } }).start).toMatchObject({ checkpoint: null, taken: [] });
   });
 
   it('writes what it reads', () => {
     const { replay, world } = parseReplay(JSON.stringify(v2), worldNamed);
     expect(JSON.parse(stringifyReplay(replay, world))).toEqual(v2);
-    const hardcore: Replay = { ...replay, start: HARDCORE_START };
-    expect(parse(JSON.parse(stringifyReplay(hardcore, world)))).toEqual(hardcore);
+    const gamer: Replay = { ...replay, start: GAMER_START };
+    expect(parse(JSON.parse(stringifyReplay(gamer, world)))).toEqual(gamer);
   });
 
   it.each([

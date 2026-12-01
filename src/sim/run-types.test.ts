@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { spawnPlayer } from './player';
-import { HARDCORE_START, NEW_CLIMB, perEntity, startRun, stateAt, withStateAt, type RunState } from './run-types';
+import { GAMER_START, NEW_CLIMB, perEntity, startRun, stateAt, withStateAt, type RunState } from './run-types';
 import { GARDEN, TOWER } from './testkit';
 
 const [low, high] = GARDEN.entities.lanterns.map((lantern) => lantern.index);
@@ -46,9 +46,9 @@ describe('startRun', () => {
     expect(startRun(GARDEN, { ...NEW_CLIMB, spawn, checkpoint: high! }).player.pos).toEqual({ x: 9, y: 15 });
   });
 
-  it('starts hardcore at the spawn with no lantern state at all', () => {
-    const run = startRun(GARDEN, HARDCORE_START);
-    expect(run.mode).toBe('hardcore');
+  it('starts a gamer run at the spawn with no lantern state at all', () => {
+    const run = startRun(GARDEN, GAMER_START);
+    expect(run.mode).toBe('gamer');
     expect(run).not.toHaveProperty('lit');
     expect(run).not.toHaveProperty('checkpoint');
     expect(run.player).toEqual(spawnPlayer(GARDEN));
@@ -64,6 +64,6 @@ describe('startRun', () => {
   it('keeps a run assignable after a spread in either mode', () => {
     const stepped = (run: RunState): RunState => ({ ...run, step: run.step + 1 });
     expect(stepped(startRun(GARDEN, NEW_CLIMB)).step).toBe(1);
-    expect(stepped(startRun(GARDEN, HARDCORE_START)).mode).toBe('hardcore');
+    expect(stepped(startRun(GARDEN, GAMER_START)).mode).toBe('gamer');
   });
 });

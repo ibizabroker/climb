@@ -180,13 +180,13 @@ const stopOverlap = (page) =>
   });
 
 /**
- * Starts a hardcore climb from the menu and walks into the lower lantern: the body overlaps it, nothing lights, and it
- * draws as it did unlit. Then Restart from the pause menu begins a Hardcore run again, not a Normal one.
+ * Starts a gamer climb from the menu and walks into the lower lantern: the body overlaps it, nothing lights, and it
+ * draws as it did unlit. Then Restart from the pause menu begins a Gamer run again, not a Normal one.
  */
-async function lanternHardcore({ page }, { outDir, device }) {
+async function lanternGamer({ page }, { outDir, device }) {
   await open(page);
   await page.locator('[aria-label="New climb"]').click();
-  await page.locator('[aria-label="Hardcore"]').click();
+  await page.locator('[aria-label="Gamer"]').click();
   await waitFor(page, () => window.__climb.getState().app === 'playing');
   const { world, run: start } = await getState(page);
   const lantern = world.entities.lanterns[0];
@@ -199,7 +199,7 @@ async function lanternHardcore({ page }, { outDir, device }) {
   await page.waitForTimeout(BLOOM_SETTLE_MS);
   const overlapped = await stopOverlap(page);
   const { run } = await getState(page);
-  const screenshot = await shoot(page, outDir, `lantern-hardcore-${device}`);
+  const screenshot = await shoot(page, outDir, `lantern-gamer-${device}`);
   const touched = await crop(page, lantern);
   await page.keyboard.press('Escape');
   await waitFor(page, () => window.__climb.getState().app === 'paused');
@@ -216,19 +216,19 @@ async function lanternHardcore({ page }, { outDir, device }) {
     brightness: { before: unlit, after: touched },
     pass:
       overlapped &&
-      start.mode === 'hardcore' &&
-      run.mode === 'hardcore' &&
-      restarted.mode === 'hardcore' &&
+      start.mode === 'gamer' &&
+      run.mode === 'gamer' &&
+      restarted.mode === 'gamer' &&
       run.lit === 0 &&
       run.checkpoint === null &&
       touched <= unlit * 1.02,
   };
 }
-lanternHardcore.title = true;
+lanternGamer.title = true;
 
 export const lanternScenarios = {
   'lantern-lit': lanternLit,
   'lantern-respawn': lanternRespawn,
   'lantern-highest': lanternHighest,
-  'lantern-hardcore': lanternHardcore,
+  'lantern-gamer': lanternGamer,
 };
