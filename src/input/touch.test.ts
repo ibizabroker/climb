@@ -312,4 +312,15 @@ describe('createTouchControls', () => {
     controls.showDash(false);
     expect(sample()).toMatchObject({ dashHeld: false });
   });
+
+  it('drops the dash glint when its ring has played, so showing the button again does not replay it', () => {
+    controls.showDash(true);
+    controls.glintDash();
+    const dash = root.querySelector('[data-button="dash"]') as HTMLElement;
+    expect(dash.classList.contains('glint')).toBe(true);
+    const done = new Event('animationend');
+    Object.assign(done, { animationName: 'touch-dash-glint' });
+    dash.dispatchEvent(done);
+    expect(dash.classList.contains('glint')).toBe(false);
+  });
 });
