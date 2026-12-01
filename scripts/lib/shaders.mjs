@@ -142,6 +142,8 @@ async function drawEachAlone(page, only = null) {
 /** The world players see, named in every tier: the base lanes cover it, and the tower lanes below cover the test tower. */
 const BIOME_WORLD = 'biome-1';
 const TOWER_WORLD = 'test-tower';
+/** Draw calls with nothing of theirs in Biome 1's spawn view: its thorns and crumblers start higher. `materials-thorns` lights the thorns. */
+const BIOME_SPAWN_OFFSCREEN = ['play/thorns', 'play/crumbler-cracks'];
 
 async function loadTier(session, port, tier, world) {
   const { page } = session;
@@ -205,6 +207,7 @@ async function shaders(session, { port }, world = BIOME_WORLD) {
 }
 
 async function materials(session, { port, outDir, device }, world = BIOME_WORLD) {
+  const offscreen = world === BIOME_WORLD ? BIOME_SPAWN_OFFSCREEN : [];
   const tiers = {};
   const screenshots = [];
   for (const tier of TIERS) {
@@ -226,7 +229,7 @@ async function materials(session, { port, outDir, device }, world = BIOME_WORLD)
     screenshots.push(path);
     tiers[tier] = { results, unnamed: await session.page.evaluate(() => window.__shaderProbe.renderables().unnamed) };
   }
-  const blank = TIERS.flatMap((tier) => tiers[tier].results.filter((r) => r.drawn && r.lit === 0).map((r) => ({ tier, label: r.label })));
+  const blank = TIERS.flatMap((tier) => tiers[tier].results.filter((r) => r.drawn && r.lit === 0 && !offscreen.includes(r.label)).map((r) => ({ tier, label: r.label })));
   const drawn = Object.fromEntries(TIERS.map((t) => [t, tiers[t].results.filter((r) => r.drawn).length]));
   const notDrawn = Object.fromEntries(TIERS.map((t) => [t, tiers[t].results.filter((r) => !r.drawn).map((r) => r.label)]));
   const consoleShaderLines = shaderConsole(session);
