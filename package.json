@@ -16,6 +16,7 @@
     "lint": "eslint .",
     "drive": "node scripts/drive.mjs",
     "perf": "node scripts/perf.mjs",
+    "perf:gpu": "node scripts/gpu.mjs",
     "check:render": "node scripts/check-render.mjs",
     "replays:update": "node scripts/replay-goldens.mjs",
     "level:check": "node scripts/level-check.mjs",
