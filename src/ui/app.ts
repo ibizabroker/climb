@@ -9,7 +9,9 @@ export type AppState =
   | { readonly kind: 'paused' }
   /** The biome's end card over the frozen crown. */
   | { readonly kind: 'finished' }
-  | { readonly kind: 'settings'; readonly from: 'title' | 'paused' };
+  | { readonly kind: 'settings'; readonly from: 'title' | 'paused' }
+  /** The keyboard's key caps, opened from settings on screens that have a keyboard. */
+  | { readonly kind: 'controls'; readonly from: 'title' | 'paused' };
 
 export type AppAction =
   | { readonly kind: 'newClimb' }
@@ -21,6 +23,7 @@ export type AppAction =
   | { readonly kind: 'restart' }
   | { readonly kind: 'quit' }
   | { readonly kind: 'settings' }
+  | { readonly kind: 'controls' }
   | { readonly kind: 'back' };
 
 /** What the game does to the run on a transition. */
@@ -45,7 +48,7 @@ export const scorePlays = (state: AppState): boolean => savesOnLeave(state) || s
 
 /** A live climb is worth saving when the player leaves it; the end card is past saving, and quitting there must not rewrite the save. */
 export const savesOnLeave = (state: AppState): boolean =>
-  state.kind === 'playing' || state.kind === 'paused' || (state.kind === 'settings' && state.from === 'paused');
+  state.kind === 'playing' || state.kind === 'paused' || ((state.kind === 'settings' || state.kind === 'controls') && state.from === 'paused');
 
 /** An action the current screen does not offer leaves the state as it is. */
 export function transition(state: AppState, action: AppAction): Transition {
@@ -81,6 +84,9 @@ export function transition(state: AppState, action: AppAction): Transition {
           return stay;
       }
     case 'settings':
+      if (action.kind === 'controls') return { state: { kind: 'controls', from: state.from } };
       return action.kind === 'back' ? { state: state.from === 'title' ? TITLE : { kind: 'paused' } } : stay;
+    case 'controls':
+      return action.kind === 'back' ? { state: { kind: 'settings', from: state.from } } : stay;
   }
 }

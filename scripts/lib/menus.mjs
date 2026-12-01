@@ -16,18 +16,18 @@ const settingsLabels = (touch) => [
   'Graphics automatic',
   'Graphics low',
   'Graphics high',
-  ...(touch ? ['Touch button size', 'Touch button opacity'] : []),
+  ...(touch ? ['Touch button size', 'Touch button opacity'] : ['Controls']),
   'Back',
 ];
 
-async function shoot(page, outDir, name) {
+export async function shoot(page, outDir, name) {
   const path = join(outDir, `${name}.png`);
   await page.waitForTimeout(250);
   await page.screenshot({ path });
   return path;
 }
 
-async function press(page, key, holdMs = 40) {
+export async function press(page, key, holdMs = 40) {
   await page.keyboard.down(key);
   await page.waitForTimeout(holdMs);
   await page.keyboard.up(key);
@@ -35,7 +35,7 @@ async function press(page, key, holdMs = 40) {
 }
 
 /** Title, then Space on New Climb and a held Space on Normal, the press most likely to leak into a jump. */
-async function startFromTitle(page) {
+export async function startFromTitle(page) {
   await press(page, 'Space');
   await press(page, 'Space', 250);
 }
@@ -241,7 +241,7 @@ async function hide(session, { outDir }) {
 }
 hide.initScript = HIDDEN_TAB_EMULATION;
 
-async function openSettingsFromTitle(page) {
+export async function openSettingsFromTitle(page) {
   await page.waitForTimeout(800);
   await press(page, 'ArrowDown');
   await press(page, 'Space');

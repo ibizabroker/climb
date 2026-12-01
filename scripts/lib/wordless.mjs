@@ -5,7 +5,7 @@ export const UI_SELECTOR = '#menu, .menu-pause';
  * Walks every visible element under the UI overlay, through open shadow roots, and lists each place a letter in any
  * script can show: text nodes, SVG `<title>` and `<desc>`, `title` and `alt` attributes (tooltips), input values and
  * placeholders, and `::before` or `::after` content, which also catches `attr(aria-label)` rendered as text. Digits
- * and symbols pass. `aria-label` itself passes, because it names a control for a screen reader and draws nothing.
+ * and symbols pass. A key cap (`.menu-keycap` with a `data-code`, five characters at most) names a key and passes. `aria-label` itself passes, because it names a control for a screen reader and draws nothing.
  * `checked` counts the visible elements, so an overlay that failed to show cannot pass by being empty.
  */
 export async function checkWordless(page, selector = UI_SELECTOR) {
@@ -24,9 +24,11 @@ export async function checkWordless(page, selector = UI_SELECTOR) {
     const flag = (el, form, text) => {
       if (letter.test(text)) words.push({ in: where(el), form, text: text.trim().slice(0, 60) });
     };
+    const keyCap = (el) => el.classList.contains('menu-keycap') && el.hasAttribute('data-code') && el.textContent.length <= 5;
     const scan = (el) => {
       if (!visible(el)) return;
       checked++;
+      if (keyCap(el)) return;
       for (const node of el.shadowRoot?.childNodes ?? []) {
         if (node.nodeType === Node.TEXT_NODE) flag(el, 'text', node.textContent);
       }
