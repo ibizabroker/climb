@@ -41,7 +41,7 @@ function lastWindow(values, windowMs) {
 }
 
 const { flags } = parseArgs(process.argv.slice(2), {
-  valueFlags: ['device', 'port', 'cpu-throttle', 'runs', 'replay', 'query', 'climb'],
+  valueFlags: ['device', 'port', 'cpu-throttle', 'runs', 'replay', 'query', 'climb', 'min-fps'],
   boolFlags: ['control', 'head-only'],
 });
 const device = flags.device ?? 'desktop';
@@ -129,36 +129,48 @@ async function sampleOnce(side, controlHtml) {
   }
 }
 
-/** How many frames the climb watcher lets pass between reads of the page; a read costs under a millisecond. */
+/**
+ * How many frames the climb watcher lets pass between reads of the page. A read is a `getState()`, which structuredClones
+ * the whole state, so it usually costs a millisecond or two and 11 to 17 ms at the tail. The frame after a slow read is
+ * tagged so a long gap there is not blamed on the game.
+ */
 const CLIMB_READ_EVERY = 30;
 const CLIMB_BAND_TILES = 50;
 const CLIMB_WORST = 8;
 const STEP_HZ = 120;
+/** A host at load average 80 still held 59.2 fps, so 58 fails a real regression and not a busy machine. */
+const CLIMB_MIN_FPS = 58;
+/** Normal drift between the watcher's clock and the game's own frame samples is 7 to 8 ms, and a read costs up to 17 ms. Past 20 ms the two have lost alignment and the heights are not trustworthy. */
+const CLIMB_MAX_DRIFT_MS = 20;
+const CLIMB_SLOW_READ_MS = 2;
 
 /**
  * Runs in the page. Every `readEvery` frames it takes the game's own samples for the frames since the last read and
- * tags them with the height at that read, until the climb finishes or the replay runs out.
+ * tags them with the height at that read (up to `readEvery` frames, about 0.5 s, after the frame itself), until the climb finishes or the replay runs out.
  */
-function watchClimbFrames({ readEvery, limitMs }) {
+function watchClimbFrames({ readEvery, limitMs, slowReadMs }) {
   return new Promise((resolve) => {
     const frames = [];
     let since = 0;
     let lastRead = null;
     let worstDriftMs = 0;
     let worstReadMs = 0;
+    let lastReadMs = 0;
     const startedAt = performance.now();
     const read = (now) => {
       const { frameMs, workMs, stepsPerFrame } = window.__climb.perf();
       const { meter, app, replay } = window.__climb.getState();
       let gaps = 0;
       for (let i = frameMs.length - since; i < frameMs.length; i++) {
-        frames.push([frameMs[i], workMs[i], stepsPerFrame[i], meter.height]);
+        const first = i === frameMs.length - since;
+        frames.push([frameMs[i], workMs[i], stepsPerFrame[i], meter.height, first && lastReadMs > slowReadMs]);
         gaps += frameMs[i];
       }
       if (lastRead !== null) worstDriftMs = Math.max(worstDriftMs, Math.abs(now - lastRead - gaps));
       lastRead = now;
       since = 0;
-      worstReadMs = Math.max(worstReadMs, performance.now() - now);
+      lastReadMs = performance.now() - now;
+      worstReadMs = Math.max(worstReadMs, lastReadMs);
       return { app, replay: replay.mode, height: meter.height, top: meter.top };
     };
     const frame = (now) => {
@@ -195,7 +207,13 @@ function climbRun(frames) {
     worst: [...frames]
       .sort((a, b) => b[0] - a[0])
       .slice(0, CLIMB_WORST)
-      .map(([gap, work, steps, height]) => ({ gapMs: round(gap), workMs: round(work), steps, height })),
+      .map(([gap, work, steps, height, afterSlowRead]) => ({
+        gapMs: round(gap),
+        workMs: round(work),
+        steps,
+        heightNear: height,
+        afterSlowRead,
+      })),
     bands: [...bands.values()]
       .sort((a, b) => a.from - b.from)
       .map(({ from, gaps: band }) => ({
@@ -223,6 +241,7 @@ async function measureClimb(name) {
       const watched = await session.page.evaluate(watchClimbFrames, {
         readEvery: CLIMB_READ_EVERY,
         limitMs: (steps / STEP_HZ) * 1000 * 2,
+        slowReadMs: CLIMB_SLOW_READ_MS,
       });
       const { quality, pixelRatio } = await session.page.evaluate(() => window.__climb.getState());
       const result = {
@@ -245,7 +264,7 @@ async function measureClimb(name) {
       console.log(
         `run ${run} ${result.fps} fps over ${result.seconds} s to height ${result.end.height}/${result.end.top}, ` +
           `gap p50/p95/p99 ${result.frameMs.p50}/${result.frameMs.p95}/${result.frameMs.p99} ms, ` +
-          `>25 ms ${result.over25}, >33 ms ${result.over33}, worst at ${result.worst.map((w) => `${w.height}:${w.gapMs}`).join(' ')}`,
+          `>25 ms ${result.over25}, >33 ms ${result.over33}, worst (height within ~0.5 s) ${result.worst.map((w) => `${w.heightNear}:${w.gapMs}${w.afterSlowRead ? '*' : ''}`).join(' ')}, * = right after a read over ${CLIMB_SLOW_READ_MS} ms`,
       );
     } finally {
       await session.close();
@@ -268,10 +287,30 @@ async function measureClimb(name) {
     finished: results.every((r) => r.end.app === 'finished'),
     consoleErrors: results.flatMap((r) => r.consoleErrors),
   };
+  const failures = [];
+  if (!summary.finished) failures.push('the climb did not finish');
+  if (summary.consoleErrors.length > 0) failures.push(`${summary.consoleErrors.length} console errors`);
+  for (const r of results) {
+    if (r.fps < minFps) failures.push(`run ${r.run} held ${r.fps} fps, below the ${minFps} fps floor`);
+    if (r.worstDriftMs > CLIMB_MAX_DRIFT_MS) {
+      failures.push(`run ${r.run} watcher drift ${r.worstDriftMs} ms exceeds ${CLIMB_MAX_DRIFT_MS} ms, so its heights are not trustworthy`);
+    }
+  }
+  summary.failures = failures;
   console.log(JSON.stringify(summary));
-  return summary.finished && summary.consoleErrors.length === 0 ? 0 : 1;
+  for (const failure of failures) console.error(`FAIL: ${failure}`);
+  return failures.length === 0 ? 0 : 1;
 }
 
+const minFps = flags['min-fps'] ? Number(flags['min-fps']) : CLIMB_MIN_FPS;
+if (!Number.isFinite(minFps) || minFps <= 0) {
+  console.error(`--min-fps must be a positive number, got "${flags['min-fps']}"`);
+  process.exit(2);
+}
+if (flags['min-fps'] && !flags.climb) {
+  console.error('--min-fps gates --climb runs only');
+  process.exit(2);
+}
 if (flags.climb) process.exit(await measureClimb(flags.climb));
 
 const sides = flags.control ? ['control'] : flags['head-only'] ? ['head'] : ['head', 'control'];
