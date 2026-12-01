@@ -1,6 +1,6 @@
 {
   "biome-1-a-floor-clear": {
-    "steps": 3066,
+    "steps": 3112,
     "x": "4025488888888882",
     "y": "4060400000000000",
     "vx": "0000000000000000",
@@ -8,18 +8,18 @@
     "mode": "grounded",
     "deaths": 0,
     "highest": "4060433333333331",
-    "path": "2ff21f5b6bbf688f"
+    "path": "9d11b4c2b5f7ecbf"
   },
   "biome-1-a-floor-secrets": {
-    "steps": 3312,
-    "x": "40257a987654320a",
+    "steps": 3528,
+    "x": "40258789abcdf00e",
     "y": "4060400000000000",
     "vx": "0000000000000000",
     "vy": "0000000000000000",
     "mode": "grounded",
     "deaths": 0,
     "highest": "4060433333333331",
-    "path": "399d5b5e8bf7ae15"
+    "path": "fdc162e540b6abcf"
   },
   "proving-crumble-drop": {
     "steps": 700,
