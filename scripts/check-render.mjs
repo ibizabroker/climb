@@ -16,8 +16,8 @@ await server.listen();
 let failed = 0;
 try {
   for (const scenario of ['shaders', 'materials', 'shaders-tower', 'materials-tower', 'shaders-thorns', 'materials-thorns', 'shaders-lanterns', 'materials-lanterns', 'rock', 'shaders-warm']) {
-    // The retina run gates the half-resolution scenery and its upscale, which a DPR 1 screen never takes.
-    const device = scenario === 'shaders-warm' ? 'desktop-retina' : 'desktop';
+    // The laptop run gates the half-resolution scenery and its upscale, which a DPR 1 screen never takes.
+    const device = scenario === 'shaders-warm' ? 'laptop' : 'desktop';
     const run = spawn(
       process.execPath,
       [join(root, 'scripts/drive.mjs'), scenario, '--port', String(port), '--device', device, '--out', outDir],
