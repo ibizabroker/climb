@@ -69,7 +69,7 @@ export function towerBands(levelHeight: number): BandSet {
 export const BIOME_1_BANDS: BandSet = {
   colors: {
     sky: [0x07242e, 0x082438, 0x05142e, 0x053840],
-    haze: [0x217569, 0x207680, 0x15536b, 0x13959e],
+    haze: [0x217569, 0x207680, 0x15536b, 0x14a0a9],
     glow: [0x2de0e0, 0x3de0f2, 0x2fb9eb, 0x57f7ff],
     mist: [0x19544f, 0x1f5c66, 0x103a52, 0x0f7680],
   },

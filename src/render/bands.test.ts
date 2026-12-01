@@ -34,6 +34,18 @@ function hue(hex: number): number {
   return (h * 60 + 360) % 360;
 }
 
+/** WCAG relative luminance of a hex colour, 0 to 1. */
+function luminance(hex: number): number {
+  const [r, g, b] = channels(hex).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)) as [number, number, number];
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** WCAG contrast between two hex colours, 1 or more. */
+function contrast(a: number, b: number): number {
+  const [low, high] = [luminance(a), luminance(b)].sort((x, y) => x - y) as [number, number];
+  return (high + 0.05) / (low + 0.05);
+}
+
 /** HSV saturation of a hex colour, 0 to 1. */
 function saturation(hex: number): number {
   const max = Math.max(...channels(hex));
@@ -45,18 +57,28 @@ describe('Biome 1 bands', () => {
   const bands = bandsFor('biome-1', world.height);
   const MINT = hue(0x52ffc6);
 
-  it('stay teal: no aurora, and every haze and glow between Umbo\'s mint and violet', () => {
+  it('stay teal: no aurora, every haze and glow between Umbo\'s mint and violet, and no sky or mist as green as mint', () => {
     expect(bands.aurora).toBeNull();
     const lit: Bands[] = [bands.colors.haze, bands.colors.glow];
     for (const color of lit.flat()) {
       expect(hue(color)).toBeGreaterThan(MINT + 10);
       expect(hue(color)).toBeLessThan(200);
     }
+    for (const color of [...bands.colors.sky, ...bands.colors.mist]) expect(hue(color), color.toString(16)).toBeGreaterThan(MINT + 10);
   });
 
-  it('read as distinct places: each band\'s haze turns at least 8 degrees of teal from the band below', () => {
-    const haze = bands.colors.haze.map(hue);
-    for (let k = 1; k < haze.length; k++) expect(Math.abs((haze[k] ?? NaN) - (haze[k - 1] ?? NaN)), `band ${k - 1} to ${k}`).toBeGreaterThanOrEqual(8);
+  it('read as distinct places: every band\'s haze differs from every other band\'s by 8 degrees of hue or a 1.5 contrast', () => {
+    const haze = bands.colors.haze;
+    haze.forEach((a, i) =>
+      haze.slice(i + 1).forEach((b, j) => {
+        const apart = Math.abs(hue(a) - hue(b)) >= 8 || contrast(a, b) >= 1.5;
+        expect(apart, `band ${i} against band ${i + j + 1}`).toBe(true);
+      }),
+    );
+  });
+
+  it('haze stays rich: no band\'s haze greys out, as the old pale crown\'s 3a9a9e did', () => {
+    for (const color of bands.colors.haze) expect(saturation(color), color.toString(16)).toBeGreaterThan(0.7);
   });
 
   it('glow rich to the crown: no band\'s glow pales toward white', () => {
