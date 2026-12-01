@@ -46,9 +46,14 @@ describe('Biome 1 bands', () => {
     }
   });
 
-  it('hand over between lanterns, so no lantern rests inside a blend', () => {
+  it('hand over between lanterns: no blend reaches the tallest phone view resting around a lantern', () => {
+    const feetBelow = 27;
+    const feetAbove = 15;
     for (const { at, half } of bands.edges) {
-      for (const lantern of world.entities.lanterns) expect(Math.abs(lantern.base.y - at)).toBeGreaterThan(half);
+      for (const { base } of world.entities.lanterns) {
+        const clear = at - half > base.y + feetAbove || at + half < base.y - feetBelow;
+        expect(clear, `edge ${at}±${half} against the lantern at ${base.y}`).toBe(true);
+      }
     }
   });
 
