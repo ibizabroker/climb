@@ -67,17 +67,25 @@ function GPU_TIMER(configs, block) {
       }
       const query = gl.createQuery();
       gl.beginQuery(ext.TIME_ELAPSED_EXT, query);
-      callback(time);
-      gl.endQuery(ext.TIME_ELAPSED_EXT);
-      pending.push({ query, time, height: window.__gpu.height, config });
+      try {
+        callback(time);
+      } finally {
+        // A callback that throws still ends its query, so the next frame's beginQuery does not fail; the error
+        // reaches the page and fails the run.
+        gl.endQuery(ext.TIME_ELAPSED_EXT);
+        pending.push({ query, time, height: window.__gpu.height, config });
+      }
+      // A disjoint event spoils every query in flight, so none of them is read.
+      if (gl.getParameter(ext.GPU_DISJOINT_EXT)) {
+        window.__gpu.disjoint += pending.length;
+        for (const { query: spoiled } of pending) gl.deleteQuery(spoiled);
+        pending.length = 0;
+        return;
+      }
       while (pending.length > 0 && gl.getQueryParameter(pending[0].query, gl.QUERY_RESULT_AVAILABLE)) {
         const done = pending.shift();
         const ns = gl.getQueryParameter(done.query, gl.QUERY_RESULT);
         gl.deleteQuery(done.query);
-        if (gl.getParameter(ext.GPU_DISJOINT_EXT)) {
-          window.__gpu.disjoint++;
-          continue;
-        }
         // Every rAF callback of one animation frame shares its timestamp, so they add up to that frame's GPU time.
         const frame = byFrame.get(done.time);
         if (frame) frame[0] += ns / 1e6;
@@ -173,7 +181,7 @@ async function measure(port, run) {
     };
     console.log(JSON.stringify(result));
     const base = result.configs[0];
-    console.log(`run ${run} on port ${port}, ${device} at ratio ${pixelRatio} on ${quality}, ${disjoint} disjoint, GPU ms per frame:`);
+    console.log(`run ${run} on port ${port}, ${device} at ratio ${pixelRatio} on ${quality}, ${disjoint} timings dropped as disjoint, GPU ms per frame:`);
     for (const c of result.configs) {
       const delta = c === base ? '' : `, p50 ${(c.gpuMs.p50 - base.gpuMs.p50).toFixed(2)} p95 ${(c.gpuMs.p95 - base.gpuMs.p95).toFixed(2)} vs all drawn`;
       console.log(`  ${label(c.hidden)}: p50 ${c.gpuMs.p50} p95 ${c.gpuMs.p95} p99 ${c.gpuMs.p99} (${c.gpuMs.n} frames)${delta}`);
