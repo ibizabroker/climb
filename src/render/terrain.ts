@@ -291,21 +291,31 @@ void main() {
   float wake = 0.0;
   float flare = 0.0;
   for (int i = 0; i < ${MARKS}; i++) {
-    if (i >= markCount) break;
+    if (i >= markRings) break;
+    // A strong young mark, as x, y, age and strength: its glow, a ring running out from it, and a flare of the fungi near it.
     vec4 m = marks[i];
     vec2 off = vWorld - m.xy;
     float dist2 = dot(off, off);
-    if (i < markRings) {
-      // A strong young mark, as x, y, age and strength: its glow, a ring running out from it, and a flare of the fungi near it.
-      float age = m.z;
-      float ring = exp(-pow(sqrt(dist2) - age * 4.0, 2.0) * 1.5) * exp(-age * 0.9);
-      wake += m.w * exp(-age * 0.11) * smoothstep(0.0, 0.25, age + 0.05) * exp(-dist2 * 0.18) + ring * 1.5;
-      flare += m.w * exp(-dist2 * 0.25) * exp(-age * 2.2);
-    } else {
-      // The rest, as x, y and faded glow, run up in height, so the first one out of reach above ends the loop.
-      if (m.y > vWorld.y + ${WAKE_REACH.toFixed(1)}) break;
-      wake += m.z * exp(-dist2 * 0.18);
-    }
+    float age = m.z;
+    float ring = exp(-pow(sqrt(dist2) - age * 4.0, 2.0) * 1.5) * exp(-age * 0.9);
+    wake += m.w * exp(-age * 0.11) * smoothstep(0.0, 0.25, age + 0.05) * exp(-dist2 * 0.18) + ring * 1.5;
+    flare += m.w * exp(-dist2 * 0.25) * exp(-age * 2.2);
+  }
+  // The rest, as x, y and faded glow, run up in height. A binary search finds the first within reach below, and the
+  // first out of reach above ends the loop, so a pixel reads only the marks that can light it.
+  int first = markRings;
+  int past = markCount;
+  for (int k = 0; k < ${Math.ceil(Math.log2(MARKS + 1))}; k++) {
+    if (first >= past) break;
+    int mid = (first + past) / 2;
+    if (marks[mid].y < vWorld.y - ${WAKE_REACH.toFixed(1)}) first = mid + 1;
+    else past = mid;
+  }
+  for (int i = first; i < markCount; i++) {
+    vec4 m = marks[i];
+    if (m.y > vWorld.y + ${WAKE_REACH.toFixed(1)}) break;
+    vec2 off = vWorld - m.xy;
+    wake += m.z * exp(-dot(off, off) * 0.18);
   }
   float near = exp(-dot(vWorld - light.xy, vWorld - light.xy) * 0.25) * light.z;
   for (int i = 0; i < ${LAMPS}; i++) {
