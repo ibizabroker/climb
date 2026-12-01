@@ -2,7 +2,7 @@ import { POWERS } from '../level/entities';
 import { overlapsSolid } from '../sim/collide';
 import { PLAYER_BODY } from '../sim/player';
 import type { Replay } from '../sim/replay';
-import { HARDCORE_START, NO_POWERS, type Powers, type RunStart } from '../sim/run-types';
+import { GAMER_START, NO_POWERS, type Powers, type RunStart } from '../sim/run-types';
 import { DEFAULT_TUNING, inTuningRange, type Tuning } from '../sim/tuning';
 import type { InputFrame, Vec2 } from '../sim/types';
 import type { World } from '../sim/world';
@@ -108,8 +108,8 @@ function parsePowers(value: unknown): Powers {
 /** A start names its lantern and seeds by id, so a level edit that renumbers them leaves the replay's start alone. */
 function parseStart(value: unknown, world: World): RunStart {
   if (!isRecord(value)) throw new Error('replay start is not an object');
-  if (value['mode'] === 'hardcore') return HARDCORE_START;
-  if (value['mode'] !== 'normal') throw new Error("replay start.mode is not 'normal' or 'hardcore'");
+  if (value['mode'] === 'gamer') return GAMER_START;
+  if (value['mode'] !== 'normal') throw new Error("replay start.mode is not 'normal' or 'gamer'");
   const { lanterns, seeds } = world.entities;
   const id = value['checkpoint'];
   const lantern = lanterns.find((candidate) => candidate.id === id);
@@ -155,7 +155,7 @@ export function parseReplay(json: string, worldNamed: WorldLookup): LoadedReplay
 }
 
 function startJson(start: RunStart, world: World): unknown {
-  if (start.mode === 'hardcore') return start;
+  if (start.mode === 'gamer') return start;
   const { lanterns, seeds } = world.entities;
   const lantern = start.checkpoint === null ? null : lanterns[start.checkpoint];
   const taken = start.taken.map((index) => seeds[index]?.id);

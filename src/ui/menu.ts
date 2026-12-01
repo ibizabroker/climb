@@ -48,7 +48,7 @@ function screenFor(kind: MenuKind, touch: boolean, canContinue: boolean): Screen
       return [
         [
           button('lanternLit', 'Normal', { kind: 'start', mode: 'normal' }, true),
-          button('lanternHourglass', 'Hardcore', { kind: 'start', mode: 'hardcore' }, true),
+          button('lanternHourglass', 'Gamer', { kind: 'start', mode: 'gamer' }, true),
         ],
         [BACK],
       ];

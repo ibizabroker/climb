@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { playReplay, recordReplay } from './replay';
 import { stepRun } from './run';
-import { HARDCORE_START, NEW_CLIMB, startRun, type RunStart, type RunState } from './run-types';
+import { GAMER_START, NEW_CLIMB, startRun, type RunStart, type RunState } from './run-types';
 import { PIT, script, TOWER } from './testkit';
 import { DEFAULT_TUNING } from './tuning';
 import { IDLE_FRAME, type InputFrame } from './types';
@@ -89,7 +89,7 @@ describe('a replay that dies', () => {
 
   it.each([
     ['normal', NEW_CLIMB],
-    ['hardcore', HARDCORE_START],
+    ['gamer', GAMER_START],
   ] satisfies [string, RunStart][])('plays through the death and the respawn of a %s run, the same every time', (_, start) => {
     const replay = { world: 'pit', tuning: DEFAULT_TUNING, start, frames };
     const trace = playReplay(replay, PIT);

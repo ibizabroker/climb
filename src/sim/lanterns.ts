@@ -14,7 +14,7 @@ function highestLit(lanterns: readonly Lantern[], lit: PerEntity<'lantern', bool
 
 /**
  * Lights each lantern the player's body touches, and makes the highest lit one the checkpoint, so going back
- * down for a seed never costs progress. A hardcore run has no lanterns to light.
+ * down for a seed never costs progress. A gamer run has no lanterns to light.
  */
 export const stepLanterns: SystemStep = (run, { world }) => {
   if (run.mode !== 'normal') return run;

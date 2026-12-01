@@ -6,7 +6,7 @@ import { stepLanterns } from './lanterns';
 import { stepPickups } from './pickups';
 import { stepPlayer } from './player';
 import { effectiveTuning, stepPotions } from './potions';
-import { HARDCORE_START, startRun, type RunPhase, type RunState, type StepContext, type SystemStep } from './run-types';
+import { GAMER_START, startRun, type RunPhase, type RunState, type StepContext, type SystemStep } from './run-types';
 import { activeWorld } from './solids';
 import { msToSteps, type Tuning } from './tuning';
 import type { InputFrame } from './types';
@@ -32,7 +32,7 @@ const SYSTEMS: readonly SystemStep[] = [stepLanterns, stepHazards, stepCrumblers
 /** A respawn is a fresh start from what a death keeps: lit lanterns, the checkpoint, powers, seeds, and the finish. Pause Restart does the same with no death. */
 export function respawned(run: RunState, world: World): RunState {
   const phase: RunPhase = { kind: 'arriving', steps: 0 };
-  if (run.mode === 'hardcore') return { ...startRun(world, HARDCORE_START), phase };
+  if (run.mode === 'gamer') return { ...startRun(world, GAMER_START), phase };
   const fresh = startRun(world, { mode: 'normal', checkpoint: run.checkpoint, powers: run.powers, taken: [] });
   return { ...fresh, step: run.step + 1, phase, lit: run.lit, taken: run.taken, finishedAt: run.finishedAt };
 }

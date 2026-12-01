@@ -1,9 +1,9 @@
 // Finds the inputs that carry a run from waypoint to waypoint in Biome 1, and writes them as a replay.
-// usage: node scripts/level-route.mjs <route.json> [--out replay.json] [--hardcore hardcore.json]
+// usage: node scripts/level-route.mjs <route.json> [--out replay.json] [--gamer gamer.json]
 // A route is { start: <lantern id, or null for the spawn of a new climb>, hops, end }. A hop is a ledge to stand on,
 // { x: [x0, x1], y }, a seed count to reach, { seeds, at: [x, y] }, fixed input, { tokens: 'RP12 R30' }, or a section's
-// replay, { replay: <name in scripts/replays> }. `end` idles that many steps. --hardcore also writes the same inputs
-// as a hardcore run, checked the same way.
+// replay, { replay: <name in scripts/replays> }. `end` idles that many steps. --gamer also writes the same inputs
+// as a gamer run, checked the same way.
 // Coordinates are the whole biome's. The search runs in the whole biome, and the written replay is parsed and played
 // again; the tool exits 1 and writes nothing unless that run ends where the search did, with the same lanterns and seeds.
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -11,7 +11,7 @@ import { runnerImport } from 'vite';
 
 const root = new URL('..', import.meta.url).pathname;
 const load = async (path) => (await runnerImport(`${root}${path}`, { root, logLevel: 'error' })).module;
-const [{ loadWorld }, { stepRun }, { startRun, NEW_CLIMB, HARDCORE_START }, { startAtLantern }, { DEFAULT_TUNING }, { parseReplay, stringifyReplay }, { playReplay }, { worldNamed }] =
+const [{ loadWorld }, { stepRun }, { startRun, NEW_CLIMB, GAMER_START }, { startAtLantern }, { DEFAULT_TUNING }, { parseReplay, stringifyReplay }, { playReplay }, { worldNamed }] =
   await Promise.all([
     load('src/level/worlds.ts'),
     load('src/sim/run.ts'),
@@ -301,7 +301,7 @@ function validated(runStart) {
 
 const flag = (name) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : null);
 const outputs = [[validated(start), flag('--out')]];
-if (process.argv.includes('--hardcore')) outputs.push([validated(HARDCORE_START), flag('--hardcore')]);
+if (process.argv.includes('--gamer')) outputs.push([validated(GAMER_START), flag('--gamer')]);
 for (const [text, path] of outputs) {
   if (!path) continue;
   writeFileSync(path, text);

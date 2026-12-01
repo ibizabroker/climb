@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { loadWorld } from '../level/worlds';
 import { runEvents } from './events';
-import { HARDCORE_START, NEW_CLIMB, startRun, stateAt, type RunState } from './run-types';
+import { GAMER_START, NEW_CLIMB, startRun, stateAt, type RunState } from './run-types';
 import { script, simulateRun } from './testkit';
 
 const world = loadWorld('proving-potions');
@@ -34,8 +34,8 @@ describe('stepPickups', () => {
     expect(stateAt(trace[respawned]!.potionSpots, wisp.index)).toEqual({ kind: 'ready' });
   });
 
-  it('starts a hardcore run over with no seeds', () => {
-    const hard = seedThenShaft(startRun(world, HARDCORE_START));
+  it('starts a gamer run over with no seeds', () => {
+    const hard = seedThenShaft(startRun(world, GAMER_START));
     const again = hard.findIndex((run, i) => i > 0 && hard[i - 1]!.phase.kind === 'dying' && run.phase.kind !== 'dying');
     expect(hard.some((run) => stateAt(run.taken, seed.index))).toBe(true);
     expect(stateAt(hard[again]!.taken, seed.index)).toBe(false);

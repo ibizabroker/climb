@@ -44,22 +44,22 @@ const cardState = (page, selector) =>
 
 async function playingWordless({ page }, { outDir, device }) {
   await openTitle(page, WORLD);
-  await startFromTitle(page, 'hardcore');
+  await startFromTitle(page, 'gamer');
   await page.waitForTimeout(600);
-  const hardcore = await checkWordless(page, HUD_SELECTOR);
+  const gamer = await checkWordless(page, HUD_SELECTOR);
   const screenshot = await shoot(page, outDir, `hud-play-${device}`);
   await openTitle(page, WORLD);
   await startFromTitle(page, 'normal');
   await page.waitForTimeout(3200);
   const normal = await checkWordless(page, HUD_SELECTOR);
   const normalShot = await shoot(page, outDir, `hud-play-normal-${device}`);
-  const checks = { hardcore: hardcore.pass, normal: normal.pass, timerOnlyInHardcore: (await meterText(page)).timer === '' };
-  return { screenshot: [screenshot, normalShot], hardcore, normal, checks, pass: Object.values(checks).every(Boolean) };
+  const checks = { gamer: gamer.pass, normal: normal.pass, timerOnlyInGamer: (await meterText(page)).timer === '' };
+  return { screenshot: [screenshot, normalShot], gamer, normal, checks, pass: Object.values(checks).every(Boolean) };
 }
 
-async function hardcoreTimer({ page }, { outDir, device }) {
+async function gamerTimer({ page }, { outDir, device }) {
   await openTitle(page, WORLD);
-  await startFromTitle(page, 'hardcore');
+  await startFromTitle(page, 'gamer');
   await page.waitForFunction((steps) => window.__climb.getState().run.step >= steps, SIXTY_FIVE_SECONDS, { polling: 'raf', timeout: 120_000 });
   const read = await page.evaluate(() => ({ step: window.__climb.getState().run.step, timer: document.querySelector('.meter-timer')?.textContent }));
   const screenshot = await shoot(page, outDir, `timer-${device}`);
@@ -155,7 +155,7 @@ async function endCardTap({ page }, { outDir, device }) {
 
 async function safeArea({ page }, { outDir, device }) {
   await openTitle(page, WORLD);
-  await startFromTitle(page, 'hardcore');
+  await startFromTitle(page, 'gamer');
   await waitFor(page, () => window.__climb.getState().run.step > 60);
   const meter = await rectOf(page, 'meter', '#meter');
   const timer = await rectOf(page, 'timer', '.meter-timer');
@@ -179,11 +179,11 @@ async function safeArea({ page }, { outDir, device }) {
   return { screenshot, meter, timer, pause, safe, checks, pass: Object.values(checks).every(Boolean) };
 }
 
-for (const scenario of [playingWordless, hardcoreTimer, titleCard, endCard, endCardTap, safeArea]) scenario.title = true;
+for (const scenario of [playingWordless, gamerTimer, titleCard, endCard, endCardTap, safeArea]) scenario.title = true;
 
 export const hudScenarios = {
   'hud-wordless': playingWordless,
-  'hud-timer': hardcoreTimer,
+  'hud-timer': gamerTimer,
   'hud-title-card': titleCard,
   'hud-end-card': endCard,
   'hud-end-card-tap': endCardTap,

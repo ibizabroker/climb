@@ -3,7 +3,7 @@ import type { RunMode } from '../sim/run-types';
 /** Which screen the app shows. The world draws behind every one of them, and the sim steps only in `playing`. */
 export type AppState =
   | { readonly kind: 'title' }
-  /** New Climb's choice between Normal and Hardcore. */
+  /** New Climb's choice between Normal and Gamer. */
   | { readonly kind: 'newClimb' }
   | { readonly kind: 'playing' }
   | { readonly kind: 'paused' }

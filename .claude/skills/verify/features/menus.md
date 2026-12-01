@@ -4,7 +4,7 @@ The page opens on a wordless title screen over the live world. The menus are a D
 
 ## Behavior
 
-- Title: New Climb (sprout) and Settings (gear). New Climb opens Normal (lit lantern) and Hardcore (lantern and hourglass), side by side, and Back.
+- Title: New Climb (sprout) and Settings (gear). New Climb opens Normal (lit lantern) and Gamer (lantern and hourglass), side by side, and Back.
 - Pause: Resume, Restart, Settings, Quit. Escape or P opens it while playing, as does the pause button at the column's top-left on touch screens and a hidden tab. Restart returns Umbo to the last lit lantern, or the spawn before one is lit. Quit returns to the title, and writes the save first in Normal with a lantern lit. The title offers Continue while a save exists.
 - Settings: music and sound effects volume, graphics quality (Auto, Low, High), and on touch screens the touch button size and opacity. Sliders step in tenths. A quality pick saves and reloads the page. Settings live in `localStorage` under `climb.settings.v1` and show in `getState().settings`.
 - Keys: arrows or WASD move the focus ring, Space, Z, or Enter confirm, and Escape or P go back. A key a menu takes never reaches the game, so the press that confirms Resume is not a jump.

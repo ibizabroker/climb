@@ -4,7 +4,7 @@ import { METER_FONT_PX, meterBox, type ColumnViewport, type MeterInsets } from '
 export interface HudFrame {
   readonly height: number;
   readonly best: number;
-  /** Steps on the hardcore timer, or null when the run has none. */
+  /** Steps on the gamer timer, or null when the run has none. */
   readonly timerSteps: number | null;
   readonly fade: number;
   readonly viewport: ColumnViewport;

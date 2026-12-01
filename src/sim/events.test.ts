@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { runEvents, type RunEvent } from './events';
 import { stepPlayer } from './player';
-import { HARDCORE_START, NEW_CLIMB, POTION_ENDING_STEPS, startRun, withStateAt, type NormalRun, type RunState } from './run-types';
+import { GAMER_START, NEW_CLIMB, POTION_ENDING_STEPS, startRun, withStateAt, type NormalRun, type RunState } from './run-types';
 import { GARDEN, script } from './testkit';
 import { DEFAULT_TUNING } from './tuning';
 import { IDLE_FRAME, type InputFrame, type Player } from './types';
@@ -140,8 +140,8 @@ describe('runEvents, from the run', () => {
     expect(runEvents({ ...start, ...before }, { ...start, ...after }, GARDEN)).toEqual(events);
   });
 
-  it('reports a hardcore restart after a death as a respawn and no more', () => {
-    const fresh = startRun(GARDEN, HARDCORE_START);
+  it('reports a gamer restart after a death as a respawn and no more', () => {
+    const fresh = startRun(GARDEN, GAMER_START);
     const dead: RunState = { ...fresh, ...dying, ...above, powers: { dash: true }, finishedAt: 9 };
     expect(runEvents(dead, fresh, GARDEN)).toEqual([{ kind: 'respawned' }, { kind: 'sectionEntered', section: 'low' }]);
   });

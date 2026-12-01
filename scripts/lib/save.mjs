@@ -32,11 +32,11 @@ export async function openTitle(page, world = LANTERNS) {
   await page.waitForTimeout(500);
 }
 
-/** New Climb, then Normal or Hardcore. With a save the title opens on Continue, so New Climb is one row down. */
+/** New Climb, then Normal or Gamer. With a save the title opens on Continue, so New Climb is one row down. */
 export const startFromTitle = async (page, mode) => {
   if ((await labels(page))[0] === 'Continue') await press(page, 'ArrowDown');
   await press(page, 'Space');
-  if (mode === 'hardcore') await press(page, 'ArrowRight');
+  if (mode === 'gamer') await press(page, 'ArrowRight');
   await press(page, 'Space', 250);
   await waitFor(page, () => window.__climb.getState().app === 'playing');
 };
@@ -107,16 +107,16 @@ async function corruptSave({ page }, { outDir, device }) {
   return { screenshot, seen, pass };
 }
 
-async function hardcoreWritesNothing({ page }, { outDir, device }) {
+async function gamerWritesNothing({ page }, { outDir, device }) {
   await openTitle(page);
-  await startFromTitle(page, 'hardcore');
+  await startFromTitle(page, 'gamer');
   await lightLowerLantern(page);
   const run = (await getState(page)).run;
   const written = await stored(page);
   await openTitle(page);
   const shown = await labels(page);
-  const screenshot = await shoot(page, outDir, `save-hardcore-title-${device}`);
-  const checks = { hardcore: run.mode === 'hardcore', nothingLit: run.lit === 0, noSave: written === null, noContinue: !shown.includes('Continue') };
+  const screenshot = await shoot(page, outDir, `save-gamer-title-${device}`);
+  const checks = { gamer: run.mode === 'gamer', nothingLit: run.lit === 0, noSave: written === null, noContinue: !shown.includes('Continue') };
   return { screenshot, checks, pass: Object.values(checks).every(Boolean) };
 }
 
@@ -129,7 +129,7 @@ async function pauseRestart(page) {
   await page.waitForTimeout(500);
 }
 
-/** Normal restarts at the last lantern with no death. Hardcore restarts the run at the spawn from step 0. */
+/** Normal restarts at the last lantern with no death. Gamer restarts the run at the spawn from step 0. */
 async function restartPerMode({ page }, { outDir, device }) {
   await openTitle(page);
   await startFromTitle(page, 'normal');
@@ -146,7 +146,7 @@ async function restartPerMode({ page }, { outDir, device }) {
   const normalShot = await shoot(page, outDir, `save-restart-normal-${device}`);
 
   await openTitle(page);
-  await startFromTitle(page, 'hardcore');
+  await startFromTitle(page, 'gamer');
   await walk(page, 30, 1);
   const before = await getState(page);
   await pauseRestart(page);
@@ -156,8 +156,8 @@ async function restartPerMode({ page }, { outDir, device }) {
     atLastLantern: at(normal.player, lantern.base),
     noDeath: events.filter((event) => event.kind === 'died').length === 0,
     lanternStaysLit: normal.run.lit === 1,
-    hardcoreWalked: before.run.step > 30 && before.player.pos.x > before.world.spawn.x + 0.5,
-    hardcoreAtSpawn: at(hard.player, hard.world.spawn) && hard.run.step < before.run.step && hard.run.mode === 'hardcore',
+    gamerWalked: before.run.step > 30 && before.player.pos.x > before.world.spawn.x + 0.5,
+    gamerAtSpawn: at(hard.player, hard.world.spawn) && hard.run.step < before.run.step && hard.run.mode === 'gamer',
   };
   return { screenshot: normalShot, away, events, steps: { before: before.run.step, after: hard.run.step }, checks, pass: Object.values(checks).every(Boolean) };
 }
@@ -207,12 +207,12 @@ async function wordlessTitle({ page }, { outDir, device }) {
   return { screenshot: [withoutShot, withShot], without, withSave, caught, checks, pass: Object.values(checks).every(Boolean) };
 }
 
-for (const scenario of [continueAfterLighting, corruptSave, hardcoreWritesNothing, restartPerMode, dashSurvives, wordlessTitle]) scenario.title = true;
+for (const scenario of [continueAfterLighting, corruptSave, gamerWritesNothing, restartPerMode, dashSurvives, wordlessTitle]) scenario.title = true;
 
 export const saveScenarios = {
   'save-continue': continueAfterLighting,
   'save-corrupt': corruptSave,
-  'save-hardcore': hardcoreWritesNothing,
+  'save-gamer': gamerWritesNothing,
   'save-restart': restartPerMode,
   'save-dash': dashSurvives,
   'save-title-wordless': wordlessTitle,

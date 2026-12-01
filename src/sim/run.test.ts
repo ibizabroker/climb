@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { runEvents } from './events';
 import { spawnPlayer, stepPlayer } from './player';
 import { ARRIVING_STEPS, DYING_STEPS, stepRun } from './run';
-import { HARDCORE_START, NEW_CLIMB, startRun, withStateAt, type NormalRun, type RunState } from './run-types';
+import { GAMER_START, NEW_CLIMB, startRun, withStateAt, type NormalRun, type RunState } from './run-types';
 import { PIT, script, simulateRun, TOWER } from './testkit';
 import { DEFAULT_TUNING } from './tuning';
 import { IDLE_FRAME } from './types';
@@ -80,11 +80,11 @@ describe('stepRun, a respawn', () => {
     expect(back.step).toBe(500 + deathStep(trace) + DYING_STEPS + 1);
   });
 
-  it('restarts a hardcore run from nothing, with the step count at 0', () => {
-    const start = { ...startRun(PIT, HARDCORE_START), powers: { dash: true }, finishedAt: 7 };
+  it('restarts a gamer run from nothing, with the step count at 0', () => {
+    const start = { ...startRun(PIT, GAMER_START), powers: { dash: true }, finishedAt: 7 };
     const trace = simulateRun(start, WALK_OFF, PIT);
     const back = trace[deathStep(trace) + DYING_STEPS]!;
-    expect(back).toEqual({ ...startRun(PIT, HARDCORE_START), phase: { kind: 'arriving', steps: 0 } });
+    expect(back).toEqual({ ...startRun(PIT, GAMER_START), phase: { kind: 'arriving', steps: 0 } });
     expect(back.step).toBe(0);
   });
 });

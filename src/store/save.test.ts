@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { worldOf } from '../sim/world';
-import { startRun, HARDCORE_START, NEW_CLIMB, type RunState } from '../sim/run-types';
+import { startRun, GAMER_START, NEW_CLIMB, type RunState } from '../sim/run-types';
 import type { World } from '../sim/world';
 import { SAVE_STORAGE_KEY, bestSteps, changesSave, clearSave, completion, loadSave, parseBests, parseSave, saveOf, withFinish, writeSave, type Save } from './save';
 
@@ -58,8 +58,8 @@ describe('save', () => {
     });
   });
 
-  it('writes nothing for hardcore, and nothing before a lantern is lit', () => {
-    expect(saveOf(startRun(world, HARDCORE_START), world, 'w', 0)).toBeNull();
+  it('writes nothing for a gamer run, and nothing before a lantern is lit', () => {
+    expect(saveOf(startRun(world, GAMER_START), world, 'w', 0)).toBeNull();
     expect(saveOf(normal(null), world, 'w', 0)).toBeNull();
   });
 
@@ -155,14 +155,14 @@ describe('a finished climb', () => {
 describe('best times', () => {
   it('keeps the fewest steps for each world and mode', () => {
     let bests = withFinish({}, 'w', 'normal', 900);
-    bests = withFinish(bests, 'w', 'hardcore', 1500);
+    bests = withFinish(bests, 'w', 'gamer', 1500);
     expect(withFinish(bests, 'w', 'normal', 950)).toBe(bests);
     bests = withFinish(bests, 'w', 'normal', 800);
-    expect([bestSteps(bests, 'w', 'normal'), bestSteps(bests, 'w', 'hardcore'), bestSteps(bests, 'x', 'normal')]).toEqual([800, 1500, null]);
+    expect([bestSteps(bests, 'w', 'normal'), bestSteps(bests, 'w', 'gamer'), bestSteps(bests, 'x', 'normal')]).toEqual([800, 1500, null]);
   });
 
   it('reads a round trip, and drops a corrupt entry', () => {
-    const stored = JSON.stringify({ version: 1, times: { 'w/normal': 800, 'w/hardcore': 'x', 'w/bad': -3 } });
+    const stored = JSON.stringify({ version: 1, times: { 'w/normal': 800, 'w/gamer': 'x', 'w/bad': -3 } });
     expect(parseBests(stored)).toEqual({ 'w/normal': 800 });
     expect(parseBests('nope')).toEqual({});
   });
@@ -172,6 +172,6 @@ describe('completion', () => {
   it('is seeds taken over seeds in the world', () => {
     expect(completion(normal(null))).toBe(0);
     expect(completion(normal(null, [seeds[0]!.index]))).toBe(1 / seeds.length);
-    expect(completion(startRun(world, HARDCORE_START))).toBe(0);
+    expect(completion(startRun(world, GAMER_START))).toBe(0);
   });
 });
