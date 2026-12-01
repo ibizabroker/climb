@@ -4,8 +4,8 @@ The top of Biome 1, tiles 560 to 700 of `?world=biome-1`. A gauntlet climbs from
 
 ## Sub-features
 
-- `e-crown-clear` plays `biome-1-e-crown-clear.json`, the main route with no potion and no seed, and compares its end with its golden.
-- `e-crown-secrets` plays `biome-1-e-crown-secrets.json`, which takes both potions and both seeds, and compares its end with its golden.
+- `e-crown-clear` plays `biome-1-e-crown-clear.json`, the main route with no potion and no seed, and compares where Umbo stands on the end card with the sim's state on the step the crown is reached, since the page stops stepping there.
+- `e-crown-secrets` plays `biome-1-e-crown-secrets.json`, which takes both potions and both seeds, and compares its finish the same way.
 - `e-crown-moments` plays the clear replay and screenshots each lantern and each new room as the feet first reach its height.
 
 ## How to get to it (user POV)
