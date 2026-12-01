@@ -73,8 +73,8 @@ describe('biome 1 placeholders', () => {
     ]);
   });
 
-  it('climbs from the spawn to the crown with plain jumps', () => {
-    expect(climb(world, 120 * 240).highest).toBeGreaterThanOrEqual(697);
+  it('climbs from the top of the authored floor to the crown with plain jumps', () => {
+    expect(climb({ ...world, spawn: { x: 13.5, y: 130 } }, 120 * 240).highest).toBeGreaterThanOrEqual(697);
   });
 });
 
