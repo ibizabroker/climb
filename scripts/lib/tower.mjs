@@ -356,10 +356,16 @@ function umboReach({ player, body, viewport, camera }, screen) {
   return { left: box.left - reach, right: box.right + reach, top: box.top - reach, bottom: box.bottom + reach };
 }
 
+/**
+ * The page's own UI, which sits outside the column on a wide screen. The meter's dimmed best row blends to within the
+ * match of the frame grey over the dark scenery, so the clip is judged on the canvas alone.
+ */
+const HIDE_UI = '#menu, .menu-pause, #meter, .card { visibility: hidden !important; }';
+
 async function frameRows(page, state) {
   const { viewport, pixelRatio: ratio } = state;
   const reach = umboReach(state, page.viewportSize());
-  const png = await page.screenshot({ scale: 'device' });
+  const png = await page.screenshot({ scale: 'device', style: HIDE_UI });
   return page.evaluate(
     async ({ b64, colors, viewport, ratio, reach }) => {
       const image = new Image();
