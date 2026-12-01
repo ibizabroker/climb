@@ -5,7 +5,8 @@ import { parseChunk } from '../level/chunk';
 import { STRESS_TALL } from '../level/chunks/stress-tall';
 import { TEST_TOWER } from '../level/chunks/test-tower';
 import type { Rect } from '../sim/types';
-import { bandHeights, sharedUniforms } from './glsl';
+import { towerBands } from './bands';
+import { sharedUniforms } from './glsl';
 import { COLUMN_WIDTH } from './layout';
 import { QUALITY } from './quality';
 import { bakeField, createTerrain, MAX_LEVEL_TILES, terrainStrips, type Field } from './terrain';
@@ -140,7 +141,7 @@ describe('terrainStrips', () => {
 describe('createTerrain', () => {
   it('makes one named mesh per strip, drawing the whole column between them', () => {
     const columnHeight = columnDrawHeight(tall.height);
-    const meshes = createTerrain(tall.solids, [], tall.height, columnHeight, sharedUniforms(bandHeights(tall.height)), QUALITY.high).strips;
+    const meshes = createTerrain(tall.solids, [], tall.height, columnHeight, sharedUniforms(towerBands(tall.height)), QUALITY.high).strips;
     expect(new Set(meshes.map((m) => m.name)).size).toBe(meshes.length);
     expect(meshes.every((m) => m.name !== '' && m.frustumCulled)).toBe(true);
     let top = 0;
@@ -161,7 +162,7 @@ describe('createTerrain', () => {
 
 describe('terrain pieces', () => {
   const build = (solids: readonly Rect[], pieces: readonly Rect[], level = tower) =>
-    createTerrain(solids, pieces, level.height, columnDrawHeight(level.height), sharedUniforms(bandHeights(level.height)), QUALITY.high);
+    createTerrain(solids, pieces, level.height, columnDrawHeight(level.height), sharedUniforms(towerBands(level.height)), QUALITY.high);
   const bytes = (meshes: readonly Mesh[]) => meshes.map((mesh) => Array.from(fieldOf(mesh).image.data ?? []));
   const without = (solids: readonly Rect[], ...gone: Rect[]) => solids.filter((s) => !gone.includes(s));
   const at = (left: number, bottom: number) => tower.solids.find((s) => s.left === left && s.bottom === bottom && s.top === bottom + 1);

@@ -29,7 +29,7 @@ import { createPlayerView } from './render/player-view';
 import { createPotions } from './render/potions';
 import { paletteNamed } from './render/umbo-atlas';
 import { lookNamed } from './render/umbo-look';
-import { bandHeights } from './render/glsl';
+import { bandsFor } from './render/bands';
 import { createStage } from './render/stage';
 import type { ColumnViewport } from './render/layout';
 import {
@@ -81,7 +81,7 @@ let probedNext: Quality | null = null;
 const look = lookNamed(query.get('umbo'));
 const palette = paletteNamed(query.get('palette') ?? look.palette);
 const wake = createWake(PLAYER_BODY);
-const stage = createStage(container, columnDrawHeight(world.height), bandHeights(world.height), quality, wake.marks);
+const stage = createStage(container, columnDrawHeight(world.height), bandsFor(worldId, world.height), quality, wake.marks);
 const hud = createHud(container);
 if (world.entities.hazards.length > 0) stage.scene.add(createThorns(world.entities.hazards, world.solids, stage.uniforms));
 const lanterns = createLanterns(world.entities.lanterns, stage.uniforms);
