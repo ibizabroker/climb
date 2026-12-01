@@ -15,7 +15,7 @@ import { bindKeyboard } from './input/keyboard';
 import { createInputScript } from './input/script';
 import { createTouchControls } from './input/touch';
 import { DEFAULT_WORLD, loadWorld, worldIdOf } from './level/worlds';
-import { bestSteps, changesSave, loadBests, loadSave, saveOf, withFinish, writeBests, writeSave, type Resume } from './store/save';
+import { bestSteps, changesSave, clearSave, loadBests, loadSave, saveOf, withFinish, writeBests, writeSave, type Resume } from './store/save';
 import { loadSettings, saveSettings } from './store/settings';
 import { PLAYING, scorePlays, simSteps, TITLE, transition, type AppAction, type AppState } from './ui/app';
 import { createCards } from './ui/cards';
@@ -334,6 +334,7 @@ function keepProgress(events: readonly RunEvent[]): void {
       const next = withFinish(bests, worldId, current.mode, steps);
       if (next !== bests && writeBests(next)) bests = next;
     }
+    if (current.mode === 'normal' && session.kind !== 'playing' && clearSave()) resume = null;
     const best = timesCount() && bestSteps(bests, worldId, current.mode) === steps;
     cards.showEndCard({ steps, seeds: [...current.taken], best });
     dispatch({ kind: 'finish' });
