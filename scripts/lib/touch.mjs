@@ -581,6 +581,33 @@ async function stickDrift(session, { outDir }) {
   };
 }
 
+const EDGE_LANDING_X = 18;
+const EDGE_SCALES = [1, 1.5];
+
+/** A thumb landing 2 px inside the stick region's left edge, 18 px from the screen's, then dragged to the screen edge, must still run left. */
+async function stickEdge(session, { outDir }) {
+  const { page } = session;
+  const rig = createRig(session);
+  const cases = [];
+  let screenshot;
+  for (const scale of EDGE_SCALES) {
+    await page.evaluate((scale) => localStorage.setItem('climb.touch.v1', JSON.stringify({ scale, opacity: 0.6 })), scale);
+    await page.reload();
+    await page.waitForFunction(() => window.__climb !== undefined);
+    await page.waitForTimeout(300);
+    await placeAt(page, await openSkySpawn(page));
+    const stick = await stickPoints(page);
+    await rig.down(THUMB_MOVE, { x: EDGE_LANDING_X, y: stick.land.y });
+    await rig.move(THUMB_MOVE, { x: 0, y: stick.land.y });
+    const reached = await reachRunSpeed(page, -1);
+    screenshot = await shoot(page, outDir, `touch-stick-edge-${scale}`);
+    await rig.up(THUMB_MOVE);
+    cases.push({ scale, regionLeft: stick.region.left, reached, pass: reached !== null });
+  }
+  await page.evaluate(() => localStorage.removeItem('climb.touch.v1'));
+  return { screenshot, cases, pass: cases.every((c) => c.pass) };
+}
+
 const THUMB_SECOND = 3;
 const SECOND_THUMB_STEPS = 60;
 
@@ -1031,6 +1058,7 @@ export const touchScenarios = {
   'touch-stick-drag': stickDrag,
   'touch-stick-deadzone': stickDeadzone,
   'touch-stick-drift': stickDrift,
+  'touch-stick-edge': stickEdge,
   'touch-second-thumb': secondThumb,
   'touch-stick-jump': stickJump,
   'touch-wall-climb': wallClimb,
