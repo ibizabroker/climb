@@ -32,7 +32,14 @@ export function createSearch({ world, tuning, stepRun }) {
     }
   }
 
+  /** Jumps that spend Wisp's extra jump `again` steps into the air, while Wisp lasts: it ends when the jump is spent. */
+  function* wisps(run) {
+    if (run.potion?.kind !== 'wisp') return;
+    for (const a of [-1, 0, 1]) for (const h of [16, 60]) for (const again of [12, 24, 36]) yield { pre: [], hold: h, air: [a], again };
+  }
+
   function* macros(run, useDash) {
+    yield* wisps(run);
     if (useDash) yield* dashes(run);
     const k = kind(run);
     const dirs = [-1, 0, 1];
@@ -76,8 +83,9 @@ export function createSearch({ world, tuning, stepRun }) {
     const airAt = (i) => (s !== undefined && i >= s ? b : a);
     const n = Math.max(m.hold, 1);
     for (let i = 0; i < 260; i++) {
-      const jump = m.hold > 0 && i < n;
-      const f = frame(m.walk ?? airAt(i), jump, m.hold > 0 && i === 0, i === m.dash);
+      const again = m.again !== undefined && i >= m.again && i < m.again + 30;
+      const jump = (m.hold > 0 && i < n) || again;
+      const f = frame(m.walk ?? airAt(i), jump, (m.hold > 0 && i === 0) || i === m.again, i === m.dash);
       r = stepRun(r, f, world, tuning);
       frames.push(f);
       if (dead(r)) return null;
