@@ -25,7 +25,7 @@ A run is the whole state of one climb: the player, the fade after a death, the c
 Preconditions:
 
 - `dev.sh doctor <port>` prints `ok`.
-- The page shows the test tower, which is the default world.
+- The page shows the test tower, because a lane that names no world gets `world=test-tower` from `devQuery`. The game's own default world is `biome-1`.
 
 - **Fall death.** Run `node scripts/drive.mjs fall-death --port <port> --device desktop`. It takes about 70 seconds. `fade.phases` is `["playing","dying","arriving","playing"]`, `fade.outSteps` is 48, `fade.curtainOff` is 0, so every sampled frame drew the curtain its phase calls for, `fade.curtainPeak` is 1, `fade.curtainAfter` is 0, and `respawn` equals the world's spawn. The curtain is black for two steps. When the host is so loaded that no frame drew on either, `fade.blackFrames` is 0 and the status is `inconclusive`.
 - **Death replay.** Run `node scripts/drive.mjs death-replay --port <port> --device <device>`. It takes about 65 seconds. `drift` is `[]`: the end position and velocity equal the golden of `test-tower-death` to the bit. `deaths` and `respawns` are 1 and `longestFade` is at most 72.

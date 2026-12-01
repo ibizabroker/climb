@@ -115,6 +115,8 @@ npm run perf -- --port 5180 --device desktop
 npm run perf -- --port 5180 --device pixel-7 --cpu-throttle 4 --runs 5
 ```
 
+A lane that names no world measures the test tower, so pass `--query world=<id>` to measure another. The Biome 1 perf rule is `npm run perf -- --port 5180 --device pixel-7 --cpu-throttle 4 --query world=biome-1 --replay scripts/replays/biome-1-clear.json`, which measures the full climb and not the test tower.
+
 It alternates the game page and a control page for `--runs` runs (default 5). The control is a clear-only WebGL canvas at the same CSS size and pixel-ratio cap (2) as the game, sampled the same way. Each run waits 2 seconds and samples 10 seconds. It prints per-run p50, p95, and p99 for `frameMs` (the gap between animation frames), `workMs` (time inside the frame callback), and `stepMs` (the step batch time per frame divided by the steps in it, which reads 0 when a step is below timer resolution). It then prints the median frame-gap p95 of each side, the delta, the WebGL renderer, and `maxStepsPerFrame` over the sample window. A `SwiftShader` renderer means software GL, where raster cost dominates `frameMs`, so judge `frameMs` only against the control. Treat `workMs` as the cost of the game's own code. `--control` runs only the control page and `--head-only` skips it.
 
 Flags are strict. An unknown flag, or a flag glued to its value as one argument (`"--cpu-throttle 4"`), exits 2 with a message.

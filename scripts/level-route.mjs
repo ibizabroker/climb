@@ -280,8 +280,8 @@ for (let i = 0; i < (route.end ?? 60); i++) {
 }
 console.log(`end ${fmt(run)} ${(all.length / 120).toFixed(1)} s, seeds ${run.taken.filter(Boolean).length}`);
 
-/** Writes the replay to `path` only if it plays back to where the search ended, with no death. */
-function write(runStart, path) {
+/** Returns the replay text only if it plays back to where the search ended, with no death. */
+function validated(runStart) {
   const text = `${stringifyReplay({ world: WORLD, tuning, start: runStart, frames: all }, world)}\n`;
   const parsed = parseReplay(text, worldNamed);
   const trace = playReplay(parsed.replay, parsed.world);
@@ -296,12 +296,14 @@ function write(runStart, path) {
     process.exit(1);
   }
   console.log(`the ${runStart.mode} replay ends where the search did`);
-  if (path) {
-    writeFileSync(path, text);
-    console.log(`wrote ${path}`);
-  }
+  return text;
 }
 
 const flag = (name) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : null);
-write(start, flag('--out'));
-if (process.argv.includes('--hardcore')) write(HARDCORE_START, flag('--hardcore'));
+const outputs = [[validated(start), flag('--out')]];
+if (process.argv.includes('--hardcore')) outputs.push([validated(HARDCORE_START), flag('--hardcore')]);
+for (const [text, path] of outputs) {
+  if (!path) continue;
+  writeFileSync(path, text);
+  console.log(`wrote ${path}`);
+}
