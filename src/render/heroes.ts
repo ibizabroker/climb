@@ -81,6 +81,17 @@ void main() {
   float gills = textureLod(atlas, vAtlas, 1.5 * columnFill).g;
   // Glow light is stored square-rooted, so the cones' faint tails keep enough levels for a phone's lift below.
   gills *= gills;
+  // Gills and cone are one light: the gills glow on the body, the cone is their light scattered in the haze below.
+  // Wide cones still carry light at the card's sides, where the quad would cut them off in a straight vertical line,
+  // so their light fades out over the card's outer sixth.
+  float side = smoothstep(0.0, 0.16, min(vUv.x, 1.0 - vUv.x));
+  float lit = gills * card.b + card.g * card.g * (1.0 - card.b) * side;
+  // The cone's light hangs in the air in front of the body's edge too, so a stipe's straight side doesn't rule the
+  // cone's: light blurred over a tile or two, where that blur still holds open air.
+  vec4 blur = textureLod(atlas, vAtlas, 5.0);
+  float hung = blur.g * blur.g * smoothstep(0.0, 0.6, 1.0 - blur.b) * card.b * side;
+  // Open sky in the card, with no body and no light, would change no 8-bit level of what is behind it.
+  if (card.b < ${(1 / 1024).toFixed(6)} && lit + hung <= 0.004) discard;
   float h = seenHeight(vWorld.y, depth);
   vec3 sky = skyAt(h);
   vec3 haze = hazeAt(h);
@@ -95,17 +106,8 @@ void main() {
   // where giants hide most of the sky, they carry it, the near ones too. On a wide screen the near giants stand in
   // front of that haze.
   if (veil > 0.1) color = aurora(color, vWorld, depth, h, veil * mix(0.7, 2.0, columnFill), columnFill);
-  // Gills and cone are one light: the gills glow on the body, the cone is their light scattered in the haze below.
   // Below the rim the cone's treatment hands over to the gills' across a few texels (the coverage at a coarse mip
   // level), so no hard edge shows where the body ends.
-  // Wide cones still carry light at the card's sides, where the quad would cut them off in a straight vertical line,
-  // so their light fades out over the card's outer sixth.
-  float side = smoothstep(0.0, 0.16, min(vUv.x, 1.0 - vUv.x));
-  float lit = gills * card.b + card.g * card.g * (1.0 - card.b) * side;
-  // The cone's light hangs in the air in front of the body's edge too, so a stipe's straight side doesn't rule the
-  // cone's: light blurred over a tile or two, where that blur still holds open air.
-  vec4 blur = textureLod(atlas, vAtlas, 5.0);
-  float hung = blur.g * blur.g * smoothstep(0.0, 0.6, 1.0 - blur.b) * card.b * side;
   float g = 0.0;
   if (lit + hung > 0.004) {
     float body = textureLod(atlas, vAtlas, 3.5).b;
