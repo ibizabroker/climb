@@ -120,15 +120,21 @@ export function createFairness({ world, tuning, stepRun, activeWorldCopy, PLAYER
     /** Steers the flight from `run`: a stick choice every REACT steps, with the jump held to `heldUntil`, and the presses this flight's later presses allow. */
     function steer(p, run, left, step, heldUntil) {
       const extra = later(p);
-      const holds = extra.filter((q) => q.kind !== 'dash').map((q) => q.hold);
+      // The flight's own jumps, this press's included, so a missed wall jump can be followed by another as a player would.
+      const holds = [p, ...extra].filter((q) => q.kind !== 'dash').map((q) => q.hold);
       const jumpHolds = holds.length ? [...new Set([Math.min(...holds), Math.max(...holds)])] : [];
       const canDash = extra.some((q) => q.kind === 'dash');
       const key = (r, t, held) =>
         `${mode(r).kind}${mode(r).side ?? ''}:${Math.min(mode(r).steps ?? 0, 20)}:${Math.max(0, held - t)}:${Math.round(r.player.pos.x * 6)}:${Math.round(r.player.pos.y * 6)}:${Math.round(r.player.vel.x)}:${Math.round(r.player.vel.y)}:${r.dash.charges}`;
-      const dist = (r) => Math.abs(r.player.pos.y - p.goal.y) * 3 + Math.abs(r.player.pos.x - p.goal.x);
+      // Height first: a node below the ledge is scored by the climb left, so the beam keeps climbers over nodes that hover
+      // beside the ledge's lip; above it, by the way across.
+      const dist = (r) => {
+        const below = p.goal.y + 0.5 - r.player.pos.y;
+        return below > 0 ? below * 3 + 4 : Math.abs(r.player.pos.x - p.goal.x);
+      };
       let layer = [{ run, left, t: step, held: heldUntil }];
       const seen = new Set();
-      const limit = p.end - p.i + STEP_HZ;
+      const limit = p.end - p.i + 2 * STEP_HZ;
       for (let n = 0; n * REACT < limit && layer.length; n++) {
         const next = [];
         for (const node of layer) {
