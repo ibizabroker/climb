@@ -7,8 +7,8 @@ export default defineConfig({
   test: {
     environment: 'node',
     projects: [
-      { extends: true, test: { name: 'fast', include: ['src/**/*.test.ts'], exclude: ['src/**/*.slow.test.ts', '**/node_modules/**'] } },
-      { extends: true, test: { name: 'slow', include: ['src/**/*.slow.test.ts'], testTimeout: 120000 } },
+      { extends: true, test: { name: 'fast', include: ['src/**/*.test.ts', 'scripts/**/*.test.mjs'], exclude: ['**/*.slow.test.{ts,mjs}', '**/node_modules/**'] } },
+      { extends: true, test: { name: 'slow', include: ['src/**/*.slow.test.ts', 'scripts/**/*.slow.test.mjs'], testTimeout: 120000 } },
     ],
   },
 });

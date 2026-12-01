@@ -5,6 +5,8 @@ export const frame = (move, jumpHeld, jumpPressed, dash = false) => ({ move, jum
 export const kind = (run) => run.player.mode.kind;
 export const dead = (run) => kind(run) === 'dead' || run.phase.kind === 'dying';
 export const decision = (run) => kind(run) === 'grounded' || kind(run) === 'wallSlide';
+/** Whether the step from `prev` to `run` picked up a potion: a new one, or a fresh one in place of the active one. */
+export const pickedPotion = (prev, run) => run.potion !== null && (prev.potion === null || run.potion.kind !== prev.potion.kind || run.potion.stepsLeft >= prev.potion.stepsLeft);
 
 export function createSearch({ world, tuning, stepRun }) {
   function play(run, frames, stopAtDecision) {
@@ -72,9 +74,10 @@ export function createSearch({ world, tuning, stepRun }) {
     let r = run;
     const frames = [];
     for (const f of m.pre) {
+      const prev = r;
       r = stepRun(r, f, world, tuning);
       frames.push(f);
-      if (dead(r) || (!potions && r.potion && !run.potion)) return null;
+      if (dead(r) || (!potions && pickedPotion(prev, r))) return null;
       if (kind(r) !== kind(run) && !(kind(run) === 'grounded' && kind(r) === 'grounded')) {
         if (m.walk === undefined) return null;
       }
@@ -86,9 +89,10 @@ export function createSearch({ world, tuning, stepRun }) {
       const again = m.again !== undefined && i >= m.again && i < m.again + 30;
       const jump = (m.hold > 0 && i < n) || again;
       const f = frame(m.walk ?? airAt(i), jump, (m.hold > 0 && i === 0) || i === m.again, i === m.dash);
+      const prev = r;
       r = stepRun(r, f, world, tuning);
       frames.push(f);
-      if (dead(r) || (!potions && r.potion && !run.potion)) return null;
+      if (dead(r) || (!potions && pickedPotion(prev, r))) return null;
       if (i > 2 && decision(r)) break;
     }
     if (!decision(r)) return null;
