@@ -3,14 +3,15 @@ import { ACTIONS, DEFAULT_BINDINGS, MAX_KEYS, PAUSE_ALWAYS, holderOf, isBindable
 import { TOUCH_OPACITY_RANGE, TOUCH_SCALE_RANGE } from '../input/touch';
 import { COLUMN_WIDTH, type ColumnViewport } from '../render/layout';
 import { VOLUME_RANGE, type QualitySetting, type Settings } from '../store/settings';
+import type { RunMode } from '../sim/run-types';
 import type { AppAction, AppState } from './app';
 import { EMBLEM_SVG, iconSvg, type IconName } from './icons';
 
 type Range = { readonly min: number; readonly max: number };
 
-/** One focusable control. `label` is for screen readers only and never shows. */
+/** One focusable control. `label` is for screen readers only and never shows, except on a `caption` button. */
 type Item =
-  | { readonly kind: 'button'; readonly icon: IconName; readonly label: string; readonly action: AppAction; readonly primary?: boolean }
+  | { readonly kind: 'button'; readonly icon: IconName; readonly label: string; readonly action: AppAction; readonly primary?: boolean; readonly caption?: boolean }
   | {
       readonly kind: 'slider';
       readonly icon: IconName;
@@ -46,6 +47,16 @@ const slotLabel = (action: Action, key: KeyCode | null): string => `${ACTION_NAM
 
 const ACTION_ICONS: Readonly<Record<Action, IconName>> = { left: 'moveLeft', right: 'moveRight', jump: 'jump', dash: 'dash', pause: 'pause' };
 
+/** The New Climb picker is the one place the operator allows words: each mode shows its name under its icon. */
+const modeButton = (icon: IconName, label: string, mode: RunMode): Item => ({
+  kind: 'button',
+  icon,
+  label,
+  action: { kind: 'start', mode },
+  primary: true,
+  caption: true,
+});
+
 function screenFor(kind: MenuKind, touch: boolean, canContinue: boolean, bindings: Bindings): Screen {
   switch (kind) {
     case 'title':
@@ -57,8 +68,8 @@ function screenFor(kind: MenuKind, touch: boolean, canContinue: boolean, binding
     case 'newClimb':
       return [
         [
-          button('lanternLit', 'Normal', { kind: 'start', mode: 'normal' }, true),
-          button('lanternHourglass', 'Gamer', { kind: 'start', mode: 'gamer' }, true),
+          modeButton('lanternLit', 'Normal', 'normal'),
+          modeButton('lanternHourglass', 'Gamer', 'gamer'),
         ],
         [BACK],
       ];
@@ -261,8 +272,9 @@ export function createMenu({ root, settings: initial, dispatch, canContinue, onS
     }
     if (item.kind !== 'slider') {
       el.setAttribute('role', 'button');
-      el.className = `menu-button${item.kind === 'button' && item.primary ? ' primary' : ''}`;
-      el.innerHTML = iconSvg(item.icon);
+      const caption = item.kind === 'button' && item.caption === true;
+      el.className = `menu-button${item.kind === 'button' && item.primary ? ' primary' : ''}${caption ? ' captioned' : ''}`;
+      el.innerHTML = iconSvg(item.icon) + (caption ? `<span class="menu-caption">${item.label}</span>` : '');
       el.addEventListener('click', () => activate(item));
       if (item.kind === 'quality') {
         refreshers.push(() => el.classList.toggle('selected', settings.quality === item.value));
