@@ -1,7 +1,9 @@
 // Finds the inputs that carry a run from waypoint to waypoint in Biome 1, and writes them as a replay.
-// usage: node scripts/level-route.mjs <route.json> [--out replay.json]
-// A route is { start: <lantern id>, hops, end }. A hop is a ledge to stand on, { x: [x0, x1], y },
-// a seed count to reach, { seeds, at: [x, y] }, or fixed input, { tokens: 'RP12 R30' }. `end` idles that many steps.
+// usage: node scripts/level-route.mjs <route.json> [--out replay.json] [--hardcore hardcore.json]
+// A route is { start: <lantern id, or null for the spawn of a new climb>, hops, end }. A hop is a ledge to stand on,
+// { x: [x0, x1], y }, a seed count to reach, { seeds, at: [x, y] }, fixed input, { tokens: 'RP12 R30' }, or a section's
+// replay, { replay: <name in scripts/replays> }. `end` idles that many steps. --hardcore also writes the same inputs
+// as a hardcore run, checked the same way.
 // Coordinates are the whole biome's. The search runs in the whole biome, and the written replay is parsed and played
 // again; the tool exits 1 and writes nothing unless that run ends where the search did, with the same lanterns and seeds.
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -9,7 +11,7 @@ import { runnerImport } from 'vite';
 
 const root = new URL('..', import.meta.url).pathname;
 const load = async (path) => (await runnerImport(`${root}${path}`, { root, logLevel: 'error' })).module;
-const [{ loadWorld }, { stepRun }, { startRun }, { startAtLantern }, { DEFAULT_TUNING }, { parseReplay, stringifyReplay }, { playReplay }, { worldNamed }] =
+const [{ loadWorld }, { stepRun }, { startRun, NEW_CLIMB, HARDCORE_START }, { startAtLantern }, { DEFAULT_TUNING }, { parseReplay, stringifyReplay }, { playReplay }, { worldNamed }] =
   await Promise.all([
     load('src/level/worlds.ts'),
     load('src/sim/run.ts'),
@@ -150,9 +152,97 @@ function solve(run, goal, { depth = 10, beam = 80 } = {}) {
   return best;
 }
 
+const idle = (f) => !f.move && !f.jumpHeld && !f.dashHeld;
+
+/** Walks `steps` toward `dir`, then idles until the feet stop on the ledge. */
+function settle(run, moves) {
+  let r = run;
+  const frames = [];
+  for (const [dir, steps] of moves) for (let i = 0; i < steps; i++) frames.push(frame(dir, false, false));
+  for (const f of frames) {
+    r = stepRun(r, f, world, tuning);
+    if (kind(r) !== 'grounded') return null;
+  }
+  for (let i = 0; i < 240 && r.player.vel.x !== 0; i++) {
+    r = stepRun(r, frame(0, false, false), world, tuning);
+    frames.push(frame(0, false, false));
+    if (kind(r) !== 'grounded') return null;
+  }
+  return r.player.vel.x === 0 ? { run: r, frames } : null;
+}
+
+/** Small hops that land back on the ledge underfoot and stop: a hold of the jump and a short push in the air. A walk moves the feet only in steps of a fifteenth of a tile; a hop lands between them. */
+function hops(run) {
+  const leads = [{ run, frames: [] }];
+  for (const hold of [1, 4]) for (const dir of [-1, 1]) for (let push = 1; push <= 16; push++) {
+    let r = run;
+    const frames = [];
+    for (let i = 0; i < 240 && (i < 3 || kind(r) !== 'grounded'); i++) {
+      const f = frame(i < push ? dir : 0, i < hold, i === 0);
+      r = stepRun(r, f, world, tuning);
+      frames.push(f);
+      if (dead(r)) break;
+    }
+    if (kind(r) !== 'grounded' || r.player.pos.y !== run.player.pos.y) continue;
+    const got = settle(r, []);
+    if (got) leads.push({ run: got.run, frames: frames.concat(got.frames) });
+  }
+  return leads;
+}
+
+/**
+ * Ways to stand still near `x` on the ledge underfoot, nearest first, then facing as a fresh run does: stop, maybe
+ * walk near `x`, hop, then walk. A walk from rest moves the feet by a fixed set of distances, so the hop shifts them.
+ */
+function* approaches(moving, x) {
+  const stopped = settle(moving, []);
+  if (!stopped) return;
+  const run = stopped.run;
+  const walks = [];
+  for (const dir of [-1, 1]) for (let n = 0; n <= 160; n++) {
+    const got = settle(run, [[dir, n]]);
+    if (got) walks.push({ moves: [[dir, n]], dx: got.run.player.pos.x - run.player.pos.x });
+  }
+  const nearest = (from) => walks.map((w) => ({ w, off: Math.abs(from + w.dx - x) })).sort((p, q) => p.off - q.off);
+  const walked = settle(run, nearest(run.player.pos.x)[0].w.moves);
+  const leads = [...hops(run), ...(walked ? hops(walked.run).map((lead) => ({ run: lead.run, frames: walked.frames.concat(lead.frames) })) : [])];
+  const tried = [];
+  for (const lead of leads) {
+    for (const { w } of nearest(lead.run.player.pos.x).slice(0, 4)) {
+      const got = settle(lead.run, w.moves);
+      if (got) tried.push({ run: got.run, frames: stopped.frames.concat(lead.frames, got.frames), off: Math.abs(got.run.player.pos.x - x), facing: got.run.facing === 1 ? 0 : 1 });
+    }
+  }
+  tried.sort((a, b) => a.off - b.off || a.facing - b.facing || a.frames.length - b.frames.length);
+  yield* tried.slice(0, 60);
+}
+
+/**
+ * Plays a section's replay, recorded from its entry lantern, from where the run stands: it stops on the replay's
+ * entry ledge as near the lantern as a walk gets, then plays the replay's inputs up to its closing idle. A hop passes
+ * when the run ends standing where the replay ends, with no death.
+ */
+function replayHop(run, name) {
+  const { replay } = parseReplay(readFileSync(`${root}scripts/replays/${name}.json`, 'utf8'), worldNamed);
+  const own = playReplay(replay, world);
+  let end = replay.frames.findLastIndex((f) => !idle(f)) + 1;
+  while (end < own.length && !(kind(own[end - 1]) === 'grounded' && own[end - 1].player.vel.x === 0)) end++;
+  const frames = replay.frames.slice(0, end);
+  const goal = own[end - 1].player.pos;
+  const x = startRun(world, replay.start).player.pos.x;
+  for (const lead of approaches(run, x)) {
+    const got = play(lead.run, frames, false);
+    if (!got.dead && kind(got.run) === 'grounded' && got.run.player.pos.y === goal.y) {
+      console.log(`  stood ${lead.off.toFixed(4)} from the lantern`);
+      return { run: got.run, frames: lead.frames.concat(got.frames) };
+    }
+  }
+  return null;
+}
+
 const fmt = (run) => `(${run.player.pos.x.toFixed(2)}, ${run.player.pos.y.toFixed(2)}) ${kind(run)} step ${run.step}`;
 
-const start = startAtLantern(world, route.start);
+const start = route.start === null ? NEW_CLIMB : startAtLantern(world, route.start);
 if (!start) throw new Error(`no lantern ${route.start}`);
 let run = startRun(world, start);
 const all = [];
@@ -162,6 +252,13 @@ for (const [i, hop] of route.hops.entries()) {
   if (hop.tokens) {
     got = play(run, framesOf(hop.tokens), false);
     if (got.dead) throw new Error(`hop ${i} tokens die at ${fmt(got.run)}`);
+  } else if (hop.replay) {
+    got = replayHop(run, hop.replay);
+    if (!got) {
+      console.log(`hop ${i} -> ${hop.replay}: NO START near its lantern from ${fmt(run)} plays it through`);
+      process.exit(1);
+    }
+    console.log(`hop ${i} -> ${hop.replay}: ${got.frames.length} steps`);
   } else {
     const t0 = Date.now();
     got = solve(run, hop, hop.opts);
@@ -183,21 +280,28 @@ for (let i = 0; i < (route.end ?? 60); i++) {
 }
 console.log(`end ${fmt(run)} ${(all.length / 120).toFixed(1)} s, seeds ${run.taken.filter(Boolean).length}`);
 
-const text = `${stringifyReplay({ world: WORLD, tuning, start, frames: all }, world)}\n`;
-const parsed = parseReplay(text, worldNamed);
-const trace = playReplay(parsed.replay, parsed.world);
-const ending = (r, deaths) => ({ x: r.player.pos.x, y: r.player.pos.y, deaths, lit: r.lit.join(), taken: r.taken.join() });
-const deaths = trace.filter((r, i) => kind(r) === 'dead' && (i === 0 || kind(trace[i - 1]) !== 'dead')).length;
-const searched = ending(run, 0);
-const replayed = ending(trace.at(-1), deaths);
-const differs = Object.keys(searched).filter((key) => searched[key] !== replayed[key]);
-if (differs.length) {
-  for (const key of differs) console.log(`replay ${key} is ${replayed[key]}, the search ended at ${searched[key]}`);
-  process.exit(1);
+/** Writes the replay to `path` only if it plays back to where the search ended, with no death. */
+function write(runStart, path) {
+  const text = `${stringifyReplay({ world: WORLD, tuning, start: runStart, frames: all }, world)}\n`;
+  const parsed = parseReplay(text, worldNamed);
+  const trace = playReplay(parsed.replay, parsed.world);
+  const ending = (r, deaths) => ({ x: r.player.pos.x, y: r.player.pos.y, deaths, finishedAt: r.finishedAt, taken: r.taken.join() });
+  const deaths = trace.filter((r, i) => kind(r) === 'dead' && (i === 0 || kind(trace[i - 1]) !== 'dead')).length;
+  const searched = ending(run, 0);
+  const replayed = ending(trace.at(-1), deaths);
+  const differs = Object.keys(searched).filter((key) => searched[key] !== replayed[key]);
+  if (runStart.mode === 'normal' && run.lit.join() !== trace.at(-1).lit.join()) differs.push('lit');
+  if (differs.length) {
+    for (const key of differs) console.log(`${runStart.mode}: replay ${key} is ${replayed[key]}, the search ended at ${searched[key]}`);
+    process.exit(1);
+  }
+  console.log(`the ${runStart.mode} replay ends where the search did`);
+  if (path) {
+    writeFileSync(path, text);
+    console.log(`wrote ${path}`);
+  }
 }
-console.log('the written replay ends where the search did');
-const out = process.argv[process.argv.indexOf('--out') + 1];
-if (process.argv.includes('--out')) {
-  writeFileSync(out, text);
-  console.log(`wrote ${out}`);
-}
+
+const flag = (name) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : null);
+write(start, flag('--out'));
+if (process.argv.includes('--hardcore')) write(HARDCORE_START, flag('--hardcore'));

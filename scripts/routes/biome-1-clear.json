@@ -1,0 +1,15 @@
+{
+  "start": null,
+  "hops": [
+    { "replay": "biome-1-a-floor-clear" },
+    { "x": [1, 10], "y": 133 },
+    { "replay": "biome-1-b-hollow-clear" },
+    { "x": [1, 8], "y": 271 },
+    { "replay": "biome-1-c-shrine-clear" },
+    { "x": [1, 8], "y": 403 },
+    { "replay": "biome-1-d-roots-clear" },
+    { "x": [10, 17], "y": 562 },
+    { "replay": "biome-1-e-crown-clear" }
+  ],
+  "end": 60
+}
