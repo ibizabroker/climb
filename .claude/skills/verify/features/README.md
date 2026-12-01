@@ -38,6 +38,7 @@ This directory is the maintained source for verifying the user-facing behavior o
 - [thorns](thorns.md)
 - [lanterns](lanterns.md)
 - [save](save.md)
+- [hud](hud.md)
 - [crumble](crumble.md)
 - [dash](dash.md)
 - [potions](potions.md)
