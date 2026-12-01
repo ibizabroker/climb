@@ -7,8 +7,9 @@ import type { Chunk } from '../chunk';
  *
  * Crumblers are taught where a fall is safe: a bridge to hop off at 138, a lone step at 141, and a lid at 150 that
  * drops a lingering player into a pocket with a seed. A floor of planks at 156 asks for a run. Above the second
- * lantern at 196 the same lessons hang over thorns, with the plank run again at 218. A Feather pod at 198 opens the
- * shaft up the right wall, whose ledges sit 8 apart, past any jump without it, to the second seed at 230.
+ * lantern at 196 the same lessons hang over thorns, with the plank run again at 218. Past the first crumblers over
+ * thorns, a Feather pod at 206 opens the shaft up the right wall, whose ledges sit 8 apart, past any jump without it,
+ * to the second seed at 230. A lip roofs the seed, so no ledge above or beside it reaches it without the Feather.
  */
 export const B_HOLLOW: Chunk = {
   id: 'b-hollow',
@@ -47,11 +48,11 @@ export const B_HOLLOW: Chunk = {
     '#................#',
     '#................#',
     '#....######......#',
-    '#................#',
-    '#................#',
-    '#................#',
-    '#===.............#',
-    '#................#',
+    '#...........######',
+    '#...........######',
+    '#...........######',
+    '#===........######',
+    '#...........######',
     '#................#',
     '#....===.......*.#',
     '#..............###',
@@ -77,7 +78,7 @@ export const B_HOLLOW: Chunk = {
     '#................#',
     '#................#',
     '#........==......#',
-    '#................#',
+    '#..............f.#',
     '#..............###',
     '#....==..........#',
     '#................#',
@@ -85,8 +86,8 @@ export const B_HOLLOW: Chunk = {
     '#==..............#',
     '#................#',
     '#................#',
-    '#....==........f.#',
-    '#..............###',
+    '#....==..........#',
+    '#................#',
     '#^^^^^^^^..L.....#',
     '#############....#',
     '#................#',
