@@ -23,7 +23,7 @@ export function createSearch({ world, tuning, stepRun }) {
   function* dashes(run) {
     if (!run.powers.dash || run.dash.charges === 0) return;
     if (kind(run) === 'grounded') {
-      for (const d of [-1, 1]) for (const runUp of [0, 14]) for (const h of [16, 60]) for (const at of [6, 14, 24]) {
+      for (const d of [-1, 1]) for (const runUp of [0, 14]) for (const h of [16, 60]) for (const at of [6, 14, 24, 34, 44]) {
         yield { pre: Array(runUp).fill(frame(d, false, false)), hold: h, air: [d, at, d], dash: at };
       }
     } else {
