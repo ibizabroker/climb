@@ -1,0 +1,71 @@
+// @vitest-environment happy-dom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createCards, END_CARD_LOCK_MS, type Cards } from './cards';
+
+let root: HTMLElement;
+let clock = 0;
+let dismissed = 0;
+let cards: Cards;
+
+beforeEach(() => {
+  clock = 0;
+  dismissed = 0;
+  root = document.createElement('div');
+  document.body.append(root);
+  cards = createCards(root, () => void (dismissed += 1), () => clock);
+  cards.showEndCard({ steps: 120, seeds: [true], best: false });
+  clock = END_CARD_LOCK_MS;
+});
+
+afterEach(() => {
+  root.remove();
+});
+
+const key = (init: KeyboardEventInit) => window.dispatchEvent(new KeyboardEvent('keydown', { cancelable: true, ...init }));
+const pointer = (type: 'pointerdown' | 'pointerup') => window.dispatchEvent(new Event(type, { cancelable: true }));
+
+describe('the end card', () => {
+  it('closes on a key press after its lock', () => {
+    key({ key: ' ' });
+    expect(dismissed).toBe(1);
+  });
+
+  it('ignores a held key and bare modifier keys', () => {
+    key({ key: ' ', repeat: true });
+    for (const name of ['Meta', 'Alt', 'Control', 'Shift']) key({ key: name });
+    expect(dismissed).toBe(0);
+  });
+
+  it('closes on the lift of a tap and swallows the click that follows it', () => {
+    const title = document.createElement('button');
+    const pressed = vi.fn();
+    title.addEventListener('click', pressed);
+    document.body.append(title);
+    pointer('pointerdown');
+    expect(dismissed).toBe(0);
+    pointer('pointerup');
+    expect(dismissed).toBe(1);
+    title.click();
+    title.click();
+    expect(pressed).toHaveBeenCalledTimes(1);
+    title.remove();
+  });
+
+  it('does not close on a tap that began before its lock ended', () => {
+    clock = 0;
+    pointer('pointerdown');
+    clock = END_CARD_LOCK_MS;
+    pointer('pointerup');
+    expect(dismissed).toBe(0);
+  });
+});
+
+describe('the title card', () => {
+  it('hides when asked', () => {
+    cards.showTitleCard();
+    const card = root.querySelector<HTMLElement>('.card-title')!;
+    expect(card.hidden).toBe(false);
+    cards.hideTitleCard();
+    expect(card.hidden).toBe(true);
+  });
+});
