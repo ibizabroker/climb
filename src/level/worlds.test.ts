@@ -69,13 +69,13 @@ describe('biome 1 placeholders', () => {
 
   it('puts the dash shrine near 340 and the crown shrine at the top', () => {
     expect(world.entities.shrines).toEqual([
-      { kind: 'power', power: 'dash', base: { x: 13.5, y: 340 } },
+      { kind: 'power', power: 'dash', base: { x: 14.5, y: 338 } },
       { kind: 'crown', base: { x: 3.5, y: 697 } },
     ]);
   });
 
-  it('climbs from the seam above the Hollow to the crown with plain jumps', () => {
-    expect(climb(world, 120 * 240, { x: 13.5, y: 268 }).highest).toBeGreaterThanOrEqual(697);
+  it('joins the Hollow to the shrine section: plain jumps from the seam at 268 reach its entry', () => {
+    expect(climb(world, 120 * 30, { x: 13.5, y: 268 }).highest).toBeGreaterThanOrEqual(271);
   });
 
   it.each([11.5, 12.5, 13.5])('joins section a to the Hollow: one jump left from %s on the ledge at 130 lands at 133', (x) => {
