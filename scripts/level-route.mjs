@@ -1,28 +1,30 @@
-// Finds the inputs that carry a run from waypoint to waypoint in one Biome 1 section, and writes them as a replay.
+// Finds the inputs that carry a run from waypoint to waypoint in Biome 1, and writes them as a replay.
 // usage: node scripts/level-route.mjs <route.json> [--out replay.json]
-// A route is { section, start: <lantern id>, hops, end }. A hop is a ledge to stand on, { x: [x0, x1], y },
+// A route is { start: <lantern id>, hops, end }. A hop is a ledge to stand on, { x: [x0, x1], y },
 // a seed count to reach, { seeds, at: [x, y] }, or fixed input, { tokens: 'RP12 R30' }. `end` idles that many steps.
-// The search runs in the section alone, and the replay is played again in the whole biome to check it ends the same.
+// Coordinates are the whole biome's. The search runs in the whole biome, and the written replay is parsed and played
+// again; the tool exits 1 and writes nothing unless that run ends where the search did, with the same lanterns and seeds.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { runnerImport } from 'vite';
 
 const root = new URL('..', import.meta.url).pathname;
 const load = async (path) => (await runnerImport(`${root}${path}`, { root, logLevel: 'error' })).module;
-const [{ loadWorld }, { stepRun }, { startRun }, { startAtLantern }, { DEFAULT_TUNING }, { stringifyReplay }] = await Promise.all([
-  load('src/level/worlds.ts'),
-  load('src/sim/run.ts'),
-  load('src/sim/run-types.ts'),
-  load('src/sim/lanterns.ts'),
-  load('src/sim/tuning.ts'),
-  load('src/debug/replay-json.ts'),
-]);
+const [{ loadWorld }, { stepRun }, { startRun }, { startAtLantern }, { DEFAULT_TUNING }, { parseReplay, stringifyReplay }, { playReplay }, { worldNamed }] =
+  await Promise.all([
+    load('src/level/worlds.ts'),
+    load('src/sim/run.ts'),
+    load('src/sim/run-types.ts'),
+    load('src/sim/lanterns.ts'),
+    load('src/sim/tuning.ts'),
+    load('src/debug/replay-json.ts'),
+    load('src/sim/replay.ts'),
+    load('src/game/worlds.ts'),
+  ]);
 
 const WORLD = 'biome-1';
 const world = loadWorld(WORLD);
 const routePath = process.argv[2];
 const route = JSON.parse(readFileSync(routePath, 'utf8'));
-const [{ BIOME_1 }, { worldOf }] = await Promise.all([load('src/level/biome-1/index.ts'), load('src/sim/world.ts')]);
-const searchWorld = worldOf(BIOME_1.find((chunk) => chunk.id === route.section));
 const tuning = DEFAULT_TUNING;
 const frame = (move, jumpHeld, jumpPressed, dash = false) => ({ move, jumpHeld, jumpPressed, dashHeld: dash, dashPressed: dash });
 const DIRS = { L: -1, N: 0, R: 1 };
@@ -47,7 +49,7 @@ function play(run, frames, stopAtDecision) {
   let r = run;
   const used = [];
   for (let i = 0; i < frames.length; i++) {
-    r = stepRun(r, frames[i], searchWorld, tuning);
+    r = stepRun(r, frames[i], world, tuning);
     used.push(frames[i]);
     if (dead(r)) return { run: r, frames: used, dead: true };
     if (stopAtDecision && i > 2 && decision(r)) break;
@@ -87,7 +89,7 @@ function expand(run, m) {
   let r = run;
   const frames = [];
   for (const f of m.pre) {
-    r = stepRun(r, f, searchWorld, tuning);
+    r = stepRun(r, f, world, tuning);
     frames.push(f);
     if (dead(r)) return null;
     if (kind(r) !== kind(run) && !(kind(run) === 'grounded' && kind(r) === 'grounded')) {
@@ -100,7 +102,7 @@ function expand(run, m) {
   for (let i = 0; i < 260; i++) {
     const jump = m.hold > 0 && i < n;
     const f = frame(m.walk ?? airAt(i), jump, m.hold > 0 && i === 0);
-    r = stepRun(r, f, searchWorld, tuning);
+    r = stepRun(r, f, world, tuning);
     frames.push(f);
     if (dead(r)) return null;
     if (i > 2 && decision(r)) break;
@@ -112,7 +114,10 @@ function expand(run, m) {
 const keyOf = (run) => `${kind(run)}:${Math.round(run.player.pos.x * 8)}:${Math.round(run.player.pos.y * 8)}:${run.player.mode.side ?? ''}`;
 const atGoal = (run, goal) => goal.seeds !== undefined ? run.taken.filter(Boolean).length >= goal.seeds && decision(run) : kind(run) === 'grounded' && run.player.pos.y === goal.y && run.player.pos.x >= goal.x[0] && run.player.pos.x <= goal.x[1];
 
-/** Beam search by steps over macros until grounded on the goal. Returns the fewest-step frames found. */
+/**
+ * Beam search over macros, one macro per layer, keeping the `beam` nodes nearest the goal. Returns the shortest of the
+ * hits in the first layer that has one (or the next), which is not the shortest route: pruning can drop it.
+ */
 function solve(run, goal, { depth = 10, beam = 80 } = {}) {
   const score = (r) => goal.seeds !== undefined
     ? Math.abs(goal.at[1] - r.player.pos.y) * 3 + Math.abs(goal.at[0] - r.player.pos.x)
@@ -148,9 +153,8 @@ function solve(run, goal, { depth = 10, beam = 80 } = {}) {
 const fmt = (run) => `(${run.player.pos.x.toFixed(2)}, ${run.player.pos.y.toFixed(2)}) ${kind(run)} step ${run.step}`;
 
 const start = startAtLantern(world, route.start);
-const searchStart = startAtLantern(searchWorld, route.start);
 if (!start) throw new Error(`no lantern ${route.start}`);
-let run = startRun(searchWorld, searchStart);
+let run = startRun(world, start);
 const all = [];
 console.log(`start ${route.start} ${fmt(run)}`);
 for (const [i, hop] of route.hops.entries()) {
@@ -173,15 +177,27 @@ for (const [i, hop] of route.hops.entries()) {
 }
 for (let i = 0; i < (route.end ?? 60); i++) {
   const f = frame(0, false, false);
-  run = stepRun(run, f, searchWorld, tuning);
+  run = stepRun(run, f, world, tuning);
   all.push(f);
+  if (dead(run)) throw new Error(`the end idle dies at ${fmt(run)}`);
 }
-let full = startRun(world, start);
-for (const f of all) full = stepRun(full, f, world, tuning);
-console.log(`full world end ${fmt(full)}, same: ${full.player.pos.x === run.player.pos.x && full.player.pos.y === run.player.pos.y}`);
 console.log(`end ${fmt(run)} ${(all.length / 120).toFixed(1)} s, seeds ${run.taken.filter(Boolean).length}`);
+
+const text = `${stringifyReplay({ world: WORLD, tuning, start, frames: all }, world)}\n`;
+const parsed = parseReplay(text, worldNamed);
+const trace = playReplay(parsed.replay, parsed.world);
+const ending = (r, deaths) => ({ x: r.player.pos.x, y: r.player.pos.y, deaths, lit: r.lit.join(), taken: r.taken.join() });
+const deaths = trace.filter((r, i) => kind(r) === 'dead' && (i === 0 || kind(trace[i - 1]) !== 'dead')).length;
+const searched = ending(run, 0);
+const replayed = ending(trace.at(-1), deaths);
+const differs = Object.keys(searched).filter((key) => searched[key] !== replayed[key]);
+if (differs.length) {
+  for (const key of differs) console.log(`replay ${key} is ${replayed[key]}, the search ended at ${searched[key]}`);
+  process.exit(1);
+}
+console.log('the written replay ends where the search did');
 const out = process.argv[process.argv.indexOf('--out') + 1];
 if (process.argv.includes('--out')) {
-  writeFileSync(out, `${stringifyReplay({ world: WORLD, tuning, start, frames: all }, world)}\n`);
+  writeFileSync(out, text);
   console.log(`wrote ${out}`);
 }
