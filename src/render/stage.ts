@@ -3,7 +3,6 @@ import {
   Line,
   LineBasicMaterial,
   Mesh,
-  type Object3D,
   PerspectiveCamera,
   PlaneGeometry,
   Scene,
@@ -56,7 +55,7 @@ export interface Stage {
   readonly pointScale: { value: number };
   /** Tracks Umbo, whose presence wakes the world around it. With `bloom`, its emissive parts glow softly. */
   setUmbo: (umbo: Umbo, bloom: boolean) => void;
-  /** Compiles every shader now, hidden objects' too, so a thing first seen mid-climb does not stall a frame compiling its own. Call once the scene is built. */
+  /** Compiles every shader now, each into the render target it draws to, so the first frame and a thing first seen mid-climb compile nothing. Call once the scene is built. */
   compileAll: () => void;
 }
 
@@ -293,16 +292,13 @@ export function createStage(
       camera.position.y = y;
     },
     compileAll() {
-      for (const root of [scenery, upscaled, scene, frame]) {
-        const hidden: Object3D[] = [];
-        root.traverse((object) => {
-          if (object.visible) return;
-          hidden.push(object);
-          object.visible = true;
-        });
-        renderer.compile(root, camera);
-        for (const object of hidden) object.visible = false;
-      }
+      // three.js keys a program on the render target's colour space, so each root compiles into the target it draws to.
+      renderer.setRenderTarget(sceneryScaled ? sceneryTarget : null);
+      renderer.compile(scenery, camera);
+      renderer.setRenderTarget(null);
+      const roots = sceneryScaled ? [upscaled, scene, frame] : [scene, frame];
+      for (const root of roots) renderer.compile(root, camera);
+      glow?.compile(renderer, scene);
     },
     getViewport: () => viewport,
     drawCalls: () => renderer.info.render.calls,
