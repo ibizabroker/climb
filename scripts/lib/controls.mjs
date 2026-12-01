@@ -53,10 +53,19 @@ async function controlsRebind(session, { outDir, device }) {
   const opened = (await state(page)).app;
   const defaultShot = await shoot(page, outDir, `controls-default-${device}`);
   const defaultWordless = await checkWordless(page);
+  const jumpCaps = await page.evaluate(() => [...document.querySelectorAll('#menu [aria-label^="Jump:"] .menu-keycap')].map((cap) => cap.dataset.code ?? null));
+  const fits = await page.evaluate(() => {
+    const panel = document.querySelector('#menu .menu-panel').getBoundingClientRect();
+    return [...document.querySelectorAll('#menu .menu-row > *')].every((el) => {
+      const r = el.getBoundingClientRect();
+      return r.left >= panel.left && r.right <= panel.right;
+    });
+  });
   for (let i = 0; i < 2; i++) await press(page, 'ArrowDown');
   const onJump = await focusedLabel(page);
   await press(page, 'Space');
-  const listening = await page.evaluate(() => document.querySelectorAll('#menu .listening').length);
+  const listening = await page.evaluate(() => document.querySelectorAll('#menu .listening[aria-pressed="true"]').length);
+  const announced = await page.evaluate(() => document.querySelector('.menu-live').textContent);
   const listeningShot = await shoot(page, outDir, `controls-listening-${device}`);
   await press(page, 'Escape');
   const cancelled = { app: (await state(page)).app, jump: (await state(page)).settings.bindings.jump, listening: await page.evaluate(() => document.querySelectorAll('#menu .listening').length) };
@@ -88,14 +97,19 @@ async function controlsRebind(session, { outDir, device }) {
   return {
     screenshots: [defaultShot, listeningShot, reboundShot, playingShot],
     focused: [onControls, onJump],
+    jumpCaps,
+    announced,
     bindings: { rebound, persisted },
     rise: { withJ, withSpace, afterReload },
     wordless: { default: defaultWordless, rebound: reboundWordless },
     pass:
       onControls === 'Controls' &&
       opened === 'controls' &&
-      onJump === 'jump key 1' &&
+      onJump === 'Jump: Space' &&
+      JSON.stringify(jumpCaps) === JSON.stringify(['Space', 'ArrowUp', 'KeyW', 'KeyZ']) &&
+      fits &&
       listening === 1 &&
+      announced.includes('Jump: press a key') &&
       cancelled.app === 'controls' &&
       cancelled.listening === 0 &&
       cancelled.jump[0] === 'Space' &&

@@ -5,11 +5,12 @@ export const UI_SELECTOR = '#menu, .menu-pause';
  * Walks every visible element under the UI overlay, through open shadow roots, and lists each place a letter in any
  * script can show: text nodes, SVG `<title>` and `<desc>`, `title` and `alt` attributes (tooltips), input values and
  * placeholders, and `::before` or `::after` content, which also catches `attr(aria-label)` rendered as text. Digits
- * and symbols pass. A key cap (`.menu-keycap` with a `data-code`, five characters at most) names a key and passes. `aria-label` itself passes, because it names a control for a screen reader and draws nothing.
+ * and symbols pass. A key cap (`.menu-keycap` with a `data-code`, whose text is exactly what the game prints for that code) names a key and passes. `aria-label` itself passes, because it names a control for a screen reader and draws nothing.
  * `checked` counts the visible elements, so an overlay that failed to show cannot pass by being empty.
  */
 export async function checkWordless(page, selector = UI_SELECTOR) {
-  const result = await page.evaluate((sel) => {
+  const result = await page.evaluate(async (sel) => {
+    const { keyCapText } = await import('/src/input/bindings.ts');
     const letter = /\p{L}/u;
     const visible = (el) =>
       typeof el.checkVisibility === 'function'
@@ -24,7 +25,7 @@ export async function checkWordless(page, selector = UI_SELECTOR) {
     const flag = (el, form, text) => {
       if (letter.test(text)) words.push({ in: where(el), form, text: text.trim().slice(0, 60) });
     };
-    const keyCap = (el) => el.classList.contains('menu-keycap') && el.hasAttribute('data-code') && el.textContent.length <= 5;
+    const keyCap = (el) => el.classList.contains('menu-keycap') && el.hasAttribute('data-code') && el.textContent === keyCapText(el.dataset.code);
     const scan = (el) => {
       if (!visible(el)) return;
       checked++;
@@ -61,6 +62,7 @@ export const PLANTED_FORMS = {
   value: '<input id="planted" value="Play">',
   placeholder: '<input id="planted" placeholder="Play">',
   'shadow root': '<span id="planted"></span>',
+  'key cap': '<span id="planted" class="menu-keycap" data-code="KeyA">Play</span>',
   '::after': '<style id="planted-style">#planted::after{content:attr(aria-label)}</style><span id="planted" aria-label="Play">x</span>',
 };
 
