@@ -1,4 +1,26 @@
 {
+  "biome-1-c-shrine-clear": {
+    "steps": 3770,
+    "x": "4029359e26af37b5",
+    "y": "4079000000000000",
+    "vx": "0000000000000000",
+    "vy": "0000000000000000",
+    "mode": "grounded",
+    "deaths": 0,
+    "highest": "4079062222222221",
+    "path": "62cfb7e961db7910"
+  },
+  "biome-1-c-shrine-secrets": {
+    "steps": 4420,
+    "x": "4029359e26af37b5",
+    "y": "4079000000000000",
+    "vx": "0000000000000000",
+    "vy": "0000000000000000",
+    "mode": "grounded",
+    "deaths": 0,
+    "highest": "4079062222222221",
+    "path": "2f132dc58932bc2f"
+  },
   "proving-crumble-drop": {
     "steps": 700,
     "x": "4018c1fdb97530ea",
