@@ -72,7 +72,7 @@ function watchClimb(page) {
   );
 }
 
-/** Lanes 2 to 4: plays the full clear, screenshots each 50 tiles, and holds the finish to the sim's, bit for bit. */
+/** plays the full clear, screenshots each 50 tiles, and holds the finish to the sim's, bit for bit. */
 async function biomeClear({ page }, { outDir, device, port }) {
   await page.goto(`http://localhost:${port}/?world=biome-1`);
   await page.waitForFunction(() => window.__climb !== undefined);
@@ -129,7 +129,7 @@ async function freshTitle(page, port) {
 }
 
 /**
- * Lane 5: Hardcore from the title, with the hardcore replay's inputs scheduled before the last Enter, so step 0 of the
+ * Hardcore from the title, with the hardcore replay's inputs scheduled before the last Enter, so step 0 of the
  * script is step 0 of the run. A replay played through the debug panel keeps no best time, so this plays the same
  * inputs live: the end card must show the replay's time, and that time is the stored best.
  */
@@ -163,7 +163,7 @@ async function biomeHardcoreBest({ page }, { outDir, device, port }) {
   return { screenshot, base, steps: expected.steps, time: card.time, bests, end, checks, pass: Object.values(checks).every(Boolean) };
 }
 
-/** Lane 6: a fresh profile starts Normal, lights the first lantern, reloads, and continues there. */
+/** a fresh profile starts Normal, lights the first lantern, reloads, and continues there. */
 async function biomeContinue({ page }, { outDir, device, port }) {
   await freshTitle(page, port);
   const freshLabels = await page.evaluate(() => [...document.querySelectorAll('#menu [aria-label]')].map((el) => el.getAttribute('aria-label')));
@@ -191,7 +191,7 @@ async function biomeContinue({ page }, { outDir, device, port }) {
   return { screenshot, lantern: lantern?.id, labels, resumed: resumed.player.pos, checks, pass: Object.values(checks).every(Boolean) };
 }
 
-/** Lane 7: five minutes of seeded random input from the spawn, sampled every frame for a body inside rock and the voice count. */
+/** five minutes of seeded random input from the spawn, sampled every frame for a body inside rock and the voice count. */
 async function biomeFuzz({ page, consoleErrors }, { outDir, device, port }) {
   await page.goto(`http://localhost:${port}/?world=biome-1`);
   await page.waitForFunction(() => window.__climb !== undefined);
@@ -220,7 +220,7 @@ async function biomeFuzz({ page, consoleErrors }, { outDir, device, port }) {
   return { screenshot, frames: samples.length, highest: Math.max(...samples.map((s) => s.pos.y)), maxVoices, firstInside: inside[0] ?? null, checks, pass: Object.values(checks).every(Boolean) };
 }
 
-/** Lane 8: no letter on the title, in play, at pause, in settings, or on the end card of Biome 1. */
+/** no letter on the title, in play, at pause, in settings, or on the end card of Biome 1. */
 async function biomeWordless({ page }, { outDir, device, port }) {
   await freshTitle(page, port);
   const seen = { title: await checkWordless(page, UI) };

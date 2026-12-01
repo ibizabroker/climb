@@ -37,7 +37,7 @@ export const WORLDS = {
 
 export type WorldId = keyof typeof WORLDS;
 
-/** A player who names no world climbs Biome 1. The test tower stays behind `?world=test-tower` as the movement baseline. */
+/** The test tower stays reachable at `?world=test-tower` as the movement baseline. */
 export const DEFAULT_WORLD: WorldId = 'biome-1';
 
 export function worldIdOf(id: string | null): WorldId | null {
