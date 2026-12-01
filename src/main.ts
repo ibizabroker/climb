@@ -17,7 +17,7 @@ import { createTouchControls } from './input/touch';
 import { DEFAULT_WORLD, loadWorld, worldIdOf } from './level/worlds';
 import { bestSteps, changesSave, clearSave, loadBests, loadSave, saveOf, withFinish, writeBests, writeSave, type Resume } from './store/save';
 import { loadSettings, saveSettings } from './store/settings';
-import { PLAYING, scorePlays, simSteps, TITLE, transition, type AppAction, type AppState } from './ui/app';
+import { PLAYING, savesOnLeave, scorePlays, simSteps, TITLE, transition, type AppAction, type AppState } from './ui/app';
 import { createCards } from './ui/cards';
 import { createMenu } from './ui/menu';
 import { createHiddenLedges } from './render/hidden';
@@ -318,7 +318,7 @@ function persist(): void {
 
 /** Leaving a live climb keeps its clock, so Continue does not rewind the best time. */
 function persistIfClimbing(): void {
-  if (scorePlays(app)) persist();
+  if (savesOnLeave(app)) persist();
 }
 
 /** A run begun by `?start=` skips the climb up to its lantern, so its time says nothing about the climb. */

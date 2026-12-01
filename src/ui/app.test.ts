@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { scorePlays, simSteps, transition, type AppAction, type AppState } from './app';
+import { savesOnLeave, scorePlays, simSteps, transition, type AppAction, type AppState } from './app';
 
 const STATES: readonly AppState[] = [
   { kind: 'title' },
@@ -64,7 +64,13 @@ describe('simSteps', () => {
 });
 
 describe('scorePlays', () => {
-  it('plays the score in a climb, and its menus, and not on the title screens', () => {
-    expect(STATES.filter(scorePlays).map(label)).toEqual(['playing', 'paused', 'settings<paused']);
+  it('plays the score in a climb, its menus and the end card, and not on the title screens', () => {
+    expect(STATES.filter(scorePlays).map(label)).toEqual(['playing', 'paused', 'finished', 'settings<paused']);
+  });
+});
+
+describe('savesOnLeave', () => {
+  it('saves a live climb and its pause menus, and not the end card or the title screens', () => {
+    expect(STATES.filter(savesOnLeave).map(label)).toEqual(['playing', 'paused', 'settings<paused']);
   });
 });
