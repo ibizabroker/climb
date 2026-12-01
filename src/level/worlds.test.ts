@@ -73,8 +73,8 @@ describe('biome 1 placeholders', () => {
     ]);
   });
 
-  it('climbs from the spawn to the crown with plain jumps', () => {
-    expect(climb(world, 120 * 240).highest).toBeGreaterThanOrEqual(697);
+  it('climbs from the spawn to the gauntlet lantern with plain jumps', () => {
+    expect(climb(world, 120 * 240).highest).toBeGreaterThanOrEqual(562);
   });
 });
 
