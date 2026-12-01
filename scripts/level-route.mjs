@@ -45,9 +45,10 @@ const idleFrames = (n) => Array.from({ length: n }, () => frame(0, false, false)
 
 /**
  * The route a search hop takes: the shortest, or with --fair the first of the shortest few whose presses all meet the
- * bar, plain moves before dashes. With none, the one whose narrowest window is widest, and a warning.
+ * bar, plain moves before dashes. With none, the one whose narrowest window is widest, and a warning. `before` is the
+ * run and inputs of the hop before, so a press early in this hop is measured against what came before it.
  */
-function searchHop(run, hop) {
+function searchHop(run, hop, before) {
   const base = { ...(route.potions === false ? { potions: false } : {}), ...hop.opts };
   const tries = base.dash || !run.powers.dash ? [base] : [base, { ...base, dash: true }];
   if (!fair) {
@@ -60,7 +61,8 @@ function searchHop(run, hop) {
   let fallback = null;
   for (const opts of tries) {
     for (const hit of solve(run, hop, { keep: 12, ...opts })) {
-      const { rows } = measure(run, hit.frames.concat(idleFrames(STEP_HZ)), { stopAtBelow: true });
+      const frames = before.frames.concat(hit.frames, idleFrames(STEP_HZ));
+      const { rows } = measure(before.run, frames, { after: before.frames.length, stopAtBelow: true });
       const below = rows.filter((r) => r.below);
       if (below.length === 0) return hit;
       const narrowest = Math.min(...below.map((r) => width(r.timing)));
@@ -177,6 +179,7 @@ const start = route.start === null ? NEW_CLIMB : startAtLantern(world, route.sta
 if (!start) throw new Error(`no lantern ${route.start}`);
 let run = startRun(world, start);
 const all = [];
+let before = { run, frames: [] };
 console.log(`start ${route.start} ${fmt(run)}`);
 for (const [i, hop] of route.hops.entries()) {
   let got;
@@ -192,7 +195,7 @@ for (const [i, hop] of route.hops.entries()) {
     console.log(`hop ${i} -> ${hop.replay}: ${got.frames.length} steps`);
   } else {
     const t0 = Date.now();
-    got = searchHop(run, hop);
+    got = searchHop(run, hop, before);
     if (!got) {
       console.log(`hop ${i} -> ${JSON.stringify(hop)}: NO ROUTE from ${fmt(run)}`);
       process.exit(1);
@@ -200,6 +203,7 @@ for (const [i, hop] of route.hops.entries()) {
     console.log(`hop ${i} -> ${JSON.stringify(hop)}: ${got.frames.length} steps, ${Date.now() - t0} ms`);
   }
   all.push(...got.frames);
+  before = { run, frames: got.frames };
   run = got.run;
   console.log(`  at ${fmt(run)} seeds ${run.taken.filter(Boolean).length}`);
 }
