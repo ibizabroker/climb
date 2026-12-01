@@ -15,7 +15,8 @@ import {
   type Texture,
 } from 'three';
 import { createGlow, type Glow } from './glow';
-import { BANDS, BANDS_GLSL, bandAt, bandUniforms, sharedUniforms, type BandHeights, type SharedUniforms } from './glsl';
+import type { BandSet } from './bands';
+import { BANDS_GLSL, bandAt, bandUniforms, sharedUniforms, type SharedUniforms } from './glsl';
 import { cullMarks, type LiveMarks } from './marks';
 import { motes } from './motes';
 import type { QualityProfile } from './quality';
@@ -144,7 +145,7 @@ function vignette(column: Vector4, uniforms: SharedUniforms): Mesh {
 export function createStage(
   container: HTMLElement,
   columnHeight: number,
-  bands: BandHeights,
+  bands: BandSet,
   quality: QualityProfile,
   marks: { readonly value: readonly Vector4[] },
 ): Stage {
@@ -255,7 +256,7 @@ export function createStage(
       if (umbo) {
         const { x, y } = umbo.object.position;
         uniforms.light.value.set(x, y + CHEST, 1);
-        umbo.setRimColor(bandAt(BANDS.glow, y, bands, rimColor));
+        umbo.setRimColor(bandAt(uniforms.glowBand.value, y, bands, rimColor));
       }
       renderer.info.reset();
       glow?.render(renderer, scene);
