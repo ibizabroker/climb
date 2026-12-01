@@ -68,13 +68,13 @@ export function createSearch({ world, tuning, stepRun }) {
     }
   }
 
-  function expand(run, m) {
+  function expand(run, m, potions = true) {
     let r = run;
     const frames = [];
     for (const f of m.pre) {
       r = stepRun(r, f, world, tuning);
       frames.push(f);
-      if (dead(r)) return null;
+      if (dead(r) || (!potions && r.potion && !run.potion)) return null;
       if (kind(r) !== kind(run) && !(kind(run) === 'grounded' && kind(r) === 'grounded')) {
         if (m.walk === undefined) return null;
       }
@@ -88,7 +88,7 @@ export function createSearch({ world, tuning, stepRun }) {
       const f = frame(m.walk ?? airAt(i), jump, (m.hold > 0 && i === 0) || i === m.again, i === m.dash);
       r = stepRun(r, f, world, tuning);
       frames.push(f);
-      if (dead(r)) return null;
+      if (dead(r) || (!potions && r.potion && !run.potion)) return null;
       if (i > 2 && decision(r)) break;
     }
     if (!decision(r)) return null;
@@ -103,7 +103,7 @@ export function createSearch({ world, tuning, stepRun }) {
    * hits in the first layer that has one (or the next), shortest first; the shortest is not the shortest route, since
    * pruning can drop it.
    */
-  function solve(run, goal, { depth = 10, beam = 80, dash = false, keep = 1 } = {}) {
+  function solve(run, goal, { depth = 10, beam = 80, dash = false, keep = 1, potions = true } = {}) {
     const score = (r) => goal.seeds !== undefined
       ? Math.abs(goal.at[1] - r.player.pos.y) * 3 + Math.abs(goal.at[0] - r.player.pos.x)
       : Math.abs(goal.y - r.player.pos.y) * 3 + Math.max(0, goal.x[0] - r.player.pos.x, r.player.pos.x - goal.x[1]);
@@ -114,7 +114,7 @@ export function createSearch({ world, tuning, stepRun }) {
       const next = [];
       for (const node of layer) {
         for (const m of macros(node.run, dash)) {
-          const got = expand(node.run, m);
+          const got = expand(node.run, m, potions);
           if (!got) continue;
           const frames = node.frames.concat(got.frames);
           if (hits.length >= keep && frames.length >= hits[keep - 1].frames.length) continue;
