@@ -59,18 +59,19 @@ export function towerBands(levelHeight: number): BandSet {
 }
 
 /**
- * Biome 1 is teal from floor to crown: violet belongs to Biome 3, dusk and amber to Biome 2. Height still reads in
- * three teals: the green-teal root floor and Hollow, a bluer teal from the shrine up, dimmed for the gauntlet, and a
- * pale, calm teal at the crown. Every glow stays bluer than Umbo's mint. Each handover sits between the resting views of
- * two lanterns, which reach from 27 tiles under a lantern to 15 over it: 196 and 271, 478 and 562, 618 and 672.
- * Heights are from the biome's floor.
+ * Biome 1 is teal from floor to crown: violet belongs to Biome 3, dusk and amber to Biome 2. Each band turns its teal
+ * at least 8 degrees from the one below, so height reads as four places: a dim green-teal root floor and Hollow, a
+ * clear cyan forest from the shrine up, a deep blue-teal night for the gauntlet, and a saturated, brighter jewel teal
+ * at the crown. Every glow stays bluer than Umbo's mint and saturated, so none pales toward white. Each handover sits
+ * between the resting views of two lanterns, which reach from 27 tiles under a lantern to 15 over it: 196 and 271, 478
+ * and 562, 618 and 672. Heights are from the biome's floor.
  */
 export const BIOME_1_BANDS: BandSet = {
   colors: {
-    sky: [0x071338, 0x061a3c, 0x040f28, 0x0c2446],
-    haze: [0x1c7a6c, 0x1a6a82, 0x135260, 0x3a9a9e],
-    glow: [0x2ee6ea, 0x3ad2f2, 0x24bed8, 0x9aeeff],
-    mist: [0x175260, 0x145068, 0x0e3a48, 0x2a6a7c],
+    sky: [0x07242e, 0x082438, 0x05142e, 0x053840],
+    haze: [0x217569, 0x207680, 0x15536b, 0x13959e],
+    glow: [0x2de0e0, 0x3de0f2, 0x2fb9eb, 0x57f7ff],
+    mist: [0x19544f, 0x1f5c66, 0x103a52, 0x0f7680],
   },
   edges: [
     { at: 228, half: 12 },
