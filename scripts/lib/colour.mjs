@@ -1,5 +1,6 @@
-import { readFileSync } from 'node:fs';
-import { getState, shoot } from './movement.mjs';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { getState } from './movement.mjs';
 import { OVERLAYS } from './umbo.mjs';
 
 /**
@@ -17,7 +18,7 @@ const SPOTS = [
 ];
 
 const COLUMN_WIDTH = 18;
-/** Frames pooled per resting spot, this far apart, so the thorns' pulse and the gills' flicker average out of the read. A spot reached by replay is still climbing, so it reads its first frame only. */
+/** Frames pooled per spot, this far apart, so the thorns' pulse and the gills' flicker average out of the read. */
 const FRAMES = 6;
 const FRAME_GAP_MS = 230;
 
@@ -26,20 +27,44 @@ const luminance = ([r, g, b]) => {
   const lin = (c) => (c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4);
   return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
 };
-const ratio = (a, b) => Math.round(((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)) * 100) / 100;
+/** The WCAG contrast of `a` over `b`, below 1 when `a` is the darker. */
+const ratio = (a, b) => Math.round(((a + 0.05) / (b + 0.05)) * 100) / 100;
 
-/** Sample points on a half-tile grid of the column, as tiles: inside a solid, inside a thorn bed, or in open air well clear of both. */
-function samplePoints(state) {
+/** A point inside a spine, by its barycentric weights on the tip and the two base corners. */
+const at = ({ tip, left, right }, t, l) => ({ x: tip[0] * t + left[0] * l + right[0] * (1 - t - l), y: tip[1] * t + left[1] * l + right[1] * (1 - t - l) });
+/** How far along a spine, from its base to its tip, its rim and its body are sampled. Near the tip the rim fills the spine. */
+const RIM_ALONG = [0.2, 0.4, 0.6];
+const BODY_ALONG = [0.1, 0.25];
+/**
+ * How far in from a side the rim is sampled, in barycentric weight. The shader's rim is brightest at the side and fades
+ * out by 0.24, and a pixel on the side itself blends with the air, so each rim site reads the brightest of these.
+ */
+const RIM_DEPTHS = [0.07, 0.1, 0.14];
+
+/**
+ * Sample points, as tiles: inside a solid and in open air well clear of solids and thorn beds, on a half-tile grid of
+ * the column, and on each spine the thorns mesh draws, from `spines` in src/render/thorns.ts: deep inside it for its
+ * dark body, and just inside its two lit sides for its rim. Each rim site is `RIM_DEPTHS.length` points in a row.
+ */
+function samplePoints(state, thorns) {
   const { camera, viewport, world } = state;
   const inside = (r, x, y, margin) => x > r.left + margin && x < r.right - margin && y > r.bottom + margin && y < r.top - margin;
   const beds = world.entities.hazards.map(({ rect }) => rect);
-  const points = { fill: [], air: [], thorns: [] };
+  const points = { fill: [], air: [], spine: [], rim: [] };
   const low = camera.y - viewport.visibleHeight / 2;
+  const seen = ({ tip, left, right }) => [tip, left, right].every(([, y]) => y > low && y < low + viewport.visibleHeight);
   for (let y = Math.ceil(low * 2) / 2 + 0.25; y < low + viewport.visibleHeight; y += 0.5) {
     for (let x = 0.25; x < COLUMN_WIDTH; x += 0.5) {
-      if (beds.some((r) => inside(r, x, y, 0))) points.thorns.push({ x, y });
-      else if (world.solids.some((r) => inside(r, x, y, 0.2))) points.fill.push({ x, y });
-      else if (!world.solids.some((r) => inside(r, x, y, -0.8)) && !beds.some((r) => inside(r, x, y, -0.8))) points.air.push({ x, y });
+      if (beds.some((r) => inside(r, x, y, -0.8))) continue;
+      if (world.solids.some((r) => inside(r, x, y, 0.2))) points.fill.push({ x, y });
+      else if (!world.solids.some((r) => inside(r, x, y, -0.8))) points.air.push({ x, y });
+    }
+  }
+  for (const spine of thorns.filter(seen)) {
+    for (const t of BODY_ALONG) points.spine.push(at(spine, t, (1 - t) / 2));
+    for (const t of RIM_ALONG) {
+      for (const depth of RIM_DEPTHS) points.rim.push(at(spine, t, depth));
+      for (const depth of RIM_DEPTHS) points.rim.push(at(spine, t, 1 - t - depth));
     }
   }
   return points;
@@ -52,8 +77,8 @@ function readPoints(page, png, points, state, screen, scale) {
   const perTile = contentHeight / viewport.visibleHeight;
   const leftEdge = COLUMN_WIDTH / 2 - viewport.visibleWidth / 2;
   const px = ({ x, y }) => ({
-    x: Math.round((x - leftEdge) * perTile * scale),
-    y: Math.round((viewport.letterbox.top + (camera.y + viewport.visibleHeight / 2 - y) * perTile) * scale),
+    x: Math.floor((x - leftEdge) * perTile * scale),
+    y: Math.floor((viewport.letterbox.top + (camera.y + viewport.visibleHeight / 2 - y) * perTile) * scale),
   });
   const pixels = Object.fromEntries(Object.entries(points).map(([kind, list]) => [kind, list.map(px)]));
   return page.evaluate(
@@ -82,15 +107,18 @@ const quantile = (values, q) => {
 
 /**
  * How the playable read stands at one spot, as WCAG contrast ratios: open air against the ledges' fill (median and the
- * darkest tenth of the air), the brightest tenth of the thorn beds (their rims) against the air, and the air against
- * the beds' median (their dark silhouette).
+ * darkest tenth of the air), the spines' rims (each site's brightest point) against the air, and the air against the
+ * spines' bodies, each a median.
+ * `spineHits` is the share of body samples darker than the darkest tenth of the air: how many landed on a spine.
  */
 function readOf(colours) {
   const lum = Object.fromEntries(Object.entries(colours).map(([kind, list]) => [kind, list.map(luminance)]));
   const fill = quantile(lum.fill, 0.5);
   const air = quantile(lum.air, 0.5);
   const airDark = quantile(lum.air, 0.1);
-  const thorn = quantile(lum.thorns, 0.9);
+  const sites = Array.from({ length: lum.rim.length / RIM_DEPTHS.length }, (_, k) => Math.max(...lum.rim.slice(k * RIM_DEPTHS.length, (k + 1) * RIM_DEPTHS.length)));
+  const rim = quantile(sites, 0.5);
+  const spine = quantile(lum.spine, 0.5);
   const hex = (list) => {
     const mid = list.length === 0 ? null : [0, 1, 2].map((c) => quantile(list.map((p) => p[c]), 0.5));
     return mid === null ? null : `#${mid.map((c) => c.toString(16).padStart(2, '0')).join('')}`;
@@ -100,9 +128,10 @@ function readOf(colours) {
     air: hex(colours.air),
     airOverFill: fill === null || air === null ? null : ratio(air, fill),
     darkAirOverFill: fill === null || airDark === null ? null : ratio(airDark, fill),
-    thornOverAir: thorn === null || air === null ? null : ratio(thorn, air),
-    airOverThorn: lum.thorns.length === 0 || air === null ? null : ratio(air, quantile(lum.thorns, 0.5)),
-    samples: { fill: lum.fill.length, air: lum.air.length, thorns: lum.thorns.length },
+    rimOverAir: rim === null || air === null ? null : ratio(rim, air),
+    airOverSpine: spine === null || air === null ? null : ratio(air, spine),
+    spineHits: spine === null || airDark === null ? null : Math.round((lum.spine.filter((l) => l < airDark).length / lum.spine.length) * 100) / 100,
+    samples: Object.fromEntries(Object.entries(lum).map(([kind, list]) => [kind, list.length])),
   };
 }
 
@@ -114,37 +143,64 @@ async function visit(page, port, spot) {
     const json = readFileSync(new URL(`../replays/${spot.replay}.json`, import.meta.url), 'utf8');
     await page.evaluate((text) => window.__climb.loadReplay(text), json);
     await page.waitForFunction((y) => window.__climb.getState().player.pos.y >= y, spot.feet, { polling: 'raf', timeout: 90_000 });
-  } else {
-    await page.waitForTimeout(1500);
   }
+  await page.waitForTimeout(1500);
 }
 
 /**
+ * A screenshot and the state of the frame it shows. The camera is read before and after the shot, and a shot taken
+ * while it moved is thrown away, since its pixels and the state would disagree on where the column is.
+ */
+async function steadyShot(page) {
+  for (let tries = 0; tries < 40; tries++) {
+    const state = await getState(page);
+    const png = await page.screenshot();
+    const after = await page.evaluate(() => window.__climb.getState().camera.y);
+    if (after === state.camera.y) return { state, png };
+    await page.waitForTimeout(250);
+  }
+  throw new Error('the camera never held still for a screenshot');
+}
+
+/** The spines the thorns mesh draws, from the renderer's own geometry, served by the dev server. */
+const spinesOf = (page) =>
+  page.evaluate(async () => {
+    const { spines } = await import('/src/render/thorns.ts');
+    const { world } = window.__climb.getState();
+    return spines(world.entities.hazards, world.solids);
+  });
+
+/**
  * Screenshots Biome 1 at the same spots on every run, with the page's overlays hidden, and measures the playable read at
- * each, so palettes can be compared side by side. Passes when every spot reads: open air brighter than the ledges.
+ * each, so palettes can be compared side by side. Passes when every spot reads: the ledges darker than even the
+ * darkest tenth of the open air.
  */
 async function colourTour({ page }, { outDir, device, port }) {
   const shots = [];
   const reads = {};
   for (const spot of SPOTS) {
     await visit(page, port, spot);
-    await page.addStyleTag({ content: `${OVERLAYS.join(', ')} { visibility: hidden !important; }` });
+    // The crown's replay ends the run at the top, and the end card's dark veil would dim the read.
+    await page.addStyleTag({ content: `${[...OVERLAYS, '.card'].join(', ')} { visibility: hidden !important; }` });
     const scale = await page.evaluate(() => window.devicePixelRatio);
-    const path = await shoot(page, outDir, `${spot.name}-${device}`);
-    const pooled = { fill: [], air: [], thorns: [] };
+    const thorns = await spinesOf(page);
+    const path = join(outDir, `${spot.name}-${device}.png`);
+    const pooled = { fill: [], air: [], spine: [], rim: [] };
     let first = null;
-    for (let frame = 0; frame < (spot.replay ? 1 : FRAMES); frame++) {
-      const state = await getState(page);
-      first ??= state;
-      const png = frame === 0 ? readFileSync(path) : await page.screenshot();
-      const colours = await readPoints(page, png, samplePoints(state), state, page.viewportSize(), scale);
+    for (let frame = 0; frame < FRAMES; frame++) {
+      const { state, png } = await steadyShot(page);
+      if (first === null) {
+        first = state;
+        writeFileSync(path, png);
+      }
+      const colours = await readPoints(page, png, samplePoints(state, thorns), state, page.viewportSize(), scale);
       for (const kind of Object.keys(pooled)) pooled[kind].push(...colours[kind]);
       await page.waitForTimeout(FRAME_GAP_MS);
     }
     reads[spot.name] = { feet: Math.round(first.player.pos.y), camera: Math.round(first.camera.y), ...readOf(pooled) };
     shots.push(path);
   }
-  const pass = Object.values(reads).every(({ airOverFill }) => airOverFill !== null && airOverFill > 1);
+  const pass = Object.values(reads).every(({ darkAirOverFill }) => darkAirOverFill !== null && darkAirOverFill > 1);
   return { screenshot: shots.at(-1), shots, reads, pass };
 }
 
