@@ -1,0 +1,102 @@
+import { readFileSync } from 'node:fs';
+import { shoot } from './movement.mjs';
+
+const REPLAYS = new URL('../replays/', import.meta.url);
+const replayText = (name) => readFileSync(new URL(`${name}.json`, REPLAYS), 'utf8');
+
+/** Feet heights in the clear replay, the top of a ledge, where the next obstacle is in view: the lanterns and each new room. */
+const MOMENTS = [
+  { y: 562, name: 'base-lantern' },
+  { y: 574, name: 'thorn-pit' },
+  { y: 577, name: 'chimney' },
+  { y: 603, name: 'dash-over-thorns' },
+  { y: 618, name: 'middle-lantern' },
+  { y: 628, name: 'cap-thorns' },
+  { y: 645, name: 'ladder' },
+  { y: 672, name: 'crown-lantern' },
+  { y: 697, name: 'crown-shrine' },
+];
+/** Thorns this far above the feet must already be on screen. */
+const LOOK_TILES = 6;
+
+async function openSection(page, port) {
+  await page.goto(`http://localhost:${port}/?world=biome-1&start=e-crown:0&play`);
+  await page.waitForFunction(() => window.__climb !== undefined);
+}
+
+function floatBits(value) {
+  const view = new DataView(new ArrayBuffer(8));
+  view.setFloat64(0, value);
+  return view.getBigUint64(0).toString(16).padStart(16, '0');
+}
+
+/**
+ * Plays a replay and samples every frame until it ends: the events, the frames where thorns within
+ * `LOOK_TILES` above the feet have a part in that band outside the camera's view, and the frame the feet first reach each moment's height.
+ */
+function playWatching(page, text, moments) {
+  return page.evaluate(
+    ({ json, moments, look }) =>
+      new Promise((resolve) => {
+        const events = new Map();
+        const hidden = [];
+        const reached = {};
+        window.__climb.loadReplay(json);
+        const sample = () => {
+          const state = window.__climb.getState();
+          const { player, camera, viewport, events: recent, tick } = state;
+          for (const { tick: at, event } of recent) events.set(`${at}:${JSON.stringify(event)}`, event.kind);
+          const low = camera.y - viewport.visibleHeight / 2;
+          const high = camera.y + viewport.visibleHeight / 2;
+          for (const { rect } of state.world.entities.hazards) {
+            const from = Math.max(rect.bottom, player.pos.y);
+            const to = Math.min(rect.top, player.pos.y + look);
+            if (from < to && (from < low || to > high)) hidden.push({ tick, feet: player.pos.y, rect });
+          }
+          for (const m of moments) {
+            if (!(m.name in reached) && player.pos.y >= m.y) reached[m.name] = tick;
+          }
+          if (state.replay.mode === 'playing') requestAnimationFrame(sample);
+          else resolve({ player, events: [...events.values()], hidden, reached });
+        };
+        requestAnimationFrame(sample);
+      }),
+    { json: text, moments, look: LOOK_TILES },
+  );
+}
+
+function playReplay(name) {
+  return async ({ page }, { outDir, device, port }) => {
+    await openSection(page, port);
+    const golden = JSON.parse(replayText('goldens'))[name];
+    const { player, events, hidden } = await playWatching(page, replayText(name), []);
+    const end = { x: floatBits(player.pos.x), y: floatBits(player.pos.y), vx: floatBits(player.vel.x), vy: floatBits(player.vel.y), mode: player.mode.kind };
+    const drift = Object.keys(end).filter((key) => end[key] !== golden[key]);
+    const screenshot = await shoot(page, outDir, `${name}-${device}`);
+    const count = (kind) => events.filter((k) => k === kind).length;
+    const tally = { died: count('died'), seedTaken: count('seedTaken'), potionTaken: count('potionTaken'), biomeFinished: count('biomeFinished') };
+    return { screenshot, drift, tally, hiddenThorns: hidden.length, pass: drift.length === 0 && tally.died === 0 && tally.biomeFinished === 1 };
+  };
+}
+
+/** Screenshots each moment as the clear replay's feet first reach its height. */
+async function moments({ page }, { outDir, device, port }) {
+  await openSection(page, port);
+  const shots = [];
+  const done = playWatching(page, replayText('biome-1-e-crown-clear'), MOMENTS);
+  for (const m of MOMENTS) {
+    await page.waitForFunction((y) => {
+      return window.__climb.getState().player.pos.y >= y;
+    }, m.y, { polling: 'raf', timeout: 60_000 });
+    shots.push(await shoot(page, outDir, `e-crown-${m.name}-${device}`));
+  }
+  const { hidden, reached } = await done;
+  const missed = MOMENTS.filter((m) => !(m.name in reached)).map((m) => m.name);
+  return { screenshot: shots.at(-1), shots, missed, hiddenThorns: hidden.length, firstHidden: hidden[0] ?? null, pass: missed.length === 0 && hidden.length === 0 };
+}
+
+export const eCrownScenarios = {
+  'e-crown-clear': playReplay('biome-1-e-crown-clear'),
+  'e-crown-secrets': playReplay('biome-1-e-crown-secrets'),
+  'e-crown-moments': moments,
+};
