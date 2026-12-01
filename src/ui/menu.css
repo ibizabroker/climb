@@ -228,16 +228,17 @@
 }
 
 #menu[data-screen='controls'] .menu-row:has(.menu-key) {
-  display: grid;
-  grid-template-columns: 40px 92px 92px 64px;
-  justify-items: center;
-  gap: 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 360px;
+  max-width: 100%;
 }
 
 .menu-key {
-  min-width: 64px;
+  min-width: 56px;
   width: auto;
-  padding: 0 14px;
+  padding: 0 10px;
   border-radius: 18px;
   font: 600 22px/1 ui-monospace, 'SF Mono', Menlo, monospace;
 }
@@ -295,4 +296,14 @@
   #menu[data-screen='controls'] .menu-button:not(.menu-key) {
     width: 48px;
   }
+}
+
+/* Read by a screen reader and drawn nowhere. */
+.menu-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

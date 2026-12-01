@@ -32,6 +32,24 @@ describe('bindKeyboard', () => {
     expect(h.intents.sampleFrame(LATER)).toMatchObject({ jumpPressed: false, jumpHeld: false });
   });
 
+  it('releases a key that was rebound while held', () => {
+    const h = harness();
+    h.key('keydown', 'Space');
+    expect(h.intents.sampleFrame(LATER)).toMatchObject({ jumpHeld: true });
+    h.rebind(rebind(DEFAULT_BINDINGS, 'jump', 0, 'KeyJ'));
+    h.key('keyup', 'Space');
+    expect(h.intents.sampleFrame(LATER)).toMatchObject({ jumpHeld: false });
+  });
+
+  it('releases a key that was swapped to another action while held', () => {
+    const h = harness();
+    h.key('keydown', 'KeyA');
+    expect(h.intents.sampleFrame(LATER)).toMatchObject({ move: -1 });
+    h.rebind(rebind(DEFAULT_BINDINGS, 'dash', 0, 'KeyA'));
+    h.key('keyup', 'KeyA');
+    expect(h.intents.sampleFrame(LATER)).toMatchObject({ move: 0, dashHeld: false });
+  });
+
   it('moves with a key that was swapped from another action', () => {
     const h = harness();
     h.rebind(rebind(DEFAULT_BINDINGS, 'dash', 0, 'KeyA'));
@@ -55,7 +73,7 @@ describe('bindKeyboard', () => {
     expect(h.intents.sampleFrame(LATER).move).toBe(0);
   });
 
-  it.each(['ArrowUp', 'Space'])('jumps with %s', (code) => {
+  it.each(['ArrowUp', 'KeyW', 'Space', 'KeyZ'])('jumps with %s', (code) => {
     const h = harness();
     expect(h.key('keydown', code).defaultPrevented).toBe(true);
     expect(h.intents.sampleFrame(LATER)).toMatchObject({ jumpPressed: true, jumpHeld: true });

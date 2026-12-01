@@ -1,5 +1,5 @@
 import './menu.css';
-import { ACTIONS, DEFAULT_BINDINGS, PAUSE_ALWAYS, SLOTS, isBindable, keyCapText, pausesWith, rebind, type Action, type Slot } from '../input/bindings';
+import { ACTIONS, DEFAULT_BINDINGS, MAX_KEYS, PAUSE_ALWAYS, holderOf, isBindable, keyCapText, keyName, pausesWith, rebind, type Action, type Bindings, type KeyCode } from '../input/bindings';
 import { TOUCH_OPACITY_RANGE, TOUCH_SCALE_RANGE } from '../input/touch';
 import { COLUMN_WIDTH, type ColumnViewport } from '../render/layout';
 import { VOLUME_RANGE, type QualitySetting, type Settings } from '../store/settings';
@@ -20,7 +20,7 @@ type Item =
       readonly set: (s: Settings, value: number) => Settings;
     }
   | { readonly kind: 'quality'; readonly icon: IconName; readonly label: string; readonly value: QualitySetting }
-  | { readonly kind: 'key'; readonly icon: IconName; readonly label: string; readonly action: Action; readonly slot: Slot }
+  | { readonly kind: 'key'; readonly icon: IconName; readonly label: string; readonly action: Action; readonly slot: number; readonly key: KeyCode | null }
   | { readonly kind: 'reset'; readonly icon: IconName; readonly label: string };
 
 /** A screen is rows of items. Up and down move between rows, left and right within one or along a slider. */
@@ -39,9 +39,14 @@ const button = (icon: IconName, label: string, action: AppAction, primary = fals
 
 const BACK = button('back', 'Back', { kind: 'back' });
 
+const ACTION_NAMES: Readonly<Record<Action, string>> = { left: 'Move left', right: 'Move right', jump: 'Jump', dash: 'Dash', pause: 'Pause' };
+
+/** The label a screen reader hears for a key slot. */
+const slotLabel = (action: Action, key: KeyCode | null): string => `${ACTION_NAMES[action]}: ${key === null ? 'empty' : keyName(key)}`;
+
 const ACTION_ICONS: Readonly<Record<Action, IconName>> = { left: 'moveLeft', right: 'moveRight', jump: 'jump', dash: 'dash', pause: 'pause' };
 
-function screenFor(kind: MenuKind, touch: boolean, canContinue: boolean): Screen {
+function screenFor(kind: MenuKind, touch: boolean, canContinue: boolean, bindings: Bindings): Screen {
   switch (kind) {
     case 'title':
       return [
@@ -84,7 +89,10 @@ function screenFor(kind: MenuKind, touch: boolean, canContinue: boolean): Screen
       ];
     case 'controls':
       return [
-        ...ACTIONS.map((action) => SLOTS.map((slot): Item => ({ kind: 'key', icon: ACTION_ICONS[action], label: `${action} key ${slot + 1}`, action, slot }))),
+        ...ACTIONS.map((action) => {
+          const keys: readonly (KeyCode | null)[] = bindings[action].length < MAX_KEYS ? [...bindings[action], null] : bindings[action];
+          return keys.map((key, slot): Item => ({ kind: 'key', icon: ACTION_ICONS[action], label: slotLabel(action, key), action, slot, key }));
+        }),
         [{ kind: 'reset', icon: 'restart', label: 'Reset controls' }, BACK],
       ];
   }
@@ -124,8 +132,17 @@ const NAV_KEYS: Readonly<Record<string, 'up' | 'down' | 'left' | 'right' | 'conf
   Escape: 'back',
 };
 
-const keyCap = (code: string | null): string =>
-  code === null ? '<span class="menu-keycap empty">+</span>' : `<span class="menu-keycap" data-code="${code}">${keyCapText(code)}</span>`;
+/** A key's cap. The code is a data attribute and the name is text, never markup. */
+function keyCap(code: KeyCode | null): HTMLElement {
+  const cap = document.createElement('span');
+  cap.className = code === null ? 'menu-keycap empty' : 'menu-keycap';
+  if (code === null) cap.textContent = '+';
+  else {
+    cap.dataset.code = code;
+    cap.textContent = keyCapText(code);
+  }
+  return cap;
+}
 
 /** The row's action, drawn left of its caps. */
 function actionIcon(item: Item): HTMLElement[] {
@@ -141,7 +158,7 @@ function fixedPauseKey(item: Item): HTMLElement[] {
   if (item.kind !== 'key' || item.action !== 'pause' || item.slot !== 0) return [];
   const fixed = document.createElement('div');
   fixed.className = 'menu-key fixed';
-  fixed.innerHTML = keyCap(PAUSE_ALWAYS);
+  fixed.append(keyCap(PAUSE_ALWAYS));
   return [fixed];
 }
 
@@ -161,7 +178,16 @@ export function createMenu({ root, settings: initial, dispatch, canContinue, onS
   pauseButton.innerHTML = iconSvg('pause');
   // Not click: Chromium fires click only for the primary pointer, so a tap during another finger's hold would be lost.
   pauseButton.addEventListener('pointerup', () => dispatch({ kind: 'pause' }));
-  root.append(overlay, pauseButton);
+  const live = document.createElement('div');
+  live.className = 'menu-live';
+  live.setAttribute('role', 'status');
+  live.setAttribute('aria-live', 'polite');
+  root.append(overlay, pauseButton, live);
+  /** Words for a screen reader only. The live region sits outside the overlay and is clipped to nothing. */
+  const announce = (message: string): void => {
+    live.textContent = '';
+    live.textContent = message;
+  };
 
   let settings = initial;
   let state: AppState = { kind: 'title' };
@@ -170,7 +196,7 @@ export function createMenu({ root, settings: initial, dispatch, canContinue, onS
   let refreshers: (() => void)[] = [];
   let items: Screen = [];
   /** The key slot waiting for a press. Every key goes to it until Escape cancels. */
-  let capturing: { readonly action: Action; readonly slot: Slot } | null = null;
+  let capturing: { readonly action: Action; readonly slot: number } | null = null;
   const currentItem = (): Item | undefined => items[at.row]?.[at.col];
 
   function focus(row: number, col: number): void {
@@ -192,8 +218,12 @@ export function createMenu({ root, settings: initial, dispatch, canContinue, onS
   function activate(item: Item): void {
     capturing = item.kind === 'key' ? { action: item.action, slot: item.slot } : null;
     for (const refresh of refreshers) refresh();
-    if (item.kind === 'reset') changeSettings({ ...settings, bindings: DEFAULT_BINDINGS });
-    else if (item.kind === 'button') dispatch(item.action);
+    if (item.kind === 'key') announce(`${ACTION_NAMES[item.action]}: press a key. Escape cancels.`);
+    else if (item.kind === 'reset') {
+      changeSettings({ ...settings, bindings: DEFAULT_BINDINGS });
+      render('controls', 'controls', { ...at });
+      announce('Controls reset.');
+    } else if (item.kind === 'button') dispatch(item.action);
     else if (item.kind === 'quality' && item.value !== settings.quality) {
       changeSettings({ ...settings, quality: item.value });
       onQuality(item.value);
@@ -221,10 +251,11 @@ export function createMenu({ root, settings: initial, dispatch, canContinue, onS
       el.setAttribute('role', 'button');
       el.className = 'menu-button menu-key';
       el.addEventListener('click', () => activate(item));
+      el.append(keyCap(item.key));
       refreshers.push(() => {
-        const code = settings.bindings[item.action][item.slot];
-        el.innerHTML = keyCap(code);
-        el.classList.toggle('listening', capturing?.action === item.action && capturing.slot === item.slot);
+        const listening = capturing?.action === item.action && capturing.slot === item.slot;
+        el.classList.toggle('listening', listening);
+        el.setAttribute('aria-pressed', String(listening));
       });
       return el;
     }
@@ -264,8 +295,8 @@ export function createMenu({ root, settings: initial, dispatch, canContinue, onS
     return el;
   }
 
-  function render(kind: MenuKind, from: AppState['kind']): void {
-    const screen = screenFor(kind, coarse.matches, canContinue());
+  function render(kind: MenuKind, from: AppState['kind'], focusAt?: { row: number; col: number }): void {
+    const screen = screenFor(kind, coarse.matches, canContinue(), settings.bindings);
     items = screen;
     capturing = null;
     refreshers = [];
@@ -285,22 +316,39 @@ export function createMenu({ root, settings: initial, dispatch, canContinue, onS
     overlay.append(panel);
     for (const refresh of refreshers) refresh();
     const cameFrom = screen.findIndex((items) => items.some((i) => i.kind === 'button' && i.action.kind === from));
-    focus(Math.max(0, cameFrom), 0);
+    focus(focusAt?.row ?? Math.max(0, cameFrom), focusAt?.col ?? 0);
+  }
+
+  /** Says what a rebind did, in the words a screen reader reads. */
+  function describeRebind(before: Bindings, target: { action: Action; slot: number }, code: KeyCode): string {
+    const { action, slot } = target;
+    const old = before[action][slot];
+    const holder = holderOf(before, code);
+    const set = `${ACTION_NAMES[action]}: ${keyName(code)}.`;
+    if (!holder || old === code) return set;
+    if (settings.bindings === before) return `${keyName(code)} stays with ${ACTION_NAMES[holder]}, which needs a key.`;
+    if (holder === action) return `${set} ${old === undefined ? 'It moved to the end.' : `${keyName(old)} took its place.`}`;
+    return `${set} ${old === undefined ? `${ACTION_NAMES[holder]} lost it.` : `${ACTION_NAMES[holder]} now has ${keyName(old)}.`}`;
   }
 
   /** Escape cancels, a key a rebind cannot use is ignored, and any other key takes the slot. */
-  function captureKey(event: KeyboardEvent, slot: { readonly action: Action; readonly slot: Slot }): void {
+  function captureKey(event: KeyboardEvent, target: { readonly action: Action; readonly slot: number }): void {
     if (event.metaKey || event.ctrlKey || event.altKey) return;
     event.preventDefault();
     event.stopImmediatePropagation();
     if (event.repeat) return;
-    if (event.code === PAUSE_ALWAYS) capturing = null;
-    else if (isBindable(event.code)) {
+    if (event.code === PAUSE_ALWAYS) {
       capturing = null;
-      changeSettings({ ...settings, bindings: rebind(settings.bindings, slot.action, slot.slot, event.code) });
-      return;
-    } else return;
-    for (const refresh of refreshers) refresh();
+      for (const refresh of refreshers) refresh();
+      announce('Cancelled.');
+    } else if (isBindable(event.code)) {
+      const before = settings.bindings;
+      capturing = null;
+      const next = rebind(before, target.action, target.slot, event.code);
+      if (next !== before) changeSettings({ ...settings, bindings: next });
+      announce(describeRebind(before, target, event.code));
+      render('controls', 'controls', { ...at });
+    }
   }
 
   function onKey(event: KeyboardEvent): void {
