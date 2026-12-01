@@ -6,6 +6,7 @@ const REPLAYS = new URL('../replays/', import.meta.url);
 const replayText = (name) => readFileSync(new URL(`${name}.json`, REPLAYS), 'utf8');
 const STEP_HZ = 120;
 const FUZZ_STEPS = 60 * STEP_HZ;
+const ENTRY_FLOOR = 133;
 
 /**
  * The hollow's moments in the clear replay, by step: each lantern and each first sight of a crumbler or thorn
@@ -42,9 +43,9 @@ const playToEnd = (page, json) =>
         const seen = new Set();
         const sample = () => {
           const state = window.__climb.getState();
-          for (const { event } of state.events) if (['died', 'seedTaken', 'potionTaken', 'lanternLit'].includes(event.kind)) seen.add(JSON.stringify(event));
+          for (const { tick, event } of state.events) if (['died', 'seedTaken', 'potionTaken', 'lanternLit'].includes(event.kind)) seen.add(JSON.stringify({ tick, event }));
           if (state.replay.mode === 'playing') requestAnimationFrame(sample);
-          else resolve({ player: state.player, run: state.run, events: [...seen].map((e) => JSON.parse(e)) });
+          else resolve({ player: state.player, run: state.run, events: [...seen].map((e) => JSON.parse(e).event) });
         };
         requestAnimationFrame(sample);
       }),
@@ -103,9 +104,10 @@ async function fuzz({ page, consoleErrors }, { port, outDir }) {
   await page.waitForFunction((end) => window.__climb.getState().tick > end, base + FUZZ_STEPS, { polling: 'raf', timeout: 4 * FUZZ_STEPS * (1000 / STEP_HZ) });
   const samples = await stopTracking(page);
   const inside = samples.filter((s) => isInsideSolid(s.pos, body, world.solids));
+  const highest = Math.max(...samples.map((s) => s.pos.y));
   const screenshot = await shoot(page, outDir, 'hollow-fuzz');
-  const checks = { sampled: samples.length > 0, neverInsideSolid: inside.length === 0, noConsoleErrors: consoleErrors.length === 0 };
-  return { screenshot, frames: samples.length, highest: Math.max(...samples.map((s) => s.pos.y)), firstInside: inside[0] ?? null, consoleErrors, checks, pass: Object.values(checks).every(Boolean) };
+  const checks = { sampled: samples.length > 0, leftTheEntryFloor: highest > ENTRY_FLOOR + 1, neverInsideSolid: inside.length === 0, noConsoleErrors: consoleErrors.length === 0 };
+  return { screenshot, frames: samples.length, highest, firstInside: inside[0] ?? null, consoleErrors, checks, pass: Object.values(checks).every(Boolean) };
 }
 
 export const hollowScenarios = {
