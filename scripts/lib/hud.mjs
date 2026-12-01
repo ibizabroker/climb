@@ -13,7 +13,7 @@ const SIXTY_FIVE_SECONDS = 65 * STEP_HZ;
 const LOCK_MS = 2000;
 
 /** The timer as `m:ss.t`, cut to the tenth as the HUD cuts it. */
-const timerText = (steps) => {
+export const timerText = (steps) => {
   const tenths = Math.floor((steps * 10) / STEP_HZ);
   const seconds = Math.floor(tenths / 10);
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}.${tenths % 10}`;
