@@ -62,7 +62,7 @@ async function placeAt(page, y) {
 const BIOME_1_HEIGHTS = [
   { y: 7, key: 'floor' },
   { y: 199, key: 'climb' },
-  { y: 601, key: 'gauntlet' },
+  { y: 622, key: 'gauntlet' },
   { y: 691, key: 'crown' },
 ];
 
