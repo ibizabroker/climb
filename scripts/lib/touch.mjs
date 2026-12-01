@@ -536,6 +536,51 @@ async function stickDeadzone(session, { outDir }) {
   };
 }
 
+const DRIFT_PX = [5, -5, 9, -9, 15, -15, 3];
+const HYSTERESIS_BACK_RATIO = 0.4;
+const DRIFT_STEPS = 30;
+
+async function stickDrift(session, { outDir }) {
+  const { page } = session;
+  const rig = createRig(session);
+  const stick = await stickPoints(page);
+  await placeAt(page, await openSkySpawn(page));
+  await rig.down(THUMB_MOVE, stick.land);
+  const { baseRadius } = await knobState(page);
+
+  let peakDrift = 0;
+  for (const dx of DRIFT_PX) {
+    await rig.move(THUMB_MOVE, { x: stick.land.x + dx, y: stick.land.y });
+    await nextFrames(page);
+    peakDrift = Math.max(peakDrift, peakOf(await speedRangeOver(page, DRIFT_STEPS)));
+  }
+  const screenshot = await shoot(page, outDir, 'touch-stick-drift');
+
+  await rig.move(THUMB_MOVE, stick.left);
+  const pastThreshold = await reachRunSpeed(page, -1);
+  await rig.move(THUMB_MOVE, { x: stick.land.x - HYSTERESIS_BACK_RATIO * baseRadius, y: stick.land.y });
+  await nextFrames(page);
+  const heldBack = await speedRangeOver(page, DRIFT_STEPS);
+  await rig.move(THUMB_MOVE, { x: stick.land.x + DRIFT_PX[2], y: stick.land.y });
+  await nextFrames(page);
+  const flipped = await speedRangeOver(page, DRIFT_STEPS);
+  await rig.up(THUMB_MOVE);
+  const runSpeed = pastThreshold?.runSpeed ?? 0;
+  return {
+    screenshot,
+    baseRadius,
+    peakDrift,
+    pastThreshold,
+    heldBack,
+    flipped,
+    pass:
+      peakDrift === 0 &&
+      pastThreshold !== null &&
+      heldBack.max <= SPEED_EPSILON - runSpeed &&
+      flipped.max < runSpeed / 2,
+  };
+}
+
 const THUMB_SECOND = 3;
 const SECOND_THUMB_STEPS = 60;
 
@@ -985,6 +1030,7 @@ export const touchScenarios = {
   'touch-slide': slide,
   'touch-stick-drag': stickDrag,
   'touch-stick-deadzone': stickDeadzone,
+  'touch-stick-drift': stickDrift,
   'touch-second-thumb': secondThumb,
   'touch-stick-jump': stickJump,
   'touch-wall-climb': wallClimb,

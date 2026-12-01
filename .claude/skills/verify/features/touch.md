@@ -5,7 +5,7 @@ On a coarse-pointer device the bottom touch zone holds a floating horizontal thu
 ## Behavior
 
 - The stick region is the dashed pill at the bottom-left (`[data-stick]`). The base appears where a thumb lands inside it, and the knob follows the thumb horizontally, clamped to the base radius.
-- Past the deadzone (`STICK_DEADZONE_RATIO` in `src/input/stick.ts`, 28 percent of the radius) the stick holds `left` or `right` through the shared intents, at full run speed. Inside it, nothing is held.
+- The stick holds `left` or `right` through the shared intents, at full run speed, with hysteresis (`src/input/stick.ts`). A direction starts past 50 percent of the radius (at least 18 CSS px) and lets go inside 30 percent (at least 10 CSS px). A thumb that drifts across the centre does not flip; flipping needs a full push to the other side. Inside the engage distance, with nothing held, nothing moves.
 - Crossing the centre switches direction without lifting. Lift, `pointercancel`, `lostpointercapture`, blur, and page hide release it.
 - The stick and Jump track their own `pointerId`, so two thumbs work at once.
 - The stick region and Jump keep a 16 px gap, stay inside the safe-area insets, and follow the Settings menu's touch size and opacity.
@@ -17,6 +17,7 @@ Run each on `pixel-7`. On `iphone-13` the CDP scenarios use in-page pointer even
 - `touch-layout`: stick bottom-left, Jump bottom-right, 16 px gap, and Dash not shown, because the test tower has no dash shrine.
 - `touch-stick-drag`: drag right, drag left, pull far past the base each way, release. Passes when the knob follows and sits at the base radius when overshot, `vel.x` equals the running `tuning.runSpeed` in both directions, and the player stops within `runSpeed / (runAcceleration / 120)` steps plus 6 of the lift. `stepsToStop` counts from the tick read just before the lift, with the player at full speed, so it is not 0.
 - `touch-stick-deadzone`: drag 0.2 of the radius right, then left, without lifting. Passes when the knob moves by that much each way, the player's peak `|vel.x|` over 60 steps is 0 both times, and a drag to the usual push distance then reaches full run speed, so a stuck knob cannot pass.
+- `touch-stick-drift`: drag up to 15 CSS px either side of the landing point, without lifting. Passes when the player's peak `|vel.x|` is 0, a push left to the usual distance reaches full run speed, easing back to 0.4 of the radius keeps full speed, and a small drift past the centre does not turn the player right. It runs left because the right wall is 3 tiles from the spawn.
 - `touch-second-thumb`: thumb A holds left at full speed, thumb B lands in the stick region. Passes when B changes neither `vel.x` (held at `-runSpeed` for 60 steps) nor the knob, A's lift stops the player and clears the stick's `active` class, and B's next moves start a new stick that steers left and then right. It runs left because the right wall is 3 tiles from the spawn.
 - `touch-slide`: drag left, then across the centre to the right without lifting.
 - `touch-stick-jump`: stick left and Jump together, then lift Jump while the stick stays held.
