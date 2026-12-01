@@ -41,7 +41,7 @@ export const PLAYING: AppState = { kind: 'playing' };
 export const simSteps = (state: AppState): boolean => state.kind === 'playing';
 
 export const scorePlays = (state: AppState): boolean =>
-  state.kind === 'playing' || state.kind === 'paused' || state.kind === 'finished' || (state.kind === 'settings' && state.from === 'paused');
+  state.kind === 'playing' || state.kind === 'paused' || (state.kind === 'settings' && state.from === 'paused');
 
 /** An action the current screen does not offer leaves the state as it is. */
 export function transition(state: AppState, action: AppAction): Transition {

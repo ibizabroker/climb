@@ -117,6 +117,16 @@ export function writeSave(save: Save): boolean {
   }
 }
 
+/** A finished climb leaves no save, so the title offers no Continue to it. */
+export function clearSave(): boolean {
+  try {
+    localStorage.removeItem(SAVE_STORAGE_KEY);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Fewest steps of a finished climb, by world and mode. */
 export type Bests = Readonly<Record<string, number>>;
 

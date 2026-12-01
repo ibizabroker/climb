@@ -1,8 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { worldOf } from '../sim/world';
 import { startRun, HARDCORE_START, NEW_CLIMB, type RunState } from '../sim/run-types';
 import type { World } from '../sim/world';
-import { bestSteps, changesSave, completion, parseBests, parseSave, saveOf, withFinish, type Save } from './save';
+import { SAVE_STORAGE_KEY, bestSteps, changesSave, clearSave, completion, loadSave, parseBests, parseSave, saveOf, withFinish, writeSave, type Save } from './save';
 
 const room = (id: string, spawn: boolean) => ({
   id,
@@ -121,6 +121,34 @@ describe('progress after the lantern', () => {
   it.each(['lanternLit', 'seedTaken', 'powerUnlocked'])('saves on %s and not on other events', (kind) => {
     expect(changesSave([{ kind } as never])).toBe(true);
     expect(changesSave([{ kind: 'respawned' } as never])).toBe(false);
+  });
+});
+
+describe('a finished climb', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('leaves no save to continue from once it is cleared', () => {
+    const items = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => items.get(key) ?? null,
+      setItem: (key: string, value: string) => void items.set(key, value),
+      removeItem: (key: string) => void items.delete(key),
+    });
+    const save = saveOf(normal(upper.index), world, 'w', 0)!;
+    expect(writeSave(save)).toBe(true);
+    expect(loadSave(world, 'w')).not.toBeNull();
+    expect(clearSave()).toBe(true);
+    expect(items.has(SAVE_STORAGE_KEY)).toBe(false);
+    expect(loadSave(world, 'w')).toBeNull();
+  });
+
+  it('survives a blocked store', () => {
+    vi.stubGlobal('localStorage', {
+      removeItem: () => {
+        throw new Error('blocked');
+      },
+    });
+    expect(clearSave()).toBe(false);
   });
 });
 
