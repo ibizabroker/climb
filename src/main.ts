@@ -116,7 +116,7 @@ let sporeBurst = 0;
 const life = createLife(world.solids, world.height, PLAYER_BODY, playerView.umbo, quality, stage.uniforms, stage.pointScale);
 stage.scene.add(...life.objects);
 const intents = createIntents();
-bindKeyboard(window, intents);
+bindKeyboard(window, intents, () => settings.bindings);
 const inputScript = createInputScript(intents);
 const pressLatency = createPressLatency();
 const touchControls = createTouchControls(container, intents, settings.touch, (at) => pressLatency.pressed(at, performance.now()));

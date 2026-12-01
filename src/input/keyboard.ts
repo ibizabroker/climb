@@ -1,20 +1,10 @@
-import type { Button, Intents } from './intents';
+import { buttonFor, type Bindings } from './bindings';
+import type { Intents } from './intents';
 
-const BINDINGS: Readonly<Record<string, Button>> = {
-  ArrowLeft: 'left',
-  KeyA: 'left',
-  ArrowRight: 'right',
-  KeyD: 'right',
-  ArrowUp: 'jump',
-  KeyW: 'jump',
-  Space: 'jump',
-  KeyZ: 'jump',
-  KeyX: 'dash',
-};
-
-export function bindKeyboard(target: Window, intents: Intents): void {
+/** `bindings` is read on every key, so a rebind applies at once. */
+export function bindKeyboard(target: Window, intents: Intents, bindings: () => Bindings): void {
   target.addEventListener('keydown', (event) => {
-    const button = BINDINGS[event.code];
+    const button = buttonFor(bindings(), event.code);
     if (!button || event.metaKey || event.ctrlKey || event.altKey) return;
     event.preventDefault();
     const isAutoRepeat = event.repeat;
@@ -22,7 +12,7 @@ export function bindKeyboard(target: Window, intents: Intents): void {
   });
 
   target.addEventListener('keyup', (event) => {
-    const button = BINDINGS[event.code];
+    const button = buttonFor(bindings(), event.code);
     if (button) intents.release(button, event.code, event.timeStamp);
   });
 
