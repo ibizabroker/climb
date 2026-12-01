@@ -26,5 +26,5 @@ Preconditions:
 ## Gotchas
 
 - Wave 2 draws lanterns, crumblers, potions, and shrines. Before it lands, a proving world looks like bare ledges in the game; the map shows its entities.
-- Biome 1's five sections are placeholders until M3-14: a zigzag of ledges with a lantern every 60 tiles, the dash shrine at 340, and the crown shrine at 697.
+- Biome 1's sections are placeholders until their M3-14 lane lands: a zigzag of ledges with a lantern every 60 tiles. The dash shrine stands at 338 in section c, and the crown shrine at 697.
 - The parse time on a loaded host can read several times its idle value. Judge the 10 ms budget on an idle machine.
