@@ -1,5 +1,9 @@
 import { readFileSync } from 'node:fs';
+import { runnerImport } from 'vite';
 import { shoot } from './movement.mjs';
+
+const ROOT = new URL('../../', import.meta.url).pathname;
+const load = async (path) => (await runnerImport(`${ROOT}${path}`, { root: ROOT, logLevel: 'error' })).module;
 
 const REPLAYS = new URL('../replays/', import.meta.url);
 const replayText = (name) => readFileSync(new URL(`${name}.json`, REPLAYS), 'utf8');
@@ -56,7 +60,7 @@ function playWatching(page, text, moments) {
           for (const m of moments) {
             if (!(m.name in reached) && player.pos.y >= m.y) reached[m.name] = tick;
           }
-          if (state.replay.mode === 'playing') requestAnimationFrame(sample);
+          if (state.replay.mode === 'playing' && state.app !== 'finished') requestAnimationFrame(sample);
           else resolve({ player, events: [...events.values()], hidden, reached });
         };
         requestAnimationFrame(sample);
@@ -65,13 +69,29 @@ function playWatching(page, text, moments) {
   );
 }
 
+const endBits = (player) => ({ x: floatBits(player.pos.x), y: floatBits(player.pos.y), vx: floatBits(player.vel.x), vy: floatBits(player.vel.y), mode: player.mode.kind });
+
+/** The page stops stepping on the end card, so the browser run is held to the sim's state on the step the crown is reached. */
+async function finishedPlayer(text) {
+  const [{ parseReplay }, { playReplay: play }, { worldNamed }] = await Promise.all([
+    load('src/debug/replay-json.ts'),
+    load('src/sim/replay.ts'),
+    load('src/game/worlds.ts'),
+  ]);
+  const { replay, world } = parseReplay(text, worldNamed);
+  const finished = play(replay, world).find((run) => run.finishedAt !== null);
+  if (!finished) throw new Error('the replay never reaches the crown');
+  return finished.player;
+}
+
 function playReplay(name, picked) {
   return async ({ page }, { outDir, device, port }) => {
     await openSection(page, port);
-    const golden = JSON.parse(replayText('goldens'))[name];
-    const { player, events, hidden } = await playWatching(page, replayText(name), []);
-    const end = { x: floatBits(player.pos.x), y: floatBits(player.pos.y), vx: floatBits(player.vel.x), vy: floatBits(player.vel.y), mode: player.mode.kind };
-    const drift = Object.keys(end).filter((key) => end[key] !== golden[key]);
+    const text = replayText(name);
+    const expected = endBits(await finishedPlayer(text));
+    const { player, events, hidden } = await playWatching(page, text, []);
+    const end = endBits(player);
+    const drift = Object.keys(end).filter((key) => end[key] !== expected[key]);
     const screenshot = await shoot(page, outDir, `${name}-${device}`);
     const count = (kind) => events.filter((k) => k === kind).length;
     const tally = { died: count('died'), seedTaken: count('seedTaken'), potionTaken: count('potionTaken'), biomeFinished: count('biomeFinished') };
