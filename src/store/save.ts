@@ -40,7 +40,7 @@ function parseJson(raw: string | null): unknown {
   }
 }
 
-/** The save a run leaves, or null for a hardcore run and a normal run that has lit no lantern. */
+/** The save a run leaves, or null for a gamer run and a normal run that has lit no lantern. */
 export function saveOf(run: RunState, world: World, worldId: string, offset: number): Save | null {
   if (run.mode !== 'normal' || run.checkpoint === null) return null;
   const lantern = world.entities.lanterns[run.checkpoint];

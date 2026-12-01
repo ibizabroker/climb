@@ -129,12 +129,12 @@ async function freshTitle(page, port) {
 }
 
 /**
- * Hardcore from the title, with the hardcore replay's inputs scheduled before the last Enter, so step 0 of the
+ * Gamer from the title, with the gamer replay's inputs scheduled before the last Enter, so step 0 of the
  * script is step 0 of the run. A replay played through the debug panel keeps no best time, so this plays the same
  * inputs live: the end card must show the replay's time, and that time is the stored best.
  */
-async function biomeHardcoreBest({ page }, { outDir, device, port }) {
-  const expected = await simFinish('biome-1-hardcore');
+async function biomeGamerBest({ page }, { outDir, device, port }) {
+  const expected = await simFinish('biome-1-gamer');
   await freshTitle(page, port);
   const world = (await getState(page)).world.entities.sections.length;
   await press(page, 'Enter');
@@ -149,16 +149,16 @@ async function biomeHardcoreBest({ page }, { outDir, device, port }) {
   await page.waitForTimeout(700);
   const state = await getState(page);
   const card = await endCard(page);
-  const screenshot = await shoot(page, outDir, `biome-1-hardcore-end-card-${device}`);
+  const screenshot = await shoot(page, outDir, `biome-1-gamer-end-card-${device}`);
   const bests = JSON.parse((await page.evaluate(() => localStorage.getItem('climb.best.v1'))) ?? '{}');
   const end = endBits(player);
   const checks = {
     defaultWorldIsBiome1: world === 5,
-    hardcore: state.run.mode === 'hardcore',
+    gamer: state.run.mode === 'gamer',
     sameRunAsReplay: state.run.finishedAt === expected.steps && Object.keys(end).every((key) => end[key] === expected.bits[key]),
     endCardTime: card.shown && card.time === timerText(expected.steps),
     bestMarked: card.best,
-    bestStored: bests.times?.['biome-1/hardcore'] === expected.steps,
+    bestStored: bests.times?.['biome-1/gamer'] === expected.steps,
   };
   return { screenshot, base, steps: expected.steps, time: card.time, bests, end, checks, pass: Object.values(checks).every(Boolean) };
 }
@@ -256,11 +256,11 @@ async function biomeWordless({ page }, { outDir, device, port }) {
   return { screenshot: shots.at(-1), shots, words: Object.values(seen).flatMap((r) => r.words ?? []), checks, pass: Object.values(checks).every(Boolean) };
 }
 
-for (const scenario of [biomeHardcoreBest, biomeContinue, biomeWordless]) scenario.title = true;
+for (const scenario of [biomeGamerBest, biomeContinue, biomeWordless]) scenario.title = true;
 
 export const biome1Scenarios = {
   'biome-clear': biomeClear,
-  'biome-hardcore-best': biomeHardcoreBest,
+  'biome-gamer-best': biomeGamerBest,
   'biome-continue': biomeContinue,
   'biome-fuzz': biomeFuzz,
   'biome-wordless': biomeWordless,

@@ -1,9 +1,9 @@
 // Finds the inputs that carry a run from waypoint to waypoint in Biome 1, and writes them as a replay.
-// usage: node scripts/level-route.mjs <route.json> [--out replay.json] [--hardcore hardcore.json] [--fair]
+// usage: node scripts/level-route.mjs <route.json> [--out replay.json] [--gamer gamer.json] [--fair]
 // A route is { start: <lantern id, or null for the spawn of a new climb>, hops, end }. A hop is a ledge to stand on,
 // { x: [x0, x1], y }, a seed count to reach, { seeds, at: [x, y] }, fixed input, { tokens: 'RP12 R30' }, or a section's
-// replay, { replay: <name in scripts/replays> }. `end` idles that many steps. --hardcore also writes the same inputs
-// as a hardcore run, checked the same way. A ledge or seed hop searches plain moves first and dashes only when they
+// replay, { replay: <name in scripts/replays> }. `end` idles that many steps. --gamer also writes the same inputs
+// as a gamer run, checked the same way. A ledge or seed hop searches plain moves first and dashes only when they
 // find no route, or from the start when its `opts` say `dash: true`; `opts` also take the beam's `depth` and `beam`.
 // A route with `potions: false` never searches a path that picks up a potion. --fair takes, of the shortest few routes
 // a hop's search finds, the first whose presses all meet the bar of scripts/lib/fairness.mjs (plain moves, then
@@ -17,7 +17,7 @@ import { createSearch, dead, frame, kind } from './lib/route-search.mjs';
 
 const root = new URL('..', import.meta.url).pathname;
 const load = async (path) => (await runnerImport(`${root}${path}`, { root, logLevel: 'error' })).module;
-const [{ loadWorld }, { stepRun }, { startRun, NEW_CLIMB, HARDCORE_START }, { startAtLantern }, { DEFAULT_TUNING }, { parseReplay, stringifyReplay }, { playReplay }, { worldNamed }, { activeWorldCopy }, { PLAYER_BODY }, { STEP_HZ }] =
+const [{ loadWorld }, { stepRun }, { startRun, NEW_CLIMB, GAMER_START }, { startAtLantern }, { DEFAULT_TUNING }, { parseReplay, stringifyReplay }, { playReplay }, { worldNamed }, { activeWorldCopy }, { PLAYER_BODY }, { STEP_HZ }] =
   await Promise.all([
     load('src/level/worlds.ts'),
     load('src/sim/run.ts'),
@@ -239,7 +239,7 @@ function validated(runStart) {
 
 const flag = (name) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : null);
 const outputs = [[validated(start), flag('--out')]];
-if (process.argv.includes('--hardcore')) outputs.push([validated(HARDCORE_START), flag('--hardcore')]);
+if (process.argv.includes('--gamer')) outputs.push([validated(GAMER_START), flag('--gamer')]);
 for (const [text, path] of outputs) {
   if (!path) continue;
   writeFileSync(path, text);

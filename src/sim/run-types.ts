@@ -36,7 +36,7 @@ export function withStateAt<K extends EntityKind, T>(
   return branded(copy);
 }
 
-export type RunMode = 'normal' | 'hardcore';
+export type RunMode = 'normal' | 'gamer';
 
 export type Powers = Readonly<Record<Power, boolean>>;
 export const NO_POWERS: Powers = { dash: false };
@@ -79,7 +79,7 @@ export interface ActivePotion {
 export const POTION_ENDING_STEPS = msToSteps(1500);
 
 interface RunCommon {
-  /** Steps since the run started. The hardcore timer and the best times read it. */
+  /** Steps since the run started. The gamer timer and the best times read it. */
   readonly step: number;
   readonly player: Player;
   /** The side of the last sideways input or wall jump. A dash with no direction held goes this way. */
@@ -97,7 +97,7 @@ interface RunCommon {
   readonly finishedAt: number | null;
 }
 
-/** Hardcore has no lit lanterns and no checkpoint, so only a normal run has the fields. */
+/** A gamer run has no lit lanterns and no checkpoint, so only a normal run has the fields. */
 type RunProgress =
   | {
       readonly mode: 'normal';
@@ -105,13 +105,13 @@ type RunProgress =
       readonly checkpoint: EntityIndex<'lantern'> | null;
       readonly lit: PerEntity<'lantern', boolean>;
     }
-  | { readonly mode: 'hardcore' };
+  | { readonly mode: 'gamer' };
 
 /** Everything the run step reads and writes besides the world, the tuning, and the input. */
 export type RunState = RunCommon & RunProgress;
 export type NormalRun = Extract<RunState, { readonly mode: 'normal' }>;
 
-/** Where a run begins. A replay and a save each hold one. Hardcore always begins at the level spawn with nothing. */
+/** Where a run begins. A replay and a save each hold one. A gamer run always begins at the level spawn with nothing. */
 export type RunStart =
   | {
       readonly mode: 'normal';
@@ -125,10 +125,10 @@ export type RunStart =
        */
       readonly spawn?: Vec2;
     }
-  | { readonly mode: 'hardcore' };
+  | { readonly mode: 'gamer' };
 
 export const NEW_CLIMB = { mode: 'normal', checkpoint: null, powers: NO_POWERS, taken: [] } satisfies RunStart;
-export const HARDCORE_START: RunStart = { mode: 'hardcore' };
+export const GAMER_START: RunStart = { mode: 'gamer' };
 
 const READY: PotionSpotState = { kind: 'ready' };
 const STANDING: CrumblerState = { kind: 'standing' };
@@ -155,7 +155,7 @@ export function startRun(world: World, start: RunStart): RunState {
     potion: null,
     finishedAt: null,
   };
-  if (!normal) return { ...common, mode: 'hardcore' };
+  if (!normal) return { ...common, mode: 'gamer' };
   return {
     ...common,
     mode: 'normal',

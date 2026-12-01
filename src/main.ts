@@ -55,7 +55,7 @@ import { PLAYER_BODY } from './sim/player';
 import { recordReplay, type Replay, type ReplayRecorder } from './sim/replay';
 import { respawned, stepRun } from './sim/run';
 import { startAtLantern } from './sim/lanterns';
-import { HARDCORE_START, NEW_CLIMB, startRun, type RunStart, type RunState } from './sim/run-types';
+import { GAMER_START, NEW_CLIMB, startRun, type RunStart, type RunState } from './sim/run-types';
 import type { Tuning } from './sim/tuning';
 import { meterHeight } from './sim/world';
 
@@ -133,7 +133,7 @@ audio.setVolumes(settings);
 
 /** Where a Normal climb begins. In development `?start=<lantern id>` begins at that lantern, lit. */
 const devStart: RunStart = (import.meta.env.DEV ? startAtLantern(world, query.get('start')) : null) ?? NEW_CLIMB;
-/** How the current run began: a Restart and a recording both begin it again, so a Hardcore run stays Hardcore. */
+/** How the current run began: a Restart and a recording both begin it again, so a Gamer run stays Gamer. */
 let start: RunStart = devStart;
 /** Steps climbed in earlier sessions of this climb, so a best time counts the whole climb and not the time since Continue. */
 let stepOffset = 0;
@@ -217,7 +217,7 @@ function dispatch(action: AppAction): void {
     if (effect.kind === 'restart') place(respawned(current, world));
     else {
       if (effect.kind === 'start') {
-        start = effect.mode === 'hardcore' ? HARDCORE_START : devStart;
+        start = effect.mode === 'gamer' ? GAMER_START : devStart;
         stepOffset = 0;
       } else if (effect.kind === 'continue' && resume) {
         start = resume.start;
@@ -419,7 +419,7 @@ const loop = createLoop({
     hud.update({
       height: meterHeight(current.player, world),
       best,
-      timerSteps: current.mode === 'hardcore' ? current.step : null,
+      timerSteps: current.mode === 'gamer' ? current.step : null,
       fade: fadeOpacity(current.phase),
       viewport: stage.getViewport(),
     });

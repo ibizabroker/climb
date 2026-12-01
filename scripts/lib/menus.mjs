@@ -7,7 +7,7 @@ const app = async (page) => (await state(page)).app;
 const focusedLabel = (page) => page.evaluate(() => document.querySelector('#menu .focused')?.getAttribute('aria-label') ?? null);
 const SCREENS = {
   title: ['New climb', 'Settings'],
-  newClimb: ['Normal', 'Hardcore', 'Back'],
+  newClimb: ['Normal', 'Gamer', 'Back'],
   paused: ['Resume', 'Restart', 'Settings', 'Quit'],
 };
 const settingsLabels = (touch) => [
