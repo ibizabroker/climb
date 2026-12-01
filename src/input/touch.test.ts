@@ -84,8 +84,21 @@ describe('createTouchControls', () => {
       expect(sample().move).toBe(0);
       expect(knobLeft() - centred).toBeCloseTo(sign * 0.2 * radius);
     }
+    send('pointermove', 1, at(LAND.clientX + 0.7 * radius));
+    expect(sample().move).toBe(1);
+  });
+
+  it('keeps a held direction through a small drift back and does not flip on a wobble across the centre', () => {
+    const radius = Number.parseFloat((root.querySelector('.touch-stick-base') as HTMLElement).style.width) / 2;
+    send('pointerdown', 1, LAND);
+    send('pointermove', 1, at(LAND.clientX + 0.7 * radius));
+    expect(sample().move).toBe(1);
     send('pointermove', 1, at(LAND.clientX + 0.4 * radius));
     expect(sample().move).toBe(1);
+    send('pointermove', 1, at(LAND.clientX - 0.2 * radius));
+    expect(sample().move).toBe(0);
+    send('pointermove', 1, at(LAND.clientX + 0.2 * radius));
+    expect(sample().move).toBe(0);
   });
 
   it('ignores a second thumb in the stick region while the first holds it, then lets it steer after the first lifts', () => {

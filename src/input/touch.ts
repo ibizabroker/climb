@@ -144,7 +144,7 @@ export function createTouchControls(
 
   function dragStick(pointerId: number, grip: Extract<Grip, { kind: 'stick' }>, x: number, at: number): void {
     showKnob(grip, x);
-    grips.set(pointerId, setStickDirection(pointerId, grip, stickDirection(x - grip.originX, stickRadius), at));
+    grips.set(pointerId, setStickDirection(pointerId, grip, stickDirection(x - grip.originX, stickRadius, grip.direction), at));
   }
 
   function pressButton(pointerId: number, button: ButtonId, at: number): void {

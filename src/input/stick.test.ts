@@ -1,28 +1,68 @@
 import { describe, expect, it } from 'vitest';
-import { baseCentreX, clampKnobOffset, STICK_DEADZONE_RATIO, stickDirection } from './stick';
+import {
+  baseCentreX,
+  clampKnobOffset,
+  STICK_ENGAGE_MIN_PX,
+  STICK_ENGAGE_RATIO,
+  STICK_RELEASE_MIN_PX,
+  STICK_RELEASE_RATIO,
+  stickDirection,
+  stickEngageDistance,
+  stickReleaseDistance,
+  type StickDirection,
+} from './stick';
 
 describe('stickDirection', () => {
-  const radius = 50;
-  const edge = STICK_DEADZONE_RATIO * radius;
+  const radius = 43;
+  const engage = stickEngageDistance(radius);
+  const release = stickReleaseDistance(radius);
 
-  it('holds nothing inside the deadzone, edges included', () => {
-    for (const dx of [0, 1, -1, edge, -edge]) expect(stickDirection(dx, radius)).toBeNull();
+  it('holds nothing while resting inside the engage distance, edge included', () => {
+    for (const dx of [0, 1, -1, 8, -8, release + 1, -release - 1, engage, -engage]) expect(stickDirection(dx, radius)).toBeNull();
   });
 
-  it('holds a direction just past the deadzone, at full speed from there on', () => {
-    expect(stickDirection(edge + 0.01, radius)).toBe('right');
-    expect(stickDirection(-edge - 0.01, radius)).toBe('left');
+  it('starts a direction past the engage distance, at full speed from there on', () => {
+    expect(stickDirection(engage + 0.01, radius)).toBe('right');
+    expect(stickDirection(-engage - 0.01, radius)).toBe('left');
     expect(stickDirection(radius, radius)).toBe('right');
     expect(stickDirection(-3 * radius, radius)).toBe('left');
   });
 
-  it('switches direction across the centre', () => {
-    expect([30, 0, -30].map((dx) => stickDirection(dx, radius))).toEqual(['right', null, 'left']);
+  it('keeps a held direction until the knob is back inside the release distance', () => {
+    expect(stickDirection(release + 0.01, radius, 'right')).toBe('right');
+    expect(stickDirection(release, radius, 'right')).toBeNull();
+    expect(stickDirection(-release - 0.01, radius, 'left')).toBe('left');
+    expect(stickDirection(-release, radius, 'left')).toBeNull();
   });
 
-  it('keeps the deadzone between a quarter and a third of the radius', () => {
-    expect(STICK_DEADZONE_RATIO).toBeGreaterThanOrEqual(0.25);
-    expect(STICK_DEADZONE_RATIO).toBeLessThanOrEqual(0.3);
+  it('never flips on drift around the centre, only on a full push to the other side', () => {
+    expect(stickDirection(-release - 5, radius, 'right')).toBeNull();
+    expect(stickDirection(-engage, radius, 'right')).toBeNull();
+    expect(stickDirection(-engage - 0.01, radius, 'right')).toBe('left');
+    expect(stickDirection(engage + 0.01, radius, 'left')).toBe('right');
+  });
+
+  it('walks a wobbling thumb with no flips', () => {
+    let held: StickDirection = null;
+    const seen: StickDirection[] = [];
+    for (const dx of [0, 6, -6, 10, -10, 12, -12, 3]) {
+      held = stickDirection(dx, radius, held);
+      seen.push(held);
+    }
+    expect(new Set(seen)).toEqual(new Set([null]));
+  });
+
+  it('scales with the radius and keeps CSS px floors on a small stick', () => {
+    expect(stickEngageDistance(100)).toBe(STICK_ENGAGE_RATIO * 100);
+    expect(stickEngageDistance(20)).toBe(STICK_ENGAGE_MIN_PX);
+    expect(stickReleaseDistance(20)).toBe(STICK_RELEASE_MIN_PX);
+    expect(stickReleaseDistance(100)).toBe(STICK_RELEASE_RATIO * 100);
+  });
+
+  it('asks for about half the radius to start and keeps a gap under it to release', () => {
+    expect(STICK_ENGAGE_RATIO).toBeGreaterThanOrEqual(0.45);
+    expect(STICK_ENGAGE_RATIO).toBeLessThanOrEqual(0.55);
+    expect(release).toBeLessThan(engage);
   });
 });
 
