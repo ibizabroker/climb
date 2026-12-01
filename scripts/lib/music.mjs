@@ -162,11 +162,10 @@ const SOUNDING_POLL_MS = 50;
 // playing when it is at full gain and shows a live voice in some snapshot within the window.
 async function soundingWithin(page, ids) {
   const live = new Set();
-  let atGain = false;
   const end = Date.now() + SOUNDING_WINDOW_MS;
   do {
     const { streams } = await readAudio(page);
-    atGain = ids.every((id) => streams[id].gain > 0.99);
+    const atGain = ids.every((id) => streams[id].gain > 0.99);
     for (const id of ids) if (streams[id].live > 0) live.add(id);
     if (atGain && live.size === ids.length) return true;
     await page.waitForTimeout(SOUNDING_POLL_MS);
