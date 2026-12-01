@@ -103,6 +103,87 @@ async function start(session, { outDir, device }) {
 }
 start.title = true;
 
+const captions = (page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll('#menu .menu-button')].flatMap((button) => {
+      const caption = button.querySelector('.menu-caption');
+      if (!caption) return [];
+      const [b, c] = [button.getBoundingClientRect(), caption.getBoundingClientRect()];
+      return [
+        {
+          label: button.getAttribute('aria-label'),
+          text: caption.textContent,
+          fontPx: parseFloat(getComputedStyle(caption).fontSize),
+          inside: c.width > 0 && c.left >= b.left && c.right <= b.right && c.top >= b.top && c.bottom <= b.bottom,
+          onScreen: b.left >= 0 && b.right <= innerWidth && b.top >= 0 && b.bottom <= innerHeight,
+        },
+      ];
+    }),
+  );
+
+/** Clicks with the mouse on desktop, then moves it off the panel, and taps on a phone, at the control's centre. */
+async function pointAt(page, device, label) {
+  const box = await page.locator(`#menu [aria-label="${label}"]`).boundingBox();
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  if (device !== 'desktop') return page.touchscreen.tap(x, y);
+  await page.mouse.click(x, y);
+  // Focus follows a resting mouse, so a cursor left on Gamer would take the next keyboard start.
+  await page.mouse.move(1, 1);
+}
+
+const appIs = (page, want) =>
+  page.waitForFunction((w) => window.__climb.getState().app === w, want, { timeout: 3000 }).catch(() => {});
+
+/**
+ * New Climb shows each mode's name under its icon, and each mode starts its own run by pointer and by keyboard.
+ * Between starts, pause and Quit return to the title, and a Normal run that lit nothing leaves no Continue.
+ */
+async function modes(session, { outDir, device }) {
+  const { page } = session;
+  await page.waitForTimeout(800);
+  const starts = [];
+  const shots = [];
+  let picker = null;
+  for (const [mode, label, how] of [
+    ['normal', 'Normal', 'pointer'],
+    ['gamer', 'Gamer', 'keyboard'],
+    ['gamer', 'Gamer', 'pointer'],
+    ['normal', 'Normal', 'keyboard'],
+  ]) {
+    await press(page, 'Space');
+    await appIs(page, 'newClimb');
+    if (picker === null) {
+      picker = { captions: await captions(page), wordless: await checkWordless(page), caught: await plantedWordCaught(page) };
+      shots.push(await shoot(page, outDir, `new-climb-normal-focused-${device}`));
+      await press(page, 'ArrowRight');
+      shots.push(await shoot(page, outDir, `new-climb-gamer-focused-${device}`));
+      await press(page, 'ArrowLeft');
+    }
+    if (how === 'pointer') await pointAt(page, device, label);
+    else {
+      if (mode === 'gamer') await press(page, 'ArrowRight');
+      await press(page, 'Enter');
+    }
+    await appIs(page, 'playing');
+    await page.waitForTimeout(300);
+    const { app: screen, run } = await state(page);
+    starts.push({ mode, how, app: screen, runMode: run.mode, step: run.step, pass: screen === 'playing' && run.mode === mode });
+    await press(page, 'Escape');
+    for (let i = 0; i < 3; i++) await press(page, 'ArrowDown');
+    await press(page, 'Space');
+    await appIs(page, 'title');
+  }
+  const checks = {
+    named: picker.captions.map((c) => c.text).join(',') === 'Normal,Gamer',
+    readable: picker.captions.every((c) => c.label === c.text && c.fontPx >= 14 && c.inside && c.onScreen),
+    wordless: picker.wordless.pass,
+    leverCatches: Object.values(picker.caught).every(Boolean),
+    starts: starts.every((s) => s.pass),
+  };
+  return { screenshot: shots, picker, starts, checks, pass: Object.values(checks).every(Boolean) };
+}
+modes.title = true;
+
 async function pause(session, { outDir, device }) {
   const { page } = session;
   await page.waitForTimeout(800);
@@ -483,6 +564,7 @@ export const menuScenarios = {
   'menu-settings-reach': settingsReach,
   'menu-title': title,
   'menu-start': start,
+  'menu-modes': modes,
   'menu-pause': pause,
   'menu-pause-touch': pauseTouch,
   'menu-hide': hide,

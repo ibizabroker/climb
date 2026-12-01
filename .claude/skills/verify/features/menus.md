@@ -4,14 +4,14 @@ The page opens on a wordless title screen over the live world. The menus are a D
 
 ## Behavior
 
-- Title: New Climb (sprout) and Settings (gear). New Climb opens Normal (lit lantern) and Gamer (lantern and hourglass), side by side, and Back.
+- Title: New Climb (sprout) and Settings (gear). New Climb opens Normal (lit lantern) and Gamer (lantern and hourglass), side by side as cards with the mode's name under the icon, and Back. Those two names are the one place the operator allows words (`CAPTIONS` in `scripts/lib/wordless.mjs`).
 - Pause: Resume, Restart, Settings, Quit. Escape or P opens it while playing, as does the pause button at the column's top-left on touch screens and a hidden tab. Restart returns Umbo to the last lit lantern, or the spawn before one is lit. Quit returns to the title, and writes the save first in Normal with a lantern lit. The title offers Continue while a save exists.
 - Settings: music and sound effects volume, graphics quality (Auto, Low, High), and on touch screens the touch button size and opacity. Sliders step in tenths. A quality pick saves and reloads the page. Settings live in `localStorage` under `climb.settings.v1` and show in `getState().settings`.
 - Keys: arrows or WASD move the focus ring, Space, Z, or Enter confirm, and Escape or P go back. A key a menu takes never reaches the game, so the press that confirms Resume is not a jump.
 
 ## Harness
 
-The harness adds `?play` on every navigation, so scenarios not about the menus start in play. A scenario function with `title = true` opens on the title instead. `checkWordless(page)` in `scripts/lib/wordless.mjs` walks every visible element under `#menu` and `.menu-pause` and fails on any text node or `::before` or `::after` content with a letter in any script, or when nothing is visible. Every menu scenario runs it.
+The harness adds `?play` on every navigation, so scenarios not about the menus start in play. A scenario function with `title = true` opens on the title instead. `checkWordless(page)` in `scripts/lib/wordless.mjs` walks every visible element under `#menu` and `.menu-pause` and fails on any text node other than a whole `.menu-caption` word in `CAPTIONS` or `::before` or `::after` content with a letter in any script, or when nothing is visible. Every menu scenario runs it.
 
 ## Scenarios
 
@@ -19,6 +19,7 @@ Run each on `desktop`, `iphone-13`, and `pixel-7` unless noted.
 
 - `menu-title`: saves `title-<device>.png`. Passes when the title shows, `wordless` passes, and `tick` is 0 across a second. It then plants the word `Play` in the panel and passes only when `checkWordless` fails on it (`leverCatches`).
 - `menu-start`: Space on New Climb, then a 250 ms Space on Normal. Passes when the state is `playing` and Umbo never leaves the ground in the 1.2 s after the press.
+- `menu-modes`: on New Climb, passes when the cards read `Normal` and `Gamer` at 14 px or more inside their buttons, `wordless` passes and still catches a planted caption, and four starts (Normal by mouse or tap, Gamer by keyboard, Gamer by mouse or tap, Normal by keyboard) each reach `playing` with `run.mode` matching. Saves `new-climb-normal-focused-<device>.png` and `new-climb-gamer-focused-<device>.png`.
 - `menu-pause`: hold Left, Escape, wait 2 s, Escape. Passes when `tick` and the player hold still while paused, the player stands still after resume with Left still held, and a fresh Left press moves it.
 - `menu-pause-touch` (phones): passes when the pause button sits inside the safe area, at least 44 px, clear of `#meter`, and a tap pauses. Saves `playing-<device>.png` and `pause-<device>.png`.
 - `menu-hide`: hides the tab while playing. Passes when the state is `paused` when the tab shows again and `tick` stays put.
