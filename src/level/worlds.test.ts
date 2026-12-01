@@ -74,6 +74,10 @@ describe('biome 1 placeholders', () => {
     ]);
   });
 
+  it('joins the shrine section to the upper roots: plain jumps from the seam at 400 reach its entry', () => {
+    expect(climb(world, 120 * 30, { x: 13.5, y: 400 }).highest).toBeGreaterThanOrEqual(402);
+  });
+
   it('joins the Hollow to the shrine section: plain jumps from the seam at 268 reach its entry', () => {
     expect(climb(world, 120 * 30, { x: 13.5, y: 268 }).highest).toBeGreaterThanOrEqual(271);
   });
