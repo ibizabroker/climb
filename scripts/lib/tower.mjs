@@ -476,8 +476,7 @@ const COLUMN_FRAME_SIZES = [
 
 async function openTowerPage(page, world) {
   const url = new URL(page.url());
-  if (world) url.searchParams.set('world', world);
-  else url.searchParams.delete('world');
+  url.searchParams.set('world', world);
   await page.goto(url.href);
   await page.waitForFunction(() => window.__climb !== undefined);
   await page.waitForTimeout(400);
@@ -489,7 +488,7 @@ async function columnFrameAt(page, outDir, label) {
   const spawn = await frameRows(page, state);
   const spawnShot = await shoot(page, outDir, `column-frame-${label}`);
   const spawnDrawCalls = state.drawCalls;
-  await openTowerPage(page, null);
+  await openTowerPage(page, 'test-tower');
   await playReplayToEnd(page, replayText('test-tower-clear'));
   const top = await frameRows(page, await getState(page));
   const topShot = await shoot(page, outDir, `column-frame-top-${label}`);
