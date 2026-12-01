@@ -1,6 +1,6 @@
 import './touch.css';
 import type { Intents } from './intents';
-import { baseCentreX, clampKnobOffset, stickDirection, type StickDirection } from './stick';
+import { baseCentreX, clampKnobOffset, stickDirection, stickOriginX, type StickDirection } from './stick';
 import { layoutTouchControls, type SafeInsets } from './touch-layout';
 
 export interface TouchSettings {
@@ -18,6 +18,8 @@ export interface TouchControls {
   showDash: (shown: boolean) => void;
   /** One brief ring of light on Dash, as its charge comes back. */
   glintDash: () => void;
+  /** Forgets any held stick direction, for when something else has already released every intent. */
+  releaseDirections: (at: number) => void;
   destroy: () => void;
 }
 
@@ -136,7 +138,7 @@ export function createTouchControls(
   function startStick(pointerId: number, x: number): void {
     const region = stickRegion.getBoundingClientRect();
     const baseX = baseCentreX(x, region.left, region.right, stickRadius);
-    const grip = { kind: 'stick', originX: x, baseX, direction: null } as const;
+    const grip = { kind: 'stick', originX: stickOriginX(x, stickRadius), baseX, direction: null } as const;
     stickRegion.classList.add('active');
     showKnob(grip, x);
     grips.set(pointerId, grip);
@@ -214,6 +216,10 @@ export function createTouchControls(
     intents.releaseAll(at);
   }
 
+  function releaseDirections(at: number): void {
+    for (const [pointerId, grip] of grips) if (grip.kind === 'stick') grips.set(pointerId, setStickDirection(pointerId, grip, null, at));
+  }
+
   function onBlur(event: Event): void {
     releaseEverything(event.timeStamp);
   }
@@ -268,6 +274,7 @@ export function createTouchControls(
     setSettings,
     showDash,
     glintDash,
+    releaseDirections,
     destroy() {
       releaseEverything(performance.now());
       window.removeEventListener('blur', onBlur);

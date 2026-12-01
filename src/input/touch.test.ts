@@ -101,6 +101,27 @@ describe('createTouchControls', () => {
     expect(sample().move).toBe(0);
   });
 
+  it('lets a thumb that landed near the left screen edge still push left', () => {
+    send('pointerdown', 1, at(18));
+    send('pointermove', 1, at(0));
+    expect(sample().move).toBe(-1);
+  });
+
+  it('drops a held stick direction when the intents are released, then steers again from a push', () => {
+    const radius = Number.parseFloat((root.querySelector('.touch-stick-base') as HTMLElement).style.width) / 2;
+    send('pointerdown', 1, LAND);
+    send('pointermove', 1, at(LAND.clientX + 0.7 * radius));
+    expect(sample().move).toBe(1);
+    const now = performance.now() + 2000;
+    intents.releaseAll(now);
+    controls.releaseDirections(now);
+    expect(intents.sampleFrame(now + 1)).toMatchObject({ move: 0 });
+    send('pointermove', 1, at(LAND.clientX + 0.4 * radius));
+    expect(sample().move).toBe(0);
+    send('pointermove', 1, at(LAND.clientX + 0.7 * radius));
+    expect(sample().move).toBe(1);
+  });
+
   it('ignores a second thumb in the stick region while the first holds it, then lets it steer after the first lifts', () => {
     const base = root.querySelector('.touch-stick-base') as HTMLElement;
     send('pointerdown', 1, LAND);

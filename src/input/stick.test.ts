@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest';
 import {
   baseCentreX,
   clampKnobOffset,
+  STICK_ENGAGE_MAX_PX,
   STICK_ENGAGE_MIN_PX,
   STICK_ENGAGE_RATIO,
   STICK_RELEASE_MIN_PX,
   STICK_RELEASE_RATIO,
   stickDirection,
   stickEngageDistance,
+  stickOriginX,
   stickReleaseDistance,
   type StickDirection,
 } from './stick';
@@ -53,10 +55,10 @@ describe('stickDirection', () => {
   });
 
   it('scales with the radius and keeps CSS px floors on a small stick', () => {
-    expect(stickEngageDistance(100)).toBe(STICK_ENGAGE_RATIO * 100);
+    expect(stickEngageDistance(40)).toBe(STICK_ENGAGE_RATIO * 40);
     expect(stickEngageDistance(20)).toBe(STICK_ENGAGE_MIN_PX);
     expect(stickReleaseDistance(20)).toBe(STICK_RELEASE_MIN_PX);
-    expect(stickReleaseDistance(100)).toBe(STICK_RELEASE_RATIO * 100);
+    expect(stickReleaseDistance(70)).toBe(STICK_RELEASE_RATIO * 70);
   });
 
   it('asks for about half the radius to start and keeps a gap under it to release', () => {
@@ -86,5 +88,26 @@ describe('baseCentreX', () => {
 
   it('centres the base when the region is narrower than the base', () => {
     expect(baseCentreX(20, 0, 50, 40)).toBe(25);
+  });
+});
+
+describe('engage cap and edge origin', () => {
+  it('stops the engage distance growing with the touch size', () => {
+    expect(stickEngageDistance(43)).toBe(21.5);
+    expect(stickEngageDistance(68)).toBe(STICK_ENGAGE_MAX_PX);
+    expect(stickEngageDistance(500)).toBe(STICK_ENGAGE_MAX_PX);
+    expect(stickReleaseDistance(68)).toBeLessThan(STICK_ENGAGE_MAX_PX);
+  });
+
+  it('moves the origin off the left edge so a full engage push still fits on screen', () => {
+    for (const radius of [30, 43, 45.5, 68]) {
+      const origin = stickOriginX(0, radius);
+      expect(stickDirection(0 - origin, radius)).toBe('left');
+      expect(stickOriginX(18, radius)).toBeGreaterThan(stickEngageDistance(radius));
+    }
+  });
+
+  it('leaves a landing away from the edge where it fell', () => {
+    expect(stickOriginX(100, 43)).toBe(100);
   });
 });
