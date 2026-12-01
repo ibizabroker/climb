@@ -41,7 +41,7 @@ function lastWindow(values, windowMs) {
 }
 
 const { flags } = parseArgs(process.argv.slice(2), {
-  valueFlags: ['device', 'port', 'cpu-throttle', 'runs', 'replay', 'query'],
+  valueFlags: ['device', 'port', 'cpu-throttle', 'runs', 'replay', 'query', 'climb'],
   boolFlags: ['control', 'head-only'],
 });
 const device = flags.device ?? 'desktop';
@@ -54,6 +54,10 @@ if (!Number.isFinite(cpuThrottle) || cpuThrottle < 1) {
 }
 if (!Number.isInteger(runs) || runs < 1) {
   console.error(`--runs must be a positive integer, got "${flags.runs}"`);
+  process.exit(2);
+}
+if (flags.climb && (flags.control || flags['head-only'] || flags.replay)) {
+  console.error('--climb plays its own replay on the game page only, so it takes no --control, --head-only or --replay');
   process.exit(2);
 }
 if (flags.control && flags['head-only']) {
@@ -124,6 +128,151 @@ async function sampleOnce(side, controlHtml) {
     await session.close();
   }
 }
+
+/** How many frames the climb watcher lets pass between reads of the page; a read costs under a millisecond. */
+const CLIMB_READ_EVERY = 30;
+const CLIMB_BAND_TILES = 50;
+const CLIMB_WORST = 8;
+const STEP_HZ = 120;
+
+/**
+ * Runs in the page. Every `readEvery` frames it takes the game's own samples for the frames since the last read and
+ * tags them with the height at that read, until the climb finishes or the replay runs out.
+ */
+function watchClimbFrames({ readEvery, limitMs }) {
+  return new Promise((resolve) => {
+    const frames = [];
+    let since = 0;
+    let lastRead = null;
+    let worstDriftMs = 0;
+    let worstReadMs = 0;
+    const startedAt = performance.now();
+    const read = (now) => {
+      const { frameMs, workMs, stepsPerFrame } = window.__climb.perf();
+      const { meter, app, replay } = window.__climb.getState();
+      let gaps = 0;
+      for (let i = frameMs.length - since; i < frameMs.length; i++) {
+        frames.push([frameMs[i], workMs[i], stepsPerFrame[i], meter.height]);
+        gaps += frameMs[i];
+      }
+      if (lastRead !== null) worstDriftMs = Math.max(worstDriftMs, Math.abs(now - lastRead - gaps));
+      lastRead = now;
+      since = 0;
+      worstReadMs = Math.max(worstReadMs, performance.now() - now);
+      return { app, replay: replay.mode, height: meter.height, top: meter.top };
+    };
+    const frame = (now) => {
+      since++;
+      if (since >= readEvery) {
+        const at = read(now);
+        if (at.app === 'finished' || at.replay !== 'playing' || now - startedAt > limitMs) {
+          resolve({ frames, end: at, worstDriftMs, worstReadMs });
+          return;
+        }
+      }
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  });
+}
+
+function climbRun(frames) {
+  const gaps = frames.map(([gap]) => gap);
+  const totalMs = gaps.reduce((sum, gap) => sum + gap, 0);
+  const bands = new Map();
+  for (const [gap, , , height] of frames) {
+    const from = Math.floor(height / CLIMB_BAND_TILES) * CLIMB_BAND_TILES;
+    const band = bands.get(from) ?? { from, gaps: [] };
+    band.gaps.push(gap);
+    bands.set(from, band);
+  }
+  return {
+    fps: round((frames.length * 1000) / totalMs),
+    frameMs: { ...summarize(gaps), max: round(Math.max(...gaps)) },
+    over25: gaps.filter((gap) => gap > 25).length,
+    over33: gaps.filter((gap) => gap > 33).length,
+    workMs: summarize(frames.map(([, work]) => work)),
+    worst: [...frames]
+      .sort((a, b) => b[0] - a[0])
+      .slice(0, CLIMB_WORST)
+      .map(([gap, work, steps, height]) => ({ gapMs: round(gap), workMs: round(work), steps, height })),
+    bands: [...bands.values()]
+      .sort((a, b) => a.from - b.from)
+      .map(({ from, gaps: band }) => ({
+        tiles: `${from}-${from + CLIMB_BAND_TILES}`,
+        fps: round((band.length * 1000) / band.reduce((sum, gap) => sum + gap, 0)),
+        p95: summarize(band).p95,
+        over25: band.filter((gap) => gap > 25).length,
+      })),
+  };
+}
+
+/** Plays a committed replay to its end in the real page, at real time, and reports every frame of the climb. */
+async function measureClimb(name) {
+  const text = readFileSync(new URL(`./replays/${name}.json`, import.meta.url), 'utf8');
+  const replay = JSON.parse(text);
+  const steps = replay.frames.reduce((sum, [count]) => sum + count, 0);
+  const query = new URLSearchParams(flags.query ?? '');
+  query.set('world', replay.world);
+  const results = [];
+  for (let run = 1; run <= runs; run++) {
+    const session = await openPage({ device, port, cpuThrottle, query: query.toString() });
+    try {
+      await session.page.waitForTimeout(WARMUP_MS);
+      await session.page.evaluate((json) => window.__climb.loadReplay(json), text);
+      const watched = await session.page.evaluate(watchClimbFrames, {
+        readEvery: CLIMB_READ_EVERY,
+        limitMs: (steps / STEP_HZ) * 1000 * 2,
+      });
+      const { quality, pixelRatio } = await session.page.evaluate(() => window.__climb.getState());
+      const result = {
+        run,
+        device,
+        cpuThrottle,
+        replay: name,
+        quality,
+        pixelRatio,
+        frames: watched.frames.length,
+        seconds: round(watched.frames.reduce((sum, [gap]) => sum + gap, 0) / 1000),
+        end: watched.end,
+        worstDriftMs: round(watched.worstDriftMs),
+        worstReadMs: round(watched.worstReadMs),
+        ...climbRun(watched.frames),
+        consoleErrors: session.consoleErrors,
+      };
+      results.push(result);
+      console.log(JSON.stringify(result));
+      console.log(
+        `run ${run} ${result.fps} fps over ${result.seconds} s to height ${result.end.height}/${result.end.top}, ` +
+          `gap p50/p95/p99 ${result.frameMs.p50}/${result.frameMs.p95}/${result.frameMs.p99} ms, ` +
+          `>25 ms ${result.over25}, >33 ms ${result.over33}, worst at ${result.worst.map((w) => `${w.height}:${w.gapMs}`).join(' ')}`,
+      );
+    } finally {
+      await session.close();
+    }
+  }
+  const spread = (pick) => {
+    const values = results.map(pick);
+    return { median: median(values), min: Math.min(...values), max: Math.max(...values) };
+  };
+  const summary = {
+    device,
+    replay: name,
+    runs,
+    fps: spread((r) => r.fps),
+    gapP50: spread((r) => r.frameMs.p50),
+    gapP95: spread((r) => r.frameMs.p95),
+    gapP99: spread((r) => r.frameMs.p99),
+    over25: spread((r) => r.over25),
+    over33: spread((r) => r.over33),
+    finished: results.every((r) => r.end.app === 'finished'),
+    consoleErrors: results.flatMap((r) => r.consoleErrors),
+  };
+  console.log(JSON.stringify(summary));
+  return summary.finished && summary.consoleErrors.length === 0 ? 0 : 1;
+}
+
+if (flags.climb) process.exit(await measureClimb(flags.climb));
 
 const sides = flags.control ? ['control'] : flags['head-only'] ? ['head'] : ['head', 'control'];
 const controlHtml = sides.includes('control') ? controlPageHtml(await readGameCanvas()) : undefined;
