@@ -126,10 +126,15 @@ uniform float depth;
 varying vec2 vWorld;
 ${BANDS_GLSL}
 void main() {
-  float h = seenHeight(vWorld.y, depth);
-  vec3 color = mistAt(h);
   vec2 uv = vec2(vWorld.x / 60.0 + time * drift, vWorld.y / 28.0);
   float n = texture2D(noise, uv).r * 0.65 + texture2D(noise, uv * 2.3 + vec2(-time * drift * 1.7, 0.3)).r * 0.35;
+  // A bright pocket of haze behind the spawn, so the first screen has a lit heart that the dark near shapes frame.
+  vec2 pocket = (vWorld - vec2(${(COLUMN_WIDTH / 2).toFixed(1)}, 8.0)) / vec2(34.0, 26.0);
+  float lit = exp(-(pocket.x * pocket.x + pocket.y * pocket.y) * 2.0) * (0.6 + 0.4 * n) * step(0.2, strength);
+  // Thin mist, with no cloud, spores or pocket, would change no 8-bit level of what is behind it.
+  if (n < 0.38 && lit * strength * 1.2 < ${(1 / 1024).toFixed(6)}) discard;
+  float h = seenHeight(vWorld.y, depth);
+  vec3 color = mistAt(h);
   float band = 0.55 + 0.45 * sin(vWorld.y * 0.09 + n * 2.0);
   float cloud = smoothstep(0.38, 0.85, n) * band;
   // Spores hanging in the thicker cloud catch the light and twinkle.
@@ -137,9 +142,6 @@ void main() {
   float dot = 1.0 - smoothstep(0.05, 0.3, length(fract(vWorld * 2.0) - 0.5));
   float spore = step(0.99, hash12(grain)) * dot * (0.5 + 0.5 * sin(time * 2.0 + hash12(grain + 3.0) * 40.0));
   color += glowAt(h) * spore * smoothstep(0.45, 0.8, n) * 2.0;
-  // A bright pocket of haze behind the spawn, so the first screen has a lit heart that the dark near shapes frame.
-  vec2 pocket = (vWorld - vec2(${(COLUMN_WIDTH / 2).toFixed(1)}, 8.0)) / vec2(34.0, 26.0);
-  float lit = exp(-(pocket.x * pocket.x + pocket.y * pocket.y) * 2.0) * (0.6 + 0.4 * n) * step(0.2, strength);
   color = mix(color, hazeAt(0.0) * 2.1, lit);
   gl_FragColor = vec4(color, max(max(cloud * strength, spore * smoothstep(0.45, 0.8, n)), lit * strength * 1.2));
 }`;
