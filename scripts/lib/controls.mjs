@@ -1,0 +1,114 @@
+import { checkWordless } from './wordless.mjs';
+import { openSettingsFromTitle, press, shoot, startFromTitle } from './menus.mjs';
+
+const state = (page) => page.evaluate(() => window.__climb.getState());
+const labels = (page) => page.evaluate(() => [...document.querySelectorAll('#menu [aria-label]')].map((el) => el.getAttribute('aria-label')));
+const focusedLabel = (page) => page.evaluate(() => document.querySelector('#menu .focused')?.getAttribute('aria-label') ?? null);
+
+/** How high Umbo gets above the ground in the half second after a key goes down. */
+async function jumpWith(page, key) {
+  await page.waitForFunction(() => window.__climb.getState().player.mode.kind === 'grounded', null, { timeout: 4000 });
+  const floor = (await state(page)).player.pos.y;
+  const rise = page.evaluate(
+    (y0) =>
+      new Promise((resolve) => {
+        let highest = 0;
+        const end = performance.now() + 500;
+        const frame = () => {
+          highest = Math.max(highest, window.__climb.getState().player.pos.y - y0);
+          if (performance.now() < end) requestAnimationFrame(frame);
+          else resolve(highest);
+        };
+        frame();
+      }),
+    floor,
+  );
+  await press(page, key, 120);
+  return rise;
+}
+
+/** The Controls row exists on a keyboard device and is absent on a touch-first one. */
+async function phoneHasNoControls(page, outDir, device) {
+  await openSettingsFromTitle(page);
+  const found = await labels(page);
+  const screenshot = await shoot(page, outDir, `controls-absent-${device}`);
+  const wordless = await checkWordless(page);
+  return {
+    screenshot,
+    labels: found,
+    wordless,
+    pass: (await state(page)).app === 'settings' && !found.includes('Controls') && found.includes('Touch button size') && wordless.pass,
+  };
+}
+
+async function controlsRebind(session, { outDir, device }) {
+  const { page } = session;
+  await page.waitForTimeout(800);
+  if (device !== 'desktop') return phoneHasNoControls(page, outDir, device);
+
+  await openSettingsFromTitle(page);
+  for (let i = 0; i < 3; i++) await press(page, 'ArrowDown');
+  const onControls = await focusedLabel(page);
+  await press(page, 'Space');
+  const opened = (await state(page)).app;
+  const defaultShot = await shoot(page, outDir, `controls-default-${device}`);
+  const defaultWordless = await checkWordless(page);
+  for (let i = 0; i < 2; i++) await press(page, 'ArrowDown');
+  const onJump = await focusedLabel(page);
+  await press(page, 'Space');
+  const listening = await page.evaluate(() => document.querySelectorAll('#menu .listening').length);
+  const listeningShot = await shoot(page, outDir, `controls-listening-${device}`);
+  await press(page, 'Escape');
+  const cancelled = { app: (await state(page)).app, jump: (await state(page)).settings.bindings.jump, listening: await page.evaluate(() => document.querySelectorAll('#menu .listening').length) };
+  await press(page, 'Space');
+  await press(page, 'KeyJ');
+  const rebound = (await state(page)).settings.bindings;
+  const reboundShot = await shoot(page, outDir, `controls-rebound-${device}`);
+  const reboundWordless = await checkWordless(page);
+  await press(page, 'Escape');
+  await press(page, 'Escape');
+  const backOnTitle = (await state(page)).app;
+
+  await press(page, 'ArrowUp');
+  await startFromTitle(page);
+  await page.waitForTimeout(300);
+  const withJ = await jumpWith(page, 'KeyJ');
+  const withSpace = await jumpWith(page, 'Space');
+  const playingShot = await shoot(page, outDir, `controls-playing-${device}`);
+
+  await page.reload();
+  await page.waitForFunction(() => window.__climb !== undefined);
+  await page.waitForTimeout(500);
+  const persisted = (await state(page)).settings.bindings;
+  await startFromTitle(page);
+  await page.waitForTimeout(300);
+  const afterReload = await jumpWith(page, 'KeyJ');
+
+  const jumped = (rise) => rise > 0.5;
+  return {
+    screenshots: [defaultShot, listeningShot, reboundShot, playingShot],
+    focused: [onControls, onJump],
+    bindings: { rebound, persisted },
+    rise: { withJ, withSpace, afterReload },
+    wordless: { default: defaultWordless, rebound: reboundWordless },
+    pass:
+      onControls === 'Controls' &&
+      opened === 'controls' &&
+      onJump === 'jump key 1' &&
+      listening === 1 &&
+      cancelled.app === 'controls' &&
+      cancelled.listening === 0 &&
+      cancelled.jump[0] === 'Space' &&
+      rebound.jump[0] === 'KeyJ' &&
+      backOnTitle === 'title' &&
+      jumped(withJ) &&
+      !jumped(withSpace) &&
+      persisted.jump[0] === 'KeyJ' &&
+      jumped(afterReload) &&
+      defaultWordless.pass &&
+      reboundWordless.pass,
+  };
+}
+controlsRebind.title = true;
+
+export const controlsScenarios = { 'controls-rebind': controlsRebind };
