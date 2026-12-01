@@ -1,3 +1,4 @@
+import { devQuery } from './browser.mjs';
 import { readFileSync } from 'node:fs';
 import { getState, scriptInput, shoot } from './movement.mjs';
 
@@ -146,7 +147,7 @@ async function recordDeath({ page }, { outDir, device }) {
   }
   const timeout = 4 * (step / STEP_HZ) * 1000 + 60_000;
 
-  await page.goto(`${new URL(page.url()).origin}/?debug`);
+  await page.goto(`${new URL(page.url()).origin}/${devQuery('debug')}`);
   await page.waitForFunction(() => window.__climb !== undefined);
   await watchRun(page);
   await clickPanel(page, 'Record');

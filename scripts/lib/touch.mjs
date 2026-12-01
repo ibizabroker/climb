@@ -1,3 +1,4 @@
+import { devQuery } from './browser.mjs';
 import {
   apexHiddenBetweenSamples,
   apexOf,
@@ -942,7 +943,7 @@ async function scaleFit(session) {
 
 async function panelClear(session, { outDir, port }) {
   const { page } = session;
-  await page.goto(`http://localhost:${port}/?debug`);
+  await page.goto(`http://localhost:${port}/${devQuery('debug')}`);
   await page.waitForFunction(() => window.__climb !== undefined);
   await page.waitForTimeout(400);
   const measure = async () => ({

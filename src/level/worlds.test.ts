@@ -46,15 +46,15 @@ describe('the world registry', () => {
     for (const id of Object.keys(WORLDS) as WorldId[]) expect(loadWorld(id).height).toBeGreaterThan(0);
   });
 
-  it('reads only registered ids and keeps the test tower as the default', () => {
+  it('reads only registered ids and starts a player in Biome 1', () => {
     expect(worldIdOf('biome-1')).toBe('biome-1');
     expect(worldIdOf('toString')).toBeNull();
     expect(worldIdOf(null)).toBeNull();
-    expect(DEFAULT_WORLD).toBe('test-tower');
+    expect(DEFAULT_WORLD).toBe('biome-1');
   });
 });
 
-describe('biome 1 placeholders', () => {
+describe('biome 1 seams', () => {
   const world = loadWorld('biome-1');
 
   it('stacks five sections into 700 tiles', () => {

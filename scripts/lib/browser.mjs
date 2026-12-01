@@ -99,6 +99,16 @@ export function parseArgs(argv, { valueFlags = [], boolFlags = [] } = {}) {
   return { positional, flags };
 }
 
+/**
+ * A page query for a dev lane: lanes that name no world run on the test tower, the movement baseline they were
+ * written against, while a player who names none starts in Biome 1.
+ */
+export function devQuery(query = '') {
+  const params = new URLSearchParams(query);
+  if (!params.has('world')) params.set('world', 'test-tower');
+  return `?${params}`.replace(/=(&|$)/g, '$1');
+}
+
 /** How far past an installed clock's start a paused clock stops. */
 const PAUSE_AFTER_MS = 1000;
 
@@ -144,8 +154,8 @@ export async function openPage({ device, port, video, outDir, cpuThrottle, initS
   if (html) {
     url += '__control';
     await ctx.route(url, (route) => route.fulfill({ contentType: 'text/html', body: html }));
-  } else if (query) {
-    url += `?${query}`;
+  } else {
+    url += devQuery(query);
   }
   await page.goto(url);
   await page.waitForFunction(() => window.__climb !== undefined);

@@ -11,7 +11,7 @@ import {
   waitFor,
   waitForTick,
 } from './movement.mjs';
-import { NAVIGATION_TIMEOUT_MS, START_IN_PLAY } from './browser.mjs';
+import { devQuery, NAVIGATION_TIMEOUT_MS, START_IN_PLAY } from './browser.mjs';
 import { LONGEST_FADE_STEPS, stopWatching, watchRun } from './run.mjs';
 import { bodyScreenRectPx } from './umbo.mjs';
 
@@ -516,7 +516,7 @@ async function columnFrame({ page, browser }, { outDir, device, port }) {
       context.setDefaultNavigationTimeout(NAVIGATION_TIMEOUT_MS);
       await context.addInitScript(START_IN_PLAY);
       const sized = await context.newPage();
-      await sized.goto(`http://localhost:${port}/`);
+      await sized.goto(`http://localhost:${port}/${devQuery()}`);
       await sized.waitForFunction(() => window.__climb !== undefined);
       cases.push(await columnFrameAt(sized, outDir, `${width}x${height}@${dpr}`));
       await context.close();
