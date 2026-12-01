@@ -55,8 +55,12 @@ export function createCards(root: HTMLElement, onDismiss: () => void, now: () =>
   root.append(title, end);
 
   let shownAt = Infinity;
-  const onInput = (): void => {
-    if (!end.hidden && now() - shownAt >= END_CARD_LOCK_MS) onDismiss();
+  /** The input that leaves the end card is spent on it, so the title it opens does not also hear it. */
+  const onInput = (event: Event): void => {
+    if (end.hidden || now() - shownAt < END_CARD_LOCK_MS) return;
+    event.stopImmediatePropagation();
+    event.preventDefault();
+    onDismiss();
   };
   window.addEventListener('keydown', onInput, { capture: true });
   window.addEventListener('pointerdown', onInput, { capture: true });
