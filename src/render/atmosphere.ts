@@ -56,7 +56,7 @@ void main() {
   // that the dark near shapes stand against.
   vec2 q = (vWorld - vec2(${(COLUMN_WIDTH / 2 + 12).toFixed(1)}, 45.0)) / vec2(80.0, 70.0);
   float dawn = exp(-dot(q, q) * 1.6) * (0.85 + 0.3 * vnoise(vWorld * 0.05));
-  color += haze * dawn * 0.45;
+  color += haze * dawn * 0.12;
   color = aurora(color, vWorld, ${SKY_Z.toFixed(1)}, h, 1.0 + 0.6 * columnFill, columnFill);
   gl_FragColor = vec4(color, 1.0);
 }`;
@@ -140,7 +140,7 @@ void main() {
   // A bright pocket of haze behind the spawn, so the first screen has a lit heart that the dark near shapes frame.
   vec2 pocket = (vWorld - vec2(${(COLUMN_WIDTH / 2).toFixed(1)}, 8.0)) / vec2(34.0, 26.0);
   float lit = exp(-(pocket.x * pocket.x + pocket.y * pocket.y) * 2.0) * (0.6 + 0.4 * n) * step(0.2, strength);
-  color = mix(color, hazeAt(0.0) * 2.1, lit);
+  color = mix(color, hazeAt(0.0) * 1.4, lit);
   gl_FragColor = vec4(color, max(max(cloud * strength, spore * smoothstep(0.45, 0.8, n)), lit * strength * 1.2));
 }`;
 
