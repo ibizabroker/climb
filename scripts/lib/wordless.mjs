@@ -5,7 +5,7 @@ export const UI_SELECTOR = '#menu, .menu-pause';
  * Walks every visible element under the UI overlay, through open shadow roots, and lists each place a letter in any
  * script can show: text nodes, SVG `<title>` and `<desc>`, `title` and `alt` attributes (tooltips), input values and
  * placeholders, and `::before` or `::after` content, which also catches `attr(aria-label)` rendered as text. Digits
- * and symbols pass, and so does a word in `CAPTIONS` that is a whole mode caption. `aria-label` itself passes, because it names a control for a screen reader and draws nothing.
+ * and symbols pass, and so does a word in `CAPTIONS` that is a whole mode caption on the New Climb screen. `aria-label` itself passes, because it names a control for a screen reader and draws nothing.
  * `checked` counts the visible elements, so an overlay that failed to show cannot pass by being empty.
  */
 export async function checkWordless(page, selector = UI_SELECTOR) {
@@ -32,7 +32,8 @@ export async function checkWordless(page, selector = UI_SELECTOR) {
       }
       for (const node of el.childNodes) {
         if (node.nodeType === Node.TEXT_NODE) {
-          if (!(el.classList.contains('menu-caption') && captions.includes(node.textContent))) flag(el, 'text', node.textContent);
+          const mode = el.classList.contains('menu-caption') && el.closest("#menu[data-screen='newClimb']") && captions.includes(node.textContent);
+          if (!mode) flag(el, 'text', node.textContent);
         } else if (node.nodeType === Node.ELEMENT_NODE && /^(title|desc)$/.test(node.localName) && el.namespaceURI?.endsWith('svg')) {
           flag(el, `svg ${node.localName}`, node.textContent);
         }
@@ -52,7 +53,7 @@ export async function checkWordless(page, selector = UI_SELECTOR) {
   return { ...result, pass: result.checked > 0 && result.words.length === 0 };
 }
 
-/** The operator's one exception: New Climb names its modes. Only these exact words pass, and only as a mode caption. */
+/** The operator's one exception: New Climb names its modes. Only these exact words pass, and only as a mode caption on that screen. */
 export const CAPTIONS = ['Normal', 'Gamer'];
 
 /** Every form of hidden word the lever must catch, each as markup to plant under the menu panel. */
@@ -64,6 +65,7 @@ export const PLANTED_FORMS = {
   value: '<input id="planted" value="Play">',
   placeholder: '<input id="planted" placeholder="Play">',
   'shadow root': '<span id="planted"></span>',
+  'caption off the picker': '<span id="planted" class="menu-caption">Normal</span>',
   '::after': '<style id="planted-style">#planted::after{content:attr(aria-label)}</style><span id="planted" aria-label="Play">x</span>',
 };
 
@@ -71,16 +73,29 @@ export const PLANTED_FORMS = {
 export async function plantedWordCaught(page) {
   const caught = {};
   for (const [form, markup] of Object.entries(PLANTED_FORMS)) {
+    const word = form === 'caption off the picker' ? 'Normal' : 'Play';
     await page.evaluate(
-      ([html, shadow]) => {
+      ([html, shadow, offPicker]) => {
+        const menu = document.querySelector('#menu');
+        if (offPicker) {
+          menu.dataset.was = menu.dataset.screen;
+          menu.dataset.screen = 'title';
+        }
         document.querySelector('#menu .menu-panel')?.insertAdjacentHTML('beforeend', html);
         if (shadow) document.querySelector('#planted').attachShadow({ mode: 'open' }).innerHTML = '<b>Play</b>';
       },
-      [markup, form === 'shadow root'],
+      [markup, form === 'shadow root', word === 'Normal'],
     );
     const result = await checkWordless(page);
-    caught[form] = !result.pass && result.words.some((w) => w.text.includes('Play'));
-    await page.evaluate(() => document.querySelectorAll('#planted, #planted-style').forEach((el) => el.remove()));
+    caught[form] = !result.pass && result.words.some((w) => w.text.includes(word));
+    await page.evaluate(() => {
+      document.querySelectorAll('#planted, #planted-style').forEach((el) => el.remove());
+      const menu = document.querySelector('#menu');
+      if (menu?.dataset.was) {
+        menu.dataset.screen = menu.dataset.was;
+        delete menu.dataset.was;
+      }
+    });
   }
   return caught;
 }
