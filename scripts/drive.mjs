@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { audioScenarios } from './lib/audio.mjs';
+import { shrineScenarios } from './lib/c-shrine.mjs';
 import { crumbleScenarios } from './lib/crumble.mjs';
 import { dashScenarios } from './lib/dash.mjs';
 import { DEVICE_NAMES, HIDDEN_TAB_EMULATION, openPage, parseArgs } from './lib/browser.mjs';
@@ -293,6 +294,7 @@ scenarios['player-spawn'] = async (session, { outDir, device }) => {
   };
 };
 Object.assign(scenarios, audioScenarios, crumbleScenarios, dashScenarios, lanternScenarios, menuScenarios, movementScenarios, musicScenarios, panelScenarios, perfScenarios, pieceScenarios, potionScenarios, rockScenarios, runScenarios, shaderScenarios, tallScenarios, thornScenarios, touchScenarios, towerScenarios, umboScenarios, worldScenarios);
+Object.assign(scenarios, shrineScenarios);
 
 const PHONES = ['iphone-13', 'pixel-7'];
 const only = (devices, reason) => (device) => (devices.includes(device) ? null : `${reason}, so run it on ${devices.join(' or ')}`);
