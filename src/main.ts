@@ -229,6 +229,7 @@ function dispatch(action: AppAction): void {
   }
   // A jump still physically down stays held across a pause, so resuming mid-jump does not cut it short.
   intents.releaseAll(at, ['jump']);
+  touchControls.releaseDirections(at);
   // Drains a press latched while a menu was open, so the tap that confirms Resume never reaches the sim as a jump.
   if (simSteps(state)) intents.sampleFrame(at);
   if (app.kind === 'finished') cards.hideEndCard();
