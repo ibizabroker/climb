@@ -16,7 +16,7 @@ const labels = (page) => page.evaluate(() => [...document.querySelectorAll('#men
 const appOf = async (page) => (await getState(page)).app;
 const at = (player, base) => Math.abs(player.pos.x - base.x) < NEAR && Math.abs(player.pos.y - base.y) < NEAR;
 
-async function press(page, key, holdMs = 40) {
+export async function press(page, key, holdMs = 40) {
   await page.keyboard.down(key);
   await page.waitForTimeout(holdMs);
   await page.keyboard.up(key);
@@ -24,7 +24,7 @@ async function press(page, key, holdMs = 40) {
 }
 
 /** Loads the world's title screen. A reload keeps `localStorage`, as closing the tab and coming back does. */
-async function openTitle(page, world = LANTERNS) {
+export async function openTitle(page, world = LANTERNS) {
   const url = new URL(page.url());
   url.search = `?world=${world}`;
   await page.goto(url.href);
@@ -33,7 +33,7 @@ async function openTitle(page, world = LANTERNS) {
 }
 
 /** New Climb, then Normal or Hardcore. With a save the title opens on Continue, so New Climb is one row down. */
-const startFromTitle = async (page, mode) => {
+export const startFromTitle = async (page, mode) => {
   if ((await labels(page))[0] === 'Continue') await press(page, 'ArrowDown');
   await press(page, 'Space');
   if (mode === 'hardcore') await press(page, 'ArrowRight');
