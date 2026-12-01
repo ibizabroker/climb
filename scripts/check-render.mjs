@@ -15,10 +15,12 @@ const server = await createServer({ root, server: { port, strictPort: true }, lo
 await server.listen();
 let failed = 0;
 try {
-  for (const scenario of ['shaders', 'materials', 'shaders-tower', 'materials-tower', 'shaders-thorns', 'materials-thorns', 'shaders-lanterns', 'materials-lanterns', 'rock']) {
+  for (const scenario of ['shaders', 'materials', 'shaders-tower', 'materials-tower', 'shaders-thorns', 'materials-thorns', 'shaders-lanterns', 'materials-lanterns', 'rock', 'shaders-warm']) {
+    // The retina run gates the half-resolution scenery and its upscale, which a DPR 1 screen never takes.
+    const device = scenario === 'shaders-warm' ? 'desktop-retina' : 'desktop';
     const run = spawn(
       process.execPath,
-      [join(root, 'scripts/drive.mjs'), scenario, '--port', String(port), '--device', 'desktop', '--out', outDir],
+      [join(root, 'scripts/drive.mjs'), scenario, '--port', String(port), '--device', device, '--out', outDir],
       { stdio: ['ignore', 'inherit', 'inherit'] },
     );
     const status = await new Promise((resolve) => run.on('exit', resolve));
