@@ -1,4 +1,5 @@
 import type { Vector4 } from 'three';
+import { MARKS } from './wake';
 
 /** Past this many tiles a mark's glow is below a thousandth of one 8-bit step, so the terrain stops looking. */
 export const WAKE_REACH = 8;
@@ -50,4 +51,23 @@ export function cullMarks(marks: readonly Vector4[], now: number, bottom: number
     if (m) live.value[j] = m;
   }
   live.count = count;
+}
+
+/** Halvings that narrow any run of up to MARKS marks to one place, the bound on the terrain shader's search loop. */
+export const SEARCH_STEPS = Math.ceil(Math.log2(MARKS + 1));
+
+/**
+ * The index of the first faded mark that can light a pixel at height `y`: the lower bound, among marks `rings` to
+ * `count`, of the first not more than WAKE_REACH below it. The terrain fragment shader runs this same search in GLSL;
+ * a change here must go there too.
+ */
+export function firstInReach(live: LiveMarks, y: number): number {
+  let first = live.rings;
+  let past = live.count;
+  for (let k = 0; k < SEARCH_STEPS && first < past; k++) {
+    const mid = Math.floor((first + past) / 2);
+    if ((live.value[mid]?.y ?? 0) < y - WAKE_REACH) first = mid + 1;
+    else past = mid;
+  }
+  return first;
 }

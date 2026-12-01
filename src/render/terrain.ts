@@ -12,7 +12,7 @@ import {
 import type { Rect } from '../sim/types';
 import { BANDS_GLSL, LAMPS, NOISE, rgb, type SharedUniforms } from './glsl';
 import { MARKS } from './wake';
-import { WAKE_REACH } from './marks';
+import { SEARCH_STEPS, WAKE_REACH } from './marks';
 import { COLUMN_WIDTH } from './layout';
 import { ROCK_GLSL } from './rock';
 import type { QualityProfile } from './quality';
@@ -302,10 +302,11 @@ void main() {
     flare += m.w * exp(-dist2 * 0.25) * exp(-age * 2.2);
   }
   // The rest, as x, y and faded glow, run up in height. A binary search finds the first within reach below, and the
-  // first out of reach above ends the loop, so a pixel reads only the marks that can light it.
+  // first out of reach above ends the loop, so a pixel reads only the marks that can light it. firstInReach in
+  // marks.ts is this search in TypeScript, under test; keep the two in step.
   int first = markRings;
   int past = markCount;
-  for (int k = 0; k < ${Math.ceil(Math.log2(MARKS + 1))}; k++) {
+  for (int k = 0; k < ${SEARCH_STEPS}; k++) {
     if (first >= past) break;
     int mid = (first + past) / 2;
     if (marks[mid].y < vWorld.y - ${WAKE_REACH.toFixed(1)}) first = mid + 1;
