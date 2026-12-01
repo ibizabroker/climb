@@ -65,6 +65,17 @@
     "highest": "4079062222222221",
     "path": "2f132dc58932bc2f"
   },
+  "biome-1-clear": {
+    "steps": 16217,
+    "x": "4009666666666669",
+    "y": "4085c80000000000",
+    "vx": "0000000000000000",
+    "vy": "0000000000000000",
+    "mode": "grounded",
+    "deaths": 0,
+    "highest": "4085c881b4e81b4d",
+    "path": "68e585ae11047959"
+  },
   "biome-1-d-roots-clear": {
     "steps": 2714,
     "x": "401dd62fc962fcb8",
@@ -108,6 +119,17 @@
     "deaths": 0,
     "highest": "4085c881b4e81b4d",
     "path": "3429df48687b533b"
+  },
+  "biome-1-hardcore": {
+    "steps": 16217,
+    "x": "4009666666666669",
+    "y": "4085c80000000000",
+    "vx": "0000000000000000",
+    "vy": "0000000000000000",
+    "mode": "grounded",
+    "deaths": 0,
+    "highest": "4085c881b4e81b4d",
+    "path": "68e585ae11047959"
   },
   "proving-crumble-drop": {
     "steps": 700,
