@@ -1,4 +1,4 @@
-// The fairness measure behind scripts/route-fairness.mjs and level-route's --fair.
+// The fairness measure behind scripts/route-fairness.mjs and level-route's --fair. It asks two questions of a replay.
 //
 // The window: how far each jump or dash press can move, and how much a jump's hold can change, while the run still
 // lands alive on the ledge it lands on next. A press is judged over its flight, from the ground contact it starts
@@ -10,7 +10,23 @@
 // hold. Timing and hold are judged together: a press meets the bar when some aim near the replay's lands for every
 // press time and every hold within the bar of it. A press the run lands without, pressing nothing else in the flight,
 // is optional.
+//
+// The rhythm: in each flight with a wall jump, every wall jump fires a random lateness after it first becomes
+// possible, drawn anew for each jump, as a player reacting to each touch of the wall. Through the chain the stick
+// follows the replay from the last press, as a practised rhythm does; only after the last press may the search steer
+// it onto the ledge. It reports the share of trials that land.
 
+/** The rhythm's bar: the share of trials that must land. */
+export const SURVIVE = 0.95;
+
+/** A seeded generator, so a measurement repeats. */
+function random(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s = (Math.imul(s, 1103515245) + 12345) >>> 0;
+    return s / 2 ** 32;
+  };
+}
 
 /**
  * `bar` is in steps: each required press lands for every press time and hold within `bar` steps of some aim. Early,
@@ -334,5 +350,38 @@ export function createFairness({ world, tuning, stepRun, activeWorldCopy, PLAYER
     return { rows, presses: presses.length };
   }
 
-  return { measure, BAR, CAP, MS };
+  /**
+   * For each flight of `frames` with a wall jump, leaving from between `from` and `to` from step `after` on: the share
+   * of `trials` that land when every wall jump fires 0 to `late` steps after it first becomes possible.
+   */
+  function rhythm(start, frames, { from = -Infinity, to = Infinity, after = 0, late = BAR, trials = 100, seed = 7, onFlight = () => {} } = {}) {
+    const replay = read(start, frames);
+    const { before, presses } = replay;
+    const { later, lands } = createJudge(frames, replay);
+    const flights = [];
+    for (const p of presses) {
+      if (p.prev || p.i < after) continue;
+      const y = before(p.i).player.pos.y;
+      const rest = later(p);
+      const walls = [p, ...rest].filter((q) => q.cue === 'wall' && !q.again).length;
+      if (y < from || y > to || walls === 0) continue;
+      const rnd = random(seed);
+      const draw = () => Math.floor(rnd() * (late + 1));
+      const tried = new Map();
+      let landed = 0;
+      for (let n = 0; n < trials; n++) {
+        const shift = p.cue === 'wall' ? draw() - p.delay : 0;
+        const delays = rest.map((q) => (q.cue === 'wall' ? draw() : q.delay));
+        const key = `${shift}|${delays}`;
+        if (!tried.has(key)) tried.set(key, lands(p, { at: p.i + shift, delays, steerAfterLast: true }));
+        if (tried.get(key)) landed++;
+      }
+      const flight = { p, x: before(p.i).player.pos.x, y, walls, landed, trials, below: landed < SURVIVE * trials };
+      flights.push(flight);
+      onFlight(flight);
+    }
+    return flights;
+  }
+
+  return { measure, rhythm, BAR, CAP, MS };
 }
