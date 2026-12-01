@@ -64,6 +64,8 @@ export interface Glow {
   readonly bloom: Mesh;
   /** Draws Umbo's emissive parts into a small target around it and blurs them. Call before the gameplay pass. */
   readonly render: (renderer: WebGLRenderer, scene: Scene) => void;
+  /** Builds the programs `render` will use, into the same targets, so the first frame compiles nothing. */
+  readonly compile: (renderer: WebGLRenderer, scene: Scene) => void;
 }
 
 /** Umbo's emissive parts bloom softly. The bloom renders only a few tiles around Umbo, so its cost does not grow with the screen. */
@@ -109,6 +111,13 @@ export function createGlow(umbo: Umbo, uniforms: SharedUniforms, quality: Qualit
 
   return {
     bloom,
+    compile(renderer, scene) {
+      renderer.setRenderTarget(ping);
+      renderer.compile(umbo.object, camera, scene);
+      renderer.setRenderTarget(pong);
+      renderer.compile(blurScene, blurCamera);
+      renderer.setRenderTarget(null);
+    },
     render(renderer, scene) {
       const { x, y } = uniforms.light.value;
       camera.position.set(x, y, 5);
