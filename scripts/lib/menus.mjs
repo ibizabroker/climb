@@ -121,14 +121,12 @@ const captions = (page) =>
     }),
   );
 
-/** Clicks with the mouse on desktop, then moves it off the panel, and taps on a phone, at the control's centre. */
+/** Clicks with the mouse on desktop and leaves it resting there, and taps on a phone, at the control's centre. */
 async function pointAt(page, device, label) {
   const box = await page.locator(`#menu [aria-label="${label}"]`).boundingBox();
   const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
   if (device !== 'desktop') return page.touchscreen.tap(x, y);
   await page.mouse.click(x, y);
-  // Focus follows a resting mouse, so a cursor left on Gamer would take the next keyboard start.
-  await page.mouse.move(1, 1);
 }
 
 const appIs = (page, want) =>
@@ -144,6 +142,8 @@ async function modes(session, { outDir, device }) {
   const starts = [];
   const shots = [];
   let picker = null;
+  const opened = [];
+  let hovered = 'Gamer';
   for (const [mode, label, how] of [
     ['normal', 'Normal', 'pointer'],
     ['gamer', 'Gamer', 'keyboard'],
@@ -152,12 +152,20 @@ async function modes(session, { outDir, device }) {
   ]) {
     await press(page, 'Space');
     await appIs(page, 'newClimb');
+    opened.push(await focusedLabel(page));
     if (picker === null) {
       picker = { captions: await captions(page), wordless: await checkWordless(page), caught: await plantedWordCaught(page) };
       shots.push(await shoot(page, outDir, `new-climb-normal-focused-${device}`));
       await press(page, 'ArrowRight');
       shots.push(await shoot(page, outDir, `new-climb-gamer-focused-${device}`));
       await press(page, 'ArrowLeft');
+      if (device === 'desktop') {
+        const box = await page.locator('#menu [aria-label="Gamer"]').boundingBox();
+        await page.mouse.move(box.x + box.width / 2 - 3, box.y + box.height / 2);
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+        hovered = await focusedLabel(page);
+        await press(page, 'ArrowLeft');
+      }
     }
     if (how === 'pointer') await pointAt(page, device, label);
     else {
@@ -179,8 +187,10 @@ async function modes(session, { outDir, device }) {
     wordless: picker.wordless.pass,
     leverCatches: Object.values(picker.caught).every(Boolean),
     starts: starts.every((s) => s.pass),
+    opensOnNormal: opened.every((label) => label === 'Normal'),
+    hoverFocuses: hovered === 'Gamer',
   };
-  return { screenshot: shots, picker, starts, checks, pass: Object.values(checks).every(Boolean) };
+  return { screenshot: shots, picker, starts, opened, checks, pass: Object.values(checks).every(Boolean) };
 }
 modes.title = true;
 
