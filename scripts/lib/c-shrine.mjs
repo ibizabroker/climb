@@ -46,6 +46,7 @@ function playWatching(page, text) {
           moments.push({ kind, tick: state.tick, pos: state.player.pos, camera: state.camera.y, thorns: thorns.length, hidden: thorns.filter((r) => !inView(state, ...band(r, feet))) });
           window.__shrineMoments = moments.length;
         };
+        window.__shrineDone = false;
         window.__climb.loadReplay(json);
         const sample = () => {
           const state = window.__climb.getState();
@@ -57,7 +58,10 @@ function playWatching(page, text) {
           }
           last = state;
           if (state.replay.mode === 'playing') requestAnimationFrame(sample);
-          else resolve({ moments, state });
+          else {
+            window.__shrineDone = true;
+            resolve({ moments, state });
+          }
         };
         requestAnimationFrame(sample);
       }),
@@ -66,14 +70,15 @@ function playWatching(page, text) {
 }
 
 /** Screenshots each moment while the replay plays, a frame or two after it, since a round trip sits between. */
-async function shootMoments(page, outDir, prefix, done) {
+async function shootMoments(page, outDir, prefix) {
   const shots = [];
   for (let n = 1; ; n++) {
-    const reached = await Promise.race([
-      page.waitForFunction((count) => (window.__shrineMoments ?? 0) >= count, n, { polling: 'raf', timeout: 0 }).then(() => true),
-      done.then(() => false),
-    ]);
-    if (!reached) return shots;
+    const next = await page.waitForFunction(
+      (count) => ((window.__shrineMoments ?? 0) >= count ? 'moment' : window.__shrineDone && 'done'),
+      n,
+      { polling: 'raf', timeout: 180_000 },
+    );
+    if ((await next.jsonValue()) === 'done') return shots;
     shots.push(await shoot(page, outDir, `${prefix}-${String(n).padStart(2, '0')}`));
   }
 }
@@ -83,7 +88,7 @@ const sectionReplay = (kind) => async ({ page }, { outDir, device }) => {
   await openSection(page);
   const started = (await getState(page)).run;
   const done = playWatching(page, replayText(name));
-  const shots = kind === 'clear' ? await shootMoments(page, outDir, `c-shrine-moment-${device}`, done) : [];
+  const shots = kind === 'clear' ? await shootMoments(page, outDir, `c-shrine-moment-${device}`) : [];
   const { moments, state } = await done;
   const screenshot = await shoot(page, outDir, `c-shrine-${kind}-${device}`);
   const { pos, vel, mode } = state.player;
