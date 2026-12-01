@@ -73,8 +73,8 @@ describe('biome 1 placeholders', () => {
     ]);
   });
 
-  it('climbs from the spawn to the crown with plain jumps', () => {
-    expect(climb(world, 120 * 240).highest).toBeGreaterThanOrEqual(697);
+  it('climbs from the spawn to the upper roots with plain jumps, where the dash becomes the way up', () => {
+    expect(climb(world, 120 * 240).highest).toBeGreaterThanOrEqual(400);
   });
 });
 
