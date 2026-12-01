@@ -53,10 +53,10 @@ void main() {
   g *= 0.85 + 0.3 * vnoise(vWorld * 0.03);
   color = mix(color, haze, g * 0.62) + glowAt(h) * pow(g, 4.0) * 0.3;
   // Where the climb starts, one great light well burns behind the column, so the first screen has a clear focus
-  // that the dark near shapes stand against.
+  // that the dark near shapes stand against. A phone sees it through the whole column, so there it burns dimmer.
   vec2 q = (vWorld - vec2(${(COLUMN_WIDTH / 2 + 12).toFixed(1)}, 45.0)) / vec2(80.0, 70.0);
   float dawn = exp(-dot(q, q) * 1.6) * (0.85 + 0.3 * vnoise(vWorld * 0.05));
-  color += haze * dawn * 0.12;
+  color += haze * dawn * mix(0.45, 0.12, columnFill);
   color = aurora(color, vWorld, ${SKY_Z.toFixed(1)}, h, 1.0 + 0.6 * columnFill, columnFill);
   gl_FragColor = vec4(color, 1.0);
 }`;
@@ -123,6 +123,7 @@ uniform float time;
 uniform float strength;
 uniform float drift;
 uniform float depth;
+uniform float columnFill;
 varying vec2 vWorld;
 ${BANDS_GLSL}
 void main() {
@@ -137,10 +138,11 @@ void main() {
   float dot = 1.0 - smoothstep(0.05, 0.3, length(fract(vWorld * 2.0) - 0.5));
   float spore = step(0.99, hash12(grain)) * dot * (0.5 + 0.5 * sin(time * 2.0 + hash12(grain + 3.0) * 40.0));
   color += glowAt(h) * spore * smoothstep(0.45, 0.8, n) * 2.0;
-  // A bright pocket of haze behind the spawn, so the first screen has a lit heart that the dark near shapes frame.
+  // A bright pocket of haze behind the spawn, so the first screen has a lit heart that the dark near shapes frame,
+  // dimmer on a phone, where it fills the column.
   vec2 pocket = (vWorld - vec2(${(COLUMN_WIDTH / 2).toFixed(1)}, 8.0)) / vec2(34.0, 26.0);
   float lit = exp(-(pocket.x * pocket.x + pocket.y * pocket.y) * 2.0) * (0.6 + 0.4 * n) * step(0.2, strength);
-  color = mix(color, hazeAt(0.0) * 1.4, lit);
+  color = mix(color, hazeAt(0.0) * mix(2.1, 1.4, columnFill), lit);
   gl_FragColor = vec4(color, max(max(cloud * strength, spore * smoothstep(0.45, 0.8, n)), lit * strength * 1.2));
 }`;
 
@@ -158,6 +160,7 @@ export function mistSheets(depths: readonly number[], columnHeight: number, unif
         drift: { value: 0.004 + i * 0.003 },
         ...bandUniforms(uniforms),
         depth: { value: z },
+        columnFill: uniforms.columnFill,
       },
       ...backdrop,
     });
