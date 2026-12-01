@@ -28,7 +28,7 @@ export function createSearch({ world, tuning, stepRun }) {
       }
     } else {
       const side = run.player.mode.side ?? 0;
-      for (const h of [16, 60]) for (const at of [4, 10, 18]) for (const dir of [-side, side]) yield { pre: [], hold: h, air: [-side, at, dir], dash: at };
+      for (const h of [10, 16, 60]) for (const at of [4, 10, 18, 26]) for (const dir of [-side, side]) yield { pre: [], hold: h, air: [-side, at, dir], dash: at };
     }
   }
 
