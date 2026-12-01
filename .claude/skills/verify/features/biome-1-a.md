@@ -1,6 +1,6 @@
 # Biome 1, section a: the root floor
 
-Tiles 0 to 130 of `?world=biome-1`, in `src/level/biome-1/a-floor.ts`. The spawn wakes beside lantern `a-floor:0`. A bump and a block teach the jump, a chimney teaches the wall jump, and a leap and a wider shaft lead to lantern `a-floor:1` at 60, with thorns on the floor ahead of it. Above it the thorns sit between ledges: a pit, a thorn bed under stepping stones, a chimney with a thorn floor, and a last pit. The section ends on a right ledge at 129, where section b begins.
+Tiles 0 to 130 of `?world=biome-1`, in `src/level/biome-1/a-floor.ts`. The spawn wakes beside lantern `a-floor:0`. A bump and a block teach the jump, a chimney teaches the wall jump, a kick off the left wall alone lands on an overhang over safe ledges, and a wider shaft leads to lantern `a-floor:1` at 60, with thorns on the floor ahead of it. Above it the thorns sit between ledges: a pit, the same lone kick onto a ledge beside a thorn bed with stepping stones over it, a chimney with a thorn floor and a seed in a roofed nook above its exit, and a last pit. The section ends on a right ledge at 129, where section b begins.
 
 ## How to get to it (user POV)
 
