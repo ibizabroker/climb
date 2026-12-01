@@ -156,7 +156,9 @@ export function createStage(
   quality: QualityProfile,
   marks: { readonly value: readonly Vector4[] },
 ): Stage {
-  const renderer = new WebGLRenderer({ antialias: false });
+  // Nothing drawn to the canvas reads depth: every material either skips the depth test or writes no depth, and the
+  // frame line, which writes it, draws last. Without a depth buffer the GPU stores none of a dense screen's depth each frame.
+  const renderer = new WebGLRenderer({ antialias: false, depth: false });
   renderer.setClearColor(0x000000);
   renderer.autoClear = false;
   renderer.info.autoReset = false;
