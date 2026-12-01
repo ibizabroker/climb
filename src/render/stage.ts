@@ -3,6 +3,7 @@ import {
   Line,
   LineBasicMaterial,
   Mesh,
+  type Object3D,
   PerspectiveCamera,
   PlaneGeometry,
   Scene,
@@ -55,6 +56,8 @@ export interface Stage {
   readonly pointScale: { value: number };
   /** Tracks Umbo, whose presence wakes the world around it. With `bloom`, its emissive parts glow softly. */
   setUmbo: (umbo: Umbo, bloom: boolean) => void;
+  /** Compiles every shader now, hidden objects' too, so a thing first seen mid-climb does not stall a frame compiling its own. Call once the scene is built. */
+  compileAll: () => void;
 }
 
 /** Umbo's chest, where its presence is centred, this far above the feet in tiles. */
@@ -288,6 +291,18 @@ export function createStage(
     setCameraY(y) {
       cameraY = y;
       camera.position.y = y;
+    },
+    compileAll() {
+      for (const root of [scenery, upscaled, scene, frame]) {
+        const hidden: Object3D[] = [];
+        root.traverse((object) => {
+          if (object.visible) return;
+          hidden.push(object);
+          object.visible = true;
+        });
+        renderer.compile(root, camera);
+        for (const object of hidden) object.visible = false;
+      }
     },
     getViewport: () => viewport,
     drawCalls: () => renderer.info.render.calls,
