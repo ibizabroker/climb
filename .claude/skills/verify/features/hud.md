@@ -1,6 +1,6 @@
 # HUD and biome moments
 
-The meter shows the height and the best height as numbers beside a climb glyph and a best glyph, and a hardcore run adds its timer as `m:ss.t` from `run.step`. A New Climb shows Biome 1's glyph for 2.5 seconds while the sim keeps stepping. `biomeFinished` moves the app to `finished` and shows the end card (glyph, time, one dot per seed). An input 2 seconds after the card shows returns to the title.
+The meter shows the height and the best height as numbers beside a climb glyph and a best glyph, and a hardcore run adds its timer as `m:ss.t` from `run.step`. A New Climb shows Biome 1's glyph for 2.5 seconds while the sim keeps stepping. `biomeFinished` moves the app to `finished` and shows the end card (glyph, time, one dot per seed). A tap (on its lift) or a key press 2 seconds after the card shows returns to the title. A held key or a bare modifier does not, and the click after the tap is swallowed.
 
 ## Sub-features
 
@@ -8,6 +8,7 @@ The meter shows the height and the best height as numbers beside a climb glyph a
 - `hud-timer` waits for step 7800 in hardcore and checks the timer reads `1:05.0` within a tenth.
 - `hud-title-card` starts a New Climb and checks the card shows while ticks advance, then goes.
 - `hud-end-card` walks to the crown of `?world=proving-crown` and checks the card's time against `run.finishedAt`, the best mark, the dot count, that an early input is ignored and a late one returns to the title.
+- `hud-end-card-tap` (iphone-13, pixel-7) taps the end card after its lock and checks the app ends on `title`, not on the New Climb screen under the finger.
 - `hud-safe-area` checks the meter, timer and pause button stay on screen and clear of each other.
 
 ## Driving it

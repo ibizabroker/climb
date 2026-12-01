@@ -92,7 +92,8 @@ async function titleCard({ page }, { outDir, device }) {
   return { screenshot, early, late, ticks: [before.tick, during.tick, after.tick], checks, pass: Object.values(checks).every(Boolean) };
 }
 
-async function endCard({ page }, { outDir, device }) {
+/** Starts a normal climb of the crown world and walks it to the finish, with the end card up. */
+async function reachEnd(page) {
   await openTitle(page, CROWN);
   await page.evaluate(() => localStorage.clear());
   await openTitle(page, CROWN);
@@ -100,6 +101,11 @@ async function endCard({ page }, { outDir, device }) {
   await page.waitForTimeout(3000);
   const base = await scriptInput(page, [{ step: 0, button: 'right', down: true }, { step: 400, button: 'right', down: false }]);
   await waitFor(page, () => window.__climb.getState().app === 'finished');
+  return base;
+}
+
+async function endCard({ page }, { outDir, device }) {
+  const base = await reachEnd(page);
   const finished = await getState(page);
   const card = await cardState(page, '.card-end');
   await page.waitForTimeout(900);
@@ -123,6 +129,26 @@ async function endCard({ page }, { outDir, device }) {
     bestKept: JSON.parse(bests ?? '{}').times?.[`${CROWN}/normal`] === steps,
   };
   return { screenshot, base, steps, card, early, bests, checks, pass: Object.values(checks).every(Boolean) };
+}
+
+/** A tap on the end card closes it and is spent there: the click after it must not press the title button under the finger. */
+async function endCardTap({ page }, { outDir, device }) {
+  await openTitle(page, CROWN);
+  await page.evaluate(() => localStorage.clear());
+  await openTitle(page, CROWN);
+  const target = await page.evaluate(() => {
+    const rect = document.querySelector('#menu [aria-label]')?.getBoundingClientRect();
+    return rect ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 } : null;
+  });
+  await reachEnd(page);
+  await page.waitForTimeout(LOCK_MS + 300);
+  const point = target ?? { x: 100, y: 100 };
+  await page.touchscreen.tap(point.x, point.y);
+  await page.waitForTimeout(700);
+  const app = (await getState(page)).app;
+  const screenshot = await shoot(page, outDir, `end-card-tap-${device}`);
+  const checks = { hadTitleButton: target !== null, endsOnTitle: app === 'title' };
+  return { screenshot, target, app, checks, pass: Object.values(checks).every(Boolean) };
 }
 
 async function safeArea({ page }, { outDir, device }) {
@@ -151,12 +177,13 @@ async function safeArea({ page }, { outDir, device }) {
   return { screenshot, meter, timer, pause, safe, checks, pass: Object.values(checks).every(Boolean) };
 }
 
-for (const scenario of [playingWordless, hardcoreTimer, titleCard, endCard, safeArea]) scenario.title = true;
+for (const scenario of [playingWordless, hardcoreTimer, titleCard, endCard, endCardTap, safeArea]) scenario.title = true;
 
 export const hudScenarios = {
   'hud-wordless': playingWordless,
   'hud-timer': hardcoreTimer,
   'hud-title-card': titleCard,
   'hud-end-card': endCard,
+  'hud-end-card-tap': endCardTap,
   'hud-safe-area': safeArea,
 };
