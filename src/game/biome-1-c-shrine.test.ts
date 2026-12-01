@@ -47,14 +47,14 @@ describe.each(['clear', 'secrets'])('scripts/replays/biome-1-c-shrine-%s.json', 
 describe('the seed under the shrine', () => {
   const seed = sectionSeeds.find((s) => s.pos.y < shrine.base.y)!;
 
-  it('is out of reach of every jump from the lantern ledge before the dash', () => {
-    const start = startRun(world, { mode: 'normal', checkpoint: lantern('c-shrine:1').index, powers: { dash: false }, taken: [] });
+  const start = startRun(world, { mode: 'normal', checkpoint: lantern('c-shrine:1').index, powers: { dash: false }, taken: [] });
+  const tryJumps = (from: RunState, dir: 1 | -1) => {
     let tried = 0;
     for (const runUp of [0, 6, 12, 18, 24, 30]) {
       for (const hold of [1, 4, 8, 14, 20, 40]) {
-        for (const air of [1, 0] as const) {
-          let run: RunState = start;
-          for (const frame of script({ steps: runUp, move: 1 }, { steps: hold, move: air, jump: true }, { steps: 200, move: 1 })) {
+        for (const air of [dir, 0] as const) {
+          let run = from;
+          for (const frame of script({ steps: runUp, move: dir }, { steps: hold, move: air, jump: true }, { steps: 200, move: 1 })) {
             run = stepRun(run, frame, world, DEFAULT_TUNING);
             expect(run.taken[seed.index]).toBe(false);
           }
@@ -62,6 +62,15 @@ describe('the seed under the shrine', () => {
         }
       }
     }
-    expect(tried).toBe(72);
+    return tried;
+  };
+
+  it('is out of reach of every jump from the lantern ledge before the dash', () => {
+    expect(tryJumps(start, 1)).toBe(72);
+  });
+
+  it('is out of reach of every jump off the ledge above it, turning back under it', () => {
+    const onLedge: RunState = { ...start, player: { ...start.player, pos: { x: 5, y: 335 }, mode: { kind: 'grounded' } } };
+    expect(tryJumps(onLedge, -1)).toBe(72);
   });
 });

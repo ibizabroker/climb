@@ -1,6 +1,6 @@
 # Section c, the dash shrine
 
-Biome 1 from height 270 to 400. The climb below the shrine uses base moves only. Lantern `c-shrine:1` stands below the shrine, which grants the dash at height 338. Three dash gaps over safe ledges follow, then a dash over a thorn shelf, a 10-tile wall climbed by dashing back into it after each wall jump, and a dash kept low under a thorn ceiling. Two seeds: one in a pocket beside `c-shrine:1` that only a low dash reaches, and one just above the thorn shelf.
+Biome 1 from height 270 to 400. The climb below the shrine uses base moves only. Lantern `c-shrine:1` stands below the shrine, which grants the dash at height 338. Three dash gaps follow; a miss lands on the ledge at 335 below them, never on thorns. Then a dash over a thorn shelf, a 10-tile wall climbed by dashing back into it after each wall jump, and a dash kept low under a thorn ceiling. Two seeds: one in a pocket beside `c-shrine:1` that only a low dash reaches, and one just above the thorn shelf.
 
 ## Sub-features
 
@@ -24,4 +24,4 @@ Preconditions:
 
 ## Replays
 
-Both replays start at `c-shrine:0` without the dash and end grounded at height 400. `src/game/biome-1-c-shrine.test.ts` checks them, and that no jump from `c-shrine:1` reaches the pocket seed before the dash.
+Both replays start at `c-shrine:0` without the dash and end grounded at height 400. `src/game/biome-1-c-shrine.test.ts` checks them, and that no jump from `c-shrine:1`, or off the ledge above the pocket, reaches the pocket seed before the dash.
