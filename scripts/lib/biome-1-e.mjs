@@ -65,7 +65,7 @@ function playWatching(page, text, moments) {
   );
 }
 
-function playReplay(name) {
+function playReplay(name, picked) {
   return async ({ page }, { outDir, device, port }) => {
     await openSection(page, port);
     const golden = JSON.parse(replayText('goldens'))[name];
@@ -75,7 +75,7 @@ function playReplay(name) {
     const screenshot = await shoot(page, outDir, `${name}-${device}`);
     const count = (kind) => events.filter((k) => k === kind).length;
     const tally = { died: count('died'), seedTaken: count('seedTaken'), potionTaken: count('potionTaken'), biomeFinished: count('biomeFinished') };
-    return { screenshot, drift, tally, hiddenThorns: hidden.length, pass: drift.length === 0 && tally.died === 0 && tally.biomeFinished === 1 };
+    return { screenshot, drift, tally, hiddenThorns: hidden.length, pass: drift.length === 0 && tally.died === 0 && tally.biomeFinished === 1 && tally.seedTaken === picked && tally.potionTaken === picked };
   };
 }
 
@@ -96,7 +96,7 @@ async function moments({ page }, { outDir, device, port }) {
 }
 
 export const eCrownScenarios = {
-  'e-crown-clear': playReplay('biome-1-e-crown-clear'),
-  'e-crown-secrets': playReplay('biome-1-e-crown-secrets'),
+  'e-crown-clear': playReplay('biome-1-e-crown-clear', 0),
+  'e-crown-secrets': playReplay('biome-1-e-crown-secrets', 2),
   'e-crown-moments': moments,
 };
