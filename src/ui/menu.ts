@@ -186,8 +186,8 @@ export function createMenu({ root, settings: initial, dispatch, canContinue, onS
     const el = document.createElement('div');
     el.tabIndex = 0;
     el.setAttribute('aria-label', item.label);
-    el.addEventListener('pointerenter', (event) => {
-      if (event.pointerType === 'mouse') focus(row, col);
+    el.addEventListener('pointermove', (event) => {
+      if (event.pointerType === 'mouse' && (at.row !== row || at.col !== col)) focus(row, col);
     });
     el.addEventListener('focus', () => {
       if (at.row !== row || at.col !== col) focus(row, col);
@@ -196,7 +196,13 @@ export function createMenu({ root, settings: initial, dispatch, canContinue, onS
       el.setAttribute('role', 'button');
       const caption = item.kind === 'button' && item.caption === true;
       el.className = `menu-button${item.kind === 'button' && item.primary ? ' primary' : ''}${caption ? ' captioned' : ''}`;
-      el.innerHTML = iconSvg(item.icon) + (caption ? `<span class="menu-caption">${item.label}</span>` : '');
+      el.innerHTML = iconSvg(item.icon);
+      if (caption) {
+        const label = document.createElement('span');
+        label.className = 'menu-caption';
+        label.textContent = item.label;
+        el.append(label);
+      }
       el.addEventListener('click', () => activate(item));
       if (item.kind === 'quality') {
         refreshers.push(() => el.classList.toggle('selected', settings.quality === item.value));
