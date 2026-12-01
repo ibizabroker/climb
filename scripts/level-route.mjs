@@ -40,11 +40,11 @@ const tuning = DEFAULT_TUNING;
 const DIRS = { L: -1, N: 0, R: 1 };
 const { play, solve } = createSearch({ world, tuning, stepRun });
 const fair = process.argv.includes('--fair');
-const { measure } = createFairness({ world, tuning, stepRun, activeWorldCopy, PLAYER_BODY, STEP_HZ, bar: Math.round((50 * STEP_HZ) / 1000) });
+const { measure, rhythm, BAR } = createFairness({ world, tuning, stepRun, activeWorldCopy, PLAYER_BODY, STEP_HZ, bar: Math.round((50 * STEP_HZ) / 1000) });
 const idleFrames = (n) => Array.from({ length: n }, () => frame(0, false, false));
 
 /**
- * The route a search hop takes: the shortest, or with --fair the first of the shortest few that meets the bar of
+ * The route a search hop takes: the shortest, or with --fair the first of the shortest few that meets both bars of
  * scripts/lib/fairness.mjs, plain moves before dashes. With none, the one whose narrowest window is widest, and a
  * warning. `before` is the run and inputs of the hop before, so a press early in this hop is measured against what came
  * before it.
@@ -65,12 +65,14 @@ function searchHop(run, hop, before) {
       const frames = before.frames.concat(hit.frames, idleFrames(STEP_HZ));
       const { rows } = measure(before.run, frames, { after: before.frames.length, stopAtBelow: true });
       const below = rows.filter((r) => r.below);
-      if (below.length === 0) return hit;
-      const narrowest = Math.min(...below.map((r) => r.joint));
-      if (!fallback || narrowest > fallback.narrowest) fallback = { hit, narrowest, where: below[0] };
+      const short = below.length ? [] : rhythm(before.run, frames, { after: before.frames.length }).filter((f) => f.below);
+      if (below.length === 0 && short.length === 0) return hit;
+      const narrowest = below.length ? Math.min(...below.map((r) => r.joint)) : BAR;
+      const landed = short.length ? Math.min(...short.map((f) => f.landed)) : Infinity;
+      if (!fallback || narrowest > fallback.narrowest || (narrowest === fallback.narrowest && landed > fallback.landed)) fallback = { hit, narrowest, landed, where: below[0] ?? short[0] };
     }
   }
-  if (fallback) console.log(`  FAIR: no route meets the bar; taking one with a ±${Math.round((fallback.narrowest * 1000) / STEP_HZ)} ms window at (${fallback.where.x.toFixed(1)}, ${fallback.where.y})`);
+  if (fallback) console.log(`  FAIR: no route meets both bars; taking one with a ±${Math.round((fallback.narrowest * 1000) / STEP_HZ)} ms window${Number.isFinite(fallback.landed) ? ` and ${fallback.landed}% landing the rhythm` : ''} at (${fallback.where.x.toFixed(1)}, ${fallback.where.y})`);
   return fallback?.hit ?? null;
 }
 
