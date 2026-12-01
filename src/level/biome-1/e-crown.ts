@@ -4,7 +4,8 @@ import type { Chunk } from '../chunk';
  * Biome 1's last 140 tiles: the gauntlet, then the crown. The gauntlet climbs from the base lantern up crumbler steps,
  * over a thorn pit, up a chimney with thorns on its faces, and across a thorn bed that takes a jump and a dash, to the
  * middle lantern. From there a dash threads the gap in a hanging thorn wall, crumblers cross the thorns on the cap,
- * and a crumbler ladder between thorn walls reaches the crown lantern. The crown is small calm steps to the shrine.
+ * and a crumbler ladder between thorn walls ends on a ledge under a gap in the crown's floor. A lip beside the gap stops
+ * a walk back into it, and the ledge catches a jump into it. The crown is small calm steps to the shrine.
  * Lumen, on the right end of the shelf above the first crumblers, lights a hidden ladder to the first seed. Wisp, on
  * the right end of the ledge below the middle lantern, gives the jump to the second seed under the cap. The bottom
  * rows keep the placeholder's entry: open on the left and the base lantern's ledge on the right.
@@ -40,11 +41,11 @@ export const E_CROWN: Chunk = {
     '#................#',
     '#...###..........#',
     '#................#',
-    '#............L...#',
+    '#......#.....L...#',
     '####...###########',
     '#................#',
     '#................#',
-    '#....==..........#',
+    '##########.......#',
     '#^..............^#',
     '#^..............^#',
     '#^........==....^#',
@@ -136,7 +137,7 @@ export const E_CROWN: Chunk = {
     '#...##..hhh.....^#',
     '#...............^#',
     '#................#',
-    '#.==........hhh..#',
+    '#===........hhh..#',
     '#.......==......u#',
     '#................#',
     '#...........######',

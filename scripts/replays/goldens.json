@@ -88,7 +88,7 @@
     "path": "a394ac9aa63498d2"
   },
   "biome-1-e-crown-clear": {
-    "steps": 2802,
+    "steps": 2756,
     "x": "4009666666666669",
     "y": "4085c80000000000",
     "vx": "0000000000000000",
@@ -96,10 +96,10 @@
     "mode": "grounded",
     "deaths": 0,
     "highest": "4085c881b4e81b4d",
-    "path": "1d73e5e5e82bc071"
+    "path": "df990354a372e2bd"
   },
   "biome-1-e-crown-secrets": {
-    "steps": 3667,
+    "steps": 3621,
     "x": "4009666666666669",
     "y": "4085c80000000000",
     "vx": "0000000000000000",
@@ -107,7 +107,7 @@
     "mode": "grounded",
     "deaths": 0,
     "highest": "4085c881b4e81b4d",
-    "path": "de5410f18e6e50b2"
+    "path": "3429df48687b533b"
   },
   "proving-crumble-drop": {
     "steps": 700,
