@@ -1,17 +1,22 @@
 // Finds the inputs that carry a run from waypoint to waypoint in Biome 1, and writes them as a replay.
-// usage: node scripts/level-route.mjs <route.json> [--out replay.json] [--hardcore hardcore.json]
+// usage: node scripts/level-route.mjs <route.json> [--out replay.json] [--hardcore hardcore.json] [--fair]
 // A route is { start: <lantern id, or null for the spawn of a new climb>, hops, end }. A hop is a ledge to stand on,
 // { x: [x0, x1], y }, a seed count to reach, { seeds, at: [x, y] }, fixed input, { tokens: 'RP12 R30' }, or a section's
 // replay, { replay: <name in scripts/replays> }. `end` idles that many steps. --hardcore also writes the same inputs
-// as a hardcore run, checked the same way.
+// as a hardcore run, checked the same way. A ledge or seed hop searches plain moves first and dashes only when they
+// find no route, or from the start when its `opts` say `dash: true`; `opts` also take the beam's `depth` and `beam`.
+// --fair takes, of the shortest few routes a hop's search finds, the first whose presses all meet the bar of
+// scripts/lib/fairness.mjs (plain moves, then dashes), and says when none does.
 // Coordinates are the whole biome's. The search runs in the whole biome, and the written replay is parsed and played
 // again; the tool exits 1 and writes nothing unless that run ends where the search did, with the same lanterns and seeds.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { runnerImport } from 'vite';
+import { createFairness, width } from './lib/fairness.mjs';
+import { createSearch, dead, frame, kind } from './lib/route-search.mjs';
 
 const root = new URL('..', import.meta.url).pathname;
 const load = async (path) => (await runnerImport(`${root}${path}`, { root, logLevel: 'error' })).module;
-const [{ loadWorld }, { stepRun }, { startRun, NEW_CLIMB, HARDCORE_START }, { startAtLantern }, { DEFAULT_TUNING }, { parseReplay, stringifyReplay }, { playReplay }, { worldNamed }] =
+const [{ loadWorld }, { stepRun }, { startRun, NEW_CLIMB, HARDCORE_START }, { startAtLantern }, { DEFAULT_TUNING }, { parseReplay, stringifyReplay }, { playReplay }, { worldNamed }, { activeWorldCopy }, { PLAYER_BODY }, { STEP_HZ }] =
   await Promise.all([
     load('src/level/worlds.ts'),
     load('src/sim/run.ts'),
@@ -21,6 +26,9 @@ const [{ loadWorld }, { stepRun }, { startRun, NEW_CLIMB, HARDCORE_START }, { st
     load('src/debug/replay-json.ts'),
     load('src/sim/replay.ts'),
     load('src/game/worlds.ts'),
+    load('src/sim/solids.ts'),
+    load('src/sim/player.ts'),
+    load('src/sim/types.ts'),
   ]);
 
 const WORLD = 'biome-1';
@@ -28,8 +36,38 @@ const world = loadWorld(WORLD);
 const routePath = process.argv[2];
 const route = JSON.parse(readFileSync(routePath, 'utf8'));
 const tuning = DEFAULT_TUNING;
-const frame = (move, jumpHeld, jumpPressed, dash = false) => ({ move, jumpHeld, jumpPressed, dashHeld: dash, dashPressed: dash });
 const DIRS = { L: -1, N: 0, R: 1 };
+const { play, solve } = createSearch({ world, tuning, stepRun });
+const fair = process.argv.includes('--fair');
+const { measure } = createFairness({ world, tuning, stepRun, activeWorldCopy, PLAYER_BODY, STEP_HZ, bar: Math.round((50 * STEP_HZ) / 1000) });
+const idleFrames = (n) => Array.from({ length: n }, () => frame(0, false, false));
+
+/**
+ * The route a search hop takes: the shortest, or with --fair the first of the shortest few whose presses all meet the
+ * bar, plain moves before dashes. With none, the one whose narrowest window is widest, and a warning.
+ */
+function searchHop(run, hop) {
+  const tries = hop.opts?.dash || !run.powers.dash ? [hop.opts] : [hop.opts, { ...hop.opts, dash: true }];
+  if (!fair) {
+    for (const opts of tries) {
+      const [best] = solve(run, hop, opts);
+      if (best) return best;
+    }
+    return null;
+  }
+  let fallback = null;
+  for (const opts of tries) {
+    for (const hit of solve(run, hop, { keep: 12, ...opts })) {
+      const { rows } = measure(run, hit.frames.concat(idleFrames(STEP_HZ)), { stopAtBelow: true });
+      const below = rows.filter((r) => r.below);
+      if (below.length === 0) return hit;
+      const narrowest = Math.min(...below.map((r) => width(r.timing)));
+      if (!fallback || narrowest > fallback.narrowest) fallback = { hit, narrowest, below };
+    }
+  }
+  if (fallback) console.log(`  FAIR: no route meets the bar; taking one with a ${Math.round((fallback.narrowest * 1000) / STEP_HZ)} ms window at (${fallback.below[0].x.toFixed(1)}, ${fallback.below[0].y})`);
+  return fallback?.hit ?? null;
+}
 
 /** Tokens: <L|N|R>[P|J][D]<steps>. P presses jump on the first step and holds it, J holds it, D presses dash on the first step. */
 function framesOf(tokens) {
@@ -41,115 +79,6 @@ function framesOf(tokens) {
     for (let i = 0; i < Number(n); i++) out.push(frame(DIRS[dir], Boolean(jump), jump === 'P' && i === 0, Boolean(dash) && i === 0));
   }
   return out;
-}
-
-const kind = (run) => run.player.mode.kind;
-const dead = (run) => kind(run) === 'dead' || run.phase.kind === 'dying';
-const decision = (run) => kind(run) === 'grounded' || kind(run) === 'wallSlide';
-
-function play(run, frames, stopAtDecision) {
-  let r = run;
-  const used = [];
-  for (let i = 0; i < frames.length; i++) {
-    r = stepRun(r, frames[i], world, tuning);
-    used.push(frames[i]);
-    if (dead(r)) return { run: r, frames: used, dead: true };
-    if (stopAtDecision && i > 2 && decision(r)) break;
-  }
-  return { run: r, frames: used, dead: false };
-}
-
-function* macros(run) {
-  const k = kind(run);
-  const dirs = [-1, 0, 1];
-  const holds = [1, 8, 16, 30, 60];
-  if (k === 'grounded') {
-    for (const d of [-1, 1]) for (const runUp of [0, 6, 14, 30]) {
-      // Walk off without jumping.
-      yield { pre: Array(runUp).fill(frame(d, false, false)), hold: 0, air: [d], walk: d };
-      for (const h of holds) for (const a of dirs) {
-        yield { pre: Array(runUp).fill(frame(d, false, false)), hold: h, air: [a] };
-        for (const s of [14]) for (const b of dirs) if (b !== a) yield { pre: Array(runUp).fill(frame(d, false, false)), hold: h, air: [a, s, b] };
-      }
-    }
-    for (const h of holds) for (const a of dirs) yield { pre: [], hold: h, air: [a] };
-    for (const h of holds) for (const a of dirs) for (const s of [14]) for (const b of dirs) if (b !== a) yield { pre: [], hold: h, air: [a, s, b] };
-  } else {
-    const side = run.player.mode.side ?? 0;
-    for (const wait of [0, 12]) {
-      const pre = Array(wait).fill(frame(side, false, false));
-      for (const h of holds) for (const a of dirs) {
-        yield { pre, hold: h, air: [a] };
-        for (const s of [22]) for (const b of dirs) if (b !== a) yield { pre, hold: h, air: [a, s, b] };
-      }
-    }
-    yield { pre: [], hold: 0, air: [-side], walk: -side };
-  }
-}
-
-function expand(run, m) {
-  let r = run;
-  const frames = [];
-  for (const f of m.pre) {
-    r = stepRun(r, f, world, tuning);
-    frames.push(f);
-    if (dead(r)) return null;
-    if (kind(r) !== kind(run) && !(kind(run) === 'grounded' && kind(r) === 'grounded')) {
-      if (m.walk === undefined) return null;
-    }
-  }
-  const [a, s, b] = m.air;
-  const airAt = (i) => (s !== undefined && i >= s ? b : a);
-  const n = Math.max(m.hold, 1);
-  for (let i = 0; i < 260; i++) {
-    const jump = m.hold > 0 && i < n;
-    const f = frame(m.walk ?? airAt(i), jump, m.hold > 0 && i === 0);
-    r = stepRun(r, f, world, tuning);
-    frames.push(f);
-    if (dead(r)) return null;
-    if (i > 2 && decision(r)) break;
-  }
-  if (!decision(r)) return null;
-  return { run: r, frames };
-}
-
-const keyOf = (run) => `${kind(run)}:${Math.round(run.player.pos.x * 8)}:${Math.round(run.player.pos.y * 8)}:${run.player.mode.side ?? ''}`;
-const atGoal = (run, goal) => goal.seeds !== undefined ? run.taken.filter(Boolean).length >= goal.seeds && decision(run) : kind(run) === 'grounded' && run.player.pos.y === goal.y && run.player.pos.x >= goal.x[0] && run.player.pos.x <= goal.x[1];
-
-/**
- * Beam search over macros, one macro per layer, keeping the `beam` nodes nearest the goal. Returns the shortest of the
- * hits in the first layer that has one (or the next), which is not the shortest route: pruning can drop it.
- */
-function solve(run, goal, { depth = 10, beam = 80 } = {}) {
-  const score = (r) => goal.seeds !== undefined
-    ? Math.abs(goal.at[1] - r.player.pos.y) * 3 + Math.abs(goal.at[0] - r.player.pos.x)
-    : Math.abs(goal.y - r.player.pos.y) * 3 + Math.max(0, goal.x[0] - r.player.pos.x, r.player.pos.x - goal.x[1]);
-  let layer = [{ run, frames: [] }];
-  const seen = new Map([[keyOf(run), 0]]);
-  let best = null;
-  for (let d = 0; d < depth && layer.length; d++) {
-    const next = [];
-    for (const node of layer) {
-      for (const m of macros(node.run)) {
-        const got = expand(node.run, m);
-        if (!got) continue;
-        const frames = node.frames.concat(got.frames);
-        if (best && frames.length >= best.frames.length) continue;
-        if (atGoal(got.run, goal)) {
-          best = { run: got.run, frames };
-          continue;
-        }
-        const key = keyOf(got.run);
-        if ((seen.get(key) ?? Infinity) <= frames.length) continue;
-        seen.set(key, frames.length);
-        next.push({ run: got.run, frames });
-      }
-    }
-    next.sort((p, q) => score(p.run) - score(q.run) || p.frames.length - q.frames.length);
-    layer = next.slice(0, beam);
-    if (best && d >= 1) break;
-  }
-  return best;
 }
 
 const idle = (f) => !f.move && !f.jumpHeld && !f.dashHeld;
@@ -261,7 +190,7 @@ for (const [i, hop] of route.hops.entries()) {
     console.log(`hop ${i} -> ${hop.replay}: ${got.frames.length} steps`);
   } else {
     const t0 = Date.now();
-    got = solve(run, hop, hop.opts);
+    got = searchHop(run, hop);
     if (!got) {
       console.log(`hop ${i} -> ${JSON.stringify(hop)}: NO ROUTE from ${fmt(run)}`);
       process.exit(1);
