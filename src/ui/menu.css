@@ -307,3 +307,33 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* New Climb's modes are the one place with words: a card holds the icon over the mode's name in the HUD's lettering. */
+.menu-button.captioned {
+  width: 116px;
+  height: 124px;
+  border-radius: 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.menu-button.captioned .menu-icon {
+  width: 48px;
+  height: 48px;
+}
+
+.menu-caption {
+  font-family: ui-monospace, monospace;
+  font-weight: 600;
+  font-size: 16px;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  color: #d8d8e0;
+}
+
+.menu-button.captioned.focused .menu-caption {
+  color: var(--menu-mint);
+}

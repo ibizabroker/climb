@@ -5,11 +5,11 @@ export const UI_SELECTOR = '#menu, .menu-pause';
  * Walks every visible element under the UI overlay, through open shadow roots, and lists each place a letter in any
  * script can show: text nodes, SVG `<title>` and `<desc>`, `title` and `alt` attributes (tooltips), input values and
  * placeholders, and `::before` or `::after` content, which also catches `attr(aria-label)` rendered as text. Digits
- * and symbols pass. A key cap (`.menu-keycap` with a `data-code`, whose text is exactly what the game prints for that code) names a key and passes. `aria-label` itself passes, because it names a control for a screen reader and draws nothing.
+ * and symbols pass, and so does a word in `CAPTIONS` that is a whole mode caption. A key cap (`.menu-keycap` with a `data-code`, whose text is exactly what the game prints for that code) names a key and passes. `aria-label` itself passes, because it names a control for a screen reader and draws nothing.
  * `checked` counts the visible elements, so an overlay that failed to show cannot pass by being empty.
  */
 export async function checkWordless(page, selector = UI_SELECTOR) {
-  const result = await page.evaluate(async (sel) => {
+  const result = await page.evaluate(async ([sel, captions]) => {
     const { keyCapText } = await import('/src/input/bindings.ts');
     const letter = /\p{L}/u;
     const visible = (el) =>
@@ -34,8 +34,9 @@ export async function checkWordless(page, selector = UI_SELECTOR) {
         if (node.nodeType === Node.TEXT_NODE) flag(el, 'text', node.textContent);
       }
       for (const node of el.childNodes) {
-        if (node.nodeType === Node.TEXT_NODE) flag(el, 'text', node.textContent);
-        else if (node.nodeType === Node.ELEMENT_NODE && /^(title|desc)$/.test(node.localName) && el.namespaceURI?.endsWith('svg')) {
+        if (node.nodeType === Node.TEXT_NODE) {
+          if (!(el.classList.contains('menu-caption') && captions.includes(node.textContent))) flag(el, 'text', node.textContent);
+        } else if (node.nodeType === Node.ELEMENT_NODE && /^(title|desc)$/.test(node.localName) && el.namespaceURI?.endsWith('svg')) {
           flag(el, `svg ${node.localName}`, node.textContent);
         }
       }
@@ -50,13 +51,17 @@ export async function checkWordless(page, selector = UI_SELECTOR) {
     };
     for (const root of document.querySelectorAll(sel)) scan(root);
     return { checked, words };
-  }, selector);
+  }, [selector, CAPTIONS]);
   return { ...result, pass: result.checked > 0 && result.words.length === 0 };
 }
+
+/** The operator's one exception: New Climb names its modes. Only these exact words pass, and only as a mode caption. */
+export const CAPTIONS = ['Normal', 'Gamer'];
 
 /** Every form of hidden word the lever must catch, each as markup to plant under the menu panel. */
 export const PLANTED_FORMS = {
   text: '<span id="planted">Play</span>',
+  caption: '<span id="planted" class="menu-caption">Play</span>',
   title: '<span id="planted" title="Play">x</span>',
   'svg title': '<svg id="planted" width="10" height="10"><title>Play</title><rect width="10" height="10"/></svg>',
   value: '<input id="planted" value="Play">',
