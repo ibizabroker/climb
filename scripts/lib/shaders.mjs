@@ -139,11 +139,15 @@ async function drawEachAlone(page, only = null) {
   }, only);
 }
 
+/** The world players see, named in every tier: the base lanes cover it, and the tower lanes below cover the test tower. */
+const BIOME_WORLD = 'biome-1';
+const TOWER_WORLD = 'test-tower';
+
 async function loadTier(session, port, tier, world) {
   const { page } = session;
   const current = await page.evaluate(() => window.__climb.getState().quality);
   if (current !== tier || world) {
-    await page.goto(`http://localhost:${port}/?${world ? `world=${world}&` : ''}quality=${tier}`);
+    await page.goto(`http://localhost:${port}/?world=${world}&quality=${tier}`);
     await page.waitForFunction(() => window.__climb !== undefined, null, { timeout: NAVIGATION_TIMEOUT_MS });
   }
   await page.waitForFunction(() => window.__climb.getState().tick > 0, null, { timeout: NAVIGATION_TIMEOUT_MS });
@@ -182,7 +186,7 @@ const shaderConsole = (session) =>
  */
 const unnamedLabels = (tiers) => [...new Set(TIERS.flatMap((tier) => tiers[tier].unnamed))];
 
-async function shaders(session, { port }, world = null) {
+async function shaders(session, { port }, world = BIOME_WORLD) {
   const tiers = {};
   for (const tier of TIERS) {
     await loadTier(session, port, tier, world);
@@ -200,7 +204,7 @@ async function shaders(session, { port }, world = null) {
   };
 }
 
-async function materials(session, { port, outDir, device }, world = null) {
+async function materials(session, { port, outDir, device }, world = BIOME_WORLD) {
   const tiers = {};
   const screenshots = [];
   for (const tier of TIERS) {
@@ -243,11 +247,13 @@ async function materials(session, { port, outDir, device }, world = null) {
 shaders.initScript = SHADER_PROBE;
 materials.initScript = SHADER_PROBE;
 
-/** A world with hazards, so the thorn shader compiles and draws too: the default tower has none. */
+const inTower = (scenario) => Object.assign((session, options) => scenario(session, options, TOWER_WORLD), { initScript: SHADER_PROBE });
+
+/** A world with hazards, so the thorn shader compiles and draws too: Biome 1 and the tower have none. */
 const THORN_WORLD = 'proving-thorns';
 const inThorns = (scenario) => Object.assign((session, options) => scenario(session, options, THORN_WORLD), { initScript: SHADER_PROBE });
 
-/** A world with a lantern, so the lantern shader compiles and draws too: the default tower has none. */
+/** A world with a lantern, so the lantern shader compiles and draws too: the tower has none. */
 const LANTERN_WORLD = 'proving-lanterns';
 const inLanterns = (scenario) => Object.assign((session, options) => scenario(session, options, LANTERN_WORLD), { initScript: SHADER_PROBE });
-export const shaderScenarios = { shaders, materials, 'shaders-thorns': inThorns(shaders), 'materials-thorns': inThorns(materials), 'shaders-lanterns': inLanterns(shaders), 'materials-lanterns': inLanterns(materials) };
+export const shaderScenarios = { shaders, materials, 'shaders-tower': inTower(shaders), 'materials-tower': inTower(materials), 'shaders-thorns': inThorns(shaders), 'materials-thorns': inThorns(materials), 'shaders-lanterns': inLanterns(shaders), 'materials-lanterns': inLanterns(materials) };
