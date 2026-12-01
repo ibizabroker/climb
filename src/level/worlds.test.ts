@@ -74,6 +74,10 @@ describe('biome 1 placeholders', () => {
     ]);
   });
 
+  it('joins the upper roots to the gauntlet: plain jumps from the seam at 559 reach its entry', () => {
+    expect(climb(world, 120 * 30, { x: 4, y: 559 }).highest).toBeGreaterThanOrEqual(562);
+  });
+
   it('joins the shrine section to the upper roots: plain jumps from the seam at 400 reach its entry', () => {
     expect(climb(world, 120 * 30, { x: 13.5, y: 400 }).highest).toBeGreaterThanOrEqual(402);
   });
