@@ -45,3 +45,4 @@ This directory is the maintained source for verifying the user-facing behavior o
 - [biome-1-a](biome-1-a.md)
 - [hollow](hollow.md)
 - [c-shrine](c-shrine.md)
+- [d-roots](d-roots.md)
