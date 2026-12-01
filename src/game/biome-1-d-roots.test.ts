@@ -20,7 +20,7 @@ function deaths(trace: readonly RunState[]): number {
   return trace.filter((run, i) => run.player.mode.kind === 'dead' && trace[i - 1]?.player.mode.kind !== 'dead').length;
 }
 
-describe.each(['biome-1-d-roots-clear', 'biome-1-d-roots-secrets'])('%s', { timeout: 60_000 }, (name) => {
+describe.each(['biome-1-d-roots-clear', 'biome-1-d-roots-secrets'])('%s', (name) => {
   const { replay, trace } = play(name);
   const end = trace.at(-1)!;
 
@@ -35,7 +35,7 @@ describe.each(['biome-1-d-roots-clear', 'biome-1-d-roots-secrets'])('%s', { time
   });
 });
 
-describe('the upper roots', { timeout: 60_000 }, () => {
+describe('the upper roots', () => {
   it('hold three seeds', () => {
     expect(seeds).toHaveLength(3);
   });

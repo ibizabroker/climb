@@ -12,7 +12,7 @@ const replays = Object.fromEntries(
 );
 const clear = goldens['test-tower-clear'];
 
-describe('the committed replays', { timeout: 60_000 }, () => {
+describe('the committed replays', { timeout: 15_000 }, () => {
   it('each end at their golden, to the bit', () => {
     const hint = 'A replay ends somewhere new. If the PR means to move it, run `npm run replays:update` and name each changed golden in the PR body.';
     expect(goldenDrift(goldens, replays), hint).toEqual([]);
