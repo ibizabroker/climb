@@ -155,18 +155,37 @@ async function musicVolume({ page }, { outDir, device }) {
 }
 musicVolume.title = true;
 
-const sounding = (streams, ids) => ids.every((id) => streams[id].gain > 0.99 && streams[id].live > 0);
+const SOUNDING_WINDOW_MS = 2000;
+const SOUNDING_POLL_MS = 50;
+
+// voice and pulse are sparse streams: between notes a snapshot reads live 0. A stream counts as
+// playing when it is at full gain and shows a live voice in some snapshot within the window.
+async function soundingWithin(page, ids) {
+  const live = new Set();
+  let atGain = false;
+  const end = Date.now() + SOUNDING_WINDOW_MS;
+  do {
+    const { streams } = await readAudio(page);
+    atGain = ids.every((id) => streams[id].gain > 0.99);
+    for (const id of ids) if (streams[id].live > 0) live.add(id);
+    if (atGain && live.size === ids.length) return true;
+    await page.waitForTimeout(SOUNDING_POLL_MS);
+  } while (Date.now() < end);
+  return false;
+}
 
 async function musicSections({ page }, { outDir, device, port }) {
   await openBiome1(page, port);
   await unlock(page, device);
   const heard = [];
   const streamsIn = {};
+  let gauntletSounding = false;
   for (const { y, key } of BIOME_1_HEIGHTS) {
     await placeAt(page, y);
     await page.waitForTimeout(key === 'gauntlet' ? KEY_FADE_MS + SETTLE_MS : SETTLE_MS);
     const { music, streams, notes } = await readAudio(page);
     streamsIn[key] = streams;
+    if (key === 'gauntlet') gauntletSounding = await soundingWithin(page, ['low', 'run', 'voice', 'pulse']);
     const { player } = await page.evaluate(() => window.__climb.getState());
     heard.push({ y: player.pos.y, expected: key, music, notes, screenshot: await shoot(page, outDir, `music-key-${key}-${device}`) });
   }
@@ -189,7 +208,7 @@ async function musicSections({ page }, { outDir, device, port }) {
     fade,
     pass:
       heard.every((h) => h.music === h.expected) &&
-      sounding(streamsIn.gauntlet, ['low', 'run', 'voice', 'pulse']) &&
+      gauntletSounding &&
       fade.runGain > 0.05 &&
       fade.runGain < 0.95 &&
       fade.notesDuringFade > 0 &&
