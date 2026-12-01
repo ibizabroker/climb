@@ -2,10 +2,11 @@ import type { Chunk } from '../chunk';
 
 /**
  * The root floor, the player's first minute. The spawn wakes beside the entry lantern; a bump and a block teach the
- * jump, and a seed hides in the slit under the block. A chimney teaches the wall jump with a safe floor, then a leap
- * and a wider shaft. The second lantern stands on a floor with thorns ahead of it, where a death costs four tiles.
- * After it the thorns sit between ledges: a pit, a thorn bed under stepping stones, a chimney with a thorn floor and
- * a seed above its exit, and a last pit. The top rows keep the placeholder's seam: a right ledge at 129 under open air.
+ * jump, and a seed hides in the slit under the block. A chimney teaches the wall jump with a safe floor, a kick off
+ * the left wall alone onto an overhang follows over safe ledges, then a wider shaft. The second lantern stands on a
+ * floor with thorns ahead of it, where a death costs four tiles. After it the thorns sit between ledges: a pit, the
+ * same lone kick onto a ledge beside a thorn bed, stepping stones, a chimney with a thorn floor and a seed in a roofed
+ * nook above its exit, and a last pit. The top rows keep the placeholder's seam: a right ledge at 129 under open air.
  */
 export const A_FLOOR: Chunk = {
   id: 'a-floor',
@@ -24,10 +25,10 @@ export const A_FLOOR: Chunk = {
     '#................#',
     '#................#',
     '#.......####.....#',
-    '#................#',
-    '#................#',
+    '###..............#',
+    '#*...............#',
     '####.........#####',
-    '#.*..............#',
+    '#................#',
     '#................#',
     '#.......####.....#',
     '#................#',
@@ -65,7 +66,7 @@ export const A_FLOOR: Chunk = {
     '#................#',
     '#.........##.....#',
     '#................#',
-    '#........^^^^^^^^#',
+    '#.........^^^^^^^#',
     '#.....############',
     '#................#',
     '#................#',
@@ -103,9 +104,9 @@ export const A_FLOOR: Chunk = {
     '#................#',
     '#................#',
     '#............#####',
+    '#.....#######....#',
     '#................#',
     '#................#',
-    '#.......###......#',
     '#................#',
     '#................#',
     '######...........#',
