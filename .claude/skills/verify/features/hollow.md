@@ -1,6 +1,6 @@
 # Biome 1, section b, the Hollow
 
-The Hollow is Biome 1 from height 130 to 270, in `src/level/biome-1/b-hollow.ts`. It teaches crumbling platforms where a fall is safe, then tests them over thorns. A Feather pod beside the second lantern opens an optional shaft up the right wall, and two seeds hide on secret routes: one in a pocket under a crumbling lid at 148, one at the top of the Feather shaft at 230. Lanterns are `b-hollow:0` (entry, 133) and `b-hollow:1` (196).
+The Hollow is Biome 1 from height 130 to 270, in `src/level/biome-1/b-hollow.ts`. It teaches crumbling platforms where a fall is safe, then tests them over thorns. A Feather pod on the nub at 206, past the first crumblers over thorns, opens an optional shaft up the right wall, and two seeds hide on secret routes: one in a pocket under a crumbling lid at 148, one under a lip at the top of the Feather shaft at 230. Lanterns are `b-hollow:0` (entry, 133) and `b-hollow:1` (196).
 
 ## Sub-features
 
@@ -12,7 +12,7 @@ The Hollow is Biome 1 from height 130 to 270, in `src/level/biome-1/b-hollow.ts`
 ## How to get to it (user POV)
 
 - Open `http://localhost:<port>/?world=biome-1&start=b-hollow:0&play` (dev only). Umbo stands at the entry lantern on the left.
-- `start=b-hollow:1` starts at the second lantern, with the thorn bed to its left and the Feather pod up to its right.
+- `start=b-hollow:1` starts at the second lantern, with the thorn bed to its left and the crumblers over it climbing toward the Feather pod at 206.
 
 ## Driving it with drive.mjs
 
