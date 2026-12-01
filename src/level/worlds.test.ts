@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { PLAYER_BODY, spawnPlayer, stepPlayer } from '../sim/player';
 import { DEFAULT_TUNING } from '../sim/tuning';
-import { IDLE_FRAME, type InputFrame, type Player, type Rect } from '../sim/types';
+import { script } from '../sim/testkit';
+import { IDLE_FRAME, type InputFrame, type Player, type Rect, type Vec2 } from '../sim/types';
 import type { World } from '../sim/world';
 import { DEFAULT_WORLD, loadWorld, WORLDS, worldIdOf, type WorldId } from './worlds';
 
@@ -21,9 +22,9 @@ function nextLedge(from: Rect, x: number, world: World): Rect | undefined {
     .sort((a, b) => b.top - a.top)[0];
 }
 
-/** Climbs ledge to ledge with running full jumps. Returns the highest ledge it stood on and the last state. */
-function climb(world: World, steps: number): { highest: number; player: Player } {
-  let player = spawnPlayer(world);
+/** Climbs ledge to ledge with running full jumps, from the spawn or from `from`. Returns the highest ledge it stood on and the last state. */
+function climb(world: World, steps: number, from?: Vec2): { highest: number; player: Player } {
+  let player: Player = from ? { pos: from, vel: { x: 0, y: 0 }, mode: { kind: 'grounded' } } : spawnPlayer(world);
   let target: Rect | undefined;
   let highest = player.pos.y;
   for (let step = 0; step < steps && player.mode.kind !== 'dead'; step++) {
@@ -71,6 +72,20 @@ describe('biome 1 placeholders', () => {
       { kind: 'power', power: 'dash', base: { x: 13.5, y: 340 } },
       { kind: 'crown', base: { x: 3.5, y: 697 } },
     ]);
+  });
+
+  it('climbs from the seam above the Hollow to the crown with plain jumps', () => {
+    expect(climb(world, 120 * 240, { x: 13.5, y: 268 }).highest).toBeGreaterThanOrEqual(697);
+  });
+
+  it.each([11.5, 12.5, 13.5])('joins section a to the Hollow: one jump left from %s on the ledge at 130 lands at 133', (x) => {
+    let player: Player = { pos: { x, y: 130 }, vel: { x: 0, y: 0 }, mode: { kind: 'grounded' } };
+    for (const frame of script({ steps: 30, move: -1, jump: true }, { steps: 120, move: -1 })) {
+      player = stepPlayer(player, frame, world, DEFAULT_TUNING);
+      if (player.mode.kind === 'grounded' && player.pos.y > 130) break;
+    }
+    expect(player.mode.kind).toBe('grounded');
+    expect(player.pos.y).toBe(133);
   });
 });
 
