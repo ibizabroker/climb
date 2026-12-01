@@ -32,6 +32,11 @@ import {
 import { createScenery } from './scenery';
 
 const COLUMN_CENTER_X = COLUMN_WIDTH / 2;
+/**
+ * The scenery's soft, layered shaders fill the screen around the column, and their cost grows with every pixel while a
+ * dense screen shows them no sharper. They draw at most one pixel per CSS pixel and scale up; the column keeps the full ratio.
+ */
+const SCENERY_MAX_PIXEL_RATIO = 1;
 
 export interface Stage {
   scene: Scene;
@@ -169,12 +174,13 @@ export function createStage(
   const scenery = new Scene();
   scenery.name = 'back';
   // Below full scale the scenery draws into a smaller target, so its points and its vignette's column shrink with it.
-  const sceneryTarget = quality.sceneryScale < 1 ? new WebGLRenderTarget(1, 1, { depthBuffer: false }) : null;
+  const sceneryTarget = new WebGLRenderTarget(1, 1, { depthBuffer: false });
+  let sceneryScaled = false;
   const sceneryRatio = { value: 1 };
   const canvasPx = new Vector2();
   const upscaled = new Scene();
   upscaled.name = 'upscaled';
-  if (sceneryTarget) upscaled.add(upscale(sceneryTarget.texture, canvasPx));
+  upscaled.add(upscale(sceneryTarget.texture, canvasPx));
   const screen = { width: container.clientWidth, height: container.clientHeight };
   scenery.add(createScenery(columnHeight, uniforms, quality, sceneryRatio, screen), vignette(columnPx, uniforms));
   const frame = new Scene();
@@ -203,10 +209,11 @@ export function createStage(
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, quality.maxPixelRatio));
     renderer.setSize(width, height);
     pixelRatio.value = renderer.getPixelRatio();
-    const scale = sceneryTarget ? quality.sceneryScale : 1;
+    const scale = Math.min(quality.sceneryScale, SCENERY_MAX_PIXEL_RATIO / pixelRatio.value);
+    sceneryScaled = scale < 1;
     sceneryRatio.value = pixelRatio.value * scale;
     renderer.getDrawingBufferSize(canvasPx);
-    sceneryTarget?.setSize(Math.ceil(canvasPx.x * scale), Math.ceil(canvasPx.y * scale));
+    if (sceneryScaled) sceneryTarget.setSize(Math.ceil(canvasPx.x * scale), Math.ceil(canvasPx.y * scale));
 
     // The camera keeps the column's distance and pixels per tile. Only the field of view grows to
     // show the letterbox bars, so the column stays where columnViewport puts it.
@@ -260,10 +267,10 @@ export function createStage(
       }
       renderer.info.reset();
       glow?.render(renderer, scene);
-      renderer.setRenderTarget(sceneryTarget);
+      renderer.setRenderTarget(sceneryScaled ? sceneryTarget : null);
       renderer.clear();
       renderer.render(scenery, camera);
-      if (sceneryTarget) {
+      if (sceneryScaled) {
         renderer.setRenderTarget(null);
         renderer.clear();
         renderer.render(upscaled, camera);
