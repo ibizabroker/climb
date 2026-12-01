@@ -109,6 +109,7 @@ async function endCard({ page }, { outDir, device }) {
   const finished = await getState(page);
   const card = await cardState(page, '.card-end');
   await page.waitForTimeout(900);
+  const score = await page.evaluate(() => window.__climb.audio());
   const screenshot = await shoot(page, outDir, `end-card-${device}`);
   await page.keyboard.press('Space');
   await page.waitForTimeout(200);
@@ -124,11 +125,12 @@ async function endCard({ page }, { outDir, device }) {
     exactTime: card.text === timerText(steps),
     bestMark: card.best === true,
     dotsMatchSeeds: card.dots === finished.world.entities.seeds.length,
+    scoreAudible: score.music !== null && score.live > 0,
     earlyInputIgnored: early === 'finished',
     lateInputReturnsToTitle: (await getState(page)).app === 'title',
     bestKept: JSON.parse(bests ?? '{}').times?.[`${CROWN}/normal`] === steps,
   };
-  return { screenshot, base, steps, card, early, bests, checks, pass: Object.values(checks).every(Boolean) };
+  return { screenshot, base, steps, card, score, early, bests, checks, pass: Object.values(checks).every(Boolean) };
 }
 
 /** A tap on the end card closes it and is spent there: the click after it must not press the title button under the finger. */
