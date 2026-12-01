@@ -8,6 +8,7 @@ import type { Chunk } from '../chunk';
  * - 329: lantern `c-shrine:1`. A seed sits in a pocket to the right under a ledge with a thorny lip, too far for a
  *   jump.
  * - 338: the shrine, in an alcove. Three dash gaps follow over that ledge at 335, which catches every miss.
+ * - 345: lantern `c-shrine:2`, so a death in the test above does not replay the gaps.
  * - 349: a thorn shelf to dash over, a seed hovering just above it, then a 10-tile wall with no ledge, climbed by
  *   dashing back into it after each wall jump, and a dash kept low under a thorn ceiling.
  * - 366 to 400: a calm climb to the seam.
@@ -70,7 +71,7 @@ export const C_SHRINE: Chunk = {
     '#....########....#',
     '###..............#',
     '#................#',
-    '#................#',
+    '#...L............#',
     '#####............#',
     '#................#',
     '#............#####',
