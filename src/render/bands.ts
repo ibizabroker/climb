@@ -59,7 +59,28 @@ export function towerBands(levelHeight: number): BandSet {
   };
 }
 
-const WORLD_BANDS: Partial<Record<WorldId, BandSet>> = {};
+/**
+ * Biome 1 is teal from floor to crown: violet belongs to Biome 3, dusk and amber to Biome 2. Height still reads in
+ * three teals: the green-teal root floor and Hollow, a bluer teal from the shrine up, dimmed for the gauntlet, and a
+ * pale, calm teal at the crown. Every glow stays bluer than Umbo's mint. Each handover sits between two lanterns, the
+ * screens where a climb rests: 196 and 271, 478 and 562, 618 and 672. Heights are from the biome's floor.
+ */
+export const BIOME_1_BANDS: BandSet = {
+  colors: {
+    sky: [0x071338, 0x061a3c, 0x040f28, 0x0c2446],
+    haze: [0x1c7a6c, 0x1a6a82, 0x135260, 0x3a9a9e],
+    glow: [0x2ee6ea, 0x3ad2f2, 0x24bed8, 0x9aeeff],
+    mist: [0x175260, 0x145068, 0x0e3a48, 0x2a6a7c],
+  },
+  edges: [
+    { at: 235, half: 16 },
+    { at: 540, half: 15 },
+    { at: 648, half: 8 },
+  ],
+  aurora: null,
+};
+
+const WORLD_BANDS: Partial<Record<WorldId, BandSet>> = { 'biome-1': BIOME_1_BANDS };
 
 /** The bands a world shows: its biome's own, or the test tower's for a dev world. */
 export const bandsFor = (id: WorldId, levelHeight: number): BandSet => WORLD_BANDS[id] ?? towerBands(levelHeight);
