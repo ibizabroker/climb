@@ -63,7 +63,7 @@ void main() {
   rim *= 0.7 + 0.3 * vBary.x;
   float pulse = 0.78 + 0.22 * sin(time * 1.6 + vPhase);
   vec3 chitin = vec3(0.022, 0.028, 0.038) + glowAt(vY) * 0.03 * vBary.x;
-  gl_FragColor = vec4(chitin + glowAt(vY) * rim * 0.6 * pulse, 1.0);
+  gl_FragColor = vec4(chitin + glowAt(vY) * rim * 0.7 * pulse, 1.0);
 }`;
 
 /** Spines of each thorn tile of every bed, as one mesh. Each spine is a triangle with a leaning tip. */
