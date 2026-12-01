@@ -7,6 +7,9 @@ const BIOME_GLOW = '#2ee6ea';
 export const TITLE_CARD_MS = 2500;
 /** An input this soon after the end card shows is not meant for it. */
 export const END_CARD_LOCK_MS = 2000;
+/** A tap's click arrives within this long of its lift; one that never comes stops being swallowed after it. */
+const CLICK_GRACE_MS = 500;
+const MODIFIER_KEYS: ReadonlySet<string> = new Set(['Meta', 'Alt', 'Control', 'Shift']);
 
 /** Three shelf fungi stacked up a stalk, each narrower than the one below, with a spore rising off the top. */
 const BIOME_GLYPH =
@@ -36,11 +39,12 @@ export const seedDotsHtml = (seeds: readonly boolean[]): string =>
 export interface Cards {
   /** Fades the biome's glyph in and out over the running climb. It never pauses anything. */
   readonly showTitleCard: () => void;
+  readonly hideTitleCard: () => void;
   readonly showEndCard: (card: EndCard) => void;
   readonly hideEndCard: () => void;
 }
 
-/** `onDismiss` runs on the first key, tap or click `END_CARD_LOCK_MS` after the end card shows. */
+/** `onDismiss` runs on the first key press or tap lift `END_CARD_LOCK_MS` after the end card shows. */
 export function createCards(root: HTMLElement, onDismiss: () => void, now: () => number = () => performance.now()): Cards {
   const title = document.createElement('div');
   title.className = 'card card-title';
@@ -55,21 +59,53 @@ export function createCards(root: HTMLElement, onDismiss: () => void, now: () =>
   root.append(title, end);
 
   let shownAt = Infinity;
+  /** A press that began on the end card and has not lifted yet. */
+  let pressed = false;
+  const open = (): boolean => !end.hidden && now() - shownAt >= END_CARD_LOCK_MS;
   /** The input that leaves the end card is spent on it, so the title it opens does not also hear it. */
-  const onInput = (event: Event): void => {
-    if (end.hidden || now() - shownAt < END_CARD_LOCK_MS) return;
+  const spend = (event: Event): void => {
     event.stopImmediatePropagation();
     event.preventDefault();
+  };
+  const onKey = (event: KeyboardEvent): void => {
+    if (!open()) return;
+    // A held key or a bare modifier is not a request to leave.
+    if (event.repeat || MODIFIER_KEYS.has(event.key)) return spend(event);
+    spend(event);
     onDismiss();
   };
-  window.addEventListener('keydown', onInput, { capture: true });
-  window.addEventListener('pointerdown', onInput, { capture: true });
+  const onDown = (event: Event): void => {
+    if (!open()) return;
+    pressed = true;
+    spend(event);
+  };
+  /** The lift closes the card; the click that follows it belongs to the card too, not to the title under the finger. */
+  const onUp = (event: Event): void => {
+    if (!pressed) return;
+    pressed = false;
+    spend(event);
+    const swallow = (click: Event): void => {
+      spend(click);
+      window.clearTimeout(timer);
+      window.removeEventListener('click', swallow, true);
+    };
+    const timer = window.setTimeout(() => window.removeEventListener('click', swallow, true), CLICK_GRACE_MS);
+    window.addEventListener('click', swallow, true);
+    onDismiss();
+  };
+  window.addEventListener('keydown', onKey, { capture: true });
+  window.addEventListener('pointerdown', onDown, { capture: true });
+  window.addEventListener('pointerup', onUp, { capture: true });
+  window.addEventListener('pointercancel', () => (pressed = false), { capture: true });
 
   return {
     showTitleCard() {
       title.hidden = true;
       void title.offsetWidth;
       title.hidden = false;
+    },
+    hideTitleCard() {
+      title.hidden = true;
     },
     showEndCard({ steps, seeds, best }) {
       const dots = seedDotsHtml(seeds);
