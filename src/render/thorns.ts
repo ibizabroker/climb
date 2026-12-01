@@ -66,10 +66,18 @@ void main() {
   gl_FragColor = vec4(chitin + glowAt(vY) * rim * 0.7 * pulse, 1.0);
 }`;
 
-/** Spines of each thorn tile of every bed, as one mesh. Each spine is a triangle with a leaning tip. */
-function spineGeometry(hazards: readonly Hazard[], solids: readonly Rect[]): BufferGeometry {
-  const positions: number[] = [];
-  const bary: number[] = [];
+type Point = readonly [number, number];
+
+/** One spine, in tiles: its tip, and the two corners of its base. Its rim runs along the two sides that meet at the tip. */
+export interface Spine {
+  readonly tip: Point;
+  readonly left: Point;
+  readonly right: Point;
+}
+
+/** Spines of each thorn tile of every bed. Each spine is a triangle with a leaning tip. */
+export function spines(hazards: readonly Hazard[], solids: readonly Rect[]): Spine[] {
+  const out: Spine[] = [];
   for (const { rect } of hazards) {
     for (let tx = Math.floor(rect.left); tx < Math.ceil(rect.right); tx++) {
       for (let ty = Math.floor(rect.bottom); ty < Math.ceil(rect.top); ty++) {
@@ -80,12 +88,22 @@ function spineGeometry(hazards: readonly Hazard[], solids: readonly Rect[]): Buf
           const across = (k - (SPINES_PER_TILE - 1) / 2) * 0.32 + (hash(tx, ty, k) - 0.5) * 0.06;
           const halfWidth = SPINE_HALF_WIDTH * (0.8 + 0.4 * hash(tx, ty, k + 10));
           const lean = (hash(tx, ty, k + 20) - 0.5) * LEAN;
-          const point = (u: number, v: number): [number, number] => [baseX + dx * v - dy * u, baseY + dy * v + dx * u];
-          positions.push(...point(across + lean, REACH), 0.02, ...point(across - halfWidth, -0.02), 0.02, ...point(across + halfWidth, -0.02), 0.02);
-          bary.push(1, 0, 0, 0, 1, 0, 0, 0, 1);
+          const point = (u: number, v: number): Point => [baseX + dx * v - dy * u, baseY + dy * v + dx * u];
+          out.push({ tip: point(across + lean, REACH), left: point(across - halfWidth, -0.02), right: point(across + halfWidth, -0.02) });
         }
       }
     }
+  }
+  return out;
+}
+
+/** All spines as one mesh. */
+function spineGeometry(hazards: readonly Hazard[], solids: readonly Rect[]): BufferGeometry {
+  const positions: number[] = [];
+  const bary: number[] = [];
+  for (const { tip, left, right } of spines(hazards, solids)) {
+    positions.push(...tip, 0.02, ...left, 0.02, ...right, 0.02);
+    bary.push(1, 0, 0, 0, 1, 0, 0, 0, 1);
   }
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
