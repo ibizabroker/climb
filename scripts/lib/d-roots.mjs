@@ -65,6 +65,8 @@ const sectionRects = (world) => {
   ];
 };
 
+const viewBand = (sample) => [sample.cameraY - sample.visibleHeight / 2, sample.cameraY + sample.visibleHeight / 2];
+
 function gap(pos, body, rect) {
   const dx = Math.max(rect.left - (pos.x + body.halfWidth), pos.x - body.halfWidth - rect.right, 0);
   const dy = Math.max(rect.bottom - (pos.y + body.height), pos.y - rect.top, 0);
@@ -81,14 +83,15 @@ async function look({ page }, { outDir, device }) {
     const near = samples.findIndex((s) => gap(s.pos, body, rect) <= NEAR_TILES);
     if (near < 0) continue;
     const before = [...samples].reverse().find((s) => s.step <= samples[near].step - LOOK_AHEAD_STEPS) ?? samples[0];
-    const low = before.cameraY - before.visibleHeight / 2;
-    const high = before.cameraY + before.visibleHeight / 2;
+    const [low, high] = viewBand(before);
     moments.push({ kind, rect, step: samples[near].step, inView: rect.bottom >= low && rect.top <= high, viewAt: [low, high] });
   }
   const lanterns = world.entities.lanterns.filter((l) => l.id.startsWith(`${SECTION}:`));
   for (const lantern of lanterns) {
     const near = samples.findIndex((s) => Math.abs(s.pos.x - lantern.base.x) < 1.5 && Math.abs(s.pos.y - lantern.base.y) < 1);
-    moments.push({ kind: 'lantern', id: lantern.id, step: near < 0 ? 0 : samples[near].step, inView: true });
+    const [low, high] = viewBand(samples[Math.max(near, 0)]);
+    const inView = near >= 0 && lantern.base.y >= low && lantern.base.y <= high;
+    moments.push({ kind: 'lantern', id: lantern.id, step: near < 0 ? 0 : samples[near].step, inView, viewAt: [low, high] });
   }
   moments.sort((a, b) => a.step - b.step);
 
