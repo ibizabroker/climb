@@ -8,7 +8,12 @@ const TIERS = ['low', 'high'];
  * `__THREE_DEVTOOLS__`, so the harness reaches them without the game exporting anything.
  */
 export function SHADER_PROBE() {
-  const probe = { renderers: [], scenes: [], cameras: new Map() };
+  const probe = { renderers: [], scenes: [], cameras: new Map(), links: 0, linksAtRender: [] };
+  const link = WebGL2RenderingContext.prototype.linkProgram;
+  WebGL2RenderingContext.prototype.linkProgram = function (program) {
+    probe.links++;
+    return link.call(this, program);
+  };
   const devtools = new EventTarget();
   devtools.addEventListener('observe', (event) => {
     const object = event.detail;
@@ -16,6 +21,7 @@ export function SHADER_PROBE() {
       probe.renderers.push(object);
       const render = object.render.bind(object);
       object.render = (scene, camera) => {
+        if (probe.linksAtRender.length < 6) probe.linksAtRender.push(probe.links);
         probe.cameras.set(scene, camera);
         return render(scene, camera);
       };
@@ -247,7 +253,23 @@ async function materials(session, { port, outDir, device }, world = BIOME_WORLD)
   };
 }
 
+/**
+ * `compileAll` runs before the first frame, so a frame that links a program is one it missed: a program compiled for a
+ * render target the loop does not draw to. Counts links at the first render and at the sixth.
+ */
+async function warm(session, { port, device }) {
+  // Phones are low tier, which scales the scenery at any pixel ratio; a retina desktop is high tier and scales it by the cap.
+  const tier = device.startsWith('desktop') ? 'high' : 'low';
+  await loadTier(session, port, tier, BIOME_WORLD);
+  const { linksAtRender, links } = await session.page.evaluate(() => window.__shaderProbe);
+  const atLoad = linksAtRender[0];
+  const lateLinks = linksAtRender[5] - atLoad;
+  const scaled = await session.page.evaluate(() => window.devicePixelRatio >= 2 || window.__climb.getState().quality === 'low');
+  return { atLoad, lateLinks, totalLinks: links, scaled, pass: scaled && atLoad > 0 && lateLinks === 0 };
+}
+
 shaders.initScript = SHADER_PROBE;
+warm.initScript = SHADER_PROBE;
 materials.initScript = SHADER_PROBE;
 
 const inTower = (scenario) => Object.assign((session, options) => scenario(session, options, TOWER_WORLD), { initScript: SHADER_PROBE });
@@ -259,4 +281,4 @@ const inThorns = (scenario) => Object.assign((session, options) => scenario(sess
 /** A world with a lantern, so the lantern shader compiles and draws too: the tower has none. */
 const LANTERN_WORLD = 'proving-lanterns';
 const inLanterns = (scenario) => Object.assign((session, options) => scenario(session, options, LANTERN_WORLD), { initScript: SHADER_PROBE });
-export const shaderScenarios = { shaders, materials, 'shaders-tower': inTower(shaders), 'materials-tower': inTower(materials), 'shaders-thorns': inThorns(shaders), 'materials-thorns': inThorns(materials), 'shaders-lanterns': inLanterns(shaders), 'materials-lanterns': inLanterns(materials) };
+export const shaderScenarios = { 'shaders-warm': warm, shaders, materials, 'shaders-tower': inTower(shaders), 'materials-tower': inTower(materials), 'shaders-thorns': inThorns(shaders), 'materials-thorns': inThorns(materials), 'shaders-lanterns': inLanterns(shaders), 'materials-lanterns': inLanterns(materials) };

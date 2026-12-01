@@ -9,6 +9,10 @@ const PRESETS = {
     engine: chromium,
     context: { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 },
   },
+  'desktop-retina': {
+    engine: chromium,
+    context: { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 },
+  },
   ultrawide: {
     engine: chromium,
     context: { viewport: { width: 2560, height: 1080 }, deviceScaleFactor: 1 },
