@@ -1,6 +1,6 @@
 # Section c, the dash shrine
 
-Biome 1 from height 270 to 400. The climb below the shrine uses base moves only. Lantern `c-shrine:1` stands below the shrine, which grants the dash at height 338. Three dash gaps follow; a miss lands on the ledge at 335 below them, never on thorns. Then a dash over a thorn shelf, a 10-tile wall climbed by dashing back into it after each wall jump, and a dash kept low under a thorn ceiling. Two seeds: one in a pocket beside `c-shrine:1` that only a low dash reaches, and one just above the thorn shelf.
+Biome 1 from height 270 to 400. The climb below the shrine uses base moves only. Lantern `c-shrine:1` stands below the shrine, which grants the dash at height 338. Three dash gaps follow; a miss lands on the ledge at 335 below them, never on thorns. Lantern `c-shrine:2` stands at 345, at the top of the gaps. Then a dash over a thorn shelf, a 10-tile wall climbed by dashing back into it after each wall jump, and a dash kept low under a thorn ceiling. Two seeds: one in a pocket beside `c-shrine:1` that only a low dash reaches, and one just above the thorn shelf.
 
 ## Sub-features
 
@@ -9,7 +9,7 @@ Biome 1 from height 270 to 400. The climb below the shrine uses base moves only.
 
 ## How to get to it (user POV)
 
-- Open `?world=biome-1&start=c-shrine:0` for the section entry, or `start=c-shrine:1` for the lantern below the shrine. Neither has the dash. Touch the shrine in the alcove above `c-shrine:1` to get it.
+- Open `?world=biome-1&start=c-shrine:0` for the section entry, or `start=c-shrine:1` for the lantern below the shrine. Neither has the dash. `start=c-shrine:2` opens above the shrine with the dash. Touch the shrine in the alcove above `c-shrine:1` to get it.
 
 ## Driving it with drive.mjs
 
