@@ -48,7 +48,6 @@
 
 .card-end {
   z-index: 20;
-  padding-bottom: var(--touch-zone-height, 0px);
   background: radial-gradient(ellipse at 50% 45%, rgb(5 6 10 / 0.35), rgb(5 6 10 / 0.8) 80%);
   animation: card-end 700ms ease-out backwards;
 }
@@ -102,7 +101,3 @@
   border-color: #52ffc6;
 }
 
-#app[data-app='finished'] .menu-pause,
-#app[data-app='finished'] #meter {
-  display: none;
-}
