@@ -18,7 +18,8 @@
     "check:render": "node scripts/check-render.mjs",
     "replays:update": "node scripts/replay-goldens.mjs",
     "level:check": "node scripts/level-check.mjs",
-    "level:map": "node scripts/level-map.mjs"
+    "level:map": "node scripts/level-map.mjs",
+    "level:route": "node scripts/level-route.mjs"
   },
   "dependencies": {
     "lil-gui": "^0.21.0",
