@@ -353,8 +353,9 @@ export function createFairness({ world, tuning, stepRun, activeWorldCopy, PLAYER
   /**
    * For each flight of `frames` with a wall jump, leaving from between `from` and `to` from step `after` on: the share
    * of `trials` that land when every wall jump fires 0 to `late` steps after it first becomes possible.
+   * `stopAtBelow` ends at the first flight below the bar, as soon as enough of its trials miss to put it there.
    */
-  function rhythm(start, frames, { from = -Infinity, to = Infinity, after = 0, late = BAR, trials = 100, seed = 7, onFlight = () => {} } = {}) {
+  function rhythm(start, frames, { from = -Infinity, to = Infinity, after = 0, late = BAR, trials = 100, seed = 7, onFlight = () => {}, stopAtBelow = false } = {}) {
     const replay = read(start, frames);
     const { before, presses } = replay;
     const { later, lands } = createJudge(frames, replay);
@@ -375,10 +376,12 @@ export function createFairness({ world, tuning, stepRun, activeWorldCopy, PLAYER
         const key = `${shift}|${delays}`;
         if (!tried.has(key)) tried.set(key, lands(p, { at: p.i + shift, delays, steerAfterLast: true }));
         if (tried.get(key)) landed++;
+        else if (stopAtBelow && n + 1 - landed > (1 - SURVIVE) * trials) break;
       }
       const flight = { p, x: before(p.i).player.pos.x, y, walls, landed, trials, below: landed < SURVIVE * trials };
       flights.push(flight);
       onFlight(flight);
+      if (stopAtBelow && flight.below) break;
     }
     return flights;
   }
