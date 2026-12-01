@@ -64,7 +64,7 @@ describe('simSteps', () => {
 });
 
 describe('scorePlays', () => {
-  it('plays the score in a climb, its menus and its end card, and not on the title screens', () => {
-    expect(STATES.filter(scorePlays).map(label)).toEqual(['playing', 'paused', 'finished', 'settings<paused']);
+  it('plays the score in a climb, and its menus, and not on the title screens', () => {
+    expect(STATES.filter(scorePlays).map(label)).toEqual(['playing', 'paused', 'settings<paused']);
   });
 });
