@@ -23,13 +23,21 @@ describe('towerBands', () => {
   });
 });
 
+const channels = (hex: number) => [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255].map((c) => c / 255) as [number, number, number];
+
 /** Hue in degrees of a hex colour. */
 function hue(hex: number): number {
-  const [r, g, b] = [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255].map((c) => c / 255) as [number, number, number];
+  const [r, g, b] = channels(hex);
   const max = Math.max(r, g, b);
   const d = max - Math.min(r, g, b);
   const h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
   return (h * 60 + 360) % 360;
+}
+
+/** HSV saturation of a hex colour, 0 to 1. */
+function saturation(hex: number): number {
+  const max = Math.max(...channels(hex));
+  return max === 0 ? 0 : 1 - Math.min(...channels(hex)) / max;
 }
 
 describe('Biome 1 bands', () => {
@@ -44,6 +52,15 @@ describe('Biome 1 bands', () => {
       expect(hue(color)).toBeGreaterThan(MINT + 10);
       expect(hue(color)).toBeLessThan(200);
     }
+  });
+
+  it('read as distinct places: each band\'s haze turns at least 8 degrees of teal from the band below', () => {
+    const haze = bands.colors.haze.map(hue);
+    for (let k = 1; k < haze.length; k++) expect(Math.abs((haze[k] ?? NaN) - (haze[k - 1] ?? NaN)), `band ${k - 1} to ${k}`).toBeGreaterThanOrEqual(8);
+  });
+
+  it('glow rich to the crown: no band\'s glow pales toward white', () => {
+    for (const color of bands.colors.glow) expect(saturation(color), color.toString(16)).toBeGreaterThan(0.6);
   });
 
   it('hand over between lanterns: no blend reaches the tallest phone view resting around a lantern', () => {
