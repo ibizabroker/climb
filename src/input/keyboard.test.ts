@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { IDLE_FRAME } from '../sim/types';
+import { DEFAULT_BINDINGS, rebind, type Bindings } from './bindings';
 import { createIntents } from './intents';
 import { bindKeyboard } from './keyboard';
 
@@ -9,17 +10,38 @@ function harness() {
   const document = Object.assign(new EventTarget(), { visibilityState: 'visible' });
   const window = Object.assign(new EventTarget(), { document });
   const intents = createIntents();
-  bindKeyboard(window as unknown as Window, intents);
+  let bindings: Bindings = DEFAULT_BINDINGS;
+  bindKeyboard(window as unknown as Window, intents, () => bindings);
 
   const key = (type: 'keydown' | 'keyup', code: string, init: object = {}) => {
     const event = Object.assign(new Event(type, { cancelable: true }), { code, ...init });
     window.dispatchEvent(event);
     return event;
   };
-  return { window, document, intents, key };
+  return { window, document, intents, key, rebind: (next: Bindings) => (bindings = next) };
 }
 
 describe('bindKeyboard', () => {
+  it('follows a rebind at once, without rebinding the listener', () => {
+    const h = harness();
+    h.rebind(rebind(DEFAULT_BINDINGS, 'jump', 0, 'KeyJ'));
+    expect(h.key('keydown', 'KeyJ').defaultPrevented).toBe(true);
+    expect(h.intents.sampleFrame(LATER)).toMatchObject({ jumpPressed: true, jumpHeld: true });
+    h.key('keyup', 'KeyJ');
+    expect(h.key('keydown', 'Space').defaultPrevented).toBe(false);
+    expect(h.intents.sampleFrame(LATER)).toMatchObject({ jumpPressed: false, jumpHeld: false });
+  });
+
+  it('moves with a key that was swapped from another action', () => {
+    const h = harness();
+    h.rebind(rebind(DEFAULT_BINDINGS, 'dash', 0, 'KeyA'));
+    h.key('keydown', 'KeyA');
+    expect(h.intents.sampleFrame(LATER)).toMatchObject({ move: 0, dashPressed: true });
+    h.key('keyup', 'KeyA');
+    h.key('keydown', 'KeyX');
+    expect(h.intents.sampleFrame(LATER)).toMatchObject({ move: -1 });
+  });
+
   it.each([
     ['ArrowLeft', -1],
     ['KeyA', -1],
@@ -33,7 +55,7 @@ describe('bindKeyboard', () => {
     expect(h.intents.sampleFrame(LATER).move).toBe(0);
   });
 
-  it.each(['ArrowUp', 'KeyW', 'Space', 'KeyZ'])('jumps with %s', (code) => {
+  it.each(['ArrowUp', 'Space'])('jumps with %s', (code) => {
     const h = harness();
     expect(h.key('keydown', code).defaultPrevented).toBe(true);
     expect(h.intents.sampleFrame(LATER)).toMatchObject({ jumpPressed: true, jumpHeld: true });

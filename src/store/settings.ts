@@ -4,6 +4,7 @@ import {
   TOUCH_SCALE_RANGE,
   type TouchSettings,
 } from '../input/touch';
+import { DEFAULT_BINDINGS, parseBindings, type Bindings } from '../input/bindings';
 import type { Quality } from '../render/quality';
 
 /** `auto` keeps the tier the device and its first-launch probe chose, remembered under `climb.quality`. */
@@ -17,6 +18,8 @@ export interface Settings {
   readonly sfx: number;
   readonly quality: QualitySetting;
   readonly touch: TouchSettings;
+  /** The keyboard's keys per action. Touch screens never show them. */
+  readonly bindings: Bindings;
 }
 
 export const VOLUME_RANGE = { min: 0, max: 1 } as const;
@@ -26,6 +29,7 @@ export const DEFAULT_SETTINGS: Settings = {
   sfx: 0.8,
   quality: 'auto',
   touch: DEFAULT_TOUCH_SETTINGS,
+  bindings: DEFAULT_BINDINGS,
 };
 
 export const SETTINGS_STORAGE_KEY = 'climb.settings.v1';
@@ -67,6 +71,7 @@ export function parseSettings(raw: string | null, legacyTouch: string | null): S
     sfx: inRange(stored.sfx, VOLUME_RANGE, DEFAULT_SETTINGS.sfx),
     quality: quality ?? DEFAULT_SETTINGS.quality,
     touch: parseTouch(raw === null ? parseJson(legacyTouch) : stored.touch),
+    bindings: parseBindings(stored.bindings),
   };
 }
 
