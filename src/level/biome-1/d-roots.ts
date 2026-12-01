@@ -6,11 +6,13 @@ import type { Chunk } from '../chunk';
  * often off a ledge that is already falling. Three wall-jump shafts carry the climb, with thorns on alternating faces.
  *
  * The main route needs no potion. Each secret route ends at a seed:
- * - Ember: from the block top at 447, drop into the 1-wide crevice whose left side is thorns. Only a cling holds Umbo on
- *   the crumbling door long enough for it to fall open. A crumbling hatch behind the seed drops him back to the ledge at 414.
+ * - Ember: the potion waits left of the 1-wide crevice, so the walk to it never crosses the crevice's mouth. From the
+ *   block top at 447, drop into the crevice, whose left side is thorns. Only a cling holds Umbo on the crumbling door
+ *   long enough for it to fall open. A crumbling hatch behind the seed drops him back to the ledge at 414.
  * - Wisp: the cave at 497 opens only through a slit in its floor, out of a jump's reach from the ledge at 490.
  *   Thorns on the pillar beside it stop a wall jump up to the slit.
- * - Lumen: hidden ledges from 520 lead to the roofed alcove at 529. Thorns on the wall below it stop a wall climb.
+ * - Lumen: four hidden ledges from 520 climb to a sealed vault whose floor slit at 535 is out of a Wisp jump's reach
+ *   from any real ledge. Thorns on the walls beside the ledges stop a wall climb.
  */
 export const D_ROOTS: Chunk = {
   id: 'd-roots',
@@ -37,17 +39,17 @@ export const D_ROOTS: Chunk = {
     '#...........##..^#',
     '#...........##..^#',
     '#...........##...#',
-    '#...........##...#',
-    '#...........##...#',
-    '#...........##...#',
+    '##############...#',
+    '######.....###...#',
+    '######....*###...#',
+    '#######..#####^..#',
     '#...........##^..#',
-    '#...........##^..#',
-    '#...........##^..#',
-    '######......^#...#',
-    '######......^#...#',
-    '#...........^#...#',
-    '#.*.........^#...#',
-    '#####.......^#...#',
+    '#^..........##^..#',
+    '#^..........^#...#',
+    '#^.....hh...^#...#',
+    '#^..........^#...#',
+    '#^..........^#...#',
+    '#^hh........^#...#',
     '#^..........^#...#',
     '#^...............#',
     '#^....hhh......###',
@@ -98,7 +100,7 @@ export const D_ROOTS: Chunk = {
     '#.==.............#',
     '#................#',
     '#^^^^...L........#',
-    '######.#######...#',
+    '##############...#',
     '#...........##...#',
     '#...........##...#',
     '#...........##...#',
@@ -128,7 +130,7 @@ export const D_ROOTS: Chunk = {
     '#................#',
     '#==..............#',
     '#................#',
-    '#...........e....#',
+    '#........e.......#',
     '#....######.######',
     '#....######.######',
     '#....######.######',
