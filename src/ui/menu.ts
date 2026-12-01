@@ -1,4 +1,5 @@
 import './menu.css';
+import { ACTIONS, DEFAULT_BINDINGS, PAUSE_ALWAYS, SLOTS, isBindable, keyCapText, pausesWith, rebind, type Action, type Slot } from '../input/bindings';
 import { TOUCH_OPACITY_RANGE, TOUCH_SCALE_RANGE } from '../input/touch';
 import { COLUMN_WIDTH, type ColumnViewport } from '../render/layout';
 import { VOLUME_RANGE, type QualitySetting, type Settings } from '../store/settings';
@@ -18,7 +19,9 @@ type Item =
       readonly get: (s: Settings) => number;
       readonly set: (s: Settings, value: number) => Settings;
     }
-  | { readonly kind: 'quality'; readonly icon: IconName; readonly label: string; readonly value: QualitySetting };
+  | { readonly kind: 'quality'; readonly icon: IconName; readonly label: string; readonly value: QualitySetting }
+  | { readonly kind: 'key'; readonly icon: IconName; readonly label: string; readonly action: Action; readonly slot: Slot }
+  | { readonly kind: 'reset'; readonly icon: IconName; readonly label: string };
 
 /** A screen is rows of items. Up and down move between rows, left and right within one or along a slider. */
 type Screen = readonly (readonly Item[])[];
@@ -35,6 +38,8 @@ const button = (icon: IconName, label: string, action: AppAction, primary = fals
 });
 
 const BACK = button('back', 'Back', { kind: 'back' });
+
+const ACTION_ICONS: Readonly<Record<Action, IconName>> = { left: 'moveLeft', right: 'moveRight', jump: 'jump', dash: 'dash', pause: 'pause' };
 
 function screenFor(kind: MenuKind, touch: boolean, canContinue: boolean): Screen {
   switch (kind) {
@@ -74,7 +79,13 @@ function screenFor(kind: MenuKind, touch: boolean, canContinue: boolean): Screen
               [{ kind: 'slider', icon: 'touchOpacity', label: 'Touch button opacity', range: TOUCH_OPACITY_RANGE, get: (s: Settings) => s.touch.opacity, set: (s: Settings, opacity: number) => ({ ...s, touch: { ...s.touch, opacity } }) } as const],
             ]
           : []),
+        ...(touch ? [] : [[button('keyboard', 'Controls', { kind: 'controls' })]]),
         [BACK],
+      ];
+    case 'controls':
+      return [
+        ...ACTIONS.map((action) => SLOTS.map((slot): Item => ({ kind: 'key', icon: ACTION_ICONS[action], label: `${action} key ${slot + 1}`, action, slot }))),
+        [{ kind: 'reset', icon: 'restart', label: 'Reset controls' }, BACK],
       ];
   }
 }
@@ -111,8 +122,28 @@ const NAV_KEYS: Readonly<Record<string, 'up' | 'down' | 'left' | 'right' | 'conf
   Enter: 'confirm',
   NumpadEnter: 'confirm',
   Escape: 'back',
-  KeyP: 'back',
 };
+
+const keyCap = (code: string | null): string =>
+  code === null ? '<span class="menu-keycap empty">+</span>' : `<span class="menu-keycap" data-code="${code}">${keyCapText(code)}</span>`;
+
+/** The row's action, drawn left of its caps. */
+function actionIcon(item: Item): HTMLElement[] {
+  if (item.kind !== 'key' || item.slot !== 0) return [];
+  const icon = document.createElement('div');
+  icon.className = 'menu-action';
+  icon.innerHTML = iconSvg(item.icon);
+  return [icon];
+}
+
+/** Pause also shows Escape, which always pauses and has no say in it. */
+function fixedPauseKey(item: Item): HTMLElement[] {
+  if (item.kind !== 'key' || item.action !== 'pause' || item.slot !== 0) return [];
+  const fixed = document.createElement('div');
+  fixed.className = 'menu-key fixed';
+  fixed.innerHTML = keyCap(PAUSE_ALWAYS);
+  return [fixed];
+}
 
 const fraction = (v: number, { min, max }: Range) => (v - min) / (max - min);
 /** Sliders snap to tenths of their range, so a key press and a tap land on the same values. */
@@ -138,6 +169,8 @@ export function createMenu({ root, settings: initial, dispatch, canContinue, onS
   let at = { row: 0, col: 0 };
   let refreshers: (() => void)[] = [];
   let items: Screen = [];
+  /** The key slot waiting for a press. Every key goes to it until Escape cancels. */
+  let capturing: { readonly action: Action; readonly slot: Slot } | null = null;
   const currentItem = (): Item | undefined => items[at.row]?.[at.col];
 
   function focus(row: number, col: number): void {
@@ -157,7 +190,10 @@ export function createMenu({ root, settings: initial, dispatch, canContinue, onS
   }
 
   function activate(item: Item): void {
-    if (item.kind === 'button') dispatch(item.action);
+    capturing = item.kind === 'key' ? { action: item.action, slot: item.slot } : null;
+    for (const refresh of refreshers) refresh();
+    if (item.kind === 'reset') changeSettings({ ...settings, bindings: DEFAULT_BINDINGS });
+    else if (item.kind === 'button') dispatch(item.action);
     else if (item.kind === 'quality' && item.value !== settings.quality) {
       changeSettings({ ...settings, quality: item.value });
       onQuality(item.value);
@@ -181,6 +217,17 @@ export function createMenu({ root, settings: initial, dispatch, canContinue, onS
     el.addEventListener('focus', () => {
       if (at.row !== row || at.col !== col) focus(row, col);
     });
+    if (item.kind === 'key') {
+      el.setAttribute('role', 'button');
+      el.className = 'menu-button menu-key';
+      el.addEventListener('click', () => activate(item));
+      refreshers.push(() => {
+        const code = settings.bindings[item.action][item.slot];
+        el.innerHTML = keyCap(code);
+        el.classList.toggle('listening', capturing?.action === item.action && capturing.slot === item.slot);
+      });
+      return el;
+    }
     if (item.kind !== 'slider') {
       el.setAttribute('role', 'button');
       el.className = `menu-button${item.kind === 'button' && item.primary ? ' primary' : ''}`;
@@ -220,6 +267,7 @@ export function createMenu({ root, settings: initial, dispatch, canContinue, onS
   function render(kind: MenuKind, from: AppState['kind']): void {
     const screen = screenFor(kind, coarse.matches, canContinue());
     items = screen;
+    capturing = null;
     refreshers = [];
     overlay.replaceChildren();
     overlay.dataset.screen = kind;
@@ -230,7 +278,7 @@ export function createMenu({ root, settings: initial, dispatch, canContinue, onS
       const line = document.createElement('div');
       line.className = 'menu-row';
       const els = items.map((item, col) => control(item, row, col));
-      line.append(...els);
+      line.append(...(items[0] ? actionIcon(items[0]) : []), ...els, ...(items[0] ? fixedPauseKey(items[0]) : []));
       panel.append(line);
       return els;
     });
@@ -240,13 +288,32 @@ export function createMenu({ root, settings: initial, dispatch, canContinue, onS
     focus(Math.max(0, cameFrom), 0);
   }
 
+  /** Escape cancels, a key a rebind cannot use is ignored, and any other key takes the slot. */
+  function captureKey(event: KeyboardEvent, slot: { readonly action: Action; readonly slot: Slot }): void {
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (event.repeat) return;
+    if (event.code === PAUSE_ALWAYS) capturing = null;
+    else if (isBindable(event.code)) {
+      capturing = null;
+      changeSettings({ ...settings, bindings: rebind(settings.bindings, slot.action, slot.slot, event.code) });
+      return;
+    } else return;
+    for (const refresh of refreshers) refresh();
+  }
+
   function onKey(event: KeyboardEvent): void {
-    const nav = NAV_KEYS[event.code];
     if (state.kind === 'finished') return;
     if (state.kind === 'playing') {
-      if ((event.code === 'Escape' || event.code === 'KeyP') && !event.repeat) dispatch({ kind: 'pause' });
+      if (pausesWith(settings.bindings, event.code) && !event.repeat) dispatch({ kind: 'pause' });
       return;
     }
+    if (capturing) {
+      captureKey(event, capturing);
+      return;
+    }
+    const nav = NAV_KEYS[event.code] ?? (pausesWith(settings.bindings, event.code) ? 'back' : undefined);
     if (!nav || event.metaKey || event.ctrlKey || event.altKey) return;
     // The game never hears a key a menu took, so the press that confirms Resume is not a jump.
     event.preventDefault();

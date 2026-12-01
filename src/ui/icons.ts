@@ -45,6 +45,13 @@ const GLYPHS = {
   touchOpacity:
     '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor"/>',
   back: '<path d="M19 12H5M11 6l-6 6 6 6" stroke-linejoin="round"/>',
+  moveLeft: '<path d="M14 5l-7 7 7 7" stroke-width="3" stroke-linejoin="round"/><path d="M20 5l-7 7 7 7" stroke-opacity="0.35" stroke-width="3" stroke-linejoin="round"/>',
+  moveRight: '<path d="M10 5l7 7-7 7" stroke-width="3" stroke-linejoin="round"/><path d="M4 5l7 7-7 7" stroke-opacity="0.35" stroke-width="3" stroke-linejoin="round"/>',
+  jump: '<path d="M12 17V5M6 11l6-6 6 6" stroke-width="3" stroke-linejoin="round"/><path d="M5 21h14"/>',
+  dash: '<path d="M3 8h8M2 12h10M3 16h8"/><circle cx="17" cy="12" r="3.2" fill="currentColor"/>',
+  keyboard:
+    '<rect x="2.5" y="6" width="19" height="12" rx="2.5"/>' +
+    '<g fill="currentColor" stroke="none"><circle cx="7" cy="10" r="1.1"/><circle cx="12" cy="10" r="1.1"/><circle cx="17" cy="10" r="1.1"/></g><path d="M8 14.5h8"/>',
 } as const;
 
 export type IconName = keyof typeof GLYPHS;
