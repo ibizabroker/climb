@@ -266,22 +266,29 @@ export function createFairness({ world, tuning, stepRun, activeWorldCopy, PLAYER
 
   /**
    * The press times that land at each hold within 2 * bar steps of the replay's: for each, the run of shifts, up to the
-   * cap either way, around the shift within the bar of the replay's press that lands first. A dash has one hold.
+   * cap either way, around the shift within the bar of the replay's press that lands first. Holds are tried outward
+   * from the replay's, and each way stops at the first hold with no press time that lands. A dash has one hold.
    */
   function windows(works, p) {
-    const holds = p.kind === 'dash' ? [0] : [...new Set(Array.from({ length: 4 * BAR + 1 }, (_, j) => p.hold - 2 * BAR + j).filter((h) => h >= 1).map(effective))];
     const seeds = [0, ...Array.from({ length: BAR }, (_, k) => [k + 1, -k - 1]).flat()];
     const out = new Map();
-    for (const h of holds) {
+    const span = (h) => {
+      if (out.has(h)) return out.get(h);
       const seed = seeds.find((s) => works(s, h));
-      if (seed === undefined) continue;
-      let lo = seed;
-      let hi = seed;
-      while (lo > -CAP && works(lo - 1, h)) lo--;
-      while (hi < CAP && works(hi + 1, h)) hi++;
-      out.set(h, { lo, hi });
-    }
-    return out;
+      let found = null;
+      if (seed !== undefined) {
+        let lo = seed;
+        let hi = seed;
+        while (lo > -CAP && works(lo - 1, h)) lo--;
+        while (hi < CAP && works(hi + 1, h)) hi++;
+        found = { lo, hi };
+      }
+      out.set(h, found);
+      return found;
+    };
+    if (p.kind === 'dash') span(0);
+    else for (const dir of [1, -1]) for (let n = dir === 1 ? 0 : 1; n <= 2 * BAR && p.hold + dir * n >= 1 && span(effective(p.hold + dir * n)); n++);
+    return new Map([...out].filter(([, v]) => v));
   }
 
   /**
