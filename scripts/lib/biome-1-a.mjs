@@ -63,7 +63,7 @@ function gap({ x, y }, rect) {
 
 /**
  * Steps the clear replay one frame at a time on a held clock. It shoots each lantern as the player reaches it, and each
- * thorn bed as the player first comes within REACT_TILES of it, and checks the bed is inside the camera's view then.
+ * thorn bed as the player first comes within REACT_TILES of it, and checks each is inside the camera's view then.
  */
 async function look({ page }, { outDir, device }) {
   await openSection(page);
@@ -91,8 +91,9 @@ async function look({ page }, { outDir, device }) {
     for (const lantern of lanterns) {
       if (done.has(lantern.id) || Math.abs(pos.x - lantern.base.x) > 1 || Math.abs(pos.y - lantern.base.y) > 0.5) continue;
       done.add(lantern.id);
+      const onScreen = lantern.base.y >= view.bottom && lantern.base.y + 1 <= view.top;
       const screenshot = await shoot(page, outDir, `${SECTION}-lantern-${lantern.index}-${device}`);
-      moments.push({ moment: lantern.id, player: pos, view, onScreen: true, screenshot });
+      moments.push({ moment: lantern.id, player: pos, view, onScreen, screenshot });
     }
   }
   const missed = [...hazards.keys()].map((i) => `thorns-${i}`).concat(lanterns.map((l) => l.id)).filter((id) => !done.has(id));
