@@ -5,8 +5,8 @@ import type { Rect } from './types';
 import type { World } from './world';
 
 /**
- * The lantern as src/render/lanterns.ts draws it, in tiles from its base: the stalk left of the base, the arch over the
- * top, and the pods hanging right of it. A body that touches any of it lights the lantern.
+ * The lantern as `drawnLantern` in src/render/lanterns.ts draws it, in tiles from its base: the stalk left of the base,
+ * the arch over the top, and the pods hanging right of it. A body that touches any of it lights the lantern.
  */
 export const LANTERN_REACH: Rect = { left: -0.95, bottom: 0, right: 1.45, top: 4 };
 
