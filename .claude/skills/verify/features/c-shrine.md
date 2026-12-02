@@ -1,6 +1,6 @@
 # Section c, the dash shrine
 
-Biome 1 from height 270 to 400. The climb below the shrine uses base moves only. Lantern `c-shrine:1` stands below the shrine, which grants the dash at height 338. Three dash gaps follow; a miss lands on the ledge at 335 below them, never on thorns. Lantern `c-shrine:2` stands at 345, at the top of the gaps. Then a dash over a thorn shelf, a 10-tile wall climbed by dashing back into it after each wall jump, and a dash kept low under a thorn ceiling. Two seeds: one in a pocket beside `c-shrine:1` that only a low dash reaches, and one just above the thorn shelf.
+Biome 1 from height 270 to 400. The climb below the shrine uses base moves only. Lantern `c-shrine:1` stands below the shrine, which grants the dash at height 338. Three 7-tile gaps follow, too wide for a jump and easy with a jump and a dash; a miss lands on the ledge at 335 below them, never on thorns. `scripts/lib/dash-gaps.slow.test.mjs` checks that no plain route crosses them. Lantern `c-shrine:2` stands at 345, at the top of the gaps. Then a dash over a thorn shelf, a 10-tile wall climbed by dashing back into it after each wall jump, and a dash kept low under a thorn ceiling. Two seeds: one in a pocket beside `c-shrine:1` that only a low dash reaches, and one just above the thorn shelf.
 
 ## Sub-features
 
