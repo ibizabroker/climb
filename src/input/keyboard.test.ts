@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { unpressableStep } from '../debug/replay-frames';
 import { IDLE_FRAME, type InputFrame } from '../sim/types';
 import { DEFAULT_BINDINGS, rebind, type Bindings } from './bindings';
-import { createIntents } from './intents';
+import { createIntents, KEPT_THROUGH_MENUS } from './intents';
 import { bindKeyboard } from './keyboard';
 
 const LATER = Number.MAX_SAFE_INTEGER;
@@ -184,6 +184,16 @@ describe('bindKeyboard', () => {
     const h = harness();
     h.key('keydown', 'KeyD');
     h.key('keydown', 'OSLeft', { key: 'Meta', metaKey: true });
+    expect(h.intents.sampleFrame(LATER).move).toBe(0);
+  });
+
+  it('keeps a direction still down held through a pause and a resume, with no repeat to hold it again', () => {
+    const h = harness();
+    h.key('keydown', 'KeyD');
+    h.intents.releaseAll(0, KEPT_THROUGH_MENUS);
+    h.intents.releaseAll(0, KEPT_THROUGH_MENUS);
+    expect(h.intents.sampleFrame(LATER).move).toBe(1);
+    h.key('keyup', 'KeyD');
     expect(h.intents.sampleFrame(LATER).move).toBe(0);
   });
 

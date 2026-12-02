@@ -1,0 +1,57 @@
+// @vitest-environment happy-dom
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { DEFAULT_SETTINGS } from '../store/settings';
+import { createMenu } from '../ui/menu';
+import { DEFAULT_BINDINGS } from './bindings';
+import { createIntents, KEPT_THROUGH_MENUS, type Intents } from './intents';
+import { bindKeyboard } from './keyboard';
+
+const LATER = Number.MAX_SAFE_INTEGER;
+let root: HTMLElement;
+let intents: Intents;
+let listeners: [string, EventListener, AddEventListenerOptions | boolean | undefined][];
+
+beforeEach(() => {
+  listeners = [];
+  const add = window.addEventListener.bind(window);
+  vi.spyOn(window, 'addEventListener').mockImplementation((type, listener, options) => {
+    listeners.push([type, listener as EventListener, options]);
+    add(type, listener, options);
+  });
+  window.matchMedia = ((query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
+  root = document.createElement('div');
+  document.body.append(root);
+  intents = createIntents();
+  // main.ts binds the keyboard before it builds the menu.
+  bindKeyboard(window, intents, () => DEFAULT_BINDINGS);
+  const menu = createMenu({ root, settings: DEFAULT_SETTINGS, dispatch: () => {}, canContinue: () => false, onSettings: () => {}, onQuality: () => {} });
+  menu.show({ kind: 'paused' });
+});
+
+afterEach(() => {
+  for (const [type, listener, options] of listeners) window.removeEventListener(type, listener, options);
+  vi.restoreAllMocks();
+  root.remove();
+});
+
+const key = (type: 'keydown' | 'keyup', code: string) => {
+  const event = new KeyboardEvent(type, { code, bubbles: true, cancelable: true });
+  document.body.dispatchEvent(event);
+  return event;
+};
+/** What main.ts does when the menu resumes the climb. */
+const resume = () => intents.releaseAll(0, KEPT_THROUGH_MENUS);
+
+it('walks on resume with a direction pressed in the pause menu and still down', () => {
+  expect(key('keydown', 'KeyA').defaultPrevented).toBe(true);
+  resume();
+  expect(intents.sampleFrame(LATER).move).toBe(-1);
+  key('keyup', 'KeyA');
+  expect(intents.sampleFrame(LATER).move).toBe(0);
+});
+
+it('does not jump on resume with a jump the pause menu took', () => {
+  key('keydown', 'Space');
+  resume();
+  expect(intents.sampleFrame(LATER)).toMatchObject({ jumpPressed: false, jumpHeld: false });
+});
