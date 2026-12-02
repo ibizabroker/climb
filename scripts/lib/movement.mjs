@@ -1,4 +1,5 @@
 import { join } from 'node:path';
+import { devQuery } from './browser.mjs';
 
 const STEP_HZ = 120;
 const STEP_SECONDS = 1 / STEP_HZ;
@@ -592,6 +593,38 @@ async function holdThroughPause({ page }, { outDir }) {
   return { screenshot, heldBefore, pressedInMenu, pass: heldBefore > 0.5 && pressedInMenu < -0.25 };
 }
 
+/**
+ * Records X held into the pause menu, let go and tapped there, then a resume, and passes when the replay holds no frame
+ * a key cannot make: one dash press, and none on the first step after the pause.
+ */
+async function pauseDash({ page }, { outDir }) {
+  const clickPanel = (label) =>
+    page.evaluate((text) => [...document.querySelectorAll('.lil-gui button')].find((b) => b.textContent === text).click(), label);
+  const app = (kind) => waitFor(page, (wanted) => window.__climb.getState().app === wanted, kind);
+  await page.goto(`${new URL(page.url()).origin}/${devQuery('debug&play')}`);
+  await page.waitForFunction(() => window.__climb !== undefined);
+  await clickPanel('Record');
+  await page.keyboard.down('KeyX');
+  await waitForTick(page, (await getState(page)).tick + 12);
+  await page.keyboard.press('Escape');
+  await app('paused');
+  await page.keyboard.up('KeyX');
+  await page.keyboard.press('KeyX');
+  await page.keyboard.press('Escape');
+  await app('playing');
+  await waitForTick(page, (await getState(page)).tick + 12);
+  await clickPanel('Stop');
+  const screenshot = await shoot(page, outDir, 'pause-dash');
+  const rows = JSON.parse(await page.evaluate(() => window.__climb.lastReplay())).frames;
+  const frames = rows.flatMap(([steps, , , , held, pressed]) => Array.from({ length: steps }, () => [held === 1, pressed === 1]));
+  const unpressable = frames.findIndex(([held, pressed], i) => {
+    const wasHeld = frames[i - 1]?.[0] ?? false;
+    return (pressed && (wasHeld || !held)) || (held && !wasHeld && !pressed);
+  });
+  const dashPresses = frames.filter(([, pressed]) => pressed).length;
+  return { screenshot, dashRows: rows.map((r) => [r[0], r[4], r[5]]), unpressable, dashPresses, pass: unpressable === -1 && dashPresses === 1 };
+}
+
 /** A right click or a two-finger trackpad tap on the game opens no native menu, which would take the keyup of a held key. */
 async function contextMenu({ page }) {
   const box = await page.locator('canvas').first().boundingBox();
@@ -752,6 +785,7 @@ export const movementScenarios = {
   keyboard,
   'cmd-release': cmdRelease,
   'hold-through-pause': holdThroughPause,
+  'pause-dash': pauseDash,
   'context-menu': contextMenu,
   'tap-timing': tapTiming,
   run: inTestRoom(run),
