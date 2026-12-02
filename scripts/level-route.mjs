@@ -5,15 +5,17 @@
 // replay, { replay: <name in scripts/replays> }. `end` idles that many steps. --gamer also writes the same inputs
 // as a gamer run, checked the same way. A ledge or seed hop searches plain moves first and dashes only when they
 // find no route, or from the start when its `opts` say `dash: true`; `opts` also take the beam's `depth` and `beam`.
-// A route with `potions: false` never searches a path that picks up a potion. --fair takes, of the shortest few routes
-// a hop's search finds, the first whose presses all meet the bar of scripts/lib/fairness.mjs (plain moves, then
-// dashes), and says when none does.
+// A route with `potions: false` never searches a path that picks up a potion. --fair holds each search and tokens hop
+// to both bars of scripts/lib/fairness.mjs, the window and the rhythm: a search hop takes the first of the shortest few
+// routes its search finds that meets both (plain moves, then dashes), and the tool exits 1, writing nothing, at the
+// first hop with no such route or whose tokens miss a bar. A replay hop is not measured again: measure its replay with
+// npm run level:fairness.
 // Coordinates are the whole biome's. The search runs in the whole biome, and the written replay is parsed and played
 // again; the tool exits 1 and writes nothing unless that run ends where the search did, with the same lanterns and seeds,
 // and every press is one keys can make.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { runnerImport } from 'vite';
-import { createFairness } from './lib/fairness.mjs';
+import { createFairness, SURVIVE } from './lib/fairness.mjs';
 import { createSearch, dead, frame, kind } from './lib/route-search.mjs';
 
 const root = new URL('..', import.meta.url).pathname;
@@ -45,12 +47,24 @@ const fair = process.argv.includes('--fair');
 const { measure, rhythm, BAR } = createFairness({ world, tuning, stepRun, activeWorldCopy, PLAYER_BODY, STEP_HZ, bar: Math.round((50 * STEP_HZ) / 1000) });
 const idleFrames = (n) => Array.from({ length: n }, () => frame(0, false, false));
 
+const ms = (steps) => Math.round((steps * 1000) / STEP_HZ);
+
 /**
- * The route a search hop takes: the shortest, or with --fair the first of the shortest few that meets both bars of
- * scripts/lib/fairness.mjs, plain moves before dashes. With none, the one whose narrowest window is widest, and a
- * warning. `before` is the run and inputs of the hop before, so a press early in this hop is measured against what came
- * before it.
+ * Where the hop's `frames`, played on from the hop before, first miss a bar of scripts/lib/fairness.mjs, or null when
+ * they meet both. `before` is the run and inputs of the hop before, so a press early in this hop is measured against
+ * what came before it.
  */
+function unfairness(before, frames) {
+  const all = before.frames.concat(frames, idleFrames(STEP_HZ));
+  const opts = { after: before.frames.length, stopAtBelow: true };
+  const row = measure(before.run, all, opts).rows.find((r) => r.below);
+  if (row) return `a ${row.p.kind} at (${row.x.toFixed(1)}, ${row.y.toFixed(1)}) with ${row.joint < 0 ? 'no window' : `a ±${ms(row.joint)} ms window`}, under the ±${ms(BAR)} ms bar`;
+  const flight = rhythm(before.run, all, opts).find((f) => f.below);
+  if (flight) return `the wall-jump flight from (${flight.x.toFixed(1)}, ${flight.y.toFixed(1)}), where more than ${Math.round((1 - SURVIVE) * flight.trials)} of ${flight.trials} rhythm trials miss`;
+  return null;
+}
+
+/** The route a search hop takes: the shortest, or with --fair the first of the shortest few that meets both bars, plain moves before dashes. */
 function searchHop(run, hop, before) {
   const base = { ...(route.potions === false ? { potions: false } : {}), prev: before.frames.at(-1), ...hop.opts };
   const tries = base.dash || !run.powers.dash ? [base] : [base, { ...base, dash: true }];
@@ -61,21 +75,14 @@ function searchHop(run, hop, before) {
     }
     return null;
   }
-  let fallback = null;
   for (const opts of tries) {
-    for (const hit of solve(run, hop, { keep: 12, ...opts })) {
-      const frames = before.frames.concat(hit.frames, idleFrames(STEP_HZ));
-      const { rows } = measure(before.run, frames, { after: before.frames.length, stopAtBelow: true });
-      const below = rows.filter((r) => r.below);
-      const short = below.length ? [] : rhythm(before.run, frames, { after: before.frames.length, stopAtBelow: true }).filter((f) => f.below);
-      if (below.length === 0 && short.length === 0) return hit;
-      const narrowest = below.length ? Math.min(...below.map((r) => r.joint)) : BAR;
-      const landed = short.length ? Math.min(...short.map((f) => f.landed)) : Infinity;
-      if (!fallback || narrowest > fallback.narrowest || (narrowest === fallback.narrowest && landed > fallback.landed)) fallback = { hit, narrowest, landed, where: below[0] ?? short[0] };
+    for (const [n, hit] of solve(run, hop, { keep: 12, ...opts }).entries()) {
+      const miss = unfairness(before, hit.frames);
+      if (!miss) return hit;
+      console.log(`  FAIR: ${opts.dash ? 'dash' : 'plain'} route ${n + 1} misses at ${miss}`);
     }
   }
-  if (fallback) console.log(`  FAIR: no route meets both bars; taking one with a ±${Math.round((fallback.narrowest * 1000) / STEP_HZ)} ms window${Number.isFinite(fallback.landed) ? ` and ${fallback.landed}% landing the rhythm` : ''} at (${fallback.where.x.toFixed(1)}, ${fallback.where.y})`);
-  return fallback?.hit ?? null;
+  return null;
 }
 
 /** Tokens: <L|N|R>[P|J][D]<steps>. P presses jump on the first step and holds it, J holds it, D presses dash on the first step. */
@@ -191,6 +198,11 @@ for (const [i, hop] of route.hops.entries()) {
   if (hop.tokens) {
     got = play(run, framesOf(hop.tokens), false);
     if (got.dead) throw new Error(`hop ${i} tokens die at ${fmt(got.run)}`);
+    const miss = fair && unfairness(before, got.frames);
+    if (miss) {
+      console.log(`hop ${i} tokens: NOT FAIR, they miss at ${miss}`);
+      process.exit(1);
+    }
   } else if (hop.replay) {
     got = replayHop(run, hop.replay);
     if (!got) {
@@ -202,7 +214,7 @@ for (const [i, hop] of route.hops.entries()) {
     const t0 = Date.now();
     got = searchHop(run, hop, before);
     if (!got) {
-      console.log(`hop ${i} -> ${JSON.stringify(hop)}: NO ROUTE from ${fmt(run)}`);
+      console.log(`hop ${i} -> ${JSON.stringify(hop)}: NO ${fair ? 'FAIR ' : ''}ROUTE from ${fmt(run)}`);
       process.exit(1);
     }
     console.log(`hop ${i} -> ${JSON.stringify(hop)}: ${got.frames.length} steps, ${Date.now() - t0} ms`);
