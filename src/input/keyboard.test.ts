@@ -114,7 +114,7 @@ describe('bindKeyboard', () => {
   });
 
   // macOS sends no keyup for a key let go while Cmd is down, so Cmd+Shift+4 mid-run used to leave Umbo walking.
-  it.fails('lets go of every held key when Cmd goes down, since its keyup may never come', () => {
+  it('lets go of every held key when Cmd goes down, since its keyup may never come', () => {
     const h = harness();
     h.key('keydown', 'KeyA');
     h.key('keydown', 'Space');
