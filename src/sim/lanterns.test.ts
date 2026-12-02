@@ -43,12 +43,20 @@ describe('stepLanterns', () => {
     expect(normal(trace.at(-1)!).checkpoint).toBeNull();
   });
 
-  it.fails('lights the lantern when a running jump drops the body through its hanging pods and past its stalk', () => {
+  it('lights the lantern when a running jump drops the body through its hanging pods and past its stalk', () => {
     const trace = simulateRun(startRun(world, NEW_CLIMB), script({ steps: 36, move: 1 }, { steps: 52, move: 1, jump: true }, { steps: 60 }), world);
     const landed = trace.at(-1)!;
     expect(landed.player.mode.kind).toBe('grounded');
     expect(landed.player.pos.x).toBeGreaterThan(lower.base.x + 1);
     expect(normal(landed).lit).toEqual([true, false]);
+  });
+
+  it('lights nothing from a step left of the stalk or a step right of the pods', () => {
+    const start = normal(startRun(world, NEW_CLIMB));
+    for (const at of [{ x: lower.base.x - 1.4, y: lower.base.y }, { x: lower.base.x + 1.9, y: lower.base.y + 3 }]) {
+      const run = normal(stepRun({ ...start, player: { ...start.player, pos: at } }, script({ steps: 1 })[0]!, world, DEFAULT_TUNING));
+      expect(run.lit).toEqual([false, false]);
+    }
   });
 
   it('keeps the highest lit lantern as the checkpoint when a lower one is touched after', () => {
