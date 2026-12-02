@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { IDLE_FRAME } from '../sim/types';
+import { unpressableStep } from '../debug/replay-frames';
+import { IDLE_FRAME, type InputFrame } from '../sim/types';
 import { DEFAULT_BINDINGS, rebind, type Bindings } from './bindings';
 import { createIntents } from './intents';
 import { bindKeyboard } from './keyboard';
@@ -99,11 +100,64 @@ describe('bindKeyboard', () => {
     expect(h.intents.sampleFrame(down.timeStamp).jumpPressed).toBe(true);
   });
 
-  it('ignores auto-repeat and keys pressed with a modifier', () => {
+  it('ignores a repeat of jump or dash and keys pressed with a modifier', () => {
     const h = harness();
     h.key('keydown', 'Space', { repeat: true });
+    h.key('keydown', 'KeyX', { repeat: true });
     h.key('keydown', 'KeyD', { metaKey: true });
     expect(h.intents.sampleFrame(LATER)).toEqual(IDLE_FRAME);
+  });
+
+  it('holds a direction again on its repeat, so a key still down picks up after its hold was dropped', () => {
+    const h = harness();
+    h.key('keydown', 'KeyD');
+    h.intents.releaseAll(0);
+    expect(h.intents.sampleFrame(LATER).move).toBe(0);
+    h.key('keydown', 'KeyD', { repeat: true });
+    expect(h.intents.sampleFrame(LATER).move).toBe(1);
+    h.key('keyup', 'KeyD');
+    expect(h.intents.sampleFrame(LATER).move).toBe(0);
+  });
+
+  it('presses a key again when it goes down without its keyup having come', () => {
+    const h = harness();
+    h.key('keydown', 'Space');
+    expect(h.intents.sampleFrame(LATER)).toMatchObject({ jumpPressed: true, jumpHeld: true });
+    h.key('keydown', 'Space');
+    expect(h.intents.sampleFrame(LATER)).toMatchObject({ jumpPressed: false, jumpHeld: false });
+    expect(h.intents.sampleFrame(LATER)).toMatchObject({ jumpPressed: true, jumpHeld: true });
+    h.key('keyup', 'Space');
+    expect(h.intents.sampleFrame(LATER)).toEqual(IDLE_FRAME);
+  });
+
+  it('stops when a direction goes down again without its keyup and then comes up', () => {
+    const h = harness();
+    h.key('keydown', 'KeyA');
+    h.key('keydown', 'KeyD');
+    h.key('keydown', 'KeyA');
+    expect(h.intents.sampleFrame(LATER).move).toBe(-1);
+    h.key('keyup', 'KeyA');
+    expect(h.intents.sampleFrame(LATER).move).toBe(1);
+  });
+
+  it('writes only frames a key can make, whatever keyups go missing', () => {
+    const codes = ['Space', 'KeyX', 'KeyA', 'KeyD'];
+    for (let seed = 1; seed <= 200; seed++) {
+      let state = seed;
+      const random = (n: number) => ((state = (state * 48271) % 2147483647) % n);
+      const h = harness();
+      const frames: InputFrame[] = [];
+      for (let op = 0; op < 300; op++) {
+        const code = codes[random(codes.length)] ?? 'Space';
+        const roll = random(6);
+        if (roll === 0) h.key('keydown', code);
+        else if (roll === 1) h.key('keydown', code, { repeat: true });
+        else if (roll === 2) h.key('keyup', code);
+        else if (roll === 3) h.key('keydown', 'MetaLeft', { metaKey: true });
+        else frames.push(h.intents.sampleFrame(LATER));
+      }
+      expect(unpressableStep(frames), `seed ${seed}`).toBeNull();
+    }
   });
 
   it('releases a key whose code it went down with, whatever character Shift or Caps Lock makes it type', () => {

@@ -8,8 +8,11 @@ import { BUTTONS, type Intents } from './intents';
 export function bindKeyboard(target: Window, intents: Intents, bindings: () => Bindings): void {
   const down = new Set<string>();
 
+  const releaseCode = (code: string, at: number): void => {
+    for (const button of BUTTONS) intents.release(button, code, at);
+  };
   const releaseHeld = (at: number): void => {
-    for (const code of down) for (const button of BUTTONS) intents.release(button, code, at);
+    for (const code of down) releaseCode(code, at);
     down.clear();
   };
 
@@ -19,14 +22,16 @@ export function bindKeyboard(target: Window, intents: Intents, bindings: () => B
     const button = buttonFor(bindings(), event.code);
     if (!button || event.metaKey || event.ctrlKey || event.altKey) return;
     event.preventDefault();
-    if (event.repeat) return;
+    // A repeat proves a key is down, so a direction whose hold was dropped picks up again. Jump and dash wait for a press.
+    if (event.repeat && button !== 'left' && button !== 'right') return;
+    // A fresh press of a key still down means its keyup never came, so it lets go first and the press counts.
+    if (!event.repeat && down.has(event.code)) releaseCode(event.code, event.timeStamp);
     down.add(event.code);
     intents.hold(button, event.code, event.timeStamp);
   });
 
   target.addEventListener('keyup', (event) => {
-    if (!down.delete(event.code)) return;
-    for (const button of BUTTONS) intents.release(button, event.code, event.timeStamp);
+    if (down.delete(event.code)) releaseCode(event.code, event.timeStamp);
   });
 
   // A key released while the window is unfocused or the tab is hidden never sends keyup.
