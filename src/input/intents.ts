@@ -57,6 +57,9 @@ export function createIntents(): Intents {
   /** A press stays latched until the next sample reads it, so a tap between two samples is never lost. */
   const latched = { jump: false, dash: false };
   const shownHeld = { jump: false, dash: false };
+  /** Whether every key on the button was up at some instant since the last step. */
+  const wentUp = { jump: true, dash: true };
+  const isDown = (button: Button): boolean => oldestFirst.some((h) => h.button === button);
 
   function apply(event: InputEvent): void {
     if (event.kind === 'releaseAll') {
@@ -84,6 +87,7 @@ export function createIntents(): Intents {
         (event.kind === 'releaseAll' ? waiting.length > 0 : waitingWriters.has(event.id));
       if (!behindEarlier && event.at <= stepTime) {
         apply(event);
+        for (const button of ['jump', 'dash'] as const) if (!isDown(button)) wentUp[button] = true;
         continue;
       }
       waiting.push(event);
@@ -94,15 +98,17 @@ export function createIntents(): Intents {
   }
 
   function readAction(button: 'jump' | 'dash'): { held: boolean; pressed: boolean } {
-    // A press over a step that showed the button held, as a key that went up and down again between two samples or a
-    // second key on a held button makes, shows the button up for one step first, since a press needs it up the step before.
-    if (latched[button] && shownHeld[button]) {
+    const down = isDown(button);
+    const cameUp = wentUp[button];
+    wentUp[button] = !down;
+    // A key that came up and went down again between two steps that both show the button held, as when a lost keyup
+    // heals, shows it up for one step before its press. A second key on a button still held presses at once, as it can.
+    if (latched[button] && shownHeld[button] && cameUp) {
       shownHeld[button] = false;
       return { held: false, pressed: false };
     }
     const pressed = latched[button];
     latched[button] = false;
-    const down = oldestFirst.some((h) => h.button === button);
     const tappedAndReleasedSinceLastSample = pressed && !down;
     shownHeld[button] = down || tappedAndReleasedSinceLastSample;
     return { held: shownHeld[button], pressed };
