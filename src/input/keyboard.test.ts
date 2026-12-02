@@ -168,14 +168,23 @@ describe('bindKeyboard', () => {
   });
 
   // macOS sends no keyup for a key let go while Cmd is down, so Cmd+Shift+4 mid-run used to leave Umbo walking.
-  it('lets go of every held key when Cmd goes down, since its keyup may never come', () => {
+  it('lets go of held directions when Cmd goes down, since their keyup may never come, and keeps a jump in the air', () => {
     const h = harness();
     h.key('keydown', 'KeyA');
     h.key('keydown', 'Space');
     expect(h.intents.sampleFrame(LATER)).toMatchObject({ move: -1, jumpHeld: true });
-    h.key('keydown', 'MetaLeft', { metaKey: true });
-    h.key('keyup', 'MetaLeft');
-    expect(h.intents.sampleFrame(LATER)).toMatchObject({ move: 0, jumpHeld: false });
+    h.key('keydown', 'MetaLeft', { key: 'Meta', metaKey: true });
+    h.key('keyup', 'MetaLeft', { key: 'Meta' });
+    expect(h.intents.sampleFrame(LATER)).toMatchObject({ move: 0, jumpHeld: true, jumpPressed: false });
+    h.key('keydown', 'KeyA', { repeat: true });
+    expect(h.intents.sampleFrame(LATER).move).toBe(-1);
+  });
+
+  it('knows Cmd by its key where an older browser names its code OSLeft', () => {
+    const h = harness();
+    h.key('keydown', 'KeyD');
+    h.key('keydown', 'OSLeft', { key: 'Meta', metaKey: true });
+    expect(h.intents.sampleFrame(LATER).move).toBe(0);
   });
 
   it('releases every key when the window loses focus', () => {
