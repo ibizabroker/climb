@@ -1,10 +1,8 @@
 import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Mesh, ShaderMaterial } from 'three';
 import type { Lantern } from '../level/entities';
-import { BANDS_GLSL, bandUniforms, LAMPS, rgb, type SharedUniforms } from './glsl';
+import { BANDS_GLSL, bandUniforms, LAMPS, MINT_GLSL, rgb, type SharedUniforms } from './glsl';
 import { TERRAIN_COLOR } from './terrain';
 
-/** Umbo's light colour, which a lit lantern shares: mint means Umbo's, or usable by Umbo. */
-const MINT = 0x52ffc6;
 /** The lantern is drawn at this many tiles per unit of its own drawing, so the pods are big enough to read at a glance. */
 const SCALE = 1.5;
 /** Where a lit lantern lights the rock from, in tiles from its base: the big pod. */
@@ -45,7 +43,7 @@ varying vec2 vState;
 varying float vSeed;
 varying float vH;
 ${BANDS_GLSL}
-const vec3 MINT = vec3(${[...rgb(MINT).toArray()].map((v) => v.toFixed(3)).join(', ')});
+${MINT_GLSL}
 const vec2 ARC = vec2(0.2, 1.9);
 const float RADIUS = 0.7;
 const float ROOT = -0.5;

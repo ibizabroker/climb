@@ -10,7 +10,7 @@ import {
   Vector4,
 } from 'three';
 import type { Rect } from '../sim/types';
-import { BANDS_GLSL, LAMPS, NOISE, rgb, type SharedUniforms } from './glsl';
+import { BANDS_GLSL, LAMP_CONE_GLSL, LAMPS, MINT_GLSL, NOISE, rgb, type SharedUniforms } from './glsl';
 import { MARKS } from './wake';
 import { SEARCH_STEPS, WAKE_REACH } from './marks';
 import { COLUMN_WIDTH } from './layout';
@@ -165,6 +165,8 @@ uniform float opacity;
 varying vec2 vLocal;
 varying vec2 vWorld;
 ${NOISE}
+${MINT_GLSL}
+${LAMP_CONE_GLSL}
 ${ROCK_GLSL}
 ${BANDS_GLSL}
 float distanceAt(vec2 p) {
@@ -319,9 +321,19 @@ void main() {
     wake += m.z * exp(-dot(off, off) * 0.18);
   }
   float near = exp(-dot(vWorld - light.xy, vWorld - light.xy) * 0.25) * light.z;
+  // A lantern lights the faces turned towards it and leaves the faces turned away dark. Half its old isotropic glow
+  // still wakes the veins round it, so the world answers a lit lantern as it answers Umbo.
+  float lamp = 0.0;
   for (int i = 0; i < ${LAMPS}; i++) {
     if (i >= lampCount) break;
-    near += exp(-dot(vWorld - lamps[i].xy, vWorld - lamps[i].xy) * 0.09) * lamps[i].z;
+    vec2 toLamp = lamps[i].xy - vWorld;
+    float lampD2 = dot(toLamp, toLamp);
+    near += exp(-lampD2 * 0.09) * lamps[i].z * 0.5;
+    float facing = clamp(dot(n, toLamp) * inversesqrt(lampD2 + 1e-4) * 0.7 + 0.3, 0.0, 1.0);
+    // Most of it pours straight down: a pool under the pods as wide as the lantern's cone where it lands.
+    float spread = lampConeWidth(toLamp.y);
+    float pool = exp(-toLamp.x * toLamp.x / (spread * spread)) * step(0.0, toLamp.y) / (1.0 + toLamp.y * 0.3);
+    lamp += lamps[i].z * facing * (0.35 / (1.0 + lampD2 * 0.12) + pool * 1.2) * (1.0 - smoothstep(25.0, 49.0, lampD2));
   }
   wake = 1.0 - exp(-(wake * 0.45 + near * 0.6));
   float breathe = 0.85 + 0.15 * sin(time * 0.9 + p.x * 0.4 + p.y * 0.25);
@@ -337,6 +349,8 @@ void main() {
     + glow * vein * (0.1 + wake * 1.4)
     + glow * veinHalo * wake * 0.45
     + glow * fungus * (0.5 * breathe + flare * 1.6 + near * 0.8);
+  // Only the surface takes the lamp's light, the felt and the lip, so the rock's body stays the darkest thing on screen.
+  color += mix(glow, MINT, 0.6) * lamp * (onMat * 0.6 + rim * 0.6 + bevel * 0.08);
   gl_FragColor = vec4(color, alpha * opacity);
 }`;
 
