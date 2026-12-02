@@ -8,6 +8,7 @@ Umbo runs, jumps higher while jump is held, slides down walls, and wall-jumps in
 - `tap-timing` checks that a key event lands on the step for its `event.timeStamp`.
 - `cmd-release` holds D, then presses and lifts Cmd with no keyup for D, as macOS does in Cmd+Shift+4 mid-run, and checks Umbo stops within a tile and then answers A.
 - `hold-through-pause` holds D through Escape and Escape, then presses A in the pause menu and resumes, and checks Umbo walks on each time with no new keydown.
+- `pause-dash` records X held into the pause menu, let go and tapped there, then a resume, and checks the replay has one dash press and no frame a key cannot make.
 - `context-menu` right-clicks the game and checks the page keeps the native menu shut.
 - `run` holds the tuned run speed.
 - `full-jump` and `short-jump` cover the variable jump height.
