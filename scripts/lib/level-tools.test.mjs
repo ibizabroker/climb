@@ -170,6 +170,18 @@ describe('fairness', { timeout: 60_000 }, () => {
     expect(row.early).toBe(6);
   });
 
+  it('moves a dash early only to the step after a buffered jump fires, not to the step after it is pressed', () => {
+    // The jump is pressed 9 steps before the feet land and fires on landing. A dash moved to before it fires is a
+    // ground dash, so the dash 15 steps after the press moves early only 6 steps.
+    const world = room(3, 0, { extra: [{ x: 2, y: 5, char: '.' }, { x: 3, y: 12, char: 'S' }] });
+    const start = startRun(world, { mode: 'normal', checkpoint: null, powers: { dash: true }, taken: [] });
+    let land = 0;
+    for (let run = start; run.player.mode.kind !== 'grounded'; land++) run = stepRun(run, frame(0, false, false), world, tuning);
+    const hop = Array.from({ length: 76 }, (_, i) => frame(i < 30 ? 1 : 0, i < 2, i === 0, i === 15));
+    const dash = rows(world, start, [...idle(land - 9), ...hop, ...idle(STEP_HZ)]).find((r) => r.p.kind === 'dash');
+    expect(dash.early).toBe(6);
+  });
+
   const flights = (top, short = 0, late = bar) => {
     const { world, start, frames } = shaft(top, short);
     return createFairness({ world, tuning, stepRun, activeWorldCopy, PLAYER_BODY, STEP_HZ, bar }).rhythm(start, frames, { late, trials: 20, seed: 7 });
