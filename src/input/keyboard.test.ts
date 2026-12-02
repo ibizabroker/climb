@@ -106,6 +106,24 @@ describe('bindKeyboard', () => {
     expect(h.intents.sampleFrame(LATER)).toEqual(IDLE_FRAME);
   });
 
+  it('releases a key whose code it went down with, whatever character Shift or Caps Lock makes it type', () => {
+    const h = harness();
+    h.key('keydown', 'KeyA', { key: 'a' });
+    h.key('keyup', 'KeyA', { key: 'A', shiftKey: true });
+    expect(h.intents.sampleFrame(LATER).move).toBe(0);
+  });
+
+  // macOS sends no keyup for a key let go while Cmd is down, so Cmd+Shift+4 mid-run used to leave Umbo walking.
+  it.fails('lets go of every held key when Cmd goes down, since its keyup may never come', () => {
+    const h = harness();
+    h.key('keydown', 'KeyA');
+    h.key('keydown', 'Space');
+    expect(h.intents.sampleFrame(LATER)).toMatchObject({ move: -1, jumpHeld: true });
+    h.key('keydown', 'MetaLeft', { metaKey: true });
+    h.key('keyup', 'MetaLeft');
+    expect(h.intents.sampleFrame(LATER)).toMatchObject({ move: 0, jumpHeld: false });
+  });
+
   it('releases every key when the window loses focus', () => {
     const h = harness();
     h.key('keydown', 'KeyD');
