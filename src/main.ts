@@ -61,6 +61,8 @@ import { meterHeight } from './sim/world';
 
 const container = document.getElementById('app');
 if (!container) throw new Error('missing #app');
+// A native menu over the game takes the keyup of a key held under it, as a two-finger tap on a trackpad does.
+container.addEventListener('contextmenu', (event) => event.preventDefault());
 
 const query = new URLSearchParams(location.search);
 const parseStarted = performance.now();
