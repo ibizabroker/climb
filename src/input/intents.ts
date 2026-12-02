@@ -25,6 +25,12 @@ export interface Intents {
    * its own writer and never behind another writer's. Call exactly once per simulation step.
    */
   sampleFrame: (stepTime: number) => InputFrame;
+  /**
+   * Applies the events at or before `at` and drops every jump or dash press made since the last step, as on the way
+   * back to play from a menu, so the key that confirms Resume or a dash tapped in the menu never reaches the simulation.
+   * A jump or dash the last step did not show held lets go too, since only a press can show it held. Not a step.
+   */
+  drain: (at: number) => void;
 }
 
 interface Hold {
@@ -112,6 +118,14 @@ export function createIntents(): Intents {
     hold: (button, id, at) => void inArrivalOrder.push({ kind: 'hold', at, button, id }),
     release: (button, id, at) => void inArrivalOrder.push({ kind: 'release', at, button, id }),
     releaseAll: (at, keep = []) => void inArrivalOrder.push({ kind: 'releaseAll', at, keep }),
+    drain(at) {
+      applyDue(at);
+      for (const button of ['jump', 'dash'] as const) {
+        latched[button] = false;
+        pressedFromUp[button] = false;
+        if (!shownHeld[button]) oldestFirst = oldestFirst.filter((h) => h.button !== button);
+      }
+    },
     sampleFrame(stepTime) {
       applyDue(stepTime);
 
