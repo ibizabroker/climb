@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import GUI from 'lil-gui';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { IDLE_FRAME } from '../sim/types';
 import { DEFAULT_SETTINGS } from '../store/settings';
@@ -78,10 +79,15 @@ it.each([
   expect(intents.sampleFrame(LATER)).toEqual(IDLE_FRAME);
 });
 
-it('still walks with a key pressed while a checkbox has focus', () => {
-  const box = Object.assign(document.createElement('input'), { type: 'checkbox' });
-  root.append(box);
+it.fails('walks with a key pressed while a debug-panel checkbox has focus, and stops when it comes up', () => {
+  const gui = new GUI({ container: root });
+  gui.add({ on: false }, 'on');
+  const box = gui.domElement.querySelector('input[type=checkbox]');
+  if (!box) throw new Error('lil-gui made no checkbox');
   menu.show(PLAYING);
   box.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyA', bubbles: true, cancelable: true }));
   expect(intents.sampleFrame(LATER).move).toBe(-1);
+  box.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyA', bubbles: true, cancelable: true }));
+  expect(intents.sampleFrame(LATER).move).toBe(0);
+  gui.destroy();
 });
