@@ -8,8 +8,8 @@ import type { InputFrame, Player, Rect, Side } from './types';
 import type { World } from './world';
 
 /**
- * The power shrine as src/render/shrine.ts draws it, in tiles from its base: the stalk under a bell cap that hangs a
- * little left of it. A body that touches any of it takes the power.
+ * The power shrine as `drawnShrine` in src/render/shrine.ts draws it, in tiles from its base: the stalk under a bell
+ * cap that hangs a little left of it. A body that touches any of it takes the power.
  */
 export const POWER_SHRINE_REACH: Rect = { left: -0.75, bottom: 0, right: 0.69, top: 3.07 };
 
