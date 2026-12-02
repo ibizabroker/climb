@@ -5,7 +5,7 @@ The top of Biome 1, tiles 560 to 700 of `?world=biome-1`. A gauntlet climbs from
 ## Sub-features
 
 - `e-crown-clear` plays `biome-1-e-crown-clear.json`, the main route, which takes four potions and no seed, and compares where Umbo stands on the end card with the sim's state on the step the crown is reached, since the page stops stepping there.
-- `e-crown-secrets` plays `biome-1-e-crown-secrets.json`, which takes six potions and both seeds, and compares its finish the same way.
+- `e-crown-secrets` plays `biome-1-e-crown-secrets.json`, which takes seven potions, one of them a Lumen whose pod returns under Umbo, and both seeds, and compares its finish the same way.
 - `e-crown-moments` plays the clear replay and screenshots each lantern and each new room as the feet first reach its height.
 
 ## How to get to it (user POV)
@@ -24,7 +24,7 @@ Preconditions:
 - `dev.sh doctor <port>` prints `ok`. Each scenario opens `?world=biome-1&start=e-crown:0` itself.
 
 - **Clear.** Run `node scripts/drive.mjs e-crown-clear --port <port> --device desktop`. `drift` is empty, `tally` reads 0 deaths, 0 seeds, 4 potions, and 1 `biomeFinished`.
-- **Secrets.** Run `node scripts/drive.mjs e-crown-secrets --port <port> --device pixel-7`. `drift` is empty, `tally` reads 0 deaths, 2 seeds, 6 potions, and 1 `biomeFinished`.
+- **Secrets.** Run `node scripts/drive.mjs e-crown-secrets --port <port> --device pixel-7`. `drift` is empty, `tally` reads 0 deaths, 2 seeds, 7 potions, and 1 `biomeFinished`.
 - **Moments.** Run `node scripts/drive.mjs e-crown-moments --port <port> --device iphone-13`. `missed` is empty and `hiddenThorns` is 0. Read each `e-crown-<moment>-<device>.png`: the next hazard shows above Umbo before he must jump at it, and above `e-crown:1` each pod shows beside the gap it opens, with no ledge to climb until it is taken.
 - **Fuzz.** Run `node scripts/drive.mjs tower-fuzz --port <port> --device desktop --query "world=biome-1&start=e-crown:0"`. `framesInsideSolid` is 0 and the console has no errors.
 - **Video.** Add `--video` to `e-crown-clear` for a recording of the clear.

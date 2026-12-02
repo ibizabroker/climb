@@ -119,8 +119,11 @@ async function moments({ page }, { outDir, device, port }) {
   return { screenshot: shots.at(-1), shots, missed, hiddenThorns: hidden.length, firstHidden: hidden[0] ?? null, pass: missed.length === 0 && hidden.length === 0 };
 }
 
-/** The potions the secrets replay takes: the seed ladder's Lumen, the climb's four, and Wisp for the closet. */
-const SECRETS_POTIONS = 6;
+/**
+ * The potions the secrets replay takes: the seed ladder's Lumen, the climb's four, Wisp for the closet, and the
+ * second Lumen again, whose pod returns under Umbo standing on it 3 s after Wisp replaced it.
+ */
+const SECRETS_POTIONS = 7;
 
 export const eCrownScenarios = {
   'e-crown-clear': playReplay('biome-1-e-crown-clear', 0, 4),
