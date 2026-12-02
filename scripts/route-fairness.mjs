@@ -51,7 +51,7 @@ function printRow({ p, x, y, optional, early, late: lateSide, holdShort, holdLon
     (p.kind === 'dash' ? '' : ms(p.hold)).padStart(5),
     (optional || holdShort === null ? '' : capped(holdShort)).padStart(6),
     (optional || holdLong === null ? '' : full ? 'any' : capped(holdLong)).padStart(5),
-    (optional ? '' : `±${ms(joint)}`).padStart(6),
+    (optional ? '' : joint < 0 ? 'none' : `±${ms(joint)}`).padStart(6),
     ` ${p.goal.y}${optional ? ' optional' : below ? ' BELOW' : ''}`,
   ];
   console.log(cells.join(' '));
