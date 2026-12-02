@@ -39,6 +39,20 @@ function tall() {
   return worldOf({ id: 'tall', width: 20, rows });
 }
 
+/** A shaft three tiles wide, walled to the right, opening at its top onto a ledge over the wall. */
+function shaft() {
+  const rows = [];
+  for (let y = 19; y >= 0; y--) {
+    const row = ['#', ...'.'.repeat(10), '#'];
+    if (y === 0) row.fill('#');
+    if (y >= 1 && y <= 14) row[4] = '#';
+    if (y === 14) row.fill('#', 4, 11);
+    if (y === 1) row[2] = 'S';
+    rows.push(row.join(''));
+  }
+  return worldOf({ id: 'shaft', width: 12, rows });
+}
+
 describe('route search', { timeout: 60_000 }, () => {
   it('lets go of a jump still held from the step before, so every press is one keys can make', () => {
     const world = stairs();
@@ -56,6 +70,15 @@ describe('route search', { timeout: 60_000 }, () => {
     for (let i = 0; i < 60; i++) run = stepRun(run, frame(i < 10 ? 1 : 0, false, false), world, tuning);
     expect(run.potion?.kind).toBe('wisp');
     const routes = createSearch({ world, tuning, stepRun }).solve(run, { x: [6, 10], y: 11 }, { depth: 2, keep: 12 }).map((h) => h.frames);
+    expect(routes.length).toBeGreaterThan(0);
+    expect(routes.map(unpressableStep).filter((s) => s !== null)).toEqual([]);
+  });
+
+  it('lets go between macros of a jump held past the flight, as when a dash ends it on a wall', () => {
+    const world = shaft();
+    let run = startRun(world, { mode: 'normal', checkpoint: null, powers: { dash: true }, taken: [] });
+    for (let i = 0; i < 30; i++) run = stepRun(run, frame(0, false, false), world, tuning);
+    const routes = createSearch({ world, tuning, stepRun }).solve(run, { x: [5, 10], y: 15 }, { depth: 8, keep: 12, dash: true }).map((h) => h.frames);
     expect(routes.length).toBeGreaterThan(0);
     expect(routes.map(unpressableStep).filter((s) => s !== null)).toEqual([]);
   });
