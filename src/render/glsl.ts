@@ -35,6 +35,15 @@ export const bandUniforms = ({ bandLow, bandHigh, auroraAt, auroraAmount, skyBan
   mistBand,
 });
 
+/** Umbo's light colour, which a lit lantern and its light share: mint means Umbo's, or usable by Umbo. */
+export const MINT_GLSL = `const vec3 MINT = vec3(${[...rgb(0x52ffc6).toArray()].map((v) => v.toFixed(3)).join(', ')});`;
+
+/**
+ * How wide, in tiles, the light a lantern pours down is at `below` tiles under its pods. The lantern draws the lit haze
+ * and the terrain draws the pool where it lands, so both read this one width.
+ */
+export const LAMP_CONE_GLSL = `float lampConeWidth(float below) { return 0.225 + 0.38 * max(below, 0.0); }`;
+
 /** The most lit lanterns whose light the terrain's rim reads: the nearest ones. */
 export const LAMPS = 2;
 
