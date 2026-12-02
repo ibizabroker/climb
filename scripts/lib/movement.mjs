@@ -592,6 +592,17 @@ async function holdThroughPause({ page }, { outDir }) {
   return { screenshot, heldBefore, pressedInMenu, pass: heldBefore > 0.5 && pressedInMenu < -0.25 };
 }
 
+/** A right click or a two-finger trackpad tap on the game opens no native menu, which would take the keyup of a held key. */
+async function contextMenu({ page }) {
+  const box = await page.locator('canvas').first().boundingBox();
+  const opened = page.evaluate(
+    () => new Promise((resolve) => window.addEventListener('contextmenu', (event) => resolve(!event.defaultPrevented), { once: true })),
+  );
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { button: 'right' });
+  const nativeMenu = await opened;
+  return { nativeMenu, pass: !nativeMenu };
+}
+
 const SPACE = { key: ' ', code: 'Space', windowsVirtualKeyCode: 32, nativeVirtualKeyCode: 32 };
 
 function recordSpaceEvents(page) {
@@ -741,6 +752,7 @@ export const movementScenarios = {
   keyboard,
   'cmd-release': cmdRelease,
   'hold-through-pause': holdThroughPause,
+  'context-menu': contextMenu,
   'tap-timing': tapTiming,
   run: inTestRoom(run),
   'full-jump': fullJump,
