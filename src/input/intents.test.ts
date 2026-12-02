@@ -50,6 +50,29 @@ describe('createIntents', () => {
     expect(intents.sampleFrame(30)).toEqual(IDLE_FRAME);
   });
 
+  it('shows a button up for one step before it presses it again, so a press never follows a held step', () => {
+    const intents = createIntents();
+    intents.hold('jump', 'Space', 1);
+    intents.release('jump', 'Space', 2);
+    expect(intents.sampleFrame(10)).toEqual({ ...IDLE_FRAME, jumpHeld: true, jumpPressed: true });
+
+    intents.hold('jump', 'Space', 11);
+    expect(intents.sampleFrame(20)).toEqual(IDLE_FRAME);
+    expect(intents.sampleFrame(30)).toEqual({ ...IDLE_FRAME, jumpHeld: true, jumpPressed: true });
+    expect(intents.sampleFrame(40)).toEqual({ ...IDLE_FRAME, jumpHeld: true });
+  });
+
+  it('presses a held dash again after a release and a hold inside one step, with the dash up for the step between', () => {
+    const intents = createIntents();
+    intents.hold('dash', 'KeyX', 1);
+    expect(intents.sampleFrame(10)).toMatchObject({ dashHeld: true, dashPressed: true });
+
+    intents.release('dash', 'KeyX', 11);
+    intents.hold('dash', 'KeyX', 12);
+    expect(intents.sampleFrame(20)).toMatchObject({ dashHeld: false, dashPressed: false });
+    expect(intents.sampleFrame(30)).toMatchObject({ dashHeld: true, dashPressed: true });
+  });
+
   it('holds an event back until a step that ends at or after its time', () => {
     const intents = createIntents();
     intents.hold('jump', 'Space', 25);
