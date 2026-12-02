@@ -3,7 +3,7 @@ import { BUTTONS, type Button, type Intents } from './intents';
 
 /**
  * `bindings` is read on every keydown, so a rebind applies at once. A keyup releases its key code from every button,
- * so a key rebound while held still lets go.
+ * so a key rebound while held still lets go. Bind it before any menu or card that takes keys.
  */
 export function bindKeyboard(target: Window, intents: Intents, bindings: () => Bindings): void {
   const down = new Set<string>();
@@ -20,19 +20,33 @@ export function bindKeyboard(target: Window, intents: Intents, bindings: () => B
     }
   };
 
+  const boundButton = (event: KeyboardEvent): Button | undefined =>
+    event.metaKey || event.ctrlKey || event.altKey ? undefined : buttonFor(bindings(), event.code);
+
+  // Capture runs before a menu or a card can take the key, so the keyboard sees every key go down. A direction is a
+  // state, so one pressed in a menu holds and walks on resume. A jump or dash is a press, and only one the game hears counts.
+  target.addEventListener(
+    'keydown',
+    (event) => {
+      // macOS sends no keyup for a key let go while Cmd is down, so a direction held into Cmd+Shift+4 would walk on.
+      // A jump keeps its arc: if its keyup is lost, its next press lets go of it.
+      if (event.key === 'Meta') releaseDirections(event.timeStamp);
+      const button = boundButton(event);
+      if (!button) return;
+      // A fresh press of a key still down means its keyup never came, so it lets go first and the press counts.
+      if (!event.repeat && down.has(event.code)) releaseCode(event.code, event.timeStamp);
+      down.add(event.code);
+      // A repeat proves a key is down, so a direction whose hold was dropped picks up again.
+      if (isDirection(button)) intents.hold(button, event.code, event.timeStamp);
+    },
+    { capture: true },
+  );
+
   target.addEventListener('keydown', (event) => {
-    // macOS sends no keyup for a key let go while Cmd is down, so a direction held into Cmd+Shift+4 would walk on. A
-    // jump keeps its arc: if its keyup is lost, its next press lets go of it.
-    if (event.key === 'Meta') releaseDirections(event.timeStamp);
-    const button = buttonFor(bindings(), event.code);
-    if (!button || event.metaKey || event.ctrlKey || event.altKey) return;
+    const button = boundButton(event);
+    if (!button) return;
     event.preventDefault();
-    // A repeat proves a key is down, so a direction whose hold was dropped picks up again. Jump and dash wait for a press.
-    if (event.repeat && !isDirection(button)) return;
-    // A fresh press of a key still down means its keyup never came, so it lets go first and the press counts.
-    if (!event.repeat && down.has(event.code)) releaseCode(event.code, event.timeStamp);
-    down.add(event.code);
-    intents.hold(button, event.code, event.timeStamp);
+    if (!event.repeat && !isDirection(button)) intents.hold(button, event.code, event.timeStamp);
   });
 
   target.addEventListener('keyup', (event) => {

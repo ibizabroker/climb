@@ -2,6 +2,11 @@ import type { InputFrame } from '../sim/types';
 
 export const BUTTONS = ['left', 'right', 'jump', 'dash'] as const;
 export type Button = (typeof BUTTONS)[number];
+/**
+ * A pause, a resume, a restart or a start keeps these held while their key is still down, so a jump flies the same arc
+ * and a direction walks on. Each writer that cannot keep its own lets go of it, as the touch stick does.
+ */
+export const KEPT_THROUGH_MENUS: readonly Button[] = ['left', 'right', 'jump'];
 
 /**
  * Writers queue timed events and the simulation reads one frame per step.

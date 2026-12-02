@@ -10,7 +10,7 @@ import { createLoop, STEP_HZ } from './game/loop';
 import { createPressLatency } from './game/press-latency';
 import { fadeOpacity } from './game/respawn';
 import { worldNamed } from './game/worlds';
-import { createIntents } from './input/intents';
+import { createIntents, KEPT_THROUGH_MENUS } from './input/intents';
 import { bindKeyboard } from './input/keyboard';
 import { createInputScript } from './input/script';
 import { createTouchControls } from './input/touch';
@@ -227,8 +227,7 @@ function dispatch(action: AppAction): void {
     }
     session = { kind: 'live' };
   }
-  // A jump still physically down stays held across a pause, so resuming mid-jump does not cut it short.
-  intents.releaseAll(at, ['jump']);
+  intents.releaseAll(at, KEPT_THROUGH_MENUS);
   touchControls.releaseDirections(at);
   // Drains a press latched while a menu was open, so the tap that confirms Resume never reaches the sim as a jump.
   if (simSteps(state)) intents.sampleFrame(at);
