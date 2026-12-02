@@ -2,10 +2,16 @@ import { contactsAt } from './collide';
 import { fallStart, isInLedgeGrace, isInputLocked, PLAYER_BODY } from './player';
 import { DASH_CHARGES, type Powers, type RunState, type SystemStep } from './run-types';
 import { activeWorld } from './solids';
-import { touchesBase } from './triggers';
+import { touchesReach } from './triggers';
 import { msToSteps, type Tuning } from './tuning';
-import type { InputFrame, Player, Side } from './types';
+import type { InputFrame, Player, Rect, Side } from './types';
 import type { World } from './world';
+
+/**
+ * The power shrine as src/render/shrine.ts draws it, in tiles from its base: the stalk under a bell cap that hangs a
+ * little left of it. A body that touches any of it takes the power.
+ */
+export const POWER_SHRINE_REACH: Rect = { left: -0.75, bottom: 0, right: 0.69, top: 3.07 };
 
 /** The side of this step's sideways input, else the way a wall jump just launched, else the side before. */
 function facingOf(run: RunState, input: InputFrame, tuning: Tuning): Side {
@@ -18,7 +24,7 @@ function facingOf(run: RunState, input: InputFrame, tuning: Tuning): Side {
 function powersAfter(powers: Powers, player: Player, world: World): Powers {
   let after = powers;
   for (const shrine of world.entities.shrines) {
-    if (shrine.kind === 'power' && !after[shrine.power] && touchesBase(player, shrine.base)) after = { ...after, [shrine.power]: true };
+    if (shrine.kind === 'power' && !after[shrine.power] && touchesReach(player, shrine.base, POWER_SHRINE_REACH)) after = { ...after, [shrine.power]: true };
   }
   return after;
 }

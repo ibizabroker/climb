@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { loadWorld } from '../level/worlds';
 import { runEvents } from './events';
 import { dashSteps } from './player';
+import { stepRun } from './run';
 import { NEW_CLIMB, startRun, type RunState } from './run-types';
 import { PIT, script, simulateRun } from './testkit';
 import { DEFAULT_TUNING, msToSteps } from './tuning';
@@ -53,12 +54,19 @@ describe('stepDash', () => {
     expect(trace.slice(60).some(dashing)).toBe(true);
   });
 
-  it.fails('takes the shrine when a hop toward it turns back through its cap, clear of the tile at its base', () => {
+  it('takes the shrine when a hop toward it turns back through its cap, clear of the tile at its base', () => {
     const trace = simulateRun(startRun(PROVING, NEW_CLIMB), HOP_THROUGH_CAP, PROVING);
     expect(trace.some((run) => touchesBase(run.player, SHRINE.base))).toBe(false);
     expect(trace.some((run) => touchesReach(run.player, SHRINE.base, DRAWN_CAP))).toBe(true);
     expect(trace.at(-1)!.player.mode.kind).toBe('grounded');
     expect(trace.at(-1)!.powers.dash).toBe(true);
+  });
+
+  it('takes nothing from a step right of the cap or a step above it', () => {
+    const start = startRun(PROVING, NEW_CLIMB);
+    for (const at of [{ x: SHRINE.base.x + 1.1, y: SHRINE.base.y }, { x: SHRINE.base.x, y: SHRINE.base.y + 3.1 }]) {
+      expect(stepRun(placed(start, at.x, at.y), script({ steps: 1 })[0]!, PROVING, DEFAULT_TUNING).powers.dash).toBe(false);
+    }
   });
 
   it('goes toward the held side, else the facing, and off a wall slide away from the wall', () => {
