@@ -10,7 +10,7 @@ import { createLoop, STEP_HZ } from './game/loop';
 import { createPressLatency } from './game/press-latency';
 import { fadeOpacity } from './game/respawn';
 import { worldNamed } from './game/worlds';
-import { createIntents, KEPT_THROUGH_MENUS } from './input/intents';
+import { createIntents, KEPT_INTO_A_NEW_RUN, KEPT_THROUGH_MENUS } from './input/intents';
 import { bindKeyboard } from './input/keyboard';
 import { createInputScript } from './input/script';
 import { createTouchControls } from './input/touch';
@@ -229,7 +229,8 @@ function dispatch(action: AppAction): void {
     }
     session = { kind: 'live' };
   }
-  intents.releaseAll(at, KEPT_THROUGH_MENUS);
+  const startsRun = effect?.kind === 'start' || effect?.kind === 'continue';
+  intents.releaseAll(at, startsRun ? KEPT_INTO_A_NEW_RUN : KEPT_THROUGH_MENUS);
   touchControls.releaseDirections(at);
   if (simSteps(state)) intents.drain(at);
   if (app.kind === 'finished') cards.hideEndCard();
