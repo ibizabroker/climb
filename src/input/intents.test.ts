@@ -128,13 +128,14 @@ describe('createIntents', () => {
     expect(intents.sampleFrame(20).jumpPressed).toBe(false);
   });
 
-  it('presses again when a second jump key goes down while the first is held', () => {
+  it('presses again when a second jump key goes down while the first is held, with jump up for the step between', () => {
     const intents = createIntents();
     intents.hold('jump', 'KeyW', 5);
     intents.sampleFrame(10);
 
     intents.hold('jump', 'Space', 15);
-    expect(intents.sampleFrame(20).jumpPressed).toBe(true);
+    expect(intents.sampleFrame(20)).toEqual(IDLE_FRAME);
+    expect(intents.sampleFrame(21)).toEqual({ ...IDLE_FRAME, jumpHeld: true, jumpPressed: true });
 
     intents.release('jump', 'Space', 25);
     expect(intents.sampleFrame(30)).toEqual({ ...IDLE_FRAME, jumpHeld: true, jumpPressed: false });
