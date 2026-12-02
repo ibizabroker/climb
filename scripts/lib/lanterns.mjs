@@ -1,5 +1,6 @@
 import { getState, scriptInput, shoot, waitFor, waitForTick } from './movement.mjs';
 import { brightness } from './pixels.mjs';
+import { eventsOf, loadReaches, stopOverlap, watchOverlap } from './reach.mjs';
 import { stopWatching, watchRun } from './run.mjs';
 
 const COLUMN_WIDTH = 18;
@@ -10,33 +11,6 @@ const UPPER = `${WORLD}:1`;
 const BLOOM_SETTLE_MS = 2000;
 /** The lit lantern's crop must be this much brighter than the unlit one's. */
 const BRIGHTER = 1.25;
-/** `LANTERN_REACH` in src/sim/lanterns.ts: the drawn lantern in tiles from its base, which the body lights it by touching. */
-const REACH = { left: -0.95, bottom: 0, right: 1.45, top: 4 };
-/** The hanging pods alone, and the 1 by 2 tile trigger at the base that lit a lantern before it matched the drawing. */
-const PODS = { left: 0.37, bottom: 2.7, right: 1.45, top: 3.9 };
-const BASE_TILES = { left: -0.5, bottom: 0, right: 0.5, top: 2 };
-
-/** Button events for runs of constant input, one `{ steps, move, jump }` segment after another, as `scriptInput` takes them. */
-function eventsOf(segments) {
-  const events = [];
-  let step = 0;
-  let held = 0;
-  let jumping = false;
-  for (const { steps, move = 0, jump = false } of segments) {
-    if (move !== held) {
-      if (held) events.push({ step, button: held > 0 ? 'right' : 'left', down: false });
-      if (move) events.push({ step, button: move > 0 ? 'right' : 'left', down: true });
-      held = move;
-    }
-    if (jump !== jumping) events.push({ step, button: 'jump', down: jump });
-    jumping = jump;
-    step += steps;
-  }
-  if (held) events.push({ step, button: held > 0 ? 'right' : 'left', down: false });
-  if (jumping) events.push({ step, button: 'jump', down: false });
-  return { events, steps: step };
-}
-
 /** Runs the segments on the page's next steps and waits until they have all run. */
 async function play(page, segments) {
   const { events, steps } = eventsOf(segments);
@@ -166,43 +140,17 @@ async function lanternHighest({ page }, { outDir, device }) {
   };
 }
 
-/** Samples every frame which of `rects`, each in tiles from `base`, the body has overlapped, by name. */
-function watchOverlap(page, base, rects) {
-  return page.evaluate(
-    ([at, named]) => {
-      const watch = { touched: {}, running: true };
-      const sample = () => {
-        if (!watch.running) return;
-        const { player, body } = window.__climb.getState();
-        const { x, y } = player.pos;
-        for (const [name, r] of Object.entries(named)) {
-          const overlaps = x + body.halfWidth > at.x + r.left && x - body.halfWidth < at.x + r.right && y + body.height > at.y + r.bottom && y < at.y + r.top;
-          watch.touched[name] = watch.touched[name] || overlaps;
-        }
-        requestAnimationFrame(sample);
-      };
-      window.__lanternWatch = watch;
-      sample();
-    },
-    [base, rects],
-  );
-}
-
-const stopOverlap = (page) =>
-  page.evaluate(() => {
-    window.__lanternWatch.running = false;
-    return window.__lanternWatch.touched;
-  });
-
 /**
- * A running jump from the spawn ledge arcs over the stalk and drops Umbo through the hanging pods to land just right
- * of the lantern, never touching the tile at its base. Screenshots the drop through the pods and the landing.
+ * A running jump from the spawn ledge arcs over the stalk and drops Umbo through the hanging pods, the drawn lantern
+ * above and right of the tiles at its base, to land just right of the lantern, never touching those tiles. Screenshots the drop through the pods and the landing.
  */
 async function lanternPods({ page }, { outDir, device }) {
   await open(page);
   const { world } = await getState(page);
   const lantern = world.entities.lanterns[0];
-  await watchOverlap(page, lantern.base, { pods: PODS, baseTiles: BASE_TILES });
+  const { lantern: reach, baseTiles } = await loadReaches();
+  const pods = { left: baseTiles.right, bottom: baseTiles.top, right: reach.right, top: reach.top };
+  await watchOverlap(page, lantern.base, { pods, baseTiles });
   const { events } = eventsOf([{ steps: 36, move: 1 }, { steps: 52, move: 1, jump: true }]);
   const base = await scriptInput(page, events);
   await waitFor(page, (at) => {
@@ -238,7 +186,7 @@ async function lanternGamer({ page }, { outDir, device }) {
   await waitFor(page, () => window.__climb.getState().app === 'playing');
   const { world, run: start } = await getState(page);
   const lantern = world.entities.lanterns[0];
-  await watchOverlap(page, lantern.base, { reach: REACH });
+  await watchOverlap(page, lantern.base, { reach: (await loadReaches()).lantern });
   await play(page, [{ steps: 55, move: 1 }, { steps: 40 }]);
   await atRest(page);
   const unlit = await crop(page, lantern);

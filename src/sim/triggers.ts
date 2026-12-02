@@ -3,7 +3,7 @@ import type { Player, Rect, Vec2 } from './types';
 
 const HALF_WIDTH = 0.5;
 /** The tile at the crown shrine's base and the tile above it, in tiles from the base. */
-const BASE_TILES: Rect = { left: -HALF_WIDTH, bottom: 0, right: HALF_WIDTH, top: 2 };
+export const BASE_TILES: Rect = { left: -HALF_WIDTH, bottom: 0, right: HALF_WIDTH, top: 2 };
 
 /** Whether the body overlaps `reach`, a rect in tiles from `base`. */
 export function touchesReach(player: Player, base: Vec2, reach: Rect): boolean {
