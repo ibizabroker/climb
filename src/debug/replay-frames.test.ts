@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { script } from '../sim/testkit';
-import { encodeFrames, MAX_REPLAY_STEPS, parseFrameRows } from './replay-frames';
+import { encodeFrames, MAX_REPLAY_STEPS, parseFrameRows, unpressableStep } from './replay-frames';
 
 const frames = script({ steps: 300, move: 1 }, { steps: 40, move: 1, jump: true }, { steps: 2, dash: true }, { steps: 500, move: -1 });
 
@@ -44,5 +44,18 @@ describe('replay frame rows', () => {
   it('reject frames that are not a list, and a replay longer than two hours', () => {
     expect(() => parseFrameRows({})).toThrow(/not an array/);
     expect(() => parseFrameRows([[MAX_REPLAY_STEPS, 0, 0, 0, 0, 0], [1, 0, 0, 0, 0, 0]])).toThrow(/longer/);
+  });
+});
+
+describe('unpressableStep', () => {
+  it('passes frames a keyboard makes: each press after the key is up', () => {
+    expect(unpressableStep(frames)).toBeNull();
+    expect(unpressableStep(parseFrameRows([[1, 1, 1, 1, 0, 0], [8, 1, 1, 0, 0, 0], [1, -1, 0, 0, 0, 0], [1, -1, 1, 1, 0, 0]]))).toBeNull();
+  });
+
+  it('finds a jump pressed again while held, a held key with no press, and a press with the key up', () => {
+    expect(unpressableStep(parseFrameRows([[1, 1, 1, 1, 0, 0], [9, 1, 1, 0, 0, 0], [1, -1, 1, 1, 0, 0]]))).toBe(10);
+    expect(unpressableStep(parseFrameRows([[3, 0, 0, 0, 0, 0], [1, 0, 0, 0, 1, 0]]))).toBe(3);
+    expect(unpressableStep(parseFrameRows([[1, 0, 0, 1, 0, 0]]))).toBe(0);
   });
 });
