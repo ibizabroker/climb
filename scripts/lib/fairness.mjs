@@ -134,11 +134,11 @@ export function createFairness({ world, tuning, stepRun, activeWorldCopy, PLAYER
 
     /**
      * The run at step `at`, where press `p` is made, after standing (`wait`) or running on from its replay time; null if
-     * the run dies first, or if `at` is no place for the press: before the run starts, on or before the press before it
-     * in its flight, which would make it another flight's press, or, for a jump, before the jump before it is let go.
+     * the run dies first, or if `at` is no place for the press: before the run starts, on or before the step the press before
+     * it in its flight fires, which would make it another flight's press, or, for a jump, before the jump before it is let go.
      */
     function lead(p, at, wait) {
-      if (at < 0 || (p.prev && at <= p.prev.i) || (p.kind !== 'dash' && at <= p.release)) return null;
+      if (at < 0 || (p.prev && at <= p.prev.fire) || (p.kind !== 'dash' && at <= p.release)) return null;
       const first = Math.min(p.i, at);
       let run = before(first);
       let left = !grounded(run);
