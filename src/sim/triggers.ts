@@ -1,18 +1,24 @@
 import { PLAYER_BODY } from './player';
-import type { Player, Vec2 } from './types';
+import type { Player, Rect, Vec2 } from './types';
 
 const HALF_WIDTH = 0.5;
-const HEIGHT = 2;
+/** The tile at a shrine's base and the tile above it, in tiles from the base. */
+const BASE_TILES: Rect = { left: -HALF_WIDTH, bottom: 0, right: HALF_WIDTH, top: 2 };
 
-/** Whether the body overlaps the trigger of a lantern or shrine: the tile at `base` and the tile above it. */
-export function touchesBase(player: Player, base: Vec2): boolean {
+/** Whether the body overlaps `reach`, a rect in tiles from `base`. */
+export function touchesReach(player: Player, base: Vec2, reach: Rect): boolean {
   const { x, y } = player.pos;
   return (
-    x + PLAYER_BODY.halfWidth > base.x - HALF_WIDTH &&
-    x - PLAYER_BODY.halfWidth < base.x + HALF_WIDTH &&
-    y + PLAYER_BODY.height > base.y &&
-    y < base.y + HEIGHT
+    x + PLAYER_BODY.halfWidth > base.x + reach.left &&
+    x - PLAYER_BODY.halfWidth < base.x + reach.right &&
+    y + PLAYER_BODY.height > base.y + reach.bottom &&
+    y < base.y + reach.top
   );
+}
+
+/** Whether the body overlaps the trigger of a shrine: the tile at `base` and the tile above it. */
+export function touchesBase(player: Player, base: Vec2): boolean {
+  return touchesReach(player, base, BASE_TILES);
 }
 
 /** Whether the body overlaps the tile centred on `centre`, where a potion or a seed floats. */

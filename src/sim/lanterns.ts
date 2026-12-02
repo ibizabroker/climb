@@ -1,7 +1,14 @@
 import type { EntityIndex, Lantern } from '../level/entities';
 import { NO_POWERS, stateAt, withStateAt, type PerEntity, type RunStart, type SystemStep } from './run-types';
-import { touchesBase } from './triggers';
+import { touchesReach } from './triggers';
+import type { Rect } from './types';
 import type { World } from './world';
+
+/**
+ * The lantern as src/render/lanterns.ts draws it, in tiles from its base: the stalk left of the base, the arch over the
+ * top, and the pods hanging right of it. A body that touches any of it lights the lantern.
+ */
+export const LANTERN_REACH: Rect = { left: -0.95, bottom: 0, right: 1.45, top: 4 };
 
 /** The lit lantern with the highest base, the lowest index among equals, or null when none is lit. */
 function highestLit(lanterns: readonly Lantern[], lit: PerEntity<'lantern', boolean>): EntityIndex<'lantern'> | null {
@@ -21,7 +28,7 @@ export const stepLanterns: SystemStep = (run, { world }) => {
   const { lanterns } = world.entities;
   let { lit } = run;
   for (const lantern of lanterns) {
-    if (!stateAt(lit, lantern.index) && touchesBase(run.player, lantern.base)) lit = withStateAt(lit, lantern.index, true);
+    if (!stateAt(lit, lantern.index) && touchesReach(run.player, lantern.base, LANTERN_REACH)) lit = withStateAt(lit, lantern.index, true);
   }
   return lit === run.lit ? run : { ...run, lit, checkpoint: highestLit(lanterns, lit) };
 };
