@@ -231,8 +231,7 @@ function dispatch(action: AppAction): void {
   }
   intents.releaseAll(at, KEPT_THROUGH_MENUS);
   touchControls.releaseDirections(at);
-  // Drains a press latched while a menu was open, so the tap that confirms Resume never reaches the sim as a jump.
-  if (simSteps(state)) intents.sampleFrame(at);
+  if (simSteps(state)) intents.drain(at);
   if (app.kind === 'finished') cards.hideEndCard();
   if (state.kind !== 'playing') cards.hideTitleCard();
   if (effect?.kind === 'start') cards.showTitleCard();

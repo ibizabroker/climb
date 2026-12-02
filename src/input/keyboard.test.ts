@@ -203,10 +203,10 @@ describe('bindKeyboard', () => {
   const pause = (h: ReturnType<typeof harness>, at: number) => h.intents.releaseAll(at, KEPT_THROUGH_MENUS);
   const resume = (h: ReturnType<typeof harness>, at: number) => {
     h.intents.releaseAll(at, KEPT_THROUGH_MENUS);
-    h.intents.sampleFrame(at);
+    h.intents.drain(at);
   };
 
-  it.fails('does not dash on the first step after Resume for a dash tapped in the pause menu', () => {
+  it('does not dash on the first step after Resume for a dash tapped in the pause menu', () => {
     const h = harness();
     h.key('keydown', 'KeyX', { timeStamp: 1 });
     expect(h.intents.sampleFrame(2)).toMatchObject({ dashHeld: true, dashPressed: true });
@@ -218,6 +218,18 @@ describe('bindKeyboard', () => {
     resume(h, 8);
     const frames = [h.intents.sampleFrame(9), h.intents.sampleFrame(10)];
     expect(frames).toEqual([IDLE_FRAME, IDLE_FRAME]);
+  });
+
+  it('does not show a jump held after Resume for a key the menu let through that went down while paused', () => {
+    const h = harness();
+    h.rebind(rebind(DEFAULT_BINDINGS, 'jump', 0, 'KeyJ'));
+    expect(h.intents.sampleFrame(1)).toEqual(IDLE_FRAME);
+    pause(h, 2);
+    h.key('keydown', 'KeyJ', { timeStamp: 3 });
+    resume(h, 4);
+    expect(h.intents.sampleFrame(5)).toEqual(IDLE_FRAME);
+    h.key('keydown', 'KeyJ', { timeStamp: 6 });
+    expect(h.intents.sampleFrame(7)).toMatchObject({ jumpHeld: true, jumpPressed: true });
   });
 
   it('releases every key when the window loses focus', () => {
