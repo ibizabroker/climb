@@ -1,6 +1,8 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { IDLE_FRAME } from '../sim/types';
 import { DEFAULT_SETTINGS } from '../store/settings';
+import { PLAYING } from '../ui/app';
 import { createMenu } from '../ui/menu';
 import { DEFAULT_BINDINGS } from './bindings';
 import { createIntents, KEPT_THROUGH_MENUS, type Intents } from './intents';
@@ -9,6 +11,7 @@ import { bindKeyboard } from './keyboard';
 const LATER = Number.MAX_SAFE_INTEGER;
 let root: HTMLElement;
 let intents: Intents;
+let menu: ReturnType<typeof createMenu>;
 let listeners: [string, EventListener, AddEventListenerOptions | boolean | undefined][];
 
 beforeEach(() => {
@@ -24,7 +27,7 @@ beforeEach(() => {
   intents = createIntents();
   // main.ts binds the keyboard before it builds the menu.
   bindKeyboard(window, intents, () => DEFAULT_BINDINGS);
-  const menu = createMenu({ root, settings: DEFAULT_SETTINGS, dispatch: () => {}, canContinue: () => false, onSettings: () => {}, onQuality: () => {} });
+  menu = createMenu({ root, settings: DEFAULT_SETTINGS, dispatch: () => {}, canContinue: () => false, onSettings: () => {}, onQuality: () => {} });
   menu.show({ kind: 'paused' });
 });
 
@@ -54,4 +57,31 @@ it('does not jump on resume with a jump the pause menu took', () => {
   key('keydown', 'Space');
   resume();
   expect(intents.sampleFrame(LATER)).toMatchObject({ jumpPressed: false, jumpHeld: false });
+});
+
+it.fails.each([
+  ['a text input', () => document.createElement('input')],
+  ['a textarea', () => document.createElement('textarea')],
+  ['an editable element', () => Object.assign(document.createElement('div'), { contentEditable: 'true' })],
+])('does not walk or jump while the player types into %s, as in the debug panel', (_, make) => {
+  const field = make();
+  // lil-gui stops a key in its fields from reaching the window, after the capture phase has run.
+  field.addEventListener('keydown', (event) => event.stopPropagation());
+  root.append(field);
+  menu.show(PLAYING);
+  for (const code of ['KeyA', 'KeyX']) {
+    const event = new KeyboardEvent('keydown', { code, bubbles: true, cancelable: true });
+    field.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(false);
+  }
+  resume();
+  expect(intents.sampleFrame(LATER)).toEqual(IDLE_FRAME);
+});
+
+it('still walks with a key pressed while a checkbox has focus', () => {
+  const box = Object.assign(document.createElement('input'), { type: 'checkbox' });
+  root.append(box);
+  menu.show(PLAYING);
+  box.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyA', bubbles: true, cancelable: true }));
+  expect(intents.sampleFrame(LATER).move).toBe(-1);
 });
