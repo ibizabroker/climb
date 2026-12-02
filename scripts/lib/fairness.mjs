@@ -196,7 +196,13 @@ export function createFairness({ world, tuning, stepRun, activeWorldCopy, PLAYER
       const run = stepRun(node.run, frameOf(move, jumpPressed || t < next.holdEnd, jumpPressed, dash), world, tuning);
       next.run = run;
       next.left = node.left || !grounded(run);
-      if (node.zigzag && jumpPressed && q?.again && launched(node.run, run, 'wallJump')) next.away = -mode(run).origin.from;
+      if (node.zigzag) {
+        const improvised = jumpPressed && q?.again;
+        if ((improvised || node.buffered > 0) && launched(node.run, run, 'wallJump')) {
+          next.away = -mode(run).origin.from;
+          next.buffered = 0;
+        } else next.buffered = improvised ? BUFFER : Math.max(0, node.buffered - 1);
+      }
       if (!node.fired) {
         if (t >= node.at && (p.kind === 'dash' ? dashed(node.run, run) : jumpFires(node.run, run))) {
           next.fired = true;
@@ -211,7 +217,7 @@ export function createFairness({ world, tuning, stepRun, activeWorldCopy, PLAYER
     function steer(p, script, start, stop) {
       const key = (n) => {
         const r = n.run;
-        return `${n.fired}:${n.k}:${n.since}:${n.away}:${Math.max(0, n.holdEnd - n.t)}:${Math.min(n.t - n.fireT, 60)}:${mode(r).kind}${mode(r).side ?? ''}:${Math.min(mode(r).steps ?? 0, 20)}:${Math.round(r.player.pos.x * 6)}:${Math.round(r.player.pos.y * 6)}:${Math.round(r.player.vel.x)}:${Math.round(r.player.vel.y)}:${r.dash.charges}`;
+        return `${n.fired}:${n.k}:${n.since}:${n.away}:${n.buffered}:${Math.max(0, n.holdEnd - n.t)}:${Math.min(n.t - n.fireT, 60)}:${mode(r).kind}${mode(r).side ?? ''}:${Math.min(mode(r).steps ?? 0, 20)}:${Math.round(r.player.pos.x * 6)}:${Math.round(r.player.pos.y * 6)}:${Math.round(r.player.vel.x)}:${Math.round(r.player.vel.y)}:${r.dash.charges}`;
       };
       // Height first: a node below the ledge is scored by the climb left, so the beam keeps climbers over nodes that
       // hover beside the ledge's lip; above it, by the way across.
@@ -255,7 +261,7 @@ export function createFairness({ world, tuning, stepRun, activeWorldCopy, PLAYER
       for (const wait of at > p.i ? [false, true] : [false]) {
         const led = lead(p, at, wait);
         if (!led) continue;
-        const start = { run: led.run, left: led.left, t: at, at, hold, none, fired: none, k: 0, since: null, fireT: none ? at : -1, fireIdx: p.i, holdEnd: none ? -1 : p.release, delays, zigzag: rhythm, away: null };
+        const start = { run: led.run, left: led.left, t: at, at, hold, none, fired: none, k: 0, since: null, fireT: none ? at : -1, fireIdx: p.i, holdEnd: none ? -1 : p.release, delays, zigzag: rhythm, away: null, buffered: 0 };
         let node = start;
         let verdict = 0;
         while (!verdict && node.t < stop) ({ node, verdict } = advance(p, script, node, undefined));

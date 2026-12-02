@@ -191,4 +191,10 @@ describe('fairness', { timeout: 60_000 }, () => {
     const [flight] = flights(11, 2);
     expect(flight).toMatchObject({ walls: 2, landed: 18, below: true });
   });
+
+  it('pushes the stick away too when an improvised wall jump is buffered and fires later', () => {
+    // With each wall jump up to 100 ms late, a few improvised presses fire a step or more after they are made.
+    const [flight] = flights(16, 2, 2 * bar);
+    expect(flight).toMatchObject({ walls: 4, landed: 12, below: true });
+  });
 });
