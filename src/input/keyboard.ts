@@ -21,7 +21,7 @@ export function bindKeyboard(target: Window, intents: Intents, bindings: () => B
   };
 
   const boundButton = (event: KeyboardEvent): Button | undefined =>
-    event.metaKey || event.ctrlKey || event.altKey ? undefined : buttonFor(bindings(), event.code);
+    event.metaKey || event.ctrlKey || event.altKey || typesText(event.target) ? undefined : buttonFor(bindings(), event.code);
 
   // Capture runs before a menu or a card can take the key, so the keyboard sees every key go down. A direction is a
   // state, so one pressed in a menu holds and walks on resume. A jump or dash is a press, and only one the game hears counts.
@@ -63,4 +63,14 @@ export function bindKeyboard(target: Window, intents: Intents, bindings: () => B
     down.clear();
     intents.releaseAll(event.timeStamp);
   });
+}
+
+const TEXT_INPUT_TYPES = new Set(['text', 'number', 'search', 'email', 'password', 'url', 'tel']);
+
+/** A key typed into a field, such as one of the debug panel's, is text and not play. A checkbox or a slider is not a field. */
+function typesText(target: EventTarget | null): boolean {
+  if (!target || !('tagName' in target)) return false;
+  const element = target as HTMLElement;
+  if (element.isContentEditable || element.tagName === 'TEXTAREA') return true;
+  return element.tagName === 'INPUT' && TEXT_INPUT_TYPES.has((element as HTMLInputElement).type);
 }

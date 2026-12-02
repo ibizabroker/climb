@@ -59,7 +59,7 @@ it('does not jump on resume with a jump the pause menu took', () => {
   expect(intents.sampleFrame(LATER)).toMatchObject({ jumpPressed: false, jumpHeld: false });
 });
 
-it.fails.each([
+it.each([
   ['a text input', () => document.createElement('input')],
   ['a textarea', () => document.createElement('textarea')],
   ['an editable element', () => Object.assign(document.createElement('div'), { contentEditable: 'true' })],
