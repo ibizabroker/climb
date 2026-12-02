@@ -2,8 +2,9 @@
 //
 // The window: how far each jump or dash press can move, and how much a jump's hold can change, while the run still
 // lands alive on the ledge it lands on next. A press is judged over its flight, from the ground contact it starts
-// from, or is made after, to the next one. The moved press must fire itself: a press too early for the jump buffer, or
-// made before the jump before it is let go, fails. A reacting player plays the rest of the flight. Each later wall
+// from, or is made after, to the next one. The moved press must fire itself: a press too early for the jump buffer,
+// made before the jump before it is let go, or moved onto or before the press before it in its flight, fails, as does
+// one moved to before the run starts. A reacting player plays the rest of the flight. Each later wall
 // jump fires as long after the wall jump becomes possible as the replay's did, and each later dash or jump as long
 // after the press before it fired, and a wall reached again short of the ledge is jumped off again. The stick follows
 // the replay from the last press, or, if that misses, a search steers it every 50 ms. Nothing else is pressed. Early and late are each measured to the full cap at the replay's
@@ -130,10 +131,11 @@ export function createFairness({ world, tuning, stepRun, activeWorldCopy, PLAYER
 
     /**
      * The run at step `at`, where press `p` is made, after standing (`wait`) or running on from its replay time; null if
-     * a jump press there comes before the jump before it is let go, or the run dies first.
+     * the run dies first, or if `at` is no place for the press: before the run starts, on or before the press before it
+     * in its flight, which would make it another flight's press, or, for a jump, before the jump before it is let go.
      */
     function lead(p, at, wait) {
-      if (p.kind !== 'dash' && at <= p.release) return null;
+      if (at < 0 || (p.prev && at <= p.prev.i) || (p.kind !== 'dash' && at <= p.release)) return null;
       const first = Math.min(p.i, at);
       let run = before(first);
       let left = !grounded(run);
@@ -337,7 +339,7 @@ export function createFairness({ world, tuning, stepRun, activeWorldCopy, PLAYER
         };
         const spans = windows(works, p);
         const own = spans.get(p.hold);
-        const early = own && own.lo <= 0 && own.hi >= 0 ? -own.lo : 0;
+        const early = own && own.lo <= 0 && own.hi >= 0 ? Math.abs(own.lo) : 0;
         const late = own && own.lo <= 0 && own.hi >= 0 ? own.hi : 0;
         const covers = (h) => (spans.get(effective(h))?.lo ?? 1) <= 0 && (spans.get(effective(h))?.hi ?? -1) >= 0;
         const side = (dir) => {
