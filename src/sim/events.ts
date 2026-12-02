@@ -67,8 +67,9 @@ function eachChange<K extends EntityKind, E extends { readonly index: EntityInde
 
 function potionAndCrumblerEvents(prev: RunState, next: RunState, world: World, events: RunEvent[]): void {
   const { potions, crumblers } = world.entities;
+  // A spot that returns under a player touching its pod goes from returning to taken in one step.
   eachChange(potions, prev.potionSpots, next.potionSpots, (spot, was, now) => {
-    if (was.kind === 'ready' && now.kind === 'taken') events.push({ kind: 'potionTaken', potion: spot.kind });
+    if (was.kind !== 'taken' && now.kind === 'taken') events.push({ kind: 'potionTaken', potion: spot.kind });
   });
   if (prev.potion && next.potion) {
     const ending = (stepsLeft: number) => stepsLeft <= POTION_ENDING_STEPS;

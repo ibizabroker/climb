@@ -70,7 +70,7 @@ describe('taking a potion', () => {
     expect(trace.at(-1)!.player.pos.x).toBeGreaterThan(spotOf('lumen').pos.x);
   });
 
-  it.fails('is taken, and reports it, on the step its spot returns under a player already touching the pod', () => {
+  it('is taken, and reports it, on the step its spot returns under a player already touching the pod', () => {
     const wisp = spotOf('wisp');
     const mode = { kind: 'airborne', origin: { via: 'drop' }, steps: 0, bufferedJump: null, fallFrom: wisp.pos.y } as const;
     const run = runAt(wisp.pos.x, null, { pos: { x: wisp.pos.x, y: wisp.pos.y - 0.5 }, mode });
