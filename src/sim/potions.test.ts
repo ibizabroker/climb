@@ -89,6 +89,17 @@ describe('taking a potion', () => {
     expect(stateAt(trace[t]!.potionSpots, spotOf('feather').index)).toEqual({ kind: 'returning', steps: 0 });
     expect(runEvents(trace[t - 1]!, trace[t]!, world)).toContainEqual({ kind: 'potionTaken', potion: 'wisp' });
   });
+
+  it('holds one potion at a time, so a pod taken under Feather drops its float and leaves one spot taken', () => {
+    const feather = runAt(spotOf('wisp').pos.x, { kind: 'feather', stepsLeft: 500 });
+    const withSpot = { ...feather, potionSpots: withStateAt(feather.potionSpots, spotOf('feather').index, { kind: 'taken' }) };
+    const trace = play(withSpot, { steps: 20, jump: true }, { steps: 5 });
+    const t = trace.findIndex((run) => run.potion?.kind === 'wisp');
+    const taken = (run: RunState) => world.entities.potions.filter(({ index }) => stateAt(run.potionSpots, index).kind === 'taken');
+    expect(effectiveTuning(DEFAULT_TUNING, trace[t - 1]!.potion).gravity).toBeLessThan(DEFAULT_TUNING.gravity);
+    expect(effectiveTuning(DEFAULT_TUNING, trace[t]!.potion)).toBe(DEFAULT_TUNING);
+    expect(trace.slice(t).every((run) => run.potion?.kind === 'wisp' && taken(run).map((s) => s.kind).join() === 'wisp')).toBe(true);
+  });
 });
 
 describe('Feather', () => {
