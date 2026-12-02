@@ -10,7 +10,7 @@ import {
   Vector4,
 } from 'three';
 import type { Rect } from '../sim/types';
-import { BANDS_GLSL, LAMP_CONE_GLSL, LAMPS, MINT_GLSL, NOISE, rgb, type SharedUniforms } from './glsl';
+import { BANDS_GLSL, LAMP_CONE_GLSL, LAMPS, NOISE, rgb, type SharedUniforms } from './glsl';
 import { MARKS } from './wake';
 import { SEARCH_STEPS, WAKE_REACH } from './marks';
 import { COLUMN_WIDTH } from './layout';
@@ -165,7 +165,6 @@ uniform float opacity;
 varying vec2 vLocal;
 varying vec2 vWorld;
 ${NOISE}
-${MINT_GLSL}
 ${LAMP_CONE_GLSL}
 ${ROCK_GLSL}
 ${BANDS_GLSL}
@@ -350,7 +349,8 @@ void main() {
     + glow * veinHalo * wake * 0.45
     + glow * fungus * (0.5 * breathe + flare * 1.6 + near * 0.8);
   // Only the surface takes the lamp's light, the felt and the lip, so the rock's body stays the darkest thing on screen.
-  color += mix(glow, MINT, 0.6) * lamp * (onMat * 0.6 + rim * 0.6 + bevel * 0.08);
+  // The light is the band's glow, not the lantern's mint: mint stays on Umbo and the things Umbo can use.
+  color += glow * lamp * (onMat * 0.6 + rim * 0.6 + bevel * 0.08);
   gl_FragColor = vec4(color, alpha * opacity);
 }`;
 
