@@ -5,7 +5,7 @@ import { DEFAULT_TUNING } from '../sim/tuning';
 import { IDLE_FRAME, STEP_SECONDS, type InputFrame } from '../sim/types';
 import { TEST_ROOM } from '../sim/world';
 import { DEFAULT_BINDINGS, rebind, type Bindings } from './bindings';
-import { createIntents, KEPT_THROUGH_MENUS } from './intents';
+import { createIntents, KEPT_INTO_A_NEW_RUN, KEPT_THROUGH_MENUS } from './intents';
 import { bindKeyboard } from './keyboard';
 
 const LATER = Number.MAX_SAFE_INTEGER;
@@ -269,11 +269,11 @@ describe('bindKeyboard', () => {
 
   /** What main.ts does when New Climb or Continue starts a run. */
   const startRun = (h: ReturnType<typeof harness>, at: number) => {
-    h.intents.releaseAll(at, KEPT_THROUGH_MENUS);
+    h.intents.releaseAll(at, KEPT_INTO_A_NEW_RUN);
     h.intents.drain(at);
   };
 
-  it.fails('starts a new run with jump up while a jump key from the last run is still down, and keeps a direction', () => {
+  it('starts a new run with jump up while a jump key from the last run is still down, and keeps a direction', () => {
     const h = harness();
     h.key('keydown', 'Space', { timeStamp: 1 });
     h.key('keydown', 'KeyD', { timeStamp: 1 });
