@@ -563,6 +563,35 @@ async function cmdRelease({ page }, { outDir }) {
   return { screenshot, travelled, velocityXAfter: after.player.vel.x, pass: travelled < 1 && after.player.vel.x === 0 };
 }
 
+/** How far Umbo walks in the quarter second after the pause menu closes, with no keydown sent after it closed. */
+async function walkAfterResume(page) {
+  const resumed = await getState(page);
+  await waitForTick(page, resumed.tick + STEP_HZ / 4);
+  return (await getState(page)).player.pos.x - resumed.player.pos.x;
+}
+
+/** A direction still down walks on after Resume, whether it went down before the pause or while the menu was open. */
+async function holdThroughPause({ page }, { outDir }) {
+  const app = (kind) => waitFor(page, (wanted) => window.__climb.getState().app === wanted, kind);
+  const pauseAndResume = async (whilePaused) => {
+    await page.keyboard.press('Escape');
+    await app('paused');
+    await whilePaused();
+    await page.keyboard.press('Escape');
+    await app('playing');
+  };
+  await page.keyboard.down('KeyD');
+  await waitFor(page, () => window.__climb.getState().player.vel.x > 0);
+  await pauseAndResume(async () => {});
+  const heldBefore = await walkAfterResume(page);
+  await page.keyboard.up('KeyD');
+  await pauseAndResume(() => page.keyboard.down('KeyA'));
+  const pressedInMenu = await walkAfterResume(page);
+  const screenshot = await shoot(page, outDir, 'hold-through-pause');
+  await page.keyboard.up('KeyA');
+  return { screenshot, heldBefore, pressedInMenu, pass: heldBefore > 0.5 && pressedInMenu < -0.25 };
+}
+
 const SPACE = { key: ' ', code: 'Space', windowsVirtualKeyCode: 32, nativeVirtualKeyCode: 32 };
 
 function recordSpaceEvents(page) {
@@ -711,6 +740,7 @@ async function tour(session, options) {
 export const movementScenarios = {
   keyboard,
   'cmd-release': cmdRelease,
+  'hold-through-pause': holdThroughPause,
   'tap-timing': tapTiming,
   run: inTestRoom(run),
   'full-jump': fullJump,
