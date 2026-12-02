@@ -8,7 +8,7 @@ A lantern is a pod-lamp: a stalk left of its base that arches over to the right,
 - `lantern-respawn` lights the lower lantern, walks off its ledge past the fall limit, and checks the respawn.
 - `lantern-highest` starts lit at the upper lantern, touches the lower one, dies, and checks the respawn is at the upper one.
 - `lantern-gamer` starts a gamer climb from the menu and walks into the lantern.
-- `lantern-pods` makes a running jump that drops Umbo through the hanging pods, clear of the tile at the base, and lands right of the stalk.
+- `lantern-pods` makes a running jump that drops Umbo through the hanging pods, clear of the tiles at the base, and lands right of the stalk. It reads `LANTERN_REACH` and the base tiles from the source, through `scripts/lib/reach.mjs`.
 
 ## How to get to it (user POV)
 
