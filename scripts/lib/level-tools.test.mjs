@@ -43,8 +43,11 @@ function standing(world, dash = false, moves = 30) {
 
 const goalOf = (gap, rise = 0) => ({ x: [5 + gap, 9 + gap], y: 5 + rise });
 
-/** A 3-wide shaft from the floor between a pillar at x 1-5 and a wall at x 9, climbed to the pillar's top at `top`. */
-function shaft(top) {
+/**
+ * A 3-wide shaft from the floor between a pillar at x 1-5 and a wall at x 9, climbed to the pillar's top at `top`. The
+ * wall stops `short` rows below the top.
+ */
+function shaft(top, short = 0) {
   const rows = [];
   for (let y = top + 6; y >= 0; y--) {
     const row = ['#', ...'.'.repeat(12), '#'];
@@ -52,7 +55,7 @@ function shaft(top) {
     if (y === 2) row[7] = 'S';
     if (y >= 2 && y < top) {
       row.fill('#', 1, 6);
-      row[9] = '#';
+      if (y < top - short) row[9] = '#';
     }
     rows.push(row.join(''));
   }
@@ -167,9 +170,9 @@ describe('fairness', { timeout: 60_000 }, () => {
     expect(row.early).toBe(6);
   });
 
-  const flights = (top) => {
-    const { world, start, frames } = shaft(top);
-    return createFairness({ world, tuning, stepRun, activeWorldCopy, PLAYER_BODY, STEP_HZ, bar }).rhythm(start, frames, { late: bar, trials: 20, seed: 7 });
+  const flights = (top, short = 0, late = bar) => {
+    const { world, start, frames } = shaft(top, short);
+    return createFairness({ world, tuning, stepRun, activeWorldCopy, PLAYER_BODY, STEP_HZ, bar }).rhythm(start, frames, { late, trials: 20, seed: 7 });
   };
 
   it('passes a wall-jump climb that lands in every trial with each wall jump up to 50 ms late', () => {
@@ -180,5 +183,12 @@ describe('fairness', { timeout: 60_000 }, () => {
   it('fails a wall-jump climb that lands in fewer than 95% of its trials', () => {
     const [flight] = flights(10);
     expect(flight).toMatchObject({ walls: 2, landed: 15, below: true });
+  });
+
+  it('pushes the stick away from the wall after each improvised wall jump, which a stick left to the search does not', () => {
+    // The far wall stops 2 rows under the pillar's top. The 150 ms lock ignores the stick for 18 steps, and after it the
+    // push away is what carries the feet back to the pillar. With the search free to choose, the same climb lands 5.
+    const [flight] = flights(11, 2);
+    expect(flight).toMatchObject({ walls: 2, landed: 18, below: true });
   });
 });
