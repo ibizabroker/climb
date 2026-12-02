@@ -1,8 +1,11 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import goldens from '../../scripts/replays/goldens.json';
+import { unpressableStep } from '../debug/replay-frames';
+import { parseReplay } from '../debug/replay-json';
 import { DEFAULT_TUNING, TUNING_RANGES } from '../sim/tuning';
 import { floatBits, goldenDrift } from './replay-golden';
+import { worldNamed } from './worlds';
 
 const DIR = 'scripts/replays';
 const replays = Object.fromEntries(
@@ -16,6 +19,14 @@ describe('the committed replays', { timeout: 15_000 }, () => {
   it('each end at their golden, to the bit', () => {
     const hint = 'A replay ends somewhere new. If the PR means to move it, run `npm run replays:update` and name each changed golden in the PR body.';
     expect(goldenDrift(goldens, replays), hint).toEqual([]);
+  });
+
+  it('can each be played on a keyboard', () => {
+    const faults = Object.entries(replays).flatMap(([name, text]) => {
+      const step = unpressableStep(parseReplay(text, worldNamed).replay.frames);
+      return step === null ? [] : [`${name}: step ${step} has a press the keys cannot make`];
+    });
+    expect(faults).toEqual([]);
   });
 
   it('still end at their golden after a tuning key is added', () => {
