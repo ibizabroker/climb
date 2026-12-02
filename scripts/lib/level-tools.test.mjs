@@ -93,4 +93,35 @@ describe('fairness', { timeout: 60_000 }, () => {
     expect(row.joint).toBeLessThan(bar);
     expect(row.below).toBe(true);
   });
+
+  const rows = (world, run, frames) => createFairness({ world, tuning, stepRun, activeWorldCopy, PLAYER_BODY, STEP_HZ, bar }).measure(run, frames).rows;
+
+  it('measures a dash pressed on the first step, which cannot move to before the run starts', () => {
+    const world = room(3);
+    const frames = [frame(1, false, false, true), ...Array.from({ length: 60 }, () => frame(1, false, false)), ...idle(STEP_HZ)];
+    const [row] = rows(world, standing(world, true), frames);
+    expect(row.p.kind).toBe('dash');
+    expect(row.early).toBe(0);
+  });
+
+  it('moves a dash early only to the step after its jump, since a dash before the jump is a ground dash', () => {
+    // A two-step hop falls short of the 3-tile gap, a dash 4 steps into it crosses, and so would a dash off the ground.
+    const world = room(3);
+    const frames = [...idle(30), ...Array.from({ length: 40 }, (_, i) => frame(i < 16 ? 1 : 0, i < 2, i === 0, i === 4)), ...idle(160)];
+    const dash = rows(world, standing(world, true), frames).find((r) => r.p.kind === 'dash');
+    expect(dash.early).toBe(3);
+  });
+
+  it('fires a jump pressed before the feet land on landing, with what is left of its hold, so it moves early only so far', () => {
+    // The run drops from high over the left ledge, and 3 steps after it lands jumps the 3-tile gap, holding 16 steps.
+    // Pressed more than 10 steps early, it fires on landing with too little of its hold left to cross.
+    const world = room(3, 0, { extra: [{ x: 2, y: 5, char: '.' }, { x: 3, y: 12, char: 'S' }] });
+    const start = startRun(world, { mode: 'normal', checkpoint: null, powers: { dash: false }, taken: [] });
+    let land = 0;
+    for (let run = start; run.player.mode.kind !== 'grounded'; land++) run = stepRun(run, frame(0, false, false), world, tuning);
+    const jump = Array.from({ length: 76 }, (_, i) => frame(1, i < 16, i === 0));
+    const [row] = rows(world, start, [...idle(land + 2), ...jump, ...idle(STEP_HZ)]);
+    expect(row.p.kind).toBe('jump');
+    expect(row.early).toBe(10);
+  });
 });
