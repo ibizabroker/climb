@@ -15,8 +15,12 @@ const MOMENTS = [
   { y: 577, name: 'chimney' },
   { y: 603, name: 'dash-over-thorns' },
   { y: 618, name: 'middle-lantern' },
-  { y: 628, name: 'cap-thorns' },
-  { y: 645, name: 'ladder' },
+  { y: 625, name: 'lumen-ladder' },
+  { y: 631, name: 'feather-ledge' },
+  { y: 638, name: 'high-ledge' },
+  { y: 643, name: 'choice-ledge' },
+  { y: 652, name: 'second-ladder' },
+  { y: 661, name: 'feather-nub' },
   { y: 672, name: 'crown-lantern' },
   { y: 697, name: 'crown-shrine' },
 ];
@@ -84,7 +88,7 @@ async function finishedPlayer(text) {
   return finished.player;
 }
 
-function playReplay(name, picked) {
+function playReplay(name, seeds, potions) {
   return async ({ page }, { outDir, device, port }) => {
     await openSection(page, port);
     const text = replayText(name);
@@ -95,7 +99,7 @@ function playReplay(name, picked) {
     const screenshot = await shoot(page, outDir, `${name}-${device}`);
     const count = (kind) => events.filter((k) => k === kind).length;
     const tally = { died: count('died'), seedTaken: count('seedTaken'), potionTaken: count('potionTaken'), biomeFinished: count('biomeFinished') };
-    return { screenshot, drift, tally, hiddenThorns: hidden.length, pass: drift.length === 0 && tally.died === 0 && tally.biomeFinished === 1 && tally.seedTaken === picked && tally.potionTaken === picked };
+    return { screenshot, drift, tally, hiddenThorns: hidden.length, pass: drift.length === 0 && tally.died === 0 && tally.biomeFinished === 1 && tally.seedTaken === seeds && tally.potionTaken === potions };
   };
 }
 
@@ -115,8 +119,11 @@ async function moments({ page }, { outDir, device, port }) {
   return { screenshot: shots.at(-1), shots, missed, hiddenThorns: hidden.length, firstHidden: hidden[0] ?? null, pass: missed.length === 0 && hidden.length === 0 };
 }
 
+/** The potions the secrets replay takes: the seed ladder's Lumen, the climb's four, and Wisp for the closet. */
+const SECRETS_POTIONS = 6;
+
 export const eCrownScenarios = {
-  'e-crown-clear': playReplay('biome-1-e-crown-clear', 0),
-  'e-crown-secrets': playReplay('biome-1-e-crown-secrets', 2),
+  'e-crown-clear': playReplay('biome-1-e-crown-clear', 0, 4),
+  'e-crown-secrets': playReplay('biome-1-e-crown-secrets', 2, SECRETS_POTIONS),
   'e-crown-moments': moments,
 };
