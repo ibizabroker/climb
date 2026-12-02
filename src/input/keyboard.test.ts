@@ -15,7 +15,8 @@ function harness() {
   bindKeyboard(window as unknown as Window, intents, () => bindings);
 
   const key = (type: 'keydown' | 'keyup', code: string, init: object = {}) => {
-    const event = Object.assign(new Event(type, { cancelable: true }), { code, ...init });
+    const event = new Event(type, { cancelable: true });
+    for (const [name, value] of Object.entries({ code, ...init })) Object.defineProperty(event, name, { value });
     window.dispatchEvent(event);
     return event;
   };
@@ -195,6 +196,28 @@ describe('bindKeyboard', () => {
     expect(h.intents.sampleFrame(LATER).move).toBe(1);
     h.key('keyup', 'KeyD');
     expect(h.intents.sampleFrame(LATER).move).toBe(0);
+  });
+
+  // main.ts's dispatch lets go of all but the kept buttons on every menu change, and drains latched presses on the way
+  // back to play.
+  const pause = (h: ReturnType<typeof harness>, at: number) => h.intents.releaseAll(at, KEPT_THROUGH_MENUS);
+  const resume = (h: ReturnType<typeof harness>, at: number) => {
+    h.intents.releaseAll(at, KEPT_THROUGH_MENUS);
+    h.intents.sampleFrame(at);
+  };
+
+  it.fails('does not dash on the first step after Resume for a dash tapped in the pause menu', () => {
+    const h = harness();
+    h.key('keydown', 'KeyX', { timeStamp: 1 });
+    expect(h.intents.sampleFrame(2)).toMatchObject({ dashHeld: true, dashPressed: true });
+    expect(h.intents.sampleFrame(3)).toMatchObject({ dashHeld: true, dashPressed: false });
+    pause(h, 4);
+    h.key('keyup', 'KeyX', { timeStamp: 5 });
+    h.key('keydown', 'KeyX', { timeStamp: 6 });
+    h.key('keyup', 'KeyX', { timeStamp: 7 });
+    resume(h, 8);
+    const frames = [h.intents.sampleFrame(9), h.intents.sampleFrame(10)];
+    expect(frames).toEqual([IDLE_FRAME, IDLE_FRAME]);
   });
 
   it('releases every key when the window loses focus', () => {
