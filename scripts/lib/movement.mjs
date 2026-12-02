@@ -541,6 +541,28 @@ async function keyboard({ page }, { outDir }) {
   return { screenshot, jumped, pass: jumped };
 }
 
+/**
+ * macOS sends no keyup for a key let go while Cmd is down, as in Cmd+Shift+4 mid-run. The harness plays that chord and
+ * leaves out the keyup, so Umbo must stop by the time Cmd lifts, then answer the next key.
+ */
+async function cmdRelease({ page }, { outDir }) {
+  await page.keyboard.down('KeyD');
+  await waitFor(page, () => window.__climb.getState().player.vel.x > 0);
+  await page.keyboard.down('Meta');
+  await page.keyboard.up('Meta');
+  const lifted = await getState(page);
+  await waitForTick(page, lifted.tick + STEP_HZ);
+  const after = await getState(page);
+  const screenshot = await shoot(page, outDir, 'cmd-release');
+  const travelled = after.player.pos.x - lifted.player.pos.x;
+  // The keyup macOS kept back would let go of D here. Cmd has already let go of it, so this one changes nothing.
+  await page.keyboard.up('KeyD');
+  await page.keyboard.down('KeyA');
+  await waitFor(page, () => window.__climb.getState().player.vel.x < 0);
+  await page.keyboard.up('KeyA');
+  return { screenshot, travelled, velocityXAfter: after.player.vel.x, pass: travelled < 1 && after.player.vel.x === 0 };
+}
+
 const SPACE = { key: ' ', code: 'Space', windowsVirtualKeyCode: 32, nativeVirtualKeyCode: 32 };
 
 function recordSpaceEvents(page) {
@@ -688,6 +710,7 @@ async function tour(session, options) {
 
 export const movementScenarios = {
   keyboard,
+  'cmd-release': cmdRelease,
   'tap-timing': tapTiming,
   run: inTestRoom(run),
   'full-jump': fullJump,
