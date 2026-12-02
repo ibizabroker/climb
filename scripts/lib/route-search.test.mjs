@@ -1,0 +1,62 @@
+import { describe, expect, it } from 'vitest';
+import { unpressableStep } from '../../src/debug/replay-frames.ts';
+import { startRun } from '../../src/sim/run-types.ts';
+import { stepRun } from '../../src/sim/run.ts';
+import { DEFAULT_TUNING } from '../../src/sim/tuning.ts';
+import { worldOf } from '../../src/sim/world.ts';
+import { createSearch, frame } from './route-search.mjs';
+
+const tuning = DEFAULT_TUNING;
+
+/** Three ledges over thorns, each two tiles above and two tiles right of the one before. */
+function stairs() {
+  const rows = [];
+  for (let y = 13; y >= 0; y--) {
+    const row = ['#', ...'.'.repeat(18), '#'];
+    if (y === 0) row.fill('#');
+    if (y === 1) row.fill('^', 1, 19);
+    if (y === 4) row.fill('#', 1, 5);
+    if (y === 6) row.fill('#', 7, 11);
+    if (y === 8) row.fill('#', 13, 17);
+    if (y === 5) row[2] = 'S';
+    rows.push(row.join(''));
+  }
+  return worldOf({ id: 'stairs', width: 20, rows });
+}
+
+/** A ledge six tiles above the start, out of a jump's reach, with Wisp at the start. */
+function tall() {
+  const rows = [];
+  for (let y = 13; y >= 0; y--) {
+    const row = ['#', ...'.'.repeat(18), '#'];
+    if (y === 0) row.fill('#');
+    if (y === 1) row.fill('^', 1, 19);
+    if (y === 4) row.fill('#', 1, 5);
+    if (y === 10) row.fill('#', 6, 10);
+    if (y === 5) row.splice(2, 2, 'S', 'w');
+    rows.push(row.join(''));
+  }
+  return worldOf({ id: 'tall', width: 20, rows });
+}
+
+describe('route search', { timeout: 60_000 }, () => {
+  it('lets go of a jump still held from the step before, so every press is one keys can make', () => {
+    const world = stairs();
+    let run = startRun(world, { mode: 'normal', checkpoint: null, powers: { dash: false }, taken: [] });
+    for (let i = 0; i < 60; i++) run = stepRun(run, frame(0, false, false), world, tuning);
+    const held = [frame(0, true, true), frame(0, true, false)];
+    const routes = createSearch({ world, tuning, stepRun }).solve(run, { x: [13, 17], y: 9 }, { depth: 3, keep: 12, prev: held[1] }).map((h) => [...held, ...h.frames]);
+    expect(routes.length).toBeGreaterThan(0);
+    expect(routes.map(unpressableStep).filter((s) => s !== null)).toEqual([]);
+  });
+
+  it("lets go of the jump before Wisp's second press", () => {
+    const world = tall();
+    let run = startRun(world, { mode: 'normal', checkpoint: null, powers: { dash: false }, taken: [] });
+    for (let i = 0; i < 60; i++) run = stepRun(run, frame(i < 10 ? 1 : 0, false, false), world, tuning);
+    expect(run.potion?.kind).toBe('wisp');
+    const routes = createSearch({ world, tuning, stepRun }).solve(run, { x: [6, 10], y: 11 }, { depth: 2, keep: 12 }).map((h) => h.frames);
+    expect(routes.length).toBeGreaterThan(0);
+    expect(routes.map(unpressableStep).filter((s) => s !== null)).toEqual([]);
+  });
+});

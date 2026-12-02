@@ -9,7 +9,8 @@
 // a hop's search finds, the first whose presses all meet the bar of scripts/lib/fairness.mjs (plain moves, then
 // dashes), and says when none does.
 // Coordinates are the whole biome's. The search runs in the whole biome, and the written replay is parsed and played
-// again; the tool exits 1 and writes nothing unless that run ends where the search did, with the same lanterns and seeds.
+// again; the tool exits 1 and writes nothing unless that run ends where the search did, with the same lanterns and seeds,
+// and every press is one keys can make.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { runnerImport } from 'vite';
 import { createFairness } from './lib/fairness.mjs';
@@ -17,6 +18,7 @@ import { createSearch, dead, frame, kind } from './lib/route-search.mjs';
 
 const root = new URL('..', import.meta.url).pathname;
 const load = async (path) => (await runnerImport(`${root}${path}`, { root, logLevel: 'error' })).module;
+const { unpressableStep } = await load('src/debug/replay-frames.ts');
 const [{ loadWorld }, { stepRun }, { startRun, NEW_CLIMB, GAMER_START }, { startAtLantern }, { DEFAULT_TUNING }, { parseReplay, stringifyReplay }, { playReplay }, { worldNamed }, { activeWorldCopy }, { PLAYER_BODY }, { STEP_HZ }] =
   await Promise.all([
     load('src/level/worlds.ts'),
@@ -50,7 +52,7 @@ const idleFrames = (n) => Array.from({ length: n }, () => frame(0, false, false)
  * before it.
  */
 function searchHop(run, hop, before) {
-  const base = { ...(route.potions === false ? { potions: false } : {}), ...hop.opts };
+  const base = { ...(route.potions === false ? { potions: false } : {}), prev: before.frames.at(-1), ...hop.opts };
   const tries = base.dash || !run.powers.dash ? [base] : [base, { ...base, dash: true }];
   if (!fair) {
     for (const opts of tries) {
@@ -237,6 +239,11 @@ function validated(runStart) {
   return text;
 }
 
+const unpressable = unpressableStep(all);
+if (unpressable !== null) {
+  console.log(`step ${unpressable}: a press the keys cannot make, so no player can play this replay`);
+  process.exit(1);
+}
 const flag = (name) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : null);
 const outputs = [[validated(start), flag('--out')]];
 if (process.argv.includes('--gamer')) outputs.push([validated(GAMER_START), flag('--gamer')]);

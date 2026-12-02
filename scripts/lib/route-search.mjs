@@ -2,6 +2,7 @@
 // wall-sliding state to the next, and a beam search over them toward a ledge or a seed count.
 
 export const frame = (move, jumpHeld, jumpPressed, dash = false) => ({ move, jumpHeld, jumpPressed, dashHeld: dash, dashPressed: dash });
+const IDLE = frame(0, false, false);
 export const kind = (run) => run.player.mode.kind;
 export const dead = (run) => kind(run) === 'dead' || run.phase.kind === 'dying';
 export const decision = (run) => kind(run) === 'grounded' || kind(run) === 'wallSlide';
@@ -70,10 +71,12 @@ export function createSearch({ world, tuning, stepRun }) {
     }
   }
 
-  function expand(run, m, potions = true) {
+  /** The frames of macro `m` from `run`, where `prev` is the frame played the step before: a jump still held from it is let go for a step before the macro presses it again. */
+  function expand(run, m, potions = true, prev = IDLE) {
     let r = run;
     const frames = [];
-    for (const f of m.pre) {
+    const letGo = prev.jumpHeld && m.hold > 0 && m.pre.length === 0 ? [frame(prev.move, false, false)] : [];
+    for (const f of [...letGo, ...m.pre]) {
       const prev = r;
       r = stepRun(r, f, world, tuning);
       frames.push(f);
@@ -87,7 +90,8 @@ export function createSearch({ world, tuning, stepRun }) {
     const n = Math.max(m.hold, 1);
     for (let i = 0; i < 260; i++) {
       const again = m.again !== undefined && i >= m.again && i < m.again + 30;
-      const jump = (m.hold > 0 && i < n) || again;
+      // The hold lets go the step before Wisp's press, as a key must.
+      const jump = (m.hold > 0 && i < (m.again === undefined ? n : Math.min(n, m.again - 1))) || again;
       const f = frame(m.walk ?? airAt(i), jump, (m.hold > 0 && i === 0) || i === m.again, i === m.dash);
       const prev = r;
       r = stepRun(r, f, world, tuning);
@@ -105,9 +109,9 @@ export function createSearch({ world, tuning, stepRun }) {
   /**
    * Beam search over macros, one macro per layer, keeping the `beam` nodes nearest the goal. Returns up to `keep` of the
    * hits in the first layer that has one (or the next), shortest first; the shortest is not the shortest route, since
-   * pruning can drop it.
+   * pruning can drop it. `prev` is the frame played the step before `run`.
    */
-  function solve(run, goal, { depth = 10, beam = 80, dash = false, keep = 1, potions = true } = {}) {
+  function solve(run, goal, { depth = 10, beam = 80, dash = false, keep = 1, potions = true, prev = IDLE } = {}) {
     const score = (r) => goal.seeds !== undefined
       ? Math.abs(goal.at[1] - r.player.pos.y) * 3 + Math.abs(goal.at[0] - r.player.pos.x)
       : Math.abs(goal.y - r.player.pos.y) * 3 + Math.max(0, goal.x[0] - r.player.pos.x, r.player.pos.x - goal.x[1]);
@@ -118,7 +122,7 @@ export function createSearch({ world, tuning, stepRun }) {
       const next = [];
       for (const node of layer) {
         for (const m of macros(node.run, dash)) {
-          const got = expand(node.run, m, potions);
+          const got = expand(node.run, m, potions, node.frames.at(-1) ?? prev);
           if (!got) continue;
           const frames = node.frames.concat(got.frames);
           if (hits.length >= keep && frames.length >= hits[keep - 1].frames.length) continue;
