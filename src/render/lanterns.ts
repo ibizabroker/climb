@@ -1,5 +1,6 @@
 import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Mesh, ShaderMaterial } from 'three';
 import type { Lantern } from '../level/entities';
+import type { Rect } from '../sim/types';
 import { BANDS_GLSL, bandUniforms, LAMPS, rgb, type SharedUniforms } from './glsl';
 import { TERRAIN_COLOR } from './terrain';
 
@@ -13,6 +14,31 @@ const LIGHT_DY = 2 * SCALE;
 /** The quad around a lantern, in tiles from its base: the stalk, the arch, the pods, and the halo's reach. */
 const HALF_WIDTH = 1.9 * SCALE;
 const HEIGHT = 3.4 * SCALE;
+/** The drawing, in its own units from the base: the arch's centre and radius, the stalk's root, and each pod's top and size. */
+const ARC = { x: 0.2, y: 1.9 };
+const RADIUS = 0.7;
+const ROOT = -0.5;
+const PODS = [
+  { dx: 0.34, dy: 0.61, size: 0.19 },
+  { dx: 0.62, dy: 0.34, size: 0.145 },
+  { dx: 0.17, dy: 0.68, size: 0.12 },
+] as const;
+const glsl = (v: number) => v.toFixed(3);
+/** The stalk's half-width at its root and how far it wobbles, and the arch line's half-width, in the drawing's units. */
+const STALK = 0.085;
+const WOBBLE = 0.03;
+const ARC_LINE = 0.05;
+
+/** The lantern's drawn shape in tiles from its base, which the sim's touch reach must match. */
+export function drawnLantern(): Rect {
+  const pods = PODS.map(({ dx, dy, size }) => ({ x: ARC.x + dx, y: ARC.y + dy, size }));
+  return {
+    left: (ROOT - STALK - WOBBLE) * SCALE,
+    bottom: 0,
+    right: Math.max(...pods.map(({ x, size }) => x + size)) * SCALE,
+    top: Math.max(ARC.y + RADIUS + ARC_LINE, ...pods.map(({ y }) => y)) * SCALE,
+  };
+}
 /** Lit amount gained per second, and how long the bloom's flash takes to die away. */
 const BLOOM_RATE = 2.2;
 const FLASH_SECONDS = 1.4;
@@ -46,9 +72,9 @@ varying float vSeed;
 varying float vH;
 ${BANDS_GLSL}
 const vec3 MINT = vec3(${[...rgb(MINT).toArray()].map((v) => v.toFixed(3)).join(', ')});
-const vec2 ARC = vec2(0.2, 1.9);
-const float RADIUS = 0.7;
-const float ROOT = -0.5;
+const vec2 ARC = vec2(${glsl(ARC.x)}, ${glsl(ARC.y)});
+const float RADIUS = ${glsl(RADIUS)};
+const float ROOT = ${glsl(ROOT)};
 float line(float d, float w, float aa) {
   return 1.0 - smoothstep(w - aa, w + aa, d);
 }
@@ -67,20 +93,20 @@ void main() {
   float breathe = 0.9 + 0.1 * sin(time * 1.3 + vSeed);
   float sway = sin(time * 0.7 + vSeed) * 0.025;
   vec2 p = vec2(u.x - sway * smoothstep(1.0, 2.6, u.y), u.y);
-  float wobble = 0.03 * sin(p.y * 3.1 + vSeed);
+  float wobble = ${glsl(WOBBLE)} * sin(p.y * 3.1 + vSeed);
   vec2 q = p - ARC;
-  float rise = line(abs(p.x - ROOT - wobble * smoothstep(0.0, 1.0, p.y)), mix(0.085, 0.05, smoothstep(0.0, 1.9, p.y)), aa) * step(-aa, p.y) * step(p.y, ARC.y);
-  float arc = line(abs(length(q) - RADIUS), 0.05 * (1.0 - 0.3 * clamp(q.x / RADIUS, 0.0, 1.0)), aa) * step(0.0, q.y) * step(q.x, RADIUS * 0.9);
+  float rise = line(abs(p.x - ROOT - wobble * smoothstep(0.0, 1.0, p.y)), mix(${glsl(STALK)}, 0.05, smoothstep(0.0, 1.9, p.y)), aa) * step(-aa, p.y) * step(p.y, ARC.y);
+  float arc = line(abs(length(q) - RADIUS), ${glsl(ARC_LINE)} * (1.0 - 0.3 * clamp(q.x / RADIUS, 0.0, 1.0)), aa) * step(0.0, q.y) * step(q.x, RADIUS * 0.9);
   float stem = max(rise, arc);
-  vec2 padA = ARC + vec2(0.34, 0.61);
-  vec2 padB = ARC + vec2(0.62, 0.34);
-  vec2 padC = ARC + vec2(0.17, 0.68);
+  vec2 padA = ARC + vec2(${glsl(PODS[0].dx)}, ${glsl(PODS[0].dy)});
+  vec2 padB = ARC + vec2(${glsl(PODS[1].dx)}, ${glsl(PODS[1].dy)});
+  vec2 padC = ARC + vec2(${glsl(PODS[2].dx)}, ${glsl(PODS[2].dy)});
   float threadA = line(abs(p.x - padA.x), 0.018, aa) * step(padA.y - 0.18, p.y) * step(p.y, padA.y);
   float threadB = line(abs(p.x - padB.x), 0.018, aa) * step(padB.y - 0.42, p.y) * step(p.y, padB.y);
   float threadC = line(abs(p.x - padC.x), 0.018, aa) * step(padC.y - 0.5, p.y) * step(p.y, padC.y);
-  float podA = pod(p, padA, 0.19, aa);
-  float podB = pod(p, padB, 0.145, aa);
-  float podC = pod(p, padC, 0.12, aa);
+  float podA = pod(p, padA, ${glsl(PODS[0].size)}, aa);
+  float podB = pod(p, padB, ${glsl(PODS[1].size)}, aa);
+  float podC = pod(p, padC, ${glsl(PODS[2].size)}, aa);
   float pods = max(podA, max(podB, podC));
   float threads = max(threadA, max(threadB, threadC));
   float shape = max(max(stem, threads), pods);
