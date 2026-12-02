@@ -4,18 +4,21 @@
 // lands alive on the ledge it lands on next. A press is judged over its flight, from the ground contact it starts
 // from, or is made after, to the next one. The moved press must fire itself: a press too early for the jump buffer,
 // made before the jump before it is let go, or moved onto or before the press before it in its flight, fails, as does
-// one moved to before the run starts. A reacting player plays the rest of the flight. Each later wall
-// jump fires as long after the wall jump becomes possible as the replay's did, and each later dash or jump as long
-// after the press before it fired, and a wall reached again short of the ledge is jumped off again. The stick follows
-// the replay from the last press, or, if that misses, a search steers it every 50 ms. Nothing else is pressed. Early and late are each measured to the full cap at the replay's
-// hold. Timing and hold are judged together: a press meets the bar when some aim near the replay's lands for every
-// press time and every hold within the bar of it. A press the run lands without, pressing nothing else in the flight,
-// is optional.
+// one moved to before the run starts. A reacting player plays the rest of the flight. Each later wall jump fires as
+// long after the wall jump becomes possible as the replay's did, and each later dash or jump as long after the press
+// before it fired. A wall reached again short of the ledge is jumped off again, up to three times, like the flight's
+// last wall jump. The stick follows the replay from the last press, or, if that misses, a search steers it every
+// 50 ms. Nothing else is pressed. Early and late are each measured to the full cap at the replay's hold. Timing and
+// hold are judged together: a press meets the bar when some aim near the replay's lands for every press time and every
+// hold within the bar of it. A press the run lands without, pressing nothing else in the flight, is optional.
 //
 // The rhythm: in each flight with a wall jump, every wall jump fires a random lateness after it first becomes
-// possible, drawn anew for each jump, as a player reacting to each touch of the wall. Through the chain the stick
-// follows the replay from the last press, as a practised rhythm does; only after the last press may the search steer
-// it onto the ledge. It reports the share of trials that land.
+// possible, drawn anew for each jump, as a player reacting to each touch of the wall. Through the replay's chain the
+// stick follows the replay from the last press, as a practised rhythm does. After the chain's last press the search
+// may steer it. A wall reached again short of the ledge is jumped off again, up to three times, each a random lateness
+// after it becomes possible. After each of these improvised wall jumps the stick pushes away from the wall just left
+// until the feet are up to the ledge's height, and only from there may the search steer it onto the ledge. It reports
+// the share of trials that land.
 
 /** The rhythm's bar: the share of trials that must land. */
 export const SURVIVE = 0.95;
@@ -159,6 +162,7 @@ export function createFairness({ world, tuning, stepRun, activeWorldCopy, PLAYER
       const anchor = node.fired ? node.fireIdx + (t - node.fireT) : p.i + (t - node.at);
       const replayMove = (i) => frames[Math.max(0, Math.min(i, frames.length - 1))].move;
       let move = stick ?? replayMove(q ? Math.min(anchor, q.i - 1) : anchor);
+      if (node.away && node.run.player.pos.y < p.goal.y) move = node.away;
       let jumpPressed = false;
       let dash = false;
       if (!node.fired && t === node.at && !node.none) {
@@ -192,6 +196,7 @@ export function createFairness({ world, tuning, stepRun, activeWorldCopy, PLAYER
       const run = stepRun(node.run, frameOf(move, jumpPressed || t < next.holdEnd, jumpPressed, dash), world, tuning);
       next.run = run;
       next.left = node.left || !grounded(run);
+      if (node.zigzag && jumpPressed && q?.again && launched(node.run, run, 'wallJump')) next.away = -mode(run).origin.from;
       if (!node.fired) {
         if (t >= node.at && (p.kind === 'dash' ? dashed(node.run, run) : jumpFires(node.run, run))) {
           next.fired = true;
@@ -206,7 +211,7 @@ export function createFairness({ world, tuning, stepRun, activeWorldCopy, PLAYER
     function steer(p, script, start, stop) {
       const key = (n) => {
         const r = n.run;
-        return `${n.fired}:${n.k}:${n.since}:${Math.max(0, n.holdEnd - n.t)}:${Math.min(n.t - n.fireT, 60)}:${mode(r).kind}${mode(r).side ?? ''}:${Math.min(mode(r).steps ?? 0, 20)}:${Math.round(r.player.pos.x * 6)}:${Math.round(r.player.pos.y * 6)}:${Math.round(r.player.vel.x)}:${Math.round(r.player.vel.y)}:${r.dash.charges}`;
+        return `${n.fired}:${n.k}:${n.since}:${n.away}:${Math.max(0, n.holdEnd - n.t)}:${Math.min(n.t - n.fireT, 60)}:${mode(r).kind}${mode(r).side ?? ''}:${Math.min(mode(r).steps ?? 0, 20)}:${Math.round(r.player.pos.x * 6)}:${Math.round(r.player.pos.y * 6)}:${Math.round(r.player.vel.x)}:${Math.round(r.player.vel.y)}:${r.dash.charges}`;
       };
       // Height first: a node below the ledge is scored by the climb left, so the beam keeps climbers over nodes that
       // hover beside the ledge's lip; above it, by the way across.
@@ -240,16 +245,17 @@ export function createFairness({ world, tuning, stepRun, activeWorldCopy, PLAYER
     /**
      * Whether the reacting player lands press `p`'s flight with the press made at `at` and held `hold` steps (or not made,
      * with `none`), and each later press of the flight `delays[k]` steps after its cue. The search steers from the step
-     * after the press, or with `steerAfterLast`, only once the flight's last press is made.
+     * after the press. With `rhythm`, it steers only once the flight's last press is made, and after each wall jump of
+     * the reacting player's own the stick pushes away from the wall it left until the feet are up to the ledge.
      */
-    function lands(p, { at, hold = p.hold, none = false, delays, steerAfterLast = false }) {
+    function lands(p, { at, hold = p.hold, none = false, delays, rhythm = false }) {
       // Without the press, nothing is pressed in its place: a later press of the flight would only stand in for it.
       const script = none ? [] : later(p);
       const stop = p.end + Math.max(0, at - p.i) + STEP_HZ;
       for (const wait of at > p.i ? [false, true] : [false]) {
         const led = lead(p, at, wait);
         if (!led) continue;
-        const start = { run: led.run, left: led.left, t: at, at, hold, none, fired: none, k: 0, since: null, fireT: none ? at : -1, fireIdx: p.i, holdEnd: none ? -1 : p.release, delays };
+        const start = { run: led.run, left: led.left, t: at, at, hold, none, fired: none, k: 0, since: null, fireT: none ? at : -1, fireIdx: p.i, holdEnd: none ? -1 : p.release, delays, zigzag: rhythm, away: null };
         let node = start;
         let verdict = 0;
         while (!verdict && node.t < stop) ({ node, verdict } = advance(p, script, node, undefined));
@@ -257,7 +263,7 @@ export function createFairness({ world, tuning, stepRun, activeWorldCopy, PLAYER
         // The search never steers before the press is made, so it never chooses how the measured press is made.
         let made = start;
         do ({ node: made, verdict } = advance(p, script, made, undefined));
-        while (!verdict && steerAfterLast && made.t < stop && !(made.fired && (made.k >= script.length || script[made.k].again)));
+        while (!verdict && rhythm && made.t < stop && !(made.fired && (made.k >= script.length || script[made.k].again)));
         if (!verdict && steer(p, script, made, stop)) return true;
       }
       return false;
@@ -383,7 +389,7 @@ export function createFairness({ world, tuning, stepRun, activeWorldCopy, PLAYER
         const shift = p.cue === 'wall' ? draw() - p.delay : 0;
         const delays = rest.map((q) => (q.cue === 'wall' ? draw() : q.delay));
         const key = `${shift}|${delays}`;
-        if (!tried.has(key)) tried.set(key, lands(p, { at: p.i + shift, delays, steerAfterLast: true }));
+        if (!tried.has(key)) tried.set(key, lands(p, { at: p.i + shift, delays, rhythm: true }));
         if (tried.get(key)) landed++;
         else if (stopAtBelow && n + 1 - landed > (1 - SURVIVE) * trials) break;
       }

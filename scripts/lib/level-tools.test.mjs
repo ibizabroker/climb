@@ -43,6 +43,27 @@ function standing(world, dash = false, moves = 30) {
 
 const goalOf = (gap, rise = 0) => ({ x: [5 + gap, 9 + gap], y: 5 + rise });
 
+/** A 3-wide shaft from the floor between a pillar at x 1-5 and a wall at x 9, climbed to the pillar's top at `top`. */
+function shaft(top) {
+  const rows = [];
+  for (let y = top + 6; y >= 0; y--) {
+    const row = ['#', ...'.'.repeat(12), '#'];
+    if (y <= 1) row.fill('#');
+    if (y === 2) row[7] = 'S';
+    if (y >= 2 && y < top) {
+      row.fill('#', 1, 6);
+      row[9] = '#';
+    }
+    rows.push(row.join(''));
+  }
+  const world = worldOf({ id: 'shaft', width: 14, rows });
+  const start = startRun(world, { mode: 'normal', checkpoint: null, powers: { dash: false }, taken: [] });
+  let run = start;
+  for (const f of idle(30)) run = stepRun(run, f, world, tuning);
+  const [hit] = createSearch({ world, tuning, stepRun }).solve(run, { x: [1, 6], y: top }, { depth: 12 });
+  return { world, start, frames: [...idle(30), ...hit.frames, ...idle(STEP_HZ)] };
+}
+
 describe('route search', { timeout: 60_000 }, () => {
   it('crosses a short gap with plain moves', () => {
     const world = room(3);
@@ -123,5 +144,20 @@ describe('fairness', { timeout: 60_000 }, () => {
     const [row] = rows(world, start, [...idle(land + 2), ...jump, ...idle(STEP_HZ)]);
     expect(row.p.kind).toBe('jump');
     expect(row.early).toBe(10);
+  });
+
+  const flights = (top) => {
+    const { world, start, frames } = shaft(top);
+    return createFairness({ world, tuning, stepRun, activeWorldCopy, PLAYER_BODY, STEP_HZ, bar }).rhythm(start, frames, { late: bar, trials: 20, seed: 7 });
+  };
+
+  it('passes a wall-jump climb that lands in every trial with each wall jump up to 50 ms late', () => {
+    const [flight] = flights(12);
+    expect(flight).toMatchObject({ walls: 3, landed: 20, below: false });
+  });
+
+  it('fails a wall-jump climb that lands in fewer than 95% of its trials', () => {
+    const [flight] = flights(10);
+    expect(flight).toMatchObject({ walls: 2, landed: 15, below: true });
   });
 });
