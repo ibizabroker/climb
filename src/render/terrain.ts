@@ -327,11 +327,12 @@ void main() {
     if (i >= lampCount) break;
     vec2 toLamp = lamps[i].xy - vWorld;
     float lampD2 = dot(toLamp, toLamp);
+    if (lampD2 > 49.0) continue;
     near += exp(-lampD2 * 0.09) * lamps[i].z * 0.5;
     float facing = clamp(dot(n, toLamp) * inversesqrt(lampD2 + 1e-4) * 0.7 + 0.3, 0.0, 1.0);
     // Most of it pours straight down: a pool under the pods as wide as the lantern's cone where it lands.
     float spread = lampConeWidth(toLamp.y);
-    float pool = exp(-toLamp.x * toLamp.x / (spread * spread)) * step(0.0, toLamp.y) / (1.0 + toLamp.y * 0.3);
+    float pool = exp(-toLamp.x * toLamp.x / (spread * spread)) * step(0.0, toLamp.y) / (1.0 + max(toLamp.y, 0.0) * 0.3);
     lamp += lamps[i].z * facing * (0.35 / (1.0 + lampD2 * 0.12) + pool * 1.2) * (1.0 - smoothstep(25.0, 49.0, lampD2));
   }
   wake = 1.0 - exp(-(wake * 0.45 + near * 0.6));
