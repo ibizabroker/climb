@@ -141,24 +141,38 @@ describe('bindKeyboard', () => {
     expect(h.intents.sampleFrame(LATER).move).toBe(1);
   });
 
-  it('writes only frames a key can make, whatever keyups go missing', () => {
-    const codes = ['Space', 'KeyX', 'KeyA', 'KeyD'];
+  it('writes only frames a key can make, whatever keyups go missing and whatever menus and focus do', () => {
+    const codes = ['Space', 'KeyW', 'KeyX', 'KeyC', 'KeyA', 'ArrowLeft', 'KeyD'];
+    let phantoms = 0;
     for (let seed = 1; seed <= 200; seed++) {
       let state = seed;
       const random = (n: number) => ((state = (state * 48271) % 2147483647) % n);
       const h = harness();
+      h.rebind(rebind(DEFAULT_BINDINGS, 'dash', 1, 'KeyC'));
       const frames: InputFrame[] = [];
+      let now = 0;
+      let stepTime = 0;
       for (let op = 0; op < 300; op++) {
+        now += random(4);
         const code = codes[random(codes.length)] ?? 'Space';
-        const roll = random(6);
-        if (roll === 0) h.key('keydown', code);
-        else if (roll === 1) h.key('keydown', code, { repeat: true });
-        else if (roll === 2) h.key('keyup', code);
-        else if (roll === 3) h.key('keydown', 'MetaLeft', { metaKey: true });
-        else frames.push(h.intents.sampleFrame(LATER));
+        const roll = random(11);
+        if (roll === 0) h.key('keydown', code, { timeStamp: now });
+        else if (roll === 1) h.key('keydown', code, { timeStamp: now, repeat: true });
+        else if (roll === 2) h.key('keyup', code, { timeStamp: now });
+        else if (roll === 3) h.key('keydown', 'MetaLeft', { timeStamp: now, key: 'Meta', metaKey: true });
+        else if (roll === 4) h.key('keyup', 'MetaLeft', { timeStamp: now, key: 'Meta' });
+        else if (roll === 5) h.intents.releaseAll(now, KEPT_THROUGH_MENUS);
+        else if (roll === 6) h.intents.drain(now);
+        else if (roll === 7) h.window.dispatchEvent(Object.defineProperty(new Event('blur'), 'timeStamp', { value: now }));
+        else {
+          // A step can end before the newest event, as when the loop catches up on several steps in one frame.
+          stepTime = Math.max(stepTime, now - random(6));
+          frames.push(h.intents.sampleFrame(stepTime));
+        }
       }
-      expect(unpressableStep(frames), `seed ${seed}`).toBeNull();
+      if (unpressableStep(frames) !== null) phantoms++;
     }
+    expect(phantoms).toBe(0);
   });
 
   it('releases a key whose code it went down with, whatever character Shift or Caps Lock makes it type', () => {
