@@ -5,6 +5,7 @@ import { dashSteps } from './player';
 import { NEW_CLIMB, startRun, type RunState } from './run-types';
 import { PIT, script, simulateRun } from './testkit';
 import { DEFAULT_TUNING, msToSteps } from './tuning';
+import { touchesBase, touchesReach } from './triggers';
 import { TEST_ROOM, type World } from './world';
 
 const PROVING = loadWorld('proving-dash');
@@ -12,6 +13,12 @@ const DASH_TILES = (DEFAULT_TUNING.dashSpeed * DEFAULT_TUNING.dashMs) / 1000;
 const POWERED = { ...NEW_CLIMB, powers: { dash: true } };
 /** The left face of proving-dash's right wall, less the body's half width. */
 const AGAINST_RIGHT_WALL = 17 - 0.375;
+
+const SHRINE = PROVING.entities.shrines[0]!;
+/** The bell cap as src/render/shrine.ts draws it, in tiles from the shrine's base. */
+const DRAWN_CAP = { left: -0.75, bottom: 2.33, right: 0.69, top: 3.07 };
+/** A hop left from the spawn that turns back right in the air, so the body crosses the cap but never the base tiles. */
+const HOP_THROUGH_CAP = script({ steps: 2, move: -1 }, { steps: 40, move: -1, jump: true }, { steps: 40, move: 1 }, { steps: 120 });
 
 const powered = (world: World): RunState => startRun(world, POWERED);
 const placed = (run: RunState, x: number, y: number): RunState => ({ ...run, player: { ...run.player, pos: { x, y } } });
@@ -44,6 +51,14 @@ describe('stepDash', () => {
     expect(events.filter((event) => event.kind === 'powerUnlocked')).toEqual([{ kind: 'powerUnlocked', power: 'dash' }]);
     expect(trace.at(-1)!.powers.dash).toBe(true);
     expect(trace.slice(60).some(dashing)).toBe(true);
+  });
+
+  it.fails('takes the shrine when a hop toward it turns back through its cap, clear of the tile at its base', () => {
+    const trace = simulateRun(startRun(PROVING, NEW_CLIMB), HOP_THROUGH_CAP, PROVING);
+    expect(trace.some((run) => touchesBase(run.player, SHRINE.base))).toBe(false);
+    expect(trace.some((run) => touchesReach(run.player, SHRINE.base, DRAWN_CAP))).toBe(true);
+    expect(trace.at(-1)!.player.mode.kind).toBe('grounded');
+    expect(trace.at(-1)!.powers.dash).toBe(true);
   });
 
   it('goes toward the held side, else the facing, and off a wall slide away from the wall', () => {
