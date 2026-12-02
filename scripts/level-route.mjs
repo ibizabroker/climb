@@ -11,8 +11,8 @@
 // first hop with no such route or whose tokens miss a bar. A replay hop is not measured again: measure its replay with
 // npm run level:fairness.
 // Coordinates are the whole biome's. The search runs in the whole biome, and the written replay is parsed and played
-// again; the tool exits 1 and writes nothing unless that run ends where the search did, with the same lanterns and seeds,
-// and every press is one keys can make.
+// again; the tool exits 1 and writes nothing unless that run ends where the search did, with the same lanterns and seeds.
+// It exits 1 at the first hop that makes a press keys cannot make, such as a jump pressed while still held.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { runnerImport } from 'vite';
 import { createFairness, SURVIVE } from './lib/fairness.mjs';
@@ -220,6 +220,11 @@ for (const [i, hop] of route.hops.entries()) {
     console.log(`hop ${i} -> ${JSON.stringify(hop)}: ${got.frames.length} steps, ${Date.now() - t0} ms`);
   }
   all.push(...got.frames);
+  const unpressable = unpressableStep(all);
+  if (unpressable !== null) {
+    console.log(`hop ${i}: step ${unpressable} is a press the keys cannot make, so no player can play this replay`);
+    process.exit(1);
+  }
   before = { run, frames: got.frames };
   run = got.run;
   console.log(`  at ${fmt(run)} seeds ${run.taken.filter(Boolean).length}`);
@@ -251,11 +256,6 @@ function validated(runStart) {
   return text;
 }
 
-const unpressable = unpressableStep(all);
-if (unpressable !== null) {
-  console.log(`step ${unpressable}: a press the keys cannot make, so no player can play this replay`);
-  process.exit(1);
-}
 const flag = (name) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : null);
 const outputs = [[validated(start), flag('--out')]];
 if (process.argv.includes('--gamer')) outputs.push([validated(GAMER_START), flag('--gamer')]);
