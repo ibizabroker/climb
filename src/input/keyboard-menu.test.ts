@@ -79,7 +79,7 @@ it.each([
   expect(intents.sampleFrame(LATER)).toEqual(IDLE_FRAME);
 });
 
-it.fails('walks with a key pressed while a debug-panel checkbox has focus, and stops when it comes up', () => {
+it('walks with a key pressed while a debug-panel checkbox has focus, and stops when it comes up', () => {
   const gui = new GUI({ container: root });
   gui.add({ on: false }, 'on');
   const box = gui.domElement.querySelector('input[type=checkbox]');
