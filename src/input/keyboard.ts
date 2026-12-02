@@ -8,7 +8,14 @@ import { BUTTONS, type Intents } from './intents';
 export function bindKeyboard(target: Window, intents: Intents, bindings: () => Bindings): void {
   const down = new Set<string>();
 
+  const releaseHeld = (at: number): void => {
+    for (const code of down) for (const button of BUTTONS) intents.release(button, code, at);
+    down.clear();
+  };
+
   target.addEventListener('keydown', (event) => {
+    // macOS sends no keyup for a key let go while Cmd is down, so a key held into Cmd+Shift+4 would never lift.
+    if (event.code === 'MetaLeft' || event.code === 'MetaRight') releaseHeld(event.timeStamp);
     const button = buttonFor(bindings(), event.code);
     if (!button || event.metaKey || event.ctrlKey || event.altKey) return;
     event.preventDefault();
