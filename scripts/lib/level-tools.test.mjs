@@ -146,6 +146,27 @@ describe('fairness', { timeout: 60_000 }, () => {
     expect(row.early).toBe(10);
   });
 
+  it('moves a jump early only as far as its buffer reaches, though the run drifts onto the ledge without it', () => {
+    // Umbo drops, drifting right then braking left, onto the left ledge's lip. The jump over the 1-tile gap is pressed
+    // 9 steps before the feet land. Pressed earlier than the 15-step buffer it never fires, and the run then drifts onto
+    // the goal ledge with no jump at all, which is no window for the jump.
+    const world = room(1, 0, { extra: [{ x: 2, y: 5, char: '.' }, { x: 2, y: 12, char: 'S' }] });
+    const start = startRun(world, { mode: 'normal', checkpoint: null, powers: { dash: false }, taken: [] });
+    const fall = [];
+    for (let run = start, i = 0; i < 400 && !(i > 2 && run.player.mode.kind === 'grounded'); i++) {
+      const f = frame(i < 40 ? 1 : -1, false, false);
+      run = stepRun(run, f, world, tuning);
+      fall.push(f);
+    }
+    const land = fall.length - 1;
+    const at = land - 9;
+    const frames = [...fall, ...idle(76 + STEP_HZ)].map((f, i) => ({ ...f, move: i > land && i < land + 21 ? 1 : f.move, jumpHeld: i >= at && i < at + 25, jumpPressed: i === at }));
+    const [row] = rows(world, start, frames);
+    expect(row.p.kind).toBe('jump');
+    expect(row.optional).toBeUndefined();
+    expect(row.early).toBe(6);
+  });
+
   const flights = (top) => {
     const { world, start, frames } = shaft(top);
     return createFairness({ world, tuning, stepRun, activeWorldCopy, PLAYER_BODY, STEP_HZ, bar }).rhythm(start, frames, { late: bar, trials: 20, seed: 7 });
