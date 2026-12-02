@@ -49,9 +49,14 @@ export function bindKeyboard(target: Window, intents: Intents, bindings: () => B
     if (!event.repeat && !isDirection(button)) intents.hold(button, event.code, event.timeStamp);
   });
 
-  target.addEventListener('keyup', (event) => {
-    if (down.delete(event.code)) releaseCode(event.code, event.timeStamp);
-  });
+  // Capture, since lil-gui stops every keyup in its debug panel, and a key let go there must still let go.
+  target.addEventListener(
+    'keyup',
+    (event) => {
+      if (down.delete(event.code)) releaseCode(event.code, event.timeStamp);
+    },
+    { capture: true },
+  );
 
   // A key released while the window is unfocused or the tab is hidden never sends keyup.
   target.addEventListener('blur', (event) => {
