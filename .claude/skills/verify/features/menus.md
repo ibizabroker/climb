@@ -21,7 +21,7 @@ Run each on `desktop`, `iphone-13`, and `pixel-7` unless noted.
 - `menu-title`: saves `title-<device>.png`. Passes when the title shows, `wordless` passes, and `tick` is 0 across a second. It then plants the word `Play` in the panel and passes only when `checkWordless` fails on it (`leverCatches`).
 - `menu-start`: Space on New Climb, then a 250 ms Space on Normal. Passes when the state is `playing` and Umbo never leaves the ground in the 1.2 s after the press.
 - `menu-modes`: on New Climb, passes when the cards read `Normal` and `Gamer` at 14 px or more inside their buttons, `wordless` passes and still catches a planted caption, and four starts (Normal by mouse or tap, Gamer by keyboard, Gamer by mouse or tap, Normal by keyboard) each reach `playing` with `run.mode` matching. Saves `new-climb-normal-focused-<device>.png` and `new-climb-gamer-focused-<device>.png`.
-- `menu-pause`: hold Left, Escape, wait 2 s, Escape. Passes when `tick` and the player hold still while paused, the player stands still after resume with Left still held, and a fresh Left press moves it.
+- `menu-pause`: hold Left, Escape, wait 2 s, Escape. Passes when `tick` and the player hold still while paused, the player walks on after resume with Left still held, and stops when Left comes up.
 - `menu-pause-touch` (phones): passes when the pause button sits inside the safe area, at least 44 px, clear of `#meter`, and a tap pauses. Saves `playing-<device>.png` and `pause-<device>.png`.
 - `menu-hide`: hides the tab while playing. Passes when the state is `paused` when the tab shows again and `tick` stays put.
 - `menu-volume`: music to 0 and sound effects to 0.3 by keyboard, then reload. Passes when both survive. Saves `settings-<device>.png`.

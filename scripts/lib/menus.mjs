@@ -207,28 +207,26 @@ async function pause(session, { outDir, device }) {
   const screenshot = await shoot(page, outDir, `pause-${device}`);
   const wordless = await checkWordless(page);
   await press(page, 'Escape');
-  await page.waitForTimeout(500);
+  await page.waitForTimeout(300);
   const resumed = await state(page);
   await page.keyboard.up('ArrowLeft');
-  await page.keyboard.down('ArrowLeft');
   await page.waitForTimeout(300);
-  const repressed = await state(page);
-  await page.keyboard.up('ArrowLeft');
+  const released = await state(page);
   const stillWhilePaused = held.tick === paused.tick && held.player.pos.x === paused.player.pos.x;
-  const stillAfterResume = resumed.player.vel.x === 0 && resumed.tick > held.tick;
+  const walksOnAfterResume = resumed.player.vel.x < 0 && resumed.tick > held.tick;
   return {
     screenshot,
     app: [paused.app, resumed.app],
     ticks: { paused: paused.tick, after2s: held.tick, resumed: resumed.tick },
-    velX: { moving, resumed: resumed.player.vel.x, repressed: repressed.player.vel.x },
+    velX: { moving, resumed: resumed.player.vel.x, released: released.player.vel.x },
     wordless,
     pass:
       moving < 0 &&
       paused.app === 'paused' &&
       stillWhilePaused &&
       resumed.app === 'playing' &&
-      stillAfterResume &&
-      repressed.player.vel.x < 0 &&
+      walksOnAfterResume &&
+      released.player.vel.x === 0 &&
       wordless.pass,
   };
 }
