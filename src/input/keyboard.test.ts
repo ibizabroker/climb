@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { unpressableStep } from '../debug/replay-frames';
-import { IDLE_FRAME, type InputFrame } from '../sim/types';
+import { spawnPlayer, stepPlayer } from '../sim/player';
+import { DEFAULT_TUNING } from '../sim/tuning';
+import { IDLE_FRAME, STEP_SECONDS, type InputFrame } from '../sim/types';
+import { TEST_ROOM } from '../sim/world';
 import { DEFAULT_BINDINGS, rebind, type Bindings } from './bindings';
 import { createIntents, KEPT_THROUGH_MENUS } from './intents';
 import { bindKeyboard } from './keyboard';
@@ -139,6 +142,23 @@ describe('bindKeyboard', () => {
     expect(h.intents.sampleFrame(LATER).move).toBe(-1);
     h.key('keyup', 'KeyA');
     expect(h.intents.sampleFrame(LATER).move).toBe(1);
+  });
+
+  it.fails('jumps as high with a second jump key pressed mid-rise as with the first key alone', () => {
+    const apexWith = (secondKeyAtMs: number | null) => {
+      const h = harness();
+      h.key('keydown', 'ArrowUp', { timeStamp: 0 });
+      if (secondKeyAtMs !== null) h.key('keydown', 'Space', { timeStamp: secondKeyAtMs });
+      let player = spawnPlayer(TEST_ROOM);
+      let apex = 0;
+      for (let step = 1; step <= 120; step++) {
+        player = stepPlayer(player, h.intents.sampleFrame(step * STEP_SECONDS * 1000), TEST_ROOM, DEFAULT_TUNING);
+        apex = Math.max(apex, player.pos.y - TEST_ROOM.spawn.y);
+      }
+      return apex;
+    };
+    expect(apexWith(null)).toBeGreaterThan(4);
+    expect(apexWith(60)).toBe(apexWith(null));
   });
 
   it('writes only frames a key can make, whatever keyups go missing and whatever menus and focus do', () => {
