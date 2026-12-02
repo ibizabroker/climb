@@ -1,9 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parseReplay } from '../debug/replay-json';
+import { POWER_SHRINE_REACH } from '../sim/dash';
 import { stepRun } from '../sim/run';
 import { startRun, type RunState } from '../sim/run-types';
 import { script } from '../sim/testkit';
+import { touchesReach } from '../sim/triggers';
 import { DEFAULT_TUNING } from '../sim/tuning';
 import { playReplay } from '../sim/replay';
 import { loadWorld } from '../level/worlds';
@@ -33,7 +35,7 @@ describe.each(['clear', 'secrets'])('scripts/replays/biome-1-c-shrine-%s.json', 
   it('earns the dash at the shrine and dashes only after it', () => {
     const unlocked = trace.findIndex((run) => run.powers.dash);
     const firstDash = trace.findIndex((run) => run.player.mode.kind === 'dash');
-    expect(Math.abs(trace[unlocked]!.player.pos.x - shrine.base.x)).toBeLessThan(1);
+    expect(touchesReach(trace[unlocked]!.player, shrine.base, POWER_SHRINE_REACH)).toBe(true);
     expect(trace[unlocked]!.player.pos.y).toBe(shrine.base.y);
     expect(firstDash).toBeGreaterThan(unlocked);
   });
