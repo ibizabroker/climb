@@ -61,3 +61,16 @@ export function parseFrameRows(value: unknown): InputFrame[] {
   });
   return frames;
 }
+
+/**
+ * The first step whose jump or dash no key can make, or null. A key goes down only with a press, and a press needs the
+ * key up the step before.
+ */
+export function unpressableStep(frames: readonly InputFrame[]): number | null {
+  const faulty = (held: boolean, pressed: boolean, wasHeld: boolean) => (pressed && (wasHeld || !held)) || (held && !wasHeld && !pressed);
+  const step = frames.findIndex((f, i) => {
+    const prev = frames[i - 1];
+    return faulty(f.jumpHeld, f.jumpPressed, prev?.jumpHeld ?? false) || faulty(f.dashHeld, f.dashPressed, prev?.dashHeld ?? false);
+  });
+  return step === -1 ? null : step;
+}
