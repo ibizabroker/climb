@@ -3,9 +3,10 @@ import type { Chunk } from '../chunk';
 /**
  * Biome 1, section d, the upper roots: the twist. The dash meets crumbling ledges and thorns. A plain jump rising 3
  * tiles clears at most a 2-tile gap and a jump and a dash clear up to 7, so the 3- to 5-tile gaps here need the dash,
- * often off a ledge that is already falling. Three wall-jump shafts carry the climb, with thorns on alternating faces.
- * Each thorn patch sits between the heights a steady zigzag touches its wall, so plain wall jumps climb every shaft;
- * the first shaft is 4 wide for the same reason.
+ * often off a ledge that is already falling. Three wall-jump shafts carry the climb, with single thorns on alternating
+ * faces. Each thorn sits midway between two heights a steady zigzag touches its wall, at least a tile clear of both,
+ * so plain wall jumps climb every shaft and a player who presses each one up to 50 ms late still clears them
+ * (scripts/route-fairness.mjs measures both). The first shaft is 4 wide for the same reason.
  *
  * The main route needs no potion. Each secret route ends at a seed:
  * - Ember: the potion waits left of the 1-wide crevice, so the walk to it never crosses the crevice's mouth. From the
@@ -35,17 +36,17 @@ export const D_ROOTS: Chunk = {
     '#...........##...#',
     '#...........##...#',
     '#...........##^..#',
+    '#...........##...#',
+    '#...........##...#',
+    '#...........##..^#',
+    '#...........##...#',
+    '#...........##...#',
     '#...........##^..#',
-    '#...........##...#',
-    '#...........##..^#',
-    '#...........##..^#',
-    '#...........##...#',
-    '#...........##...#',
     '##############...#',
     '######.....###...#',
-    '######....*###...#',
+    '######....*###..^#',
     '#######..#####...#',
-    '#...........##^..#',
+    '#...........##...#',
     '#...........##^..#',
     '#...........^#...#',
     '#......hh...^#...#',
@@ -73,7 +74,7 @@ export const D_ROOTS: Chunk = {
     '#...........##...#',
     '#...........##...#',
     '#...........##...#',
-    '#...........##..^#',
+    '#...........##...#',
     '#...........##..^#',
     '#...........##...#',
     '#...........##...#',
@@ -108,16 +109,16 @@ export const D_ROOTS: Chunk = {
     '#..........##....#',
     '#..........##....#',
     '#..........##^...#',
+    '#..........##....#',
+    '#..........##....#',
+    '#..........##...^#',
+    '#..........##....#',
+    '#..........##....#',
     '#..........##^...#',
     '#..........##....#',
     '#..........##....#',
-    '#..........##....#',
-    '#..........##....#',
-    '#..........##....#',
-    '#..........##....#',
-    '#..........##....#',
     '#..........##...^#',
-    '#..........##...^#',
+    '#..........##....#',
     '#..........##....#',
     '#..........##....#',
     '#..........##....#',
