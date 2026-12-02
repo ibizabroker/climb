@@ -1,6 +1,6 @@
 # Lanterns
 
-A lantern is a small cap-lantern on a stalk. In a normal run the player's body overlapping its 1 by 2 tile trigger lights it. The highest lit lantern is the checkpoint, so going back down for a seed never costs progress, and a death fades back in with Umbo standing on that lantern. In a gamer run lanterns never light and every one looks like an unlit normal lantern.
+A lantern is a pod-lamp: a stalk left of its base that arches over to the right, with three pods hanging from the arch. In a normal run the player's body touching any of the drawn lantern lights it: `LANTERN_REACH` in `src/sim/lanterns.ts`, which `src/render/lanterns.test.ts` holds to the drawing. The highest lit lantern is the checkpoint, so going back down for a seed never costs progress, and a death fades back in with Umbo standing on that lantern. In a gamer run lanterns never light and every one looks like an unlit normal lantern.
 
 ## Sub-features
 
@@ -8,6 +8,7 @@ A lantern is a small cap-lantern on a stalk. In a normal run the player's body o
 - `lantern-respawn` lights the lower lantern, walks off its ledge past the fall limit, and checks the respawn.
 - `lantern-highest` starts lit at the upper lantern, touches the lower one, dies, and checks the respawn is at the upper one.
 - `lantern-gamer` starts a gamer climb from the menu and walks into the lantern.
+- `lantern-pods` makes a running jump that drops Umbo through the hanging pods, clear of the tile at the base, and lands right of the stalk.
 
 ## How to get to it (user POV)
 
@@ -29,10 +30,11 @@ Preconditions:
 - `dev.sh doctor <port>` prints `ok`.
 - The scenarios open `?world=proving-lanterns` themselves.
 
-- **Lit.** Run `node scripts/drive.mjs lantern-lit --port <port> --device <device>`. `lit` is `[0, 1]`, `checkpoint` is `proving-lanterns:0`, and `brightness.ratio` is at least 1.25: the lit crop is brighter than the unlit one. Read `lantern-unlit-<device>.png` and `lantern-lit-<device>.png`. The lit one shows mint gills and cap spots, a soft glow round the cap, and a lighter rim on the ledge. The unlit one is a dark silhouette with a thread of haze on the dome.
+- **Lit.** Run `node scripts/drive.mjs lantern-lit --port <port> --device <device>`. `lit` is `[0, 1]`, `checkpoint` is `proving-lanterns:0`, and `brightness.ratio` is at least 1.25: the lit crop is brighter than the unlit one. Read `lantern-unlit-<device>.png` and `lantern-lit-<device>.png`. The lit one shows mint pods, a cone of light onto the ledge, and a soft halo round the pods. The unlit one is a dark silhouette with a gleam of haze on the pods.
 - **Respawn.** Run `node scripts/drive.mjs lantern-respawn --port <port> --device <device>`. `deaths` and `respawns` are 1, and `at` equals `lantern`.
 - **Highest.** Run `node scripts/drive.mjs lantern-highest --port <port> --device <device>`. `touched.lit` is 2 with the checkpoint still the upper lantern, and `at` equals `upper`.
 - **Gamer.** Run `node scripts/drive.mjs lantern-gamer --port <port> --device <device>`. `lit` is 0, `checkpoint` is null, and the crop's brightness did not rise.
+- **Pods.** Run `node scripts/drive.mjs lantern-pods --port <port> --device <device>`. `touched.pods` is true and `touched.baseTiles` false, `landed.dx` is over 1, `lit` is 1, and `checkpoint` is `proving-lanterns:0`. Read `lantern-pods-through-<device>.png`, where Umbo falls through the pods, and `lantern-pods-landed-<device>.png`, where the pods glow mint over Umbo.
 
 ## Replay
 
