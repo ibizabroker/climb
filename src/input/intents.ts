@@ -45,6 +45,9 @@ export function createIntents(): Intents {
   let oldestFirst: readonly Hold[] = [];
   /** A press stays latched until the next sample reads it, so a tap between two samples is never lost. */
   const latched = { jump: false, dash: false };
+  /** Whether a latched press found its button with no holder, as a key that came up and went down again does. */
+  const pressedFromUp = { jump: false, dash: false };
+  const shownHeld = { jump: false, dash: false };
 
   function apply(event: InputEvent): void {
     if (event.kind === 'releaseAll') {
@@ -56,8 +59,11 @@ export function createIntents(): Intents {
     if (event.kind === 'release') {
       oldestFirst = oldestFirst.filter((h) => h.button !== button || h.id !== id);
     } else if (!isHeld) {
+      if (button === 'jump' || button === 'dash') {
+        if (!oldestFirst.some((h) => h.button === button)) pressedFromUp[button] = true;
+        latched[button] = true;
+      }
       oldestFirst = [...oldestFirst, { button, id }];
-      if (button === 'jump' || button === 'dash') latched[button] = true;
     }
   }
 
@@ -82,11 +88,19 @@ export function createIntents(): Intents {
   }
 
   function readAction(button: 'jump' | 'dash'): { held: boolean; pressed: boolean } {
+    // A key that went up and down again between two samples that both show it held is shown up for one step first,
+    // since a press needs its key up the step before.
+    if (latched[button] && pressedFromUp[button] && shownHeld[button]) {
+      shownHeld[button] = false;
+      return { held: false, pressed: false };
+    }
     const pressed = latched[button];
     latched[button] = false;
+    pressedFromUp[button] = false;
     const down = oldestFirst.some((h) => h.button === button);
     const tappedAndReleasedSinceLastSample = pressed && !down;
-    return { held: down || tappedAndReleasedSinceLastSample, pressed };
+    shownHeld[button] = down || tappedAndReleasedSinceLastSample;
+    return { held: shownHeld[button], pressed };
   }
 
   return {
