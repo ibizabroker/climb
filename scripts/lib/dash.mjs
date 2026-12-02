@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { getState, scriptInput, shoot, startTracking, stopTracking, waitFor } from './movement.mjs';
+import { eventsOf, loadReaches, stopOverlap, watchOverlap } from './reach.mjs';
 import { createRig, rectOf, stickPoints } from './touch.mjs';
 import { bodyScreenRectPx, freezeClock, shootPlayer, until } from './umbo.mjs';
 
@@ -81,6 +82,41 @@ async function dashLocked({ page }, { outDir, device }) {
   const screenshot = await shoot(page, outDir, `dash-locked-${device}`);
   const dashed = samples.some((sample) => sample.mode.kind === 'dash');
   return { screenshot, dashed, dashEvents: dashEvents(state).length, powers: state.run.powers, pass: !dashed && dashEvents(state).length === 0 && !state.run.powers.dash };
+}
+
+/** Steps for the spore's flight into Umbo and its bloom, 1.15 s, with time to spare, so the landing shows the shrine dimmed. */
+const SPORE_STEPS = 1.5 * STEP_HZ;
+
+/**
+ * On a clock the harness owns, a hop left from the spawn that turns back right in the air carries Umbo through the
+ * shrine's bell cap, the drawn shrine above the tiles at its base, and lands him right of it, never touching those
+ * tiles. Screenshots Umbo deepest in the cap and after the landing.
+ */
+async function shrineCap({ page }, { outDir, device }) {
+  await openProving(page);
+  await freezeClock(page);
+  const { world, body } = await getState(page);
+  const shrine = world.entities.shrines.find((s) => s.kind === 'power');
+  const { powerShrine: reach, baseTiles } = await loadReaches();
+  const cap = { left: reach.left, bottom: baseTiles.top, right: reach.right, top: reach.top };
+  await watchOverlap(page, shrine.base, { cap, baseTiles });
+  await scriptInput(page, eventsOf([{ steps: 2, move: -1 }, { steps: 40, move: -1, jump: true }, { steps: 40, move: 1 }]).events);
+  const at = (p) => ({ x: p.pos.x - shrine.base.x, y: p.pos.y - shrine.base.y });
+  const inCap = await until(page, (p) => at(p).x - body.halfWidth < 0.25 && at(p).y + body.height > cap.bottom && at(p).y < cap.top, 'deep in the cap');
+  const through = await shoot(page, outDir, `shrine-cap-through-${device}`);
+  const landed = await until(page, (p, s) => s.tick > inCap.tick && p.mode.kind === 'grounded' && p.vel.x === 0, 'standing still');
+  const { player, run } = await until(page, (_, s) => s.tick >= landed.tick + SPORE_STEPS, 'the spore in Umbo');
+  const touched = await stopOverlap(page);
+  const screenshot = await shoot(page, outDir, `shrine-cap-landed-${device}`);
+  return {
+    screenshot,
+    through,
+    touched,
+    deepest: at(inCap.player),
+    landed: { ...at(player), mode: player.mode.kind },
+    powers: run.powers,
+    pass: touched.cap && !touched.baseTiles && player.mode.kind === 'grounded' && at(player).x > 1 && run.powers.dash,
+  };
 }
 
 /** Mean RGB of the screenshot inside a world rectangle, `from` to `to` in tiles. */
@@ -258,4 +294,5 @@ export const dashScenarios = {
   'dash-wall': dashWall,
   'dash-button': dashButton,
   'dash-touch': dashTouch,
+  'shrine-cap': shrineCap,
 };
