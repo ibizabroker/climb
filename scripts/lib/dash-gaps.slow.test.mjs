@@ -12,15 +12,19 @@ const world = loadWorld('biome-1');
 const tuning = DEFAULT_TUNING;
 const { solve } = createSearch({ world, tuning, stepRun });
 
-/** The run where `replay` first stands at height `y`, once its feet stop. */
+/** The run where `replay` first lands at height `y`, left to come to a stop there. */
 function standing(replay, y) {
   const { replay: parsed } = parseReplay(readFileSync(`scripts/replays/${replay}.json`, 'utf8'), worldNamed);
   let run = startRun(world, parsed.start);
   for (const f of parsed.frames) {
-    if (run.player.mode.kind === 'grounded' && run.player.pos.y === y && run.player.vel.x === 0) return run;
+    if (run.player.mode.kind === 'grounded' && run.player.pos.y === y) {
+      const idle = { move: 0, jumpHeld: false, jumpPressed: false, dashHeld: false, dashPressed: false };
+      for (let n = 0; n < 60 && run.player.vel.x !== 0; n++) run = stepRun(run, idle, world, tuning);
+      return run;
+    }
     run = stepRun(run, f, world, tuning);
   }
-  throw new Error(`${replay} never stands still at ${y}`);
+  throw new Error(`${replay} never lands at ${y}`);
 }
 
 // The dash's teach in section c crosses gaps over a catch ledge; section e's thorn bed tests it. Each needs the dash:
