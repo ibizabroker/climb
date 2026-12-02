@@ -267,6 +267,23 @@ describe('bindKeyboard', () => {
     expect(h.intents.sampleFrame(7)).toMatchObject({ jumpHeld: true, jumpPressed: true });
   });
 
+  /** What main.ts does when New Climb or Continue starts a run. */
+  const startRun = (h: ReturnType<typeof harness>, at: number) => {
+    h.intents.releaseAll(at, KEPT_THROUGH_MENUS);
+    h.intents.drain(at);
+  };
+
+  it.fails('starts a new run with jump up while a jump key from the last run is still down, and keeps a direction', () => {
+    const h = harness();
+    h.key('keydown', 'Space', { timeStamp: 1 });
+    h.key('keydown', 'KeyD', { timeStamp: 1 });
+    expect(h.intents.sampleFrame(2)).toMatchObject({ jumpHeld: true, jumpPressed: true });
+    expect(h.intents.sampleFrame(3)).toMatchObject({ jumpHeld: true, jumpPressed: false });
+    pause(h, 4);
+    startRun(h, 5);
+    expect(h.intents.sampleFrame(6)).toEqual({ ...IDLE_FRAME, move: 1 });
+  });
+
   it('releases every key when the window loses focus', () => {
     const h = harness();
     h.key('keydown', 'KeyD');
