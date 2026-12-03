@@ -30,7 +30,7 @@ export const WORLDS = {
   'test-room': { kind: 'built', world: TEST_ROOM },
   'stress-tall': fixture(STRESS_TALL),
   'biome-1': { kind: 'biome', chunks: BIOME_1 },
-  'biome-2': { kind: 'biome', chunks: BIOME_2 },
+  'biome-2': { kind: 'biome', chunks: BIOME_2, entry: { dash: true, glide: false } },
   'proving-lanterns': fixture(PROVING_LANTERNS),
   'proving-thorns': fixture(PROVING_THORNS),
   'proving-crumble': fixture(PROVING_CRUMBLE),
