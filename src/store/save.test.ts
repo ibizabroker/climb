@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { worldOf } from '../sim/world';
-import { startRun, GAMER_START, NEW_CLIMB, type RunState } from '../sim/run-types';
+import { stepLanterns } from '../sim/lanterns';
+import { startRun, withStateAt, GAMER_START, NEW_CLIMB, type RunState } from '../sim/run-types';
 import { sparkCount } from '../sim/sparks';
 import type { World } from '../sim/world';
 import { SAVE_STORAGE_KEY, bestSteps, changesSave, clearSave, completion, loadSave, parseBests, parseSave, saveOf, withFinish, writeSave, type Save } from './save';
@@ -156,7 +157,9 @@ describe('a finished climb', () => {
 describe('sparks', () => {
   const sparkWorld = worldOf({ id: 's', width: 8, rows: ['#......#', '#..l.L.#', '#.####.#', '#......#', '#S.k.k.#', '########'] });
   const [first, second] = sparkWorld.entities.sparks;
-  const checkpoint = sparkWorld.entities.lanterns.find((lantern) => lantern.dormant)!.index;
+  const socket = sparkWorld.entities.lanterns.find((lantern) => lantern.dormant)!;
+  const fixed = sparkWorld.entities.lanterns.find((lantern) => !lantern.dormant)!;
+  const checkpoint = socket.index;
   const carrying = startRun(sparkWorld, { ...NEW_CLIMB, checkpoint, sparks: sparkCount(1), sparkTaken: [first!.index, second!.index] });
   const written = saveOf(carrying, sparkWorld, 's', 0)!;
   const read = (over: Record<string, unknown>) => parseSave(JSON.stringify({ ...written, ...over }), sparkWorld, 's');
@@ -180,8 +183,24 @@ describe('sparks', () => {
     expect(read({ sparkTakenAt: [[0, 0], [second!.pos.x, second!.pos.y]] })?.start.sparkTaken).toEqual([second!.index]);
   });
 
-  it('writes no spark fields in a world without sparks', () => {
-    expect(Object.keys(saveOf(normal(upper.index), world, 'w', 0)!)).not.toContain('sparks');
+  it('keeps a kindled socket that is not the checkpoint lit through Continue, so touching it again spends no spark', () => {
+    const run = startRun(sparkWorld, { ...NEW_CLIMB, checkpoint: fixed.index, sparks: sparkCount(1), sparkTaken: [first!.index, second!.index] });
+    const kindled = saveOf({ ...run, lit: withStateAt(run.lit, socket.index, true) }, sparkWorld, 's', 0)!;
+    expect(kindled).toMatchObject({ lanternId: fixed.id, kindled: [socket.id], kindledAt: [[socket.base.x, socket.base.y]] });
+    const resumed = startRun(sparkWorld, parseSave(JSON.stringify(kindled), sparkWorld, 's')!.start);
+    const touched = stepLanterns({ ...resumed, player: { ...resumed.player, pos: socket.base } }, { world: sparkWorld } as never);
+    expect(touched).toMatchObject({ sparks: 1, checkpoint: fixed.index, lit: [true, true] });
+  });
+
+  it('drops a kindled socket that moved, and reads an old save with none as having kindled none', () => {
+    expect(read({ kindled: [socket.id], kindledAt: [[0, 0]] })?.start.kindled).toEqual([]);
+    expect(read({ kindled: undefined, kindledAt: undefined })?.start.kindled).toEqual([]);
+  });
+
+  it('writes no spark or socket fields in a world without them', () => {
+    const keys = Object.keys(saveOf(normal(upper.index), world, 'w', 0)!);
+    for (const key of ['sparks', 'kindled', 'kindledAt']) expect(keys).not.toContain(key);
+    expect(parseSave(JSON.stringify(save()), world, 'w')?.start).not.toHaveProperty('kindled');
   });
 });
 
