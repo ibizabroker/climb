@@ -84,6 +84,17 @@ void main() {
   float veil = door * smoothstep(hem - aa, hem + aa, p.y);
   float through = door - veil;
 
+  // Light leaks along the ledge at rest. Open, it spills round the door and rises over the point, gone before the quad's edge.
+  float breath = 0.75 + 0.2 * sin(time * 1.9);
+  vec2 edge = min(vUv, 1.0 - vUv);
+  float window = smoothstep(0.0, 0.18, min(edge.x, edge.y));
+  float leak = 0.3 * breath * exp(-length(vec2(x * 1.4, p.y * 4.0)) * 2.2) * (1.0 - open);
+  float spill = 0.32 * exp(-length(vec2(x, (p.y - 0.9) * 0.7)) * 1.5);
+  float rise = 0.3 * exp(-x * x / 0.3) * smoothstep(0.4, 2.4, p.y) * (0.8 + 0.2 * sin(time * 1.3 + p.y * 3.0 - x * 2.0));
+  float halo = (open * (spill + rise) + leak) * (1.0 - arch) * window;
+  // Outside the arch the colour is the halo's alone, and a halo this faint would change no 8-bit level of what is behind it.
+  if (arch == 0.0 && halo < ${(1 / 1024).toFixed(6)}) discard;
+
   vec3 haze = hazeAt(vH);
   vec3 glow = glowAt(vH);
   vec3 dark = base * 3.0 + haze * 0.06;
@@ -109,18 +120,10 @@ void main() {
   color += through * (haze * 0.3 + glow * 0.75 * well * streaks);
 
   // Mint only at the opening: the light under the hem, which breathes while the gate waits, and the door's lip.
-  float breath = 0.75 + 0.2 * sin(time * 1.9);
   float under = through * exp(-pow((hem - p.y) / 0.07, 2.0)) * mix(breath, 0.8, open);
   float lip = arch * exp(-pow((ax - doorHalf) / 0.03, 2.0)) * step(p.y, hem) * step(p.y, ${glsl(DOOR.top)}) * mix(breath, 0.7, open);
   color += mint * (under + lip * (1.0 - through * 0.5));
 
-  // Light leaks along the ledge at rest. Open, it spills round the door and rises over the point, gone before the quad's edge.
-  vec2 edge = min(vUv, 1.0 - vUv);
-  float window = smoothstep(0.0, 0.18, min(edge.x, edge.y));
-  float leak = 0.3 * breath * exp(-length(vec2(x * 1.4, p.y * 4.0)) * 2.2) * (1.0 - open);
-  float spill = 0.32 * exp(-length(vec2(x, (p.y - 0.9) * 0.7)) * 1.5);
-  float rise = 0.3 * exp(-x * x / 0.3) * smoothstep(0.4, 2.4, p.y) * (0.8 + 0.2 * sin(time * 1.3 + p.y * 3.0 - x * 2.0));
-  float halo = (open * (spill + rise) + leak) * (1.0 - arch) * window;
   vec3 light = mix(glow, mint, (1.0 - open) * 0.7);
   gl_FragColor = vec4(color + light * halo, max(arch, halo));
 }`;
