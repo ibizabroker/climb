@@ -26,14 +26,14 @@ const upper = lanterns[lanterns.length - 1]!;
 const lower = lanterns[0]!;
 
 const normal = (checkpoint: number | null, taken: number[] = []): RunState =>
-  startRun(world, { ...NEW_CLIMB, checkpoint: checkpoint as never, taken: taken as never, powers: { dash: true } });
+  startRun(world, { ...NEW_CLIMB, checkpoint: checkpoint as never, taken: taken as never, powers: { dash: true, glide: false } });
 
 const save = (over: Partial<Save> = {}): Save => ({
   version: 1,
   world: 'w',
   lanternId: upper.id,
   y: upper.base.y,
-  powers: { dash: true },
+  powers: { dash: true, glide: false },
   taken: [seeds[0]!.id],
   takenAt: [[seeds[0]!.pos.x, seeds[0]!.pos.y]],
   steps: 500,
@@ -53,7 +53,7 @@ describe('save', () => {
     const written = saveOf(run, world, 'w', 380);
     expect(written).toEqual(save());
     expect(parse(written)).toEqual({
-      start: { mode: 'normal', checkpoint: upper.index, powers: { dash: true }, taken: [seeds[0]!.index] },
+      start: { mode: 'normal', checkpoint: upper.index, powers: { dash: true, glide: false }, taken: [seeds[0]!.index] },
       steps: 500,
     });
   });
@@ -102,7 +102,7 @@ describe('save', () => {
 
   it('defaults a missing or corrupt power to locked, and drops a seed the world lacks', () => {
     const read = parse({ ...save(), powers: 7, taken: [seeds[1]!.id, 'gone:1'], takenAt: [[seeds[1]!.pos.x, seeds[1]!.pos.y], [0, 0]] });
-    expect(read?.start.powers).toEqual({ dash: false });
+    expect(read?.start.powers).toEqual({ dash: false, glide: false });
     expect(read?.start.taken).toEqual([seeds[1]!.index]);
   });
 });

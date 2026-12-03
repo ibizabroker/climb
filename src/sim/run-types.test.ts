@@ -28,16 +28,16 @@ describe('startRun', () => {
   it('starts a new climb at the spawn with nothing lit, taken, or unlocked', () => {
     const run = startRun(GARDEN, NEW_CLIMB);
     expect(run).toMatchObject({ step: 0, mode: 'normal', checkpoint: null, lit: [false, false], taken: [false, false] });
-    expect(run).toMatchObject({ phase: { kind: 'playing' }, powers: { dash: false }, potion: null, finishedAt: null });
+    expect(run).toMatchObject({ phase: { kind: 'playing' }, powers: { dash: false, glide: false }, potion: null, finishedAt: null });
     expect(run.player).toEqual(spawnPlayer(GARDEN));
     expect(run.crumblers).toEqual([{ kind: 'standing' }]);
     expect(run.potionSpots).toEqual([{ kind: 'ready' }]);
   });
 
   it('starts at a lantern, standing on its base with that lantern lit, and keeps the powers and seeds given', () => {
-    const run = startRun(GARDEN, { mode: 'normal', checkpoint: high!, powers: { dash: true }, taken: [farSeed!] });
+    const run = startRun(GARDEN, { mode: 'normal', checkpoint: high!, powers: { dash: true, glide: false }, taken: [farSeed!] });
     expect(run.player).toMatchObject({ pos: { x: 9, y: 15 }, mode: { kind: 'grounded' } });
-    expect(run).toMatchObject({ checkpoint: high, lit: [false, true], taken: [false, true], powers: { dash: true } });
+    expect(run).toMatchObject({ checkpoint: high, lit: [false, true], taken: [false, true], powers: { dash: true, glide: false } });
   });
 
   it('starts where a start names a spawn, and at the lantern when it names both', () => {

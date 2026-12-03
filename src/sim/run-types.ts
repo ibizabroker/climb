@@ -39,7 +39,7 @@ export function withStateAt<K extends EntityKind, T>(
 export type RunMode = 'normal' | 'gamer';
 
 export type Powers = Readonly<Record<Power, boolean>>;
-export const NO_POWERS: Powers = { dash: false };
+export const NO_POWERS: Powers = { dash: false, glide: false };
 
 /** `steps` is whole steps since the phase began, 0 on the step that began it. */
 export type RunPhase =

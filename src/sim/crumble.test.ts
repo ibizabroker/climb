@@ -58,7 +58,7 @@ describe('crumbler timing', () => {
 
 describe('crumbler ground dash', () => {
   const ledge = { ...PIT, solids: [...PIT.solids, { left: 9, bottom: 3, right: 14, top: 4 }] };
-  const dashing = { ...startRun(ledge, { ...NEW_CLIMB, powers: { dash: true }, spawn: { x: 10, y: 4 } }) };
+  const dashing = { ...startRun(ledge, { ...NEW_CLIMB, powers: { dash: true, glide: false }, spawn: { x: 10, y: 4 } }) };
 
   it('starts shaking when the player dashes across its top', () => {
     const trace = simulateRun(dashing, script({ steps: 5 }, { steps: 30, move: 1, dash: true }), ledge);

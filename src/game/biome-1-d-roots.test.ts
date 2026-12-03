@@ -25,7 +25,7 @@ describe.each(['biome-1-d-roots-clear', 'biome-1-d-roots-secrets'])('%s', (name)
   const end = trace.at(-1)!;
 
   it('starts at the entry lantern with the dash the shrine below grants', () => {
-    expect(replay.start).toMatchObject({ mode: 'normal', checkpoint: entry.index, powers: { dash: true } });
+    expect(replay.start).toMatchObject({ mode: 'normal', checkpoint: entry.index, powers: { dash: true, glide: false } });
   });
 
   it('finishes standing at the top of the section with no deaths', () => {

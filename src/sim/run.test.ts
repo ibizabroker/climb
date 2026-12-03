@@ -34,7 +34,7 @@ function midClimb(): NormalRun {
     potionSpots: withStateAt(start.potionSpots, spot.index, { kind: 'taken' }),
     potion: { kind: 'lumen', stepsLeft: 900 },
     dash: { charges: 0, cooldown: 12 },
-    powers: { dash: true },
+    powers: { dash: true, glide: false },
   };
 }
 
@@ -76,14 +76,14 @@ describe('stepRun, a respawn', () => {
     const trace = simulateRun(midClimb(), WALK_OFF, PIT);
     const back = trace[deathStep(trace) + DYING_STEPS]!;
     expect(back.player).toMatchObject({ pos: lantern.base, vel: { x: 0, y: 0 }, mode: { kind: 'grounded' } });
-    expect(back).toMatchObject({ checkpoint: lantern.index, lit: [true], taken: [true], powers: { dash: true } });
+    expect(back).toMatchObject({ checkpoint: lantern.index, lit: [true], taken: [true], powers: { dash: true, glide: false } });
     expect(back).toMatchObject({ crumblers: [{ kind: 'standing' }], potionSpots: [{ kind: 'ready' }], potion: null });
     expect(back.dash).toEqual(startRun(PIT, NEW_CLIMB).dash);
     expect(back.step).toBe(500 + deathStep(trace) + DYING_STEPS + 1);
   });
 
   it('restarts a gamer run from nothing, with the step count at 0', () => {
-    const start = { ...startRun(PIT, GAMER_START), powers: { dash: true }, finishedAt: 7 };
+    const start = { ...startRun(PIT, GAMER_START), powers: { dash: true, glide: false }, finishedAt: 7 };
     const trace = simulateRun(start, WALK_OFF, PIT);
     const back = trace[deathStep(trace) + DYING_STEPS]!;
     expect(back).toEqual({ ...startRun(PIT, GAMER_START), phase: { kind: 'arriving', steps: 0 } });
