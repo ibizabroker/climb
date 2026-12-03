@@ -43,7 +43,7 @@ function climb(world: World, steps: number, from?: Vec2): { highest: number; pla
 
 describe('the world registry', () => {
   it('loads every world it names', () => {
-    for (const id of (Object.keys(WORLDS) as WorldId[]).filter((id) => !id.startsWith('biome-2'))) expect(loadWorld(id).height).toBeGreaterThan(0);
+    for (const id of (Object.keys(WORLDS) as WorldId[]).filter((id) => id !== 'biome-2')) expect(loadWorld(id).height).toBeGreaterThan(0);
   });
 
   it('reads only registered ids and starts a player in Biome 1', () => {
