@@ -1,4 +1,4 @@
-import type { Rect, Vec2 } from '../sim/types';
+import type { Rect, Side, Vec2 } from '../sim/types';
 import type { EntityDrafts, PotionKind, Power } from './entities';
 
 export interface Chunk {
@@ -12,24 +12,28 @@ export type Tile =
   | { readonly kind: 'solid' }
   | { readonly kind: 'empty' }
   | { readonly kind: 'spawn' }
-  | { readonly kind: 'lantern' }
+  | { readonly kind: 'lantern'; readonly dormant: boolean }
   | { readonly kind: 'thorns' }
   | { readonly kind: 'crumbler' }
   | { readonly kind: 'hidden' }
   | { readonly kind: 'power'; readonly power: Power }
   | { readonly kind: 'crown' }
   | { readonly kind: 'potion'; readonly potion: PotionKind }
-  | { readonly kind: 'seed' };
+  | { readonly kind: 'seed' }
+  | { readonly kind: 'wind'; readonly side: Side }
+  | { readonly kind: 'spark' };
 
 /**
- * The tile alphabet. Thorns merge into rectangles like solids. Each horizontal run of crumbler or hidden tiles is one
- * platform. Lanterns and shrines stand on the bottom of their tile, and potions and seeds float at its centre.
+ * The tile alphabet. Thorns and each side of wind merge into rectangles like solids. Each horizontal run of crumbler or
+ * hidden tiles is one platform. Lanterns and shrines stand on the bottom of their tile, and potions, seeds and sparks
+ * float at its centre.
  */
 export const TILES = {
   '#': { kind: 'solid' },
   '.': { kind: 'empty' },
   S: { kind: 'spawn' },
-  L: { kind: 'lantern' },
+  L: { kind: 'lantern', dormant: false },
+  l: { kind: 'lantern', dormant: true },
   '^': { kind: 'thorns' },
   '=': { kind: 'crumbler' },
   h: { kind: 'hidden' },
@@ -40,6 +44,9 @@ export const TILES = {
   w: { kind: 'potion', potion: 'wisp' },
   u: { kind: 'potion', potion: 'lumen' },
   '*': { kind: 'seed' },
+  '<': { kind: 'wind', side: -1 },
+  '>': { kind: 'wind', side: 1 },
+  k: { kind: 'spark' },
 } as const satisfies Readonly<Record<string, Tile>>;
 
 export type TileChar = keyof typeof TILES;
@@ -110,6 +117,12 @@ function bottomFirst(rects: Rect[]): Rect[] {
   return rects.sort((a, b) => a.bottom - b.bottom || a.left - b.left);
 }
 
+/** Each side's tiles merge apart, so two zones that touch blow their own ways. Bottom row first, then left to right. */
+function windsOf(chunk: Chunk): EntityDrafts['winds'][number][] {
+  const winds = (['<', '>'] as const).flatMap((char) => rectsOf(chunk, char, 'block').map((rect) => ({ rect, side: TILES[char].side })));
+  return winds.sort((a, b) => a.rect.bottom - b.rect.bottom || a.rect.left - b.rect.left);
+}
+
 /** Throws on a row of the wrong width or an unknown tile. */
 function checkTiles(chunk: Chunk): void {
   chunk.rows.forEach((row, index) => {
@@ -129,6 +142,7 @@ export function parseChunk(chunk: Chunk): ChunkLevel {
   const shrines: EntityDrafts['shrines'][number][] = [];
   const potions: EntityDrafts['potions'][number][] = [];
   const seeds: EntityDrafts['seeds'][number][] = [];
+  const sparks: EntityDrafts['sparks'][number][] = [];
   for (let y = 0; y < height; y++) {
     const row = chunk.rows[height - 1 - y]!;
     for (let x = 0; x < row.length; x++) {
@@ -138,11 +152,12 @@ export function parseChunk(chunk: Chunk): ChunkLevel {
       if (tile.kind === 'spawn') {
         if (spawn) throw new Error(`chunk ${chunk.id}, row ${height - 1 - y}, column ${x}: more than one spawn`);
         spawn = base;
-      } else if (tile.kind === 'lantern') lanterns.push({ id: `${chunk.id}:${lanterns.length}`, base });
+      } else if (tile.kind === 'lantern') lanterns.push({ id: `${chunk.id}:${lanterns.length}`, base, dormant: tile.dormant });
       else if (tile.kind === 'power') shrines.push({ kind: 'power', base, power: tile.power });
       else if (tile.kind === 'crown') shrines.push({ kind: 'crown', base });
       else if (tile.kind === 'potion') potions.push({ kind: tile.potion, pos: centre });
       else if (tile.kind === 'seed') seeds.push({ id: `${chunk.id}:${seeds.length}`, pos: centre });
+      else if (tile.kind === 'spark') sparks.push({ id: `${chunk.id}:${sparks.length}`, pos: centre });
     }
   }
   return {
@@ -158,6 +173,8 @@ export function parseChunk(chunk: Chunk): ChunkLevel {
       potions,
       shrines,
       seeds,
+      winds: windsOf(chunk),
+      sparks,
     },
   };
 }
