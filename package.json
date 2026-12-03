@@ -11,7 +11,7 @@
     "build": "npm run typecheck && vite build",
     "preview": "vite preview",
     "test": "vitest run --project fast",
-    "test:slow": "vitest run --project slow",
+    "test:slow": "vitest run --project slow --maxWorkers=100%",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.sim.json --noEmit",
     "lint": "eslint .",
     "drive": "node scripts/drive.mjs",

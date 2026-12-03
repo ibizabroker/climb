@@ -3,6 +3,8 @@ import { defineConfig } from 'vitest/config';
 // `npm test` runs the fast project on every commit. The slow project holds the
 // heavy searches (`*.slow.test.ts`) and runs with `npm run test:slow`, which CI
 // runs as its own step. Replay goldens stay in the fast project.
+// `test:slow` runs a worker per CPU. Vitest's default leaves one CPU free, which ran
+// the slow files one at a time on CI's two-CPU runner.
 export default defineConfig({
   test: {
     environment: 'node',
