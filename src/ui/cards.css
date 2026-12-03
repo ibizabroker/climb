@@ -49,7 +49,7 @@
 .card-end {
   z-index: 20;
   background: radial-gradient(ellipse at 50% 45%, rgb(5 6 10 / 0.35), rgb(5 6 10 / 0.8) 80%);
-  animation: card-end 700ms ease-out backwards;
+  animation: card-end 700ms ease-out 1300ms backwards;
 }
 
 @keyframes card-end {

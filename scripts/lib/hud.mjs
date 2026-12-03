@@ -110,11 +110,12 @@ async function endCard({ page }, { outDir, device }) {
   const card = await cardState(page, '.card-end');
   await page.waitForTimeout(900);
   const score = await page.evaluate(() => window.__climb.audio());
-  const screenshot = await shoot(page, outDir, `end-card-${device}`);
   await page.keyboard.press('Space');
   await page.waitForTimeout(200);
   const early = (await getState(page)).app;
   await page.waitForTimeout(LOCK_MS);
+  // The card waits for the gate to open, so it is whole only now.
+  const screenshot = await shoot(page, outDir, `end-card-${device}`);
   await press(page, 'Space');
   await waitFor(page, () => window.__climb.getState().app === 'title');
   const bests = await page.evaluate(() => localStorage.getItem('climb.best.v1'));
