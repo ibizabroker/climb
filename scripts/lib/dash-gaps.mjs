@@ -27,23 +27,17 @@ function standing(replay, y) {
   throw new Error(`${replay} never lands at ${y}`);
 }
 
-// The dash's teach in section c crosses gaps over a catch ledge; section e's thorn bed tests it. Each needs the dash:
-// no plain route crosses it.
-const gaps = [
-  { name: 'c-shrine: the shrine to 340', replay: 'biome-1-c-shrine-clear', from: 338, goal: { x: [1, 5.6], y: 340 } },
-  { name: 'c-shrine: 340 to 343', replay: 'biome-1-c-shrine-clear', from: 340, goal: { x: [13, 16.6], y: 343 } },
-  { name: 'c-shrine: 343 to 345', replay: 'biome-1-c-shrine-clear', from: 343, goal: { x: [1, 5.6], y: 345 } },
-  { name: 'e-crown: the thorn bed from 603 to 606', replay: 'biome-1-e-crown-clear', from: 603, goal: { x: [13, 16.6], y: 606 } },
-];
-
-describe('the dash gaps of Biome 1', () => {
-  for (const { name, replay, from, goal } of gaps) {
-    it(`${name} needs the dash`, { timeout: 600_000 }, () => {
-      const run = standing(replay, from);
-      // Both the deep, wide search and level-route's own, which once found a plain jump the first missed.
-      expect(solve(run, goal, { dash: false, depth: 6, beam: 200, potions: false })).toEqual([]);
-      expect(solve(run, goal, { dash: false, depth: 10, beam: 80, potions: false })).toEqual([]);
-      expect(solve(run, goal, { dash: true, depth: 3, potions: false }).length).toBeGreaterThan(0);
-    });
-  }
-});
+/** Checks that no plain search crosses each of `gaps`, from where `replay` stands at `from`, and a dash search does. */
+export function describeDashGaps(gaps) {
+  describe('the dash gaps of Biome 1', () => {
+    for (const { name, replay, from, goal } of gaps) {
+      it(`${name} needs the dash`, { timeout: 600_000 }, () => {
+        const run = standing(replay, from);
+        // Both the deep, wide search and level-route's own, which once found a plain jump the first missed.
+        expect(solve(run, goal, { dash: false, depth: 6, beam: 200, potions: false })).toEqual([]);
+        expect(solve(run, goal, { dash: false, depth: 10, beam: 80, potions: false })).toEqual([]);
+        expect(solve(run, goal, { dash: true, depth: 3, potions: false }).length).toBeGreaterThan(0);
+      });
+    }
+  });
+}
