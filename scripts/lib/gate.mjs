@@ -8,6 +8,21 @@ const FRAME_MS = 1000 / 60;
  * before the end card shows, and the end card over it.
  */
 const MOMENTS = [['waking', 40], ['open', 34], ['card', 90]];
+/**
+ * Holds the end card's fade at `ms` after the finish and reads its opacity. The fade is a CSS animation, which runs on
+ * the page's own time and not on the harness clock, so the harness pauses it and sets it to the moment it shoots.
+ */
+const holdCardAt = (page, ms) =>
+  page.evaluate((at) => {
+    const card = document.querySelector('.card-end');
+    if (card === null || card.hidden) return { fades: 0, opacity: 0 };
+    const fades = card.getAnimations();
+    for (const fade of fades) {
+      fade.pause();
+      fade.currentTime = at;
+    }
+    return { fades: fades.length, opacity: Number(getComputedStyle(card).opacity) };
+  }, ms);
 /** The gate's quad, in tiles: what a close screenshot frames. */
 const QUAD = { halfWidth: 2.2, height: 5.4 };
 
@@ -42,8 +57,12 @@ async function gateTouch({ page }, { outDir, device }) {
   await scriptInput(page, eventsOf([{ steps: 1200, move: 1 }]).events);
   const finished = await until(page, (_, s) => s.app === 'finished', 'the gate reached');
   const shots = {};
+  const card = { fading: await holdCardAt(page, 0) };
+  let elapsed = 0;
   for (const [name, frames] of MOMENTS) {
     for (let i = 0; i < frames; i++) await page.clock.runFor(FRAME_MS);
+    elapsed += frames * FRAME_MS;
+    card[name] = await holdCardAt(page, elapsed);
     shots[name] = [await shoot(page, outDir, `gate-${name}-${device}`), await shootGate(page, outDir, `gate-${name}-close-${device}`, gate.base)];
   }
   const touched = await stopOverlap(page);
@@ -54,8 +73,11 @@ async function gateTouch({ page }, { outDir, device }) {
     touchedGate: touched.reach,
     clearOfBaseTiles: !touched.baseTiles && rightEdge < baseTiles.left,
     stoppedAtTheGate: player.pos.x === finished.player.pos.x && rightEdge > reach.left,
+    cardFades: card.fading.fades > 0,
+    noCardWhileOpening: card.open.opacity < 0.02,
+    cardOverTheOpenGate: card.card.opacity > 0.98,
   };
-  return { screenshot: shots.open[0], rest, ...shots, rightEdge, reach, touched, finishedAt: run.finishedAt, checks, pass: Object.values(checks).every(Boolean) };
+  return { screenshot: shots.open[0], rest, ...shots, rightEdge, reach, touched, finishedAt: run.finishedAt, card, checks, pass: Object.values(checks).every(Boolean) };
 }
 
 export const gateScenarios = { 'gate-touch': gateTouch };
