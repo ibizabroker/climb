@@ -118,7 +118,9 @@ function takenOf<K extends EntityKind>(
  * Reads a stored save. Null when nothing usable is stored, the save is for another world, or no lantern
  * of this world stands where it did, so the title offers no Continue. A lantern whose id now names another
  * height falls back to the highest one at or below its saved height, and a seed, spark or kindled socket that is gone
- * or moved is dropped. The sparks carried are clamped to the slots and to the sparks taken, so a bad count never stops Continue.
+ * or moved is dropped. Each kindled socket and each spark carried is a spark taken, as is the checkpoint when it is a socket:
+ * the kindled are kept first, then the sparks carried are clamped to the slots and to what is left, so a bad count never stops
+ * Continue. A kindled socket above the checkpoint is dropped, so lighting another never moves the checkpoint up.
  */
 export function parseSave(raw: string | null, world: World, worldId: string): Resume | null {
   const stored = parseJson(raw);
@@ -130,17 +132,20 @@ export function parseSave(raw: string | null, world: World, worldId: string): Re
   const powers: Powers = { ...NO_POWERS, ...Object.fromEntries(POWERS.map((power) => [power, saved[power] === true])) };
   const taken = takenOf(world.entities.seeds, stored['taken'], stored['takenAt']);
   const sparkTaken = takenOf(world.entities.sparks, stored['sparkTaken'], stored['sparkTakenAt']);
-  const carried = stored['sparks'];
-  const most = Math.min(SPARK_SLOTS, sparkTaken.length);
-  const sparks = sparkCount(Number.isSafeInteger(carried) ? Math.max(0, Math.min(most, carried as number)) : 0);
   const sockets = socketsOf(world);
+  const unspent = sparkTaken.length - (lantern.dormant ? 1 : 0);
+  const below = sockets.filter(({ index, pos }) => index !== lantern.index && pos.y <= lantern.base.y);
+  const kindled = takenOf(below, stored['kindled'], stored['kindledAt']).slice(0, Math.max(0, unspent));
+  const carried = stored['sparks'];
+  const most = Math.min(SPARK_SLOTS, unspent - kindled.length);
+  const sparks = sparkCount(Number.isSafeInteger(carried) ? Math.max(0, Math.min(most, carried as number)) : 0);
   const start = {
     mode: 'normal',
     checkpoint: lantern.index,
     powers,
     taken,
     ...(world.entities.sparks.length === 0 ? {} : { sparks, sparkTaken }),
-    ...(sockets.length === 0 ? {} : { kindled: takenOf(sockets, stored['kindled'], stored['kindledAt']) }),
+    ...(sockets.length === 0 ? {} : { kindled }),
   } as const;
   return { start, steps };
 }
