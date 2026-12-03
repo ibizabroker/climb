@@ -1,9 +1,9 @@
-import { worldOf } from '../sim/world';
+import { worldOf, type World } from '../sim/world';
 import type { ChunkStack } from './biome';
 import { isTileChar, TILES, type Chunk, type Tile } from './chunk';
 import type { WorldSource } from './worlds';
 
-/** Most tiles of climb from one checkpoint (the spawn or a lantern) to the next, or to the top. */
+/** Most tiles of climb from one checkpoint (the spawn or a fixed lantern) to the next, or to the top. A socket may go unlit, so it does not count. */
 export const LANTERN_GAP_TILES = 90;
 /** How far below a lantern, shrine, or potion the floor may be. */
 const FLOOR_BELOW_TILES = 2;
@@ -74,15 +74,23 @@ function placement(grid: Grid): string[] {
   return problems;
 }
 
-function pacing(grid: Grid, chunks: ChunkStack): string[] {
-  const world = worldOf(...chunks);
-  const stops = [world.spawn.y, ...world.entities.lanterns.map((l) => l.base.y), world.height].sort((a, b) => a - b);
+/** A socket with no spark below it can never be lit. */
+function kindling(grid: Grid, world: World): string[] {
+  const { lanterns, sparks } = world.entities;
+  return lanterns
+    .filter((l) => l.dormant && !sparks.some((spark) => spark.pos.y < l.base.y))
+    .map((l) => grid.at(l.base.x - 0.5, l.base.y, "'l' has no spark below it to light it"));
+}
+
+function pacing(grid: Grid, world: World): string[] {
+  const fixed = world.entities.lanterns.filter((l) => !l.dormant);
+  const stops = [world.spawn.y, ...fixed.map((l) => l.base.y), world.height].sort((a, b) => a - b);
   const problems: string[] = [];
   for (let i = 1; i < stops.length; i++) {
     const gap = stops[i]! - stops[i - 1]!;
     if (gap <= LANTERN_GAP_TILES) continue;
     const what = i === stops.length - 1 ? 'the top' : 'this lantern';
-    const lantern = world.entities.lanterns.find((l) => l.base.y === stops[i]);
+    const lantern = fixed.find((l) => l.base.y === stops[i]);
     problems.push(grid.at(lantern ? lantern.base.x - 0.5 : 0, stops[i]!, `${gap} tiles of climb to ${what} since the last checkpoint, over ${LANTERN_GAP_TILES}`));
   }
   return problems;
@@ -93,13 +101,14 @@ export function checkWorld(source: WorldSource, limits: CheckLimits): string[] {
   const tooTall = (height: number) =>
     limits.maxHeight !== null && height > limits.maxHeight ? [`${height} tiles tall, over the render limit of ${limits.maxHeight}`] : [];
   if (source.kind === 'built') return tooTall(source.world.height);
+  let world: World;
   try {
-    worldOf(...source.chunks);
+    world = worldOf(...source.chunks);
   } catch (error) {
     return [(error as Error).message];
   }
   const grid = new Grid(source.chunks);
-  const problems = [...placement(grid), ...(source.kind === 'biome' ? pacing(grid, source.chunks) : [])];
+  const problems = [...placement(grid), ...kindling(grid, world), ...(source.kind === 'biome' ? pacing(grid, world) : [])];
   const top = source.chunks.at(-1)!;
   return [...problems, ...tooTall(grid.height).map((message) => `chunk ${top.id}, row 0, column 0: ${message}`)];
 }
