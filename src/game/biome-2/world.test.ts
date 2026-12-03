@@ -3,6 +3,7 @@ import { BIOME_2 } from '../../level/biome-2';
 import { checkWorld } from '../../level/check';
 import { mapOf, MAP_SCALE } from '../../level/map';
 import { loadWorld, WORLDS } from '../../level/worlds';
+import { MAX_LEVEL_TILES } from '../../render/terrain';
 
 const world = loadWorld('biome-2');
 
@@ -40,8 +41,8 @@ describe('Biome 2', () => {
     expect(entries).toEqual(world.entities.sections.map((s) => ({ x: 13.5, y: s.bottom + 2 })));
   });
 
-  it('passes every layout rule', () => {
-    expect(checkWorld(WORLDS['biome-2'], { maxHeight: null })).toEqual([]);
+  it('passes every layout rule, the render limit on height included', () => {
+    expect(checkWorld(WORLDS['biome-2'], { maxHeight: MAX_LEVEL_TILES })).toEqual([]);
   });
 
   it('maps at its height times the map scale', () => {

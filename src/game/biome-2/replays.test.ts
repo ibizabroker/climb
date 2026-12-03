@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { unpressableStep } from '../../debug/replay-frames';
 import { parseReplay } from '../../debug/replay-json';
+import { DEFAULT_TUNING, TUNING_RANGES } from '../../sim/tuning';
 import { goldenDrift } from '../replay-golden';
 import { worldNamed } from '../worlds';
 
@@ -16,6 +17,19 @@ describe("Biome 2's committed replays", { timeout: 60_000 }, () => {
   it('each end at the golden beside it, to the bit', () => {
     const hint = 'A replay ends somewhere new. If the PR means to move it, run `npm run replays:update -- biome-2` and name each changed golden in the PR body.';
     expect(goldenDrift(goldens, replays), hint).toEqual([]);
+  });
+
+  it('still end at their golden after a tuning key is added', () => {
+    const ranges = TUNING_RANGES as Record<string, unknown>;
+    const defaults = DEFAULT_TUNING as unknown as Record<string, number>;
+    ranges['futureKey'] = { min: 0, max: 100, step: 1 };
+    defaults['futureKey'] = 22;
+    try {
+      expect(goldenDrift(goldens, replays)).toEqual([]);
+    } finally {
+      delete ranges['futureKey'];
+      delete defaults['futureKey'];
+    }
   });
 
   it('each play in Biome 2', () => {
