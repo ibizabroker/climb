@@ -49,6 +49,7 @@ import { createSpores } from './render/spores';
 import { createWake } from './render/wake';
 import { createDashTrail } from './render/dash-trail';
 import { createShrines } from './render/shrine';
+import { createGates } from './render/gate';
 import { createAnimator } from './rig/animator';
 import { runEvents, type RunEvent } from './sim/events';
 import { PLAYER_BODY } from './sim/player';
@@ -104,6 +105,8 @@ const dashTrail = createDashTrail(playerView.umbo, palette.light);
 stage.scene.add(dashTrail.object);
 const shrines = createShrines(world.entities.shrines);
 stage.scene.add(shrines.object);
+const gates = createGates(world.entities.shrines, stage.uniforms);
+stage.scene.add(gates.object);
 let stuck = 0;
 const spores = look.spores
   ? createSpores(world.solids, stage.uniforms, stage.pixelRatio, (x, y, now) => {
