@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { scriptInput, shoot } from './movement.mjs';
+import { getState, scriptInput, shoot, waitFor } from './movement.mjs';
+import { createRig, rectOf, stickPoints } from './touch.mjs';
 import { freezeClock, shootPlayer, until } from './umbo.mjs';
 
 const REPLAYS = new URL('../replays/', import.meta.url);
@@ -8,6 +9,9 @@ const GOLDENS = JSON.parse(readFileSync(new URL('goldens.json', REPLAYS), 'utf8'
 const NAMES = ['proving-glide', 'proving-glide-feather', 'proving-glide-wisp'];
 /** GLIDE_FALL in src/sim/glide.ts. */
 const GLIDE_FALL = 0.3;
+const FAR_LEDGE = { left: 14, top: 3 };
+const THUMB_MOVE = 1;
+const THUMB_JUMP = 2;
 
 async function openProving(page) {
   const url = new URL(page.url());
@@ -119,4 +123,56 @@ async function glideReplays({ page }, { outDir, device }) {
   return { screenshot, results, pass: Object.values(results).every((r) => r.drift.length === 0 && r.phase === 'playing' && r.capWidest > 1.25) };
 }
 
-export const glideScenarios = { 'glide-locked': glideLocked, 'glide-pose': glidePose, 'glide-replays': glideReplays };
+/**
+ * On a phone: takes the shrine, then pushes the stick right and holds the Jump button from the ledge to the far side
+ * of the pit. The fall must hold the glide speed while the thumb is down, and Umbo must land past the pit.
+ */
+async function glideTouch(session, { outDir, device }) {
+  const { page } = session;
+  await openProving(page);
+  await scriptInput(page, [{ step: 0, button: 'left', down: true }, { step: 60, button: 'left', down: false }]);
+  await waitFor(page, () => window.__climb.getState().run.powers.glide && window.__climb.getState().player.vel.x === 0);
+  const rig = createRig(session);
+  const stick = await stickPoints(page);
+  const jump = await rectOf(page, 'jump');
+  await rig.down(THUMB_MOVE, stick.land);
+  await rig.move(THUMB_MOVE, stick.right);
+  await waitFor(page, () => window.__climb.getState().player.pos.x >= 5.6);
+  await page.evaluate(() => {
+    const watch = { slowest: 0, fastest: 0, falling: 0, widest: 1, running: true };
+    const sample = () => {
+      if (!watch.running) return;
+      const { player, pose } = window.__climb.getState();
+      if (player.mode.kind === 'airborne' && player.vel.y < 0) {
+        watch.falling++;
+        watch.fastest = Math.min(watch.fastest, player.vel.y);
+        watch.slowest = player.vel.y;
+        watch.widest = Math.max(watch.widest, pose.cap.sx);
+      }
+      requestAnimationFrame(sample);
+    };
+    window.__glideWatch = watch;
+    sample();
+  });
+  await rig.down(THUMB_JUMP, { x: (jump.left + jump.right) / 2, y: (jump.top + jump.bottom) / 2 });
+  await waitFor(page, () => window.__climb.getState().player.pos.x >= 10 && window.__climb.getState().player.vel.y < 0);
+  const screenshot = await shoot(page, outDir, `glide-touch-${device}`);
+  await waitFor(page, () => ['grounded', 'dead'].includes(window.__climb.getState().player.mode.kind) && window.__climb.getState().player.pos.x > 7);
+  await rig.upAll();
+  const watch = await page.evaluate(() => {
+    window.__glideWatch.running = false;
+    return window.__glideWatch;
+  });
+  const state = await getState(page);
+  const glideSpeed = state.tuning.maxFallSpeed * GLIDE_FALL;
+  const { pos, mode } = state.player;
+  const checks = {
+    heldTheGlideSpeed: watch.falling > 20 && watch.fastest === -glideSpeed,
+    capOpened: watch.widest > 1.25,
+    landedPastThePit: mode.kind === 'grounded' && pos.x >= FAR_LEDGE.left && pos.y === FAR_LEDGE.top,
+    noDeath: state.run.phase.kind === 'playing',
+  };
+  return { screenshot, watch, glideSpeed, pos, mode: mode.kind, checks, pass: Object.values(checks).every(Boolean) };
+}
+
+export const glideScenarios = { 'glide-locked': glideLocked, 'glide-pose': glidePose, 'glide-replays': glideReplays, 'glide-touch': glideTouch };
