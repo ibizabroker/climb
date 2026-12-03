@@ -10,16 +10,22 @@ const tracked = (...globs) => execFileSync('git', ['ls-files', ...globs], { enco
 const slowTests = tracked('*.slow.test.ts', '*.slow.test.mjs', ':(glob)**/biome-2/**/*.test.*');
 const dataFiles = tracked('scripts/replays', 'scripts/routes');
 
-/** Every repo file `file` reaches through relative imports, side-effect imports included, itself included. */
+const isFile = (path) => statSync(path, { throwIfNoEntry: false })?.isFile() ?? false;
+
+/** Every repo file `file` reaches, itself included: through relative imports, side-effect imports included, and
+ * through the repo scripts and modules it names by path, as `execFileSync('node', ['scripts/level-route.mjs'])` runs
+ * one and `load('src/level/worlds.ts')` imports one. */
 function imports(file, seen = new Set()) {
   if (seen.has(file)) return seen;
   seen.add(file);
-  for (const [, spec] of readFileSync(file, 'utf8').matchAll(/(?:\bfrom|\bimport\s*\(?)\s*['"](\.[^'"]+)['"]/g)) {
+  const source = readFileSync(file, 'utf8');
+  for (const [, spec] of source.matchAll(/(?:\bfrom|\bimport\s*\(?)\s*['"](\.[^'"]+)['"]/g)) {
     const path = normalize(join(dirname(file), spec));
-    const found = [path, `${path}.ts`, `${path}/index.ts`].find((p) => statSync(p, { throwIfNoEntry: false })?.isFile());
+    const found = [path, `${path}.ts`, `${path}/index.ts`].find(isFile);
     if (!found) throw new Error(`${file} imports ${spec}, which is no file`);
     imports(found, seen);
   }
+  for (const [, path] of source.matchAll(/['"`]((?:src|scripts)\/[\w./-]+\.(?:ts|mjs))['"`]/g)) if (isFile(path)) imports(path, seen);
   return seen;
 }
 
@@ -94,6 +100,10 @@ describe('the skippable CI jobs', () => {
 
   it('run only biome-2 for a change to Biome 2 alone', () => {
     expect(jobs('src/level/biome-2/a-shore.ts', 'scripts/lib/biome-2/a-shore-gates.slow.test.mjs', 'scripts/routes/biome-2-a-shore-clear.json')).toEqual(['biome-2']);
+  });
+
+  it('run both for a change to the Biome 1 replay the Biome 2 level-route test hops', () => {
+    expect(jobs('scripts/replays/biome-1-a-floor-clear.json')).toEqual(['biome-2', 'slow']);
   });
 
   it('run nothing for a change no skippable test reads', () => {
