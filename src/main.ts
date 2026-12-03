@@ -27,6 +27,7 @@ import { createCrumblers } from './render/crumblers';
 import { createLife } from './render/life';
 import { createPlayerView } from './render/player-view';
 import { createPotions } from './render/potions';
+import { createSparks } from './render/sparks';
 import { paletteNamed } from './render/umbo-atlas';
 import { lookNamed } from './render/umbo-look';
 import { bandsFor } from './render/bands';
@@ -101,6 +102,8 @@ const hiddenLedges = createHiddenLedges(world.entities.hidden, terrain.pieces);
 for (const mesh of hiddenLedges.meshes) stage.scene.add(mesh);
 const potions = createPotions(world.entities, stage.uniforms);
 stage.scene.add(potions.mesh);
+const sparks = createSparks(world.entities.sparks, stage.uniforms);
+if (world.entities.sparks.length > 0) stage.scene.add(sparks.mesh);
 const playerView = createPlayerView(stage.scene, PLAYER_BODY, palette, look);
 stage.setUmbo(playerView.umbo, look.emissive.size > 0);
 const dashTrail = createDashTrail(playerView.umbo, palette.light);
@@ -415,11 +418,13 @@ const loop = createLoop({
       spores.update(x, y + 0.75, Math.hypot(current.player.vel.x, current.player.vel.y), sporeBurst, performance.now() / 1000);
       sporeBurst = 0;
     }
+    const carried = current.mode === 'normal' ? current.sparks : null;
     lanterns.frame(current.mode === 'normal' ? current.lit : null, current.player.pos.y, performance.now() / 1000);
     life.frame(playerView.umbo.object.position.x, playerView.umbo.object.position.y, performance.now() / 1000);
     crumblers.frame(current, performance.now() / 1000);
     hiddenLedges.frame(current, performance.now() / 1000);
     potions.frame(current);
+    sparks.frame(current);
     stage.setCameraY(camera.y);
     musicKey = scorePlays(app) ? musicKeyAt(world.entities.sections, current.player.pos.y, musicKey) : null;
     audio.setScene({ music: musicKey, height: current.player.pos.y / world.height });
@@ -427,6 +432,7 @@ const loop = createLoop({
       height: meterHeight(current.player, world),
       best,
       timerSteps: current.mode === 'gamer' ? current.step : null,
+      sparks: world.entities.sparks.length > 0 ? carried : null,
       fade: fadeOpacity(current.phase),
       viewport: stage.getViewport(),
     });

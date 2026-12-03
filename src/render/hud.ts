@@ -6,6 +6,8 @@ export interface HudFrame {
   readonly best: number;
   /** Steps on the gamer timer, or null when the run has none. */
   readonly timerSteps: number | null;
+  /** Sparks carried, or null when the run can carry none: a gamer run, or a world without sparks. */
+  readonly sparks: number | null;
   readonly fade: number;
   readonly viewport: ColumnViewport;
 }
@@ -24,6 +26,9 @@ export function timerText(steps: number): string {
 const GLYPH_PX = 12;
 /** An arrow up for the height now, and a pennant on a pole for the best height. Drawn on a 12-unit grid in the text colour. */
 const CLIMB_GLYPH = '<path d="M6 10.5V2M2.5 5.5L6 2l3.5 3.5"/>';
+/** A four-pointed spark, as `src/render/sparks.ts` draws it. Mint when carried, since Umbo can use it, and an empty outline when not. */
+const SPARK_GLYPH = '<path d="M6 1.5Q6.6 5.4 10.5 6Q6.6 6.6 6 10.5Q5.4 6.6 1.5 6Q5.4 5.4 6 1.5z"/>';
+const SPARK_MINT = '#52ffc6';
 const BEST_GLYPH = '<path d="M3 11V1.5"/><path d="M3 2h6.5L7.5 4.5 9.5 7H3z" fill="currentColor" stroke-width="1"/>';
 
 function row(glyph: string, className: string): { row: HTMLElement; value: HTMLElement } {
@@ -61,7 +66,9 @@ export function createHud(container: HTMLElement): Hud {
   const timer = document.createElement('div');
   timer.className = 'meter-timer';
   timer.style.cssText = 'opacity:0.75;font-size:12px';
-  meter.append(climb.row, bestRow.row, timer);
+  const pip = row(SPARK_GLYPH, 'meter-spark');
+  pip.row.style.display = 'none';
+  meter.append(climb.row, bestRow.row, pip.row, timer);
   const curtain = document.createElement('div');
   curtain.id = 'fade';
   curtain.style.cssText =
@@ -78,11 +85,12 @@ export function createHud(container: HTMLElement): Hud {
   let heightShown = NaN;
   let bestShown = NaN;
   let timerShown = '';
+  let sparksShown: number | null = null;
   let placedFor: ColumnViewport | null = null;
   let opacity = 0;
 
   return {
-    update({ height, best, timerSteps, fade, viewport }) {
+    update({ height, best, timerSteps, sparks, fade, viewport }) {
       if (viewport !== placedFor) {
         placedFor = viewport;
         const box = meterBox({ width: container.clientWidth, height: container.clientHeight }, viewport, insets());
@@ -103,6 +111,14 @@ export function createHud(container: HTMLElement): Hud {
       if (next !== timerShown) {
         timerShown = next;
         timer.textContent = next;
+      }
+      if (sparks !== sparksShown) {
+        sparksShown = sparks;
+        pip.row.style.display = sparks === null ? 'none' : 'flex';
+        const svg = pip.row.firstElementChild as SVGElement;
+        svg.style.color = sparks ? SPARK_MINT : '';
+        svg.setAttribute('fill', sparks ? 'currentColor' : 'none');
+        pip.row.style.opacity = sparks ? '1' : '0.6';
       }
       if (fade !== opacity) {
         opacity = fade;
