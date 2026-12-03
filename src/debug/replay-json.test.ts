@@ -9,9 +9,11 @@ import { GARDEN, PIT, script, TOWER } from '../sim/testkit';
 import { IDLE_FRAME } from '../sim/types';
 import { DEFAULT_TUNING, TUNING_RANGES, type Tuning } from '../sim/tuning';
 import { worldOf, type World } from '../sim/world';
+import { parseSave } from '../store/save';
 
 const SPARKS = worldOf({ id: 'sparks', width: 6, rows: ['......', 'S.k.k.', '######'] });
-const WORLDS: Readonly<Record<string, World>> = { 'test-tower': TOWER, garden: GARDEN, pit: PIT, sparks: SPARKS };
+const SOCKETS = worldOf({ id: 'sockets', width: 8, rows: ['.....L..', '.....#..', 'Sk.l....', '########'] });
+const WORLDS: Readonly<Record<string, World>> = { 'test-tower': TOWER, garden: GARDEN, pit: PIT, sparks: SPARKS, sockets: SOCKETS };
 const worldNamed = (id: string) => WORLDS[id];
 const parse = (value: unknown) => parseReplay(JSON.stringify(value), worldNamed).replay;
 
@@ -66,6 +68,24 @@ describe('parseReplay, version 2', () => {
     expect(JSON.parse(stringifyReplay(replay, world))).toEqual(carried);
   });
 
+  it('keeps a socket kindled before a Continue lit, written by id, so a replay recorded after Continue starts as the run did', () => {
+    const socket = SOCKETS.entities.lanterns.find((lantern) => lantern.dormant)!;
+    const fixed = SOCKETS.entities.lanterns.find((lantern) => !lantern.dormant)!;
+    const [spark] = SOCKETS.entities.sparks;
+    const save = { version: 1, world: 'sockets', lanternId: fixed.id, y: fixed.base.y, powers: { dash: true }, taken: [], steps: 0, sparks: 0, sparkTaken: [spark!.id], kindled: [socket.id] };
+    const { start } = parseSave(JSON.stringify(save), SOCKETS, 'sockets')!;
+    const json = stringifyReplay({ world: 'sockets', tuning: DEFAULT_TUNING, start, frames: [] }, SOCKETS);
+    expect(JSON.parse(json).start).toMatchObject({ checkpoint: fixed.id, kindled: [socket.id] });
+    const resumed = startRun(SOCKETS, parseReplay(json, worldNamed).replay.start);
+    expect(resumed).toMatchObject({ lit: startRun(SOCKETS, start).lit });
+    expect(resumed).toMatchObject({ lit: [true, true] });
+  });
+
+  it('writes a start with no socket kindled with no kindled field', () => {
+    const json = stringifyReplay({ world: 'sockets', tuning: DEFAULT_TUNING, start: { ...NEW_CLIMB, kindled: [] }, frames: [] }, SOCKETS);
+    expect(JSON.parse(json).start).not.toHaveProperty('kindled');
+  });
+
   it('writes every Biome 1 replay back byte for byte', () => {
     const dir = 'scripts/replays';
     const files = readdirSync(dir).filter((file) => file.startsWith('biome-1-') && file.endsWith('.json'));
@@ -90,6 +110,7 @@ describe('parseReplay, version 2', () => {
     ['a spark carried in a world with none', { start: { ...start, sparks: 1 } }, /sparks is not a whole number from 0 to 0/],
     ['a spark taken twice', { world: 'sparks', start: { ...start, checkpoint: null, taken: [], sparkTaken: ['sparks:1', 'sparks:1'] } }, /sparkTaken names "sparks:1" twice/],
     ['a seed taken twice', { start: { ...start, taken: ['room:1', 'room:1'] } }, /taken names "room:1" twice/],
+    ['a kindled lantern that is not a socket', { world: 'sockets', start: { ...start, checkpoint: null, taken: [], kindled: ['sockets:1'] } }, /kindled "sockets:1" is not a socket/],
     ['a spark the world does not have', { start: { ...start, sparkTaken: ['room:0'] } }, /sparkTaken "room:0" is not a spark/],
     ['a later power that is not a boolean', { start: { ...start, powers: { dash: true, glide: 1 } } }, /powers.glide/],
     ['an unknown mode', { start: { mode: 'easy' } }, /mode/],
