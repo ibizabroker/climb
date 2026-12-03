@@ -44,7 +44,7 @@ async function openProving(page) {
 }
 
 /** One scripted event per change of a button between the run-length rows of a version 2 replay, from step 0. */
-function rowEvents(rows) {
+export function rowEvents(rows) {
   const events = [];
   let held = { left: false, right: false, jump: false, dash: false };
   let step = 0;

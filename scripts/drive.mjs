@@ -27,6 +27,7 @@ import { rockScenarios } from './lib/rock.mjs';
 import { runScenarios } from './lib/run.mjs';
 import { saveScenarios } from './lib/save.mjs';
 import { shaderScenarios } from './lib/shaders.mjs';
+import { sparkScenarios } from './lib/sparks.mjs';
 import { tallScenarios } from './lib/tall.mjs';
 import { thornScenarios } from './lib/thorns.mjs';
 import { touchScenarios } from './lib/touch.mjs';
@@ -305,6 +306,7 @@ scenarios['player-spawn'] = async (session, { outDir, device }) => {
   };
 };
 Object.assign(scenarios, audioScenarios, biome1Scenarios, biome1AScenarios, colourScenarios, controlsScenarios, crumbleScenarios, dashScenarios, dRootsScenarios, eCrownScenarios, gateScenarios, hollowScenarios, hudScenarios, lanternScenarios, menuScenarios, movementScenarios, musicScenarios, panelScenarios, perfScenarios, pieceScenarios, potionScenarios, rockScenarios, runScenarios, saveScenarios, shaderScenarios, shrineScenarios, tallScenarios, thornScenarios, touchScenarios, towerScenarios, umboScenarios, worldScenarios);
+Object.assign(scenarios, sparkScenarios);
 Object.assign(scenarios, biome2Scenarios);
 
 const PHONES = ['iphone-13', 'pixel-7'];
