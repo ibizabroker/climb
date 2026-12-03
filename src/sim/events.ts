@@ -16,6 +16,9 @@ export type RunEvent =
   | { readonly kind: 'died'; readonly cause: DeathCause }
   | { readonly kind: 'respawned' }
   | { readonly kind: 'lanternLit'; readonly lantern: EntityIndex<'lantern'> }
+  /** A dormant lantern lit, which spent a spark. Its `lanternLit` comes just before. */
+  | { readonly kind: 'lanternKindled'; readonly lantern: EntityIndex<'lantern'> }
+  | { readonly kind: 'sparkTaken'; readonly spark: EntityIndex<'spark'> }
   | { readonly kind: 'potionTaken'; readonly potion: PotionKind }
   | { readonly kind: 'potionEnding' }
   | { readonly kind: 'potionEnded' }
@@ -87,8 +90,12 @@ function potionAndCrumblerEvents(prev: RunState, next: RunState, world: World, e
 function worldEvents(prev: RunState, next: RunState, world: World, respawned: boolean, events: RunEvent[]): void {
   const { lanterns, seeds, sections } = world.entities;
   if (prev.mode === 'normal' && next.mode === 'normal') {
-    eachChange(lanterns, prev.lit, next.lit, ({ index }, _, lit) => {
+    eachChange(lanterns, prev.lit, next.lit, ({ index, dormant }, _, lit) => {
       if (lit) events.push({ kind: 'lanternLit', lantern: index });
+      if (lit && dormant) events.push({ kind: 'lanternKindled', lantern: index });
+    });
+    eachChange(world.entities.sparks, prev.sparkTaken, next.sparkTaken, ({ index }, _, taken) => {
+      if (taken) events.push({ kind: 'sparkTaken', spark: index });
     });
   }
   if (!respawned) potionAndCrumblerEvents(prev, next, world, events);
