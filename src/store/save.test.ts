@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { worldOf } from '../sim/world';
 import { startRun, GAMER_START, NEW_CLIMB, type RunState } from '../sim/run-types';
+import { sparkCount } from '../sim/sparks';
 import type { World } from '../sim/world';
 import { SAVE_STORAGE_KEY, bestSteps, changesSave, clearSave, completion, loadSave, parseBests, parseSave, saveOf, withFinish, writeSave, type Save } from './save';
 
@@ -118,7 +119,7 @@ describe('progress after the lantern', () => {
     expect(second.taken).toEqual([seeds[1]!.id]);
   });
 
-  it.each(['lanternLit', 'seedTaken', 'powerUnlocked'])('saves on %s and not on other events', (kind) => {
+  it.each(['lanternLit', 'seedTaken', 'sparkTaken', 'powerUnlocked'])('saves on %s and not on other events', (kind) => {
     expect(changesSave([{ kind } as never])).toBe(true);
     expect(changesSave([{ kind: 'respawned' } as never])).toBe(false);
   });
@@ -149,6 +150,38 @@ describe('a finished climb', () => {
       },
     });
     expect(clearSave()).toBe(false);
+  });
+});
+
+describe('sparks', () => {
+  const sparkWorld = worldOf({ id: 's', width: 8, rows: ['#......#', '#..l.L.#', '#.####.#', '#......#', '#S.k.k.#', '########'] });
+  const [first, second] = sparkWorld.entities.sparks;
+  const checkpoint = sparkWorld.entities.lanterns.find((lantern) => lantern.dormant)!.index;
+  const carrying = startRun(sparkWorld, { ...NEW_CLIMB, checkpoint, sparks: sparkCount(1), sparkTaken: [first!.index, second!.index] });
+  const written = saveOf(carrying, sparkWorld, 's', 0)!;
+  const read = (over: Record<string, unknown>) => parseSave(JSON.stringify({ ...written, ...over }), sparkWorld, 's');
+
+  it('round trips the spark carried and the sparks taken', () => {
+    expect(written).toMatchObject({ sparks: 1, sparkTaken: [first!.id, second!.id] });
+    expect(read({})?.start).toMatchObject({ checkpoint, sparks: 1, sparkTaken: [first!.index, second!.index] });
+  });
+
+  it('reads an old save with no spark fields as carrying none and having taken none', () => {
+    expect(read({ sparks: undefined, sparkTaken: undefined, sparkTakenAt: undefined })?.start).toMatchObject({ sparks: 0, sparkTaken: [] });
+  });
+
+  it('clamps a count past the slots or the sparks taken, and reads a corrupt one as none, still offering Continue', () => {
+    expect(read({ sparks: 5 })?.start.sparks).toBe(1);
+    expect(read({ sparks: 1, sparkTaken: [], sparkTakenAt: [] })?.start.sparks).toBe(0);
+    for (const bad of [-1, 0.5, 'one', null]) expect(read({ sparks: bad })?.start.sparks).toBe(0);
+  });
+
+  it('drops a spark that moved, as it drops a seed', () => {
+    expect(read({ sparkTakenAt: [[0, 0], [second!.pos.x, second!.pos.y]] })?.start.sparkTaken).toEqual([second!.index]);
+  });
+
+  it('writes no spark fields in a world without sparks', () => {
+    expect(Object.keys(saveOf(normal(upper.index), world, 'w', 0)!)).not.toContain('sparks');
   });
 });
 
