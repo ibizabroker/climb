@@ -28,7 +28,9 @@ const PLAYING: RunPhase = { kind: 'playing' };
  * Lanterns come before hazards, so a lantern touched on a step that a hazard kills is the respawn point.
  * A fall kills inside stepPlayer, before any of these run, so a lantern touched on that step is not.
  * Hazards come before the rest, so a player they kill shakes no crumbler and takes nothing.
- * Sparks come after hazards, so a player they kill takes no spark, as with a seed.
+ * Lanterns spend a carried spark on a dormant lantern, and sparks only pick one up. Sparks come after hazards, so a
+ * player they kill takes no spark, as with a seed. They come after lanterns, so a spark taken on the step a dormant
+ * lantern is touched lights it on the next step, and one spark lights only the first, in index order, of two touched on one step.
  * Pickups come before potions, so a potion's first step is the one after it was taken.
  * The crown is last, so the finish holds everything taken on its step.
  */
