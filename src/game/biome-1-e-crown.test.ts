@@ -15,8 +15,12 @@ const section = world.entities.sections.find((s) => s.id === 'e-crown')!;
 const ours = <T extends { readonly id: string }>(list: readonly T[]) => list.filter((e) => e.id.startsWith('e-crown:'));
 const crown = world.entities.shrines.find((s) => s.kind === 'crown')!;
 const lantern = (id: string) => world.entities.lanterns.find((l) => l.id === id)!;
-/** The ledge under the gap in the crown's floor, where the potion climb above the middle lantern ends. */
-const CROWN_LEDGE = 669;
+/** The crown's floor, where the potion rooms above the lantern at 618 end. */
+const CROWN_FLOOR = 809;
+/** The potions the main route drinks, in order: the pods are few, and each is a room's key. */
+const CLEAR_POTIONS = ['lumen', 'lumen', 'wisp', 'wisp', 'wisp', 'feather', 'feather', 'lumen', 'wisp'];
+/** The secrets replay drinks Lumen first for the seed ladder, and Ember above the Feather ledges for the seed beside the wall. */
+const SECRETS_POTIONS = ['lumen', ...CLEAR_POTIONS.slice(0, 6), 'ember', ...CLEAR_POTIONS.slice(6)];
 
 function play(name: string) {
   const { replay } = parseReplay(readFileSync(`scripts/replays/${name}.json`, 'utf8'), worldNamed);
@@ -30,12 +34,13 @@ const potionsTaken = (events: ReturnType<typeof play>['events']) => events.flatM
 const standsAt = (run: RunState, y: number) => run.player.mode.kind === 'grounded' && run.player.pos.y === y;
 
 describe('e-crown, the gauntlet and the crown', () => {
-  it('keeps the placeholder lantern ids: the gauntlet base, its middle, and the crown', () => {
-    expect(ours(world.entities.lanterns).map((l) => l.id)).toEqual(['e-crown:0', 'e-crown:1', 'e-crown:2']);
-    const [base, middle, top] = ours(world.entities.lanterns).map((l) => l.base.y);
-    expect(base! - section.bottom).toBeLessThan(5);
-    expect(middle! - base!).toBeGreaterThan(40);
-    expect(section.top - top!).toBeGreaterThan(20);
+  it('has six lanterns: the gauntlet base, the one under the potion rooms, one before each later act, and the crown', () => {
+    expect(ours(world.entities.lanterns).map((l) => l.id)).toEqual(['e-crown:0', 'e-crown:1', 'e-crown:2', 'e-crown:3', 'e-crown:4', 'e-crown:5']);
+    const heights = ours(world.entities.lanterns).map((l) => l.base.y);
+    expect(heights[0]! - section.bottom).toBeLessThan(5);
+    expect(heights[1]).toBe(618);
+    expect(section.top - heights[5]!).toBeGreaterThan(20);
+    for (const [i, y] of heights.entries()) if (i > 1) expect(y - heights[i - 1]!).toBeLessThanOrEqual(70);
   });
 
   it('puts the crown shrine near the top and two seeds in the section', () => {
@@ -55,9 +60,9 @@ describe('e-crown, the gauntlet and the crown', () => {
     });
   }
 
-  it('climbs above the middle lantern on potions, Lumen, Feather, Lumen, then Feather, and takes no seed', () => {
+  it('drinks nine potions on the main route, in the rooms\' order, and takes no seed', () => {
     const { events } = play('biome-1-e-crown-clear');
-    expect(potionsTaken(events)).toEqual(['lumen', 'feather', 'lumen', 'feather']);
+    expect(potionsTaken(events)).toEqual(CLEAR_POTIONS);
     expect(events.some((e) => e.kind === 'seedTaken')).toBe(false);
     expect(events.some((e) => e.kind === 'dashed')).toBe(true);
   });
@@ -68,16 +73,17 @@ describe('e-crown, the gauntlet and the crown', () => {
     expect(seeds.sort()).toEqual(ours(world.entities.seeds).map((s) => s.id).sort());
     const picks = events.filter((e) => e.kind === 'potionTaken' || e.kind === 'seedTaken');
     for (const [i, pick] of picks.entries()) if (pick.kind === 'seedTaken') expect(picks[i - 1]?.kind).toBe('potionTaken');
+    expect(potionsTaken(events)).toEqual(SECRETS_POTIONS);
   });
 
-  it('climbs from the middle lantern to the crown ledge on the upper replay, as a start at e-crown:1 does', () => {
+  it('climbs from the lantern at 618 to the crown\'s floor on the upper replay, as a start at e-crown:1 does', () => {
     const { replay, trace, events } = play('biome-1-e-crown-upper');
     expect(replay.start).toEqual(startAtLantern(world, 'e-crown:1'));
     expect(events.filter((e) => e.kind === 'died')).toEqual([]);
-    expect(trace.some((run) => standsAt(run, CROWN_LEDGE))).toBe(true);
+    expect(trace.some((run) => standsAt(run, CROWN_FLOOR))).toBe(true);
   });
 
-  it('retries the potion climb after a death on the second Lumen ladder: every pod is back and the same inputs climb again', () => {
+  it('retries the potion rooms after a death on the second Lumen run: every pod is back and the same inputs climb again', () => {
     const { replay, trace } = play('biome-1-e-crown-upper');
     const onLadder = trace.findIndex((run) => run.potion?.kind === 'lumen' && run.player.pos.y > 646 && standsAt(run, run.player.pos.y));
     expect(onLadder).toBeGreaterThan(0);
@@ -94,7 +100,7 @@ describe('e-crown, the gauntlet and the crown', () => {
     for (const frame of replay.frames) {
       run = stepRun(run, frame, world, replay.tuning);
       expect(run.player.mode.kind).not.toBe('dead');
-      climbed ||= standsAt(run, CROWN_LEDGE);
+      climbed ||= standsAt(run, CROWN_FLOOR);
     }
     expect(climbed).toBe(true);
   });
