@@ -49,7 +49,8 @@ export interface Contacts {
 
 export type AirOrigin =
   | { readonly via: 'ledge' }
-  | { readonly via: 'wall'; readonly from: Side }
+  /** `blown` is how far the wind has moved the body away from the wall since it left, negative toward it. A body no wind has moved has none. */
+  | { readonly via: 'wall'; readonly from: Side; readonly blown?: number }
   | { readonly via: 'drop' }
   | { readonly via: 'jump' }
   | { readonly via: 'wallJump'; readonly from: Side };

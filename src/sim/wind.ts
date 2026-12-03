@@ -22,13 +22,17 @@ export function windAt(pos: Vec2, winds: readonly Wind[]): Side | null {
  * Moves an airborne body whose centre is inside a zone of `world.entities.winds` by `side * WIND_DRIFT * dt`, against
  * the solids that stand this step, crumblers and hidden platforms included. The velocity is left alone, so the drift
  * stops the step the body leaves the zone. A grounded, wall-sliding or dashing body stays where it is, so the dash
- * answers a headwind.
+ * answers a headwind. A body that left a wall counts the drift in its origin, so the wall-jump grace reaches as far
+ * in wind as in still air.
  */
 export const stepWind: SystemStep = (run, { world }) => {
   const { player } = run;
   if (player.mode.kind !== 'airborne') return run;
   const side = windAt(player.pos, world.entities.winds);
   if (side === null) return run;
+  const { mode } = player;
   const pos = moveAcross(player.pos, PLAYER_BODY, side * WIND_DRIFT * STEP_SECONDS, activeWorld(run, world).solids);
-  return { ...run, player: { ...player, pos } };
+  if (mode.origin.via !== 'wall') return { ...run, player: { ...player, pos } };
+  const blown = (mode.origin.blown ?? 0) - mode.origin.from * (pos.x - player.pos.x);
+  return { ...run, player: { ...player, pos, mode: { ...mode, origin: { ...mode.origin, blown } } } };
 };
