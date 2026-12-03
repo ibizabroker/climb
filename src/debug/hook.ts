@@ -32,6 +32,9 @@ export interface RunSummary {
   potionSpots: readonly PotionSpotState[];
   /** How many seeds are taken. */
   seeds: number;
+  /** Sparks carried and sparks taken, both 0 in a gamer run. */
+  sparks: number;
+  sparksTaken: number;
   finishedAt: number | null;
   /** Seeds taken over seeds in the world. */
   completion: number;
@@ -50,6 +53,8 @@ export function runSummary(run: RunState, world: World): RunSummary {
     potion: run.potion,
     potionSpots: run.potionSpots,
     seeds: run.taken.filter(Boolean).length,
+    sparks: normal?.sparks ?? 0,
+    sparksTaken: normal?.sparkTaken.filter(Boolean).length ?? 0,
     finishedAt: run.finishedAt,
     completion: completion(run),
   };
