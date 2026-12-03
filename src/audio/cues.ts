@@ -167,6 +167,9 @@ const POTION_ENDED = sound(
   { kind: 'tone', wave: 'sine', freq: { from: 494, to: 330 }, gain: 0.06, attack: 0.01, release: 0.45, delay: 0.09 },
 );
 
+/** A low warm tone under the lantern's bells, so a socket a spark lit sounds fuller than a fixed lantern. */
+const LANTERN_KINDLED = sound(0.6, { kind: 'tone', wave: 'sine', freq: { from: 262, to: 262 }, gain: 0.12, attack: 0.04, release: 1.4, delay: 0.05 });
+
 const SEED_TAKEN = sound(
   0.5,
   { kind: 'tone', wave: 'sine', freq: { from: 1047, to: 1047 }, gain: 0.11, attack: 0.005, release: 0.35 },
@@ -245,6 +248,7 @@ export function cueFor(event: RunEvent): Cue {
     case 'potionEnded':
       return POTION_ENDED;
     case 'seedTaken':
+    case 'sparkTaken':
       return SEED_TAKEN;
     case 'dashed':
       return DASH;
@@ -252,6 +256,8 @@ export function cueFor(event: RunEvent): Cue {
       return POWER_UNLOCKED;
     case 'lanternLit':
       return LANTERN_LIT;
+    case 'lanternKindled':
+      return LANTERN_KINDLED;
     default: {
       const unhandled: never = event;
       return unhandled;
