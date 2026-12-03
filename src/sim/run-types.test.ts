@@ -55,6 +55,14 @@ describe('startRun', () => {
     expect(startRun(world, GAMER_START)).not.toHaveProperty('sparks');
   });
 
+  it("adds the world's entry powers to every start, gamer runs too", () => {
+    const arrived = { ...GARDEN, entry: { dash: true, glide: false } };
+    expect(startRun(arrived, NEW_CLIMB).powers).toEqual({ dash: true, glide: false });
+    expect(startRun(arrived, { ...NEW_CLIMB, powers: { dash: false, glide: true } }).powers).toEqual({ dash: true, glide: true });
+    expect(startRun(arrived, GAMER_START).powers).toEqual({ dash: true, glide: false });
+    expect(startRun(GARDEN, NEW_CLIMB).powers).toBe(NEW_CLIMB.powers);
+  });
+
   it('starts a gamer run at the spawn with no lantern state at all', () => {
     const run = startRun(GARDEN, GAMER_START);
     expect(run.mode).toBe('gamer');

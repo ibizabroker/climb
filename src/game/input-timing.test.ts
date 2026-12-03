@@ -4,6 +4,7 @@ import { spawnPlayer } from '../sim/player';
 import { script, simulate } from '../sim/testkit';
 import type { InputFrame, Rect } from '../sim/types';
 import { NO_ENTITIES } from '../level/entities';
+import { NO_POWERS } from '../sim/run-types';
 import { FALL_LIMIT_TILES, type World } from '../sim/world';
 import { createLoop, MAX_CATCH_UP_STEPS, STEP_SECONDS } from './loop';
 
@@ -68,6 +69,7 @@ const FLAT: World = {
   fallLimit: FALL_LIMIT_TILES,
   height: 100,
   entities: NO_ENTITIES,
+  entry: NO_POWERS,
 };
 const apexOf = (frames: readonly InputFrame[]) =>
   Math.max(...simulate(spawnPlayer(FLAT), frames, FLAT).map((p) => p.pos.y)) - FLAT.spawn.y;

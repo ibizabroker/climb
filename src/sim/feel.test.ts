@@ -5,6 +5,7 @@ import { script } from './testkit';
 import { DEFAULT_TUNING, type Tuning } from './tuning';
 import { STEP_SECONDS, type Player } from './types';
 import { NO_ENTITIES } from '../level/entities';
+import { NO_POWERS } from './run-types';
 import { FALL_LIMIT_TILES, type World } from './world';
 
 const FLAT: World = {
@@ -13,6 +14,7 @@ const FLAT: World = {
   fallLimit: FALL_LIMIT_TILES,
   height: 100,
   entities: NO_ENTITIES,
+  entry: NO_POWERS,
 };
 
 /** Continuous-time apex v^2/2g, which the 120 Hz integrator undershoots by about v*dt/2. */
