@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync }
 import { tmpdir } from 'node:os';
 import { dirname, join, matchesGlob, normalize } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { changedSince, jobOfTest, jobsFor, jobsToRun } from './ci-jobs.mjs';
+import { changedSince, jobOfTest, jobsFor } from './ci-jobs.mjs';
 
 const jobs = (...files) => [...jobsFor(files)].sort();
 const tracked = (...globs) => execFileSync('git', ['ls-files', ...globs], { encoding: 'utf8' }).split('\n').filter(Boolean);
@@ -59,13 +59,6 @@ describe('the skippable CI jobs', () => {
 
   it('run only biome-2 for a change to Biome 2 alone', () => {
     expect(jobs('src/level/biome-2/a-shore.ts', 'scripts/lib/biome-2/a-shore-gates.slow.test.mjs', 'scripts/routes/biome-2-a-shore-clear.json')).toEqual(['biome-2']);
-  });
-
-  it('run slow in place of biome-2 until package.json has test:biome-2', () => {
-    const shore = ['src/level/biome-2/a-shore.ts'];
-    expect([...jobsToRun(shore, {})]).toEqual(['slow']);
-    expect([...jobsToRun(shore, { 'test:biome-2': 'vitest' })]).toEqual(['biome-2']);
-    expect([...jobsToRun(null, {})]).toEqual(['slow']);
   });
 
   it('run only biome-2 for a change to the terrain, whose level limit the Biome 2 world test reads', () => {

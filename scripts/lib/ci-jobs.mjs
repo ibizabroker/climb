@@ -45,14 +45,6 @@ export function jobsFor(files) {
   return jobs;
 }
 
-/** The jobs CI runs for `changed`, or all of them when it is null, given package.json's `scripts`. Until `test:biome-2`
- * exists, the slow project still holds any slow test in a biome-2 folder, so slow runs in biome-2's place. */
-export function jobsToRun(changed, scripts) {
-  const jobs = changed ? jobsFor(changed) : new Set(Object.keys(JOBS));
-  if (!scripts['test:biome-2'] && jobs.delete('biome-2')) jobs.add('slow');
-  return jobs;
-}
-
 /** The files changed between `base` and HEAD. `--no-renames` lists both paths of a move, so moving a file a job
  * reads away still starts that job. */
 export const changedSince = (base, cwd = '.') =>
