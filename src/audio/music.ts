@@ -106,7 +106,7 @@ export const SECTION_MUSIC: Readonly<Record<string, readonly MusicSpan[]>> = {
   'd-roots': [{ from: 0, key: 'climb' }],
   'e-crown': [
     { from: 0, key: 'gauntlet' },
-    { from: 110, key: 'crown' },
+    { from: 247, key: 'crown' },
   ],
 };
 

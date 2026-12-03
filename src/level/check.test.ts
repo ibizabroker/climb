@@ -67,6 +67,6 @@ describe('checkWorld', () => {
 
   it('measures every registered world under its render limit', () => {
     const tallest = Math.max(...(Object.keys(WORLDS) as WorldId[]).map((id) => loadWorld(id).height));
-    expect(tallest).toBe(750);
+    expect(tallest).toBe(837);
   });
 });

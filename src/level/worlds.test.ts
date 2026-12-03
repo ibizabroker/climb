@@ -57,20 +57,20 @@ describe('the world registry', () => {
 describe('biome 1 seams', () => {
   const world = loadWorld('biome-1');
 
-  it('stacks five sections into 700 tiles', () => {
+  it('stacks five sections into 837 tiles', () => {
     expect(world.entities.sections.map((s) => [s.id, s.bottom, s.top])).toEqual([
       ['a-floor', 0, 130],
       ['b-hollow', 130, 270],
       ['c-shrine', 270, 400],
       ['d-roots', 400, 560],
-      ['e-crown', 560, 700],
+      ['e-crown', 560, 837],
     ]);
   });
 
   it('puts the dash shrine near 340 and the crown shrine at the top', () => {
     expect(world.entities.shrines).toEqual([
       { kind: 'power', power: 'dash', base: { x: 14.5, y: 338 } },
-      { kind: 'crown', base: { x: 3.5, y: 697 } },
+      { kind: 'crown', base: { x: 3.5, y: 834 } },
     ]);
   });
 
