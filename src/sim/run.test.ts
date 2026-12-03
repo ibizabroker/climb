@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { runEvents } from './events';
 import { spawnPlayer, stepPlayer } from './player';
+import { GATE_REACH } from './crown';
 import { ARRIVING_STEPS, DYING_STEPS, stepRun } from './run';
 import { GAMER_START, NEW_CLIMB, startRun, withStateAt, type NormalRun, type RunState } from './run-types';
 import { PIT, script, simulateRun, TOWER } from './testkit';
+import { BASE_TILES, touchesReach } from './triggers';
 import { DEFAULT_TUNING } from './tuning';
 import { IDLE_FRAME } from './types';
 
@@ -90,6 +92,7 @@ describe('stepRun, a respawn', () => {
 });
 
 describe('stepRun, the crown', () => {
+  const CROWN = PIT.entities.shrines[0]!;
   const beside = { ...NEW_CLIMB, spawn: { x: 24, y: 1 } };
   const trace = simulateRun(startRun(PIT, beside), script({ steps: 120, move: 1 }, { steps: 60, move: -1 }), PIT);
   const first = trace.findIndex((run) => run.finishedAt !== null);
@@ -98,6 +101,13 @@ describe('stepRun, the crown', () => {
     expect(first).toBeGreaterThan(0);
     expect(trace[first]!.finishedAt).toBe(first + 1);
     expect(runEvents(trace[first - 1]!, trace[first]!, PIT)).toContainEqual({ kind: 'biomeFinished', steps: first + 1 });
+  });
+
+  it('finishes on the gate the shrine is drawn as, before the body reaches the tiles at its base', () => {
+    const { player } = trace[first]!;
+    expect(touchesReach(player, CROWN.base, GATE_REACH)).toBe(true);
+    expect(touchesReach(trace[first - 1]!.player, CROWN.base, GATE_REACH)).toBe(false);
+    expect(touchesReach(player, CROWN.base, BASE_TILES)).toBe(false);
   });
 
   it('keeps the first finish time while the run goes on', () => {

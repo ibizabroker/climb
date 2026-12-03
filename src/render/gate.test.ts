@@ -1,7 +1,8 @@
 import { Mesh, type ShaderMaterial } from 'three';
 import { describe, expect, it } from 'vitest';
+import { GATE_REACH } from '../sim/crown';
 import { BIOME_1_BANDS } from './bands';
-import { createGates } from './gate';
+import { createGates, drawnGate } from './gate';
 import { sharedUniforms } from './glsl';
 
 const SHRINES = [
@@ -60,5 +61,19 @@ describe('createGates', () => {
     gates.frame(true, 1);
     gates.frame(false, 2);
     expect(woken(gates)).toBe(0);
+  });
+});
+
+describe('drawnGate', () => {
+  it('is the reach the sim finishes the biome within, to a twentieth of a tile on each side', () => {
+    const drawn = drawnGate();
+    for (const side of ['left', 'bottom', 'right', 'top'] as const) expect(GATE_REACH[side], side).toBeCloseTo(drawn[side], 1);
+  });
+
+  it('reaches past the tiles at its base on both sides and over them', () => {
+    const drawn = drawnGate();
+    expect(drawn.left).toBeLessThan(-1);
+    expect(drawn.right).toBeGreaterThan(1);
+    expect(drawn.top).toBeGreaterThan(2.5);
   });
 });

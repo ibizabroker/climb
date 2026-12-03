@@ -6,7 +6,7 @@ import { stepRun } from './run';
 import { NEW_CLIMB, startRun, type RunState } from './run-types';
 import { PIT, script, simulateRun } from './testkit';
 import { DEFAULT_TUNING, msToSteps } from './tuning';
-import { touchesBase, touchesReach } from './triggers';
+import { BASE_TILES, touchesReach } from './triggers';
 import { TEST_ROOM, type World } from './world';
 
 const PROVING = loadWorld('proving-dash');
@@ -56,7 +56,7 @@ describe('stepDash', () => {
 
   it('takes the shrine when a hop toward it turns back through its cap, clear of the tile at its base', () => {
     const trace = simulateRun(startRun(PROVING, NEW_CLIMB), HOP_THROUGH_CAP, PROVING);
-    expect(trace.some((run) => touchesBase(run.player, SHRINE.base))).toBe(false);
+    expect(trace.some((run) => touchesReach(run.player, SHRINE.base, BASE_TILES))).toBe(false);
     expect(trace.some((run) => touchesReach(run.player, SHRINE.base, DRAWN_CAP))).toBe(true);
     expect(trace.at(-1)!.player.mode.kind).toBe('grounded');
     expect(trace.at(-1)!.powers.dash).toBe(true);
