@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
+import { entitiesOf } from '../level/entities';
 import { GLIDE_FALL, glideTuning, isGliding } from './glide';
 import { effectiveTuning } from './potions';
-import { NEW_CLIMB, startRun, type RunState } from './run-types';
+import { NEW_CLIMB, NO_POWERS, startRun, type RunState } from './run-types';
 import { script, simulateRun } from './testkit';
 import { DEFAULT_TUNING } from './tuning';
-import { IDLE_FRAME, type InputFrame } from './types';
-import { TEST_ROOM } from './world';
+import { IDLE_FRAME, STEP_HZ, type InputFrame, type Side } from './types';
+import { WIND_DRIFT } from './wind';
+import { FALL_LIMIT_TILES, TEST_ROOM, type World } from './world';
 
 const HELD: InputFrame = { ...IDLE_FRAME, jumpHeld: true };
 const GLIDER = { ...NEW_CLIMB, powers: { dash: false, glide: true } };
@@ -63,5 +65,35 @@ describe('a glide', () => {
 
   it('leaves a run without the power falling at full speed with jump held', () => {
     expect(Math.min(...jump(plain(), 400).map((run) => run.player.vel.y))).toBeLessThan(-DEFAULT_TUNING.maxFallSpeed * GLIDE_FALL);
+  });
+});
+
+describe('a glide in wind', () => {
+  /** An open floor 30 tiles wide, with a zone of wind over all of it when `side` is given. */
+  const field = (side?: Side): World => ({
+    solids: [{ left: 0, bottom: 0, right: 30, top: 1 }],
+    spawn: { x: 15, y: 1 },
+    fallLimit: FALL_LIMIT_TILES,
+    height: 30,
+    entities: entitiesOf({ winds: side ? [{ rect: { left: 0, bottom: 1, right: 30, top: 30 }, side }] : [] }),
+    entry: NO_POWERS,
+  });
+  const HELD_JUMP = script({ steps: 400, jump: true });
+  const flight = (world: World) => {
+    const trace = simulateRun(startRun(world, GLIDER), HELD_JUMP, world);
+    return trace.slice(0, airSteps(trace) + 1);
+  };
+
+  it('falls at the glide speed and is carried the wind drift on every step in the air, so it lands the same way each time', () => {
+    const still = flight(field());
+    for (const side of [-1, 1] as const) {
+      const blown = flight(field(side));
+      expect(blown.length).toBe(still.length);
+      expect(blown.map((run) => run.player.pos.y)).toEqual(still.map((run) => run.player.pos.y));
+      expect(Math.min(...blown.map((run) => run.player.vel.y))).toBe(-DEFAULT_TUNING.maxFallSpeed * GLIDE_FALL);
+      const airborne = blown.filter((run) => run.player.mode.kind === 'airborne').length;
+      expect(blown.at(-1)!.player.pos.x - still.at(-1)!.player.pos.x).toBeCloseTo((side * airborne * WIND_DRIFT) / STEP_HZ, 9);
+      expect(flight(field(side))).toEqual(blown);
+    }
   });
 });
