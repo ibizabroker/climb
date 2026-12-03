@@ -51,7 +51,7 @@ describe('e-crown, the gauntlet and the crown', () => {
   for (const name of ['biome-1-e-crown-clear', 'biome-1-e-crown-secrets']) {
     it(`${name} starts at the entry lantern with the dash and ends grounded at the crown with no death`, () => {
       const { replay, trace, events, end } = play(name);
-      expect(replay.start).toMatchObject({ mode: 'normal', checkpoint: lantern('e-crown:0').index, powers: { dash: true } });
+      expect(replay.start).toMatchObject({ mode: 'normal', checkpoint: lantern('e-crown:0').index, powers: { dash: true, glide: false } });
       expect(events.filter((e) => e.kind === 'died')).toEqual([]);
       expect(trace.every((run) => run.player.pos.y >= section.bottom)).toBe(true);
       expect(events.filter((e) => e.kind === 'biomeFinished')).toHaveLength(1);

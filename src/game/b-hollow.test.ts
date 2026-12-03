@@ -22,7 +22,7 @@ describe.each(['biome-1-b-hollow-clear', 'biome-1-b-hollow-secrets'])('%s', (nam
   const { replay, end, events } = play(name);
 
   it('starts at the entry lantern with no powers', () => {
-    expect(replay.start).toMatchObject({ mode: 'normal', checkpoint: world.entities.lanterns.find((l) => l.id === 'b-hollow:0')!.index, powers: { dash: false } });
+    expect(replay.start).toMatchObject({ mode: 'normal', checkpoint: world.entities.lanterns.find((l) => l.id === 'b-hollow:0')!.index, powers: { dash: false, glide: false } });
   });
 
   it('finishes grounded on the seam ledge at the section top, with zero deaths', () => {

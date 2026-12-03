@@ -16,7 +16,7 @@ const world: World = {
   solids: full.solids.filter((r) => r.top > BAND.bottom - 20 && r.bottom < BAND.top + 4),
   entities: { ...full.entities, potions: [] },
 };
-const base = startRun(world, { mode: 'normal', checkpoint: full.entities.lanterns.find((l) => l.id === 'b-hollow:1')!.index, powers: { dash: false }, taken: [] });
+const base = startRun(world, { mode: 'normal', checkpoint: full.entities.lanterns.find((l) => l.id === 'b-hollow:1')!.index, powers: { dash: false, glide: false }, taken: [] });
 
 const MOVES = [-1, 0, 1] as const;
 const RUN_UPS = new Set([6, 24]);

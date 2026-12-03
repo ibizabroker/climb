@@ -134,7 +134,7 @@ function reachesSeed(
   { via, rows: [low, high] }: Gate,
 ): boolean {
   const near = { ...world, solids: world.solids.filter((r) => r.top > low - 4 && r.bottom < high + 4) };
-  const base = startRun(world, { mode: 'normal', checkpoint: entry.index, powers: { dash: true }, taken: [] });
+  const base = startRun(world, { mode: 'normal', checkpoint: entry.index, powers: { dash: true, glide: false }, taken: [] });
   const lasting = potion && { kind: potion, stepsLeft: 600 };
   const apart = (a: Vec2, b: Vec2) => Math.hypot(a.x - b.x, a.y - b.y);
   const distance = ({ player: { pos } }: RunState) =>

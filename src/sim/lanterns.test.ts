@@ -121,10 +121,10 @@ describe('startAtLantern', () => {
   it('unlocks the power of every shrine below the lantern and none above it', () => {
     const shrine = { kind: 'power', power: 'dash', base: { x: 5.5, y: 20 } } as const;
     const withShrine: World = { ...world, entities: { ...world.entities, shrines: [shrine] } };
-    expect(startAtLantern(withShrine, upper.id)!.powers).toEqual({ dash: true });
-    expect(startAtLantern(withShrine, lower.id)!.powers).toEqual({ dash: true });
+    expect(startAtLantern(withShrine, upper.id)!.powers).toEqual({ dash: true, glide: false });
+    expect(startAtLantern(withShrine, lower.id)!.powers).toEqual({ dash: true, glide: false });
     const above: World = { ...world, entities: { ...world.entities, shrines: [{ ...shrine, base: { x: 5.5, y: 42 } }] } };
-    expect(startAtLantern(above, lower.id)!.powers).toEqual({ dash: false });
-    expect(startAtLantern(above, upper.id)!.powers).toEqual({ dash: true });
+    expect(startAtLantern(above, lower.id)!.powers).toEqual({ dash: false, glide: false });
+    expect(startAtLantern(above, upper.id)!.powers).toEqual({ dash: true, glide: false });
   });
 });

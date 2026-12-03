@@ -1,4 +1,6 @@
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { worldNamed as committedWorld } from '../game/worlds';
 import { parseReplay, stringifyReplay } from './replay-json';
 import { playReplay, type Replay } from '../sim/replay';
 import { stepRun } from '../sim/run';
@@ -24,7 +26,7 @@ describe('parseReplay, version 2', () => {
     expect(parse(v2)).toEqual({
       world: 'garden',
       tuning: DEFAULT_TUNING,
-      start: { mode: 'normal', checkpoint: high!.index, powers: { dash: true }, taken: [farSeed!.index] },
+      start: { mode: 'normal', checkpoint: high!.index, powers: { dash: true, glide: false }, taken: [farSeed!.index] },
       frames,
     });
     expect(parseReplay(JSON.stringify(v2), worldNamed).world).toBe(GARDEN);
@@ -42,6 +44,24 @@ describe('parseReplay, version 2', () => {
     expect(parse(JSON.parse(stringifyReplay(gamer, world)))).toEqual(gamer);
   });
 
+  it('reads a power added since version 2 as not held when absent, and writes it only when held', () => {
+    const glide = { ...v2, start: { ...start, powers: { dash: true, glide: true } } };
+    const { replay, world } = parseReplay(JSON.stringify(glide), worldNamed);
+    expect(replay.start).toMatchObject({ powers: { dash: true, glide: true } });
+    expect(JSON.parse(stringifyReplay(replay, world))).toEqual(glide);
+  });
+
+  it('writes every Biome 1 replay back byte for byte', () => {
+    const dir = 'scripts/replays';
+    const files = readdirSync(dir).filter((file) => file.startsWith('biome-1-') && file.endsWith('.json'));
+    expect(files.length).toBeGreaterThanOrEqual(13);
+    for (const file of files) {
+      const text = readFileSync(`${dir}/${file}`, 'utf8').trimEnd();
+      const { replay, world } = parseReplay(text, committedWorld);
+      expect(stringifyReplay(replay, world), file).toBe(text);
+    }
+  });
+
   it.each([
     ['an unknown world', { world: 'nowhere' }, /world "nowhere" is unknown/],
     ['a missing world', { world: undefined }, /world undefined is unknown/],
@@ -50,6 +70,7 @@ describe('parseReplay, version 2', () => {
     ['a lantern index in place of an id', { start: { ...start, checkpoint: 1 } }, /checkpoint 1/],
     ['a seed the world does not have', { start: { ...start, taken: ['room:7'] } }, /taken "room:7"/],
     ['a power that is not a boolean', { start: { ...start, powers: {} } }, /powers.dash/],
+    ['a later power that is not a boolean', { start: { ...start, powers: { dash: true, glide: 1 } } }, /powers.glide/],
     ['an unknown mode', { start: { mode: 'easy' } }, /mode/],
     ['a start with a checkpoint and a spawn', { start: { ...start, spawn: { x: 2.5, y: 3 } } }, /both/],
     ['a start spawn inside a solid', { start: { ...start, checkpoint: null, spawn: { x: 2.5, y: 2 } } }, /solid/],
