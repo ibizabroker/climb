@@ -9,6 +9,7 @@ import { PROVING_CROWN } from './proving/crown';
 import { PROVING_DASH } from './proving/dash';
 import { PROVING_LANTERNS } from './proving/lanterns';
 import { PROVING_POTIONS } from './proving/potions';
+import { PROVING_SPARKS } from './proving/sparks';
 import { PROVING_THORNS } from './proving/thorns';
 import { PROVING_WIND } from './proving/wind';
 
@@ -37,6 +38,7 @@ export const WORLDS = {
   'proving-potions': fixture(PROVING_POTIONS),
   'proving-crown': fixture(PROVING_CROWN),
   'proving-wind': fixture(PROVING_WIND),
+  'proving-sparks': fixture(PROVING_SPARKS),
 } as const satisfies Readonly<Record<string, WorldSource>>;
 
 export type WorldId = keyof typeof WORLDS;
