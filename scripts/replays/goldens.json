@@ -252,6 +252,17 @@
     "highest": "40448fc962fc9631",
     "path": "1ec673512a89e076"
   },
+  "proving-sparks": {
+    "steps": 740,
+    "x": "4012000000000000",
+    "y": "4000000000000000",
+    "vx": "0000000000000000",
+    "vy": "0000000000000000",
+    "mode": "grounded",
+    "deaths": 1,
+    "highest": "40202aaaaaaaaaac",
+    "path": "6f3fee41247e9580"
+  },
   "proving-thorns": {
     "steps": 800,
     "x": "3ff6000000000000",
