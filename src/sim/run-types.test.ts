@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { spawnPlayer } from './player';
-import { GAMER_START, NEW_CLIMB, perEntity, startRun, stateAt, withStateAt, type RunState } from './run-types';
+import { GAMER_START, NEW_CLIMB, perEntity, startRun, stateAt, withStateAt, type RunStart, type RunState } from './run-types';
+import { sparkCount } from './sparks';
 import { GARDEN, TOWER } from './testkit';
 import { worldOf } from './world';
 
@@ -51,8 +52,16 @@ describe('startRun', () => {
     const world = worldOf({ id: 'sparks', width: 6, rows: ['......', 'S.k.k.', '######'] });
     const second = world.entities.sparks[1]!.index;
     expect(startRun(world, NEW_CLIMB)).toMatchObject({ sparks: 0, sparkTaken: [false, false] });
-    expect(startRun(world, { ...NEW_CLIMB, sparks: 1, sparkTaken: [second] })).toMatchObject({ sparks: 1, sparkTaken: [false, true] });
+    expect(startRun(world, { ...NEW_CLIMB, sparks: sparkCount(1), sparkTaken: [second] })).toMatchObject({ sparks: 1, sparkTaken: [false, true] });
     expect(startRun(world, GAMER_START)).not.toHaveProperty('sparks');
+  });
+
+  it('takes only a spark count made by sparkCount, which holds it to 0 to SPARK_SLOTS', () => {
+    // @ts-expect-error a bare number is not a SparkCount
+    const bare: RunStart = { ...NEW_CLIMB, sparks: 2 };
+    expect(bare).toHaveProperty('sparks', 2);
+    for (const bad of [-1, 2, 0.5, Number.NaN]) expect(() => sparkCount(bad)).toThrow(RangeError);
+    expect(sparkCount(1)).toBe(1);
   });
 
   it("adds the world's entry powers to every start, gamer runs too", () => {

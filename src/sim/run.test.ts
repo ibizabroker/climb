@@ -5,6 +5,7 @@ import { GATE_REACH } from './crown';
 import { ARRIVING_STEPS, DYING_STEPS, stepRun } from './run';
 import { GAMER_START, NEW_CLIMB, startRun, withStateAt, type NormalRun, type RunState } from './run-types';
 import { PIT, script, simulateRun, TOWER } from './testkit';
+import { sparkCount } from './sparks';
 import { BASE_TILES, touchesReach } from './triggers';
 import { DEFAULT_TUNING } from './tuning';
 import { IDLE_FRAME } from './types';
@@ -35,7 +36,7 @@ function midClimb(): NormalRun {
     potion: { kind: 'lumen', stepsLeft: 900 },
     dash: { charges: 0, cooldown: 12 },
     powers: { dash: true, glide: false },
-    sparks: 1,
+    sparks: sparkCount(1),
   };
 }
 

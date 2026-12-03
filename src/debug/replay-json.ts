@@ -4,7 +4,7 @@ import { PLAYER_BODY } from '../sim/player';
 import type { Replay } from '../sim/replay';
 import { GAMER_START, NO_POWERS, type Powers, type RunStart } from '../sim/run-types';
 import { DEFAULT_TUNING, inTuningRange, type Tuning } from '../sim/tuning';
-import { SPARK_SLOTS } from '../sim/sparks';
+import { SPARK_SLOTS, sparkCount, type SparkCount } from '../sim/sparks';
 import type { InputFrame, Vec2 } from '../sim/types';
 import type { World } from '../sim/world';
 import { encodeFrames, parseFrameRows } from './replay-frames';
@@ -121,10 +121,10 @@ function indicesNamed<I>(entities: readonly { readonly id: string; readonly inde
 }
 
 /** Absent in a replay from before sparks, which carried none. A spark carried is one taken, so no more than `taken`. */
-function parseSparks(value: unknown, taken: number): number | undefined {
+function parseSparks(value: unknown, taken: number): SparkCount | undefined {
   if (value === undefined) return undefined;
   const most = Math.min(SPARK_SLOTS, taken);
-  if (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value <= most) return value;
+  if (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value <= most) return sparkCount(value);
   throw new Error(`replay start.sparks is not a whole number from 0 to ${most}, the slots and the sparks taken`);
 }
 
