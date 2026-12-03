@@ -13,7 +13,7 @@ const empty = (n: number) => Array.from({ length: n }, () => '#........#');
 
 describe('checkWorld', () => {
   it('passes every registered world', () => {
-    for (const [id, source] of Object.entries(WORLDS).filter(([id]) => !id.startsWith('biome-2'))) expect([id, checkWorld(source, NO_LIMIT)]).toEqual([id, []]);
+    for (const [id, source] of Object.entries(WORLDS).filter(([id]) => id !== 'biome-2')) expect([id, checkWorld(source, NO_LIMIT)]).toEqual([id, []]);
   });
 
   it('names the chunk, row, and column of a row of the wrong width', () => {
@@ -66,7 +66,7 @@ describe('checkWorld', () => {
   });
 
   it('measures every registered world under its render limit', () => {
-    const tallest = Math.max(...(Object.keys(WORLDS) as WorldId[]).filter((id) => !id.startsWith('biome-2')).map((id) => loadWorld(id).height));
+    const tallest = Math.max(...(Object.keys(WORLDS) as WorldId[]).filter((id) => id !== 'biome-2').map((id) => loadWorld(id).height));
     expect(tallest).toBe(837);
   });
 });
