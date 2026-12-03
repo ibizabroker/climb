@@ -8,9 +8,10 @@ import { GAMER_START, NEW_CLIMB, startRun, type RunState } from '../sim/run-type
 import { GARDEN, PIT, script, TOWER } from '../sim/testkit';
 import { IDLE_FRAME } from '../sim/types';
 import { DEFAULT_TUNING, TUNING_RANGES, type Tuning } from '../sim/tuning';
-import type { World } from '../sim/world';
+import { worldOf, type World } from '../sim/world';
 
-const WORLDS: Readonly<Record<string, World>> = { 'test-tower': TOWER, garden: GARDEN, pit: PIT };
+const SPARKS = worldOf({ id: 'sparks', width: 6, rows: ['......', 'S.k.k.', '######'] });
+const WORLDS: Readonly<Record<string, World>> = { 'test-tower': TOWER, garden: GARDEN, pit: PIT, sparks: SPARKS };
 const worldNamed = (id: string) => WORLDS[id];
 const parse = (value: unknown) => parseReplay(JSON.stringify(value), worldNamed).replay;
 
@@ -51,6 +52,20 @@ describe('parseReplay, version 2', () => {
     expect(JSON.parse(stringifyReplay(replay, world))).toEqual(glide);
   });
 
+  it('reads a start from before sparks as carrying none and taking none, and writes it with no spark fields', () => {
+    const old = { ...v2, world: 'sparks', start: { ...start, checkpoint: null, taken: [] } };
+    const { replay, world } = parseReplay(JSON.stringify(old), worldNamed);
+    expect(startRun(world, replay.start)).toMatchObject({ sparks: 0, sparkTaken: [false, false] });
+    expect(JSON.parse(stringifyReplay(replay, world))).toEqual(old);
+  });
+
+  it('reads and writes the sparks a start carries and has taken, by id', () => {
+    const carried = { ...v2, world: 'sparks', start: { ...start, checkpoint: null, taken: [], sparks: 1, sparkTaken: ['sparks:1'] } };
+    const { replay, world } = parseReplay(JSON.stringify(carried), worldNamed);
+    expect(startRun(world, replay.start)).toMatchObject({ sparks: 1, sparkTaken: [false, true] });
+    expect(JSON.parse(stringifyReplay(replay, world))).toEqual(carried);
+  });
+
   it('writes every Biome 1 replay back byte for byte', () => {
     const dir = 'scripts/replays';
     const files = readdirSync(dir).filter((file) => file.startsWith('biome-1-') && file.endsWith('.json'));
@@ -70,6 +85,8 @@ describe('parseReplay, version 2', () => {
     ['a lantern index in place of an id', { start: { ...start, checkpoint: 1 } }, /checkpoint 1/],
     ['a seed the world does not have', { start: { ...start, taken: ['room:7'] } }, /taken "room:7"/],
     ['a power that is not a boolean', { start: { ...start, powers: {} } }, /powers.dash/],
+    ['more sparks than a run carries', { start: { ...start, sparks: 2 } }, /sparks/],
+    ['a spark the world does not have', { start: { ...start, sparkTaken: ['room:0'] } }, /sparkTaken "room:0" is not a spark/],
     ['a later power that is not a boolean', { start: { ...start, powers: { dash: true, glide: 1 } } }, /powers.glide/],
     ['an unknown mode', { start: { mode: 'easy' } }, /mode/],
     ['a start with a checkpoint and a spawn', { start: { ...start, spawn: { x: 2.5, y: 3 } } }, /both/],

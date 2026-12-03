@@ -43,12 +43,13 @@ const SYSTEMS: readonly SystemStep[] = [
   stepCrown,
 ];
 
-/** A respawn is a fresh start from what a death keeps: lit lanterns, the checkpoint, powers, seeds, and the finish. Pause Restart does the same with no death. */
+/** A respawn is a fresh start from what a death keeps: lit lanterns, the checkpoint, powers, seeds, sparks, and the finish. Pause Restart does the same with no death. */
 export function respawned(run: RunState, world: World): RunState {
   const phase: RunPhase = { kind: 'arriving', steps: 0 };
   if (run.mode === 'gamer') return { ...startRun(world, GAMER_START), phase };
   const fresh = startRun(world, { mode: 'normal', checkpoint: run.checkpoint, powers: run.powers, taken: [] });
-  return { ...fresh, step: run.step + 1, phase, lit: run.lit, taken: run.taken, finishedAt: run.finishedAt };
+  const { lit, taken, sparks, sparkTaken, finishedAt } = run;
+  return { ...fresh, step: run.step + 1, phase, lit, taken, sparks, sparkTaken, finishedAt };
 }
 
 function phaseAfter(phase: Exclude<RunPhase, { kind: 'dying' }>, dead: boolean): RunPhase {

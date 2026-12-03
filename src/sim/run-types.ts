@@ -104,6 +104,9 @@ type RunProgress =
       /** The lantern a death respawns at, or null for the level spawn. It is always lit. */
       readonly checkpoint: EntityIndex<'lantern'> | null;
       readonly lit: PerEntity<'lantern', boolean>;
+      /** Sparks carried, 0 to `SPARK_SLOTS`. */
+      readonly sparks: number;
+      readonly sparkTaken: PerEntity<'spark', boolean>;
     }
   | { readonly mode: 'gamer' };
 
@@ -119,6 +122,10 @@ export type RunStart =
       readonly checkpoint: EntityIndex<'lantern'> | null;
       readonly powers: Powers;
       readonly taken: readonly EntityIndex<'seed'>[];
+      /** Sparks carried at the start. Absent reads as 0, so a replay or save from before sparks reads unchanged. */
+      readonly sparks?: number;
+      /** Sparks already taken. Absent reads as none. */
+      readonly sparkTaken?: readonly EntityIndex<'spark'>[];
       /**
        * Where the feet start when `checkpoint` is null, in place of the level spawn. Only a replay recorded
        * before runs existed sets it. A death still returns to the level spawn.
@@ -161,6 +168,8 @@ export function startRun(world: World, start: RunStart): RunState {
     mode: 'normal',
     checkpoint,
     lit: perEntity(lanterns, (lantern) => lantern === at),
+    sparks: normal.sparks ?? 0,
+    sparkTaken: perEntity(world.entities.sparks, (spark) => normal.sparkTaken?.includes(spark.index) ?? false),
   };
 }
 
