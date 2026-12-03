@@ -10,6 +10,7 @@ import { PROVING_DASH } from './proving/dash';
 import { PROVING_LANTERNS } from './proving/lanterns';
 import { PROVING_POTIONS } from './proving/potions';
 import { PROVING_THORNS } from './proving/thorns';
+import { PROVING_WIND } from './proving/wind';
 
 /**
  * A biome gets every `level-check` rule. A fixture is a dev world that skips the pacing rules, so the test tower needs
@@ -35,6 +36,7 @@ export const WORLDS = {
   'proving-dash': fixture(PROVING_DASH),
   'proving-potions': fixture(PROVING_POTIONS),
   'proving-crown': fixture(PROVING_CROWN),
+  'proving-wind': fixture(PROVING_WIND),
 } as const satisfies Readonly<Record<string, WorldSource>>;
 
 export type WorldId = keyof typeof WORLDS;
