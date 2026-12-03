@@ -66,15 +66,15 @@
     "path": "529c0a0450f6bf15"
   },
   "biome-1-clear": {
-    "steps": 23317,
-    "x": "3ff6000000000000",
+    "steps": 23790,
+    "x": "4026f0c83fb72e9d",
     "y": "408a100000000000",
     "vx": "0000000000000000",
     "vy": "0000000000000000",
     "mode": "grounded",
     "deaths": 0,
-    "highest": "408a10ccccccccc9",
-    "path": "c56b6a46413c088b"
+    "highest": "408a10962fc962f9",
+    "path": "71e006bc74ea3f2e"
   },
   "biome-1-d-roots-clear": {
     "steps": 3358,
@@ -99,48 +99,48 @@
     "path": "932907e6f354422e"
   },
   "biome-1-e-crown-clear": {
-    "steps": 9055,
-    "x": "3ff6000000000000",
+    "steps": 9528,
+    "x": "4026f0c83fb72e9d",
     "y": "408a100000000000",
     "vx": "0000000000000000",
     "vy": "0000000000000000",
     "mode": "grounded",
     "deaths": 0,
-    "highest": "408a10ccccccccc9",
-    "path": "219cb43ee8bcd338"
+    "highest": "408a10962fc962f9",
+    "path": "ba221824c8a32bd4"
   },
   "biome-1-e-crown-secrets": {
-    "steps": 10268,
-    "x": "3ff6000000000000",
+    "steps": 10729,
+    "x": "4026f0c83fb72e9d",
     "y": "408a100000000000",
     "vx": "0000000000000000",
     "vy": "0000000000000000",
     "mode": "grounded",
     "deaths": 0,
-    "highest": "408a10ccccccccc9",
-    "path": "63996fba33d78641"
+    "highest": "408a10962fc962f9",
+    "path": "a51277487af4abbf"
   },
   "biome-1-e-crown-upper": {
-    "steps": 7864,
-    "x": "3ff6000000000000",
+    "steps": 8325,
+    "x": "4026f0c83fb72e9d",
     "y": "408a100000000000",
     "vx": "0000000000000000",
     "vy": "0000000000000000",
     "mode": "grounded",
     "deaths": 0,
-    "highest": "408a10ccccccccc9",
-    "path": "211a6e3ad0c0b1b8"
+    "highest": "408a10962fc962f9",
+    "path": "beb23cc86e8d8f52"
   },
   "biome-1-gamer": {
-    "steps": 23317,
-    "x": "3ff6000000000000",
+    "steps": 23790,
+    "x": "4026f0c83fb72e9d",
     "y": "408a100000000000",
     "vx": "0000000000000000",
     "vy": "0000000000000000",
     "mode": "grounded",
     "deaths": 0,
-    "highest": "408a10ccccccccc9",
-    "path": "c56b6a46413c088b"
+    "highest": "408a10962fc962f9",
+    "path": "71e006bc74ea3f2e"
   },
   "proving-crumble-drop": {
     "steps": 700,
