@@ -230,6 +230,39 @@
     "highest": "4012222222222223",
     "path": "ab10ea0f48a9b6f6"
   },
+  "proving-wind-feather": {
+    "steps": 204,
+    "x": "4002ddddddddde4f",
+    "y": "4032000000000000",
+    "vx": "0000000000000000",
+    "vy": "0000000000000000",
+    "mode": "grounded",
+    "deaths": 0,
+    "highest": "4038200000000000",
+    "path": "ea3cf6474a2d0d8b"
+  },
+  "proving-wind-headwind": {
+    "steps": 193,
+    "x": "4023cda740da741a",
+    "y": "4040000000000000",
+    "vx": "0000000000000000",
+    "vy": "0000000000000000",
+    "mode": "grounded",
+    "deaths": 0,
+    "highest": "40418ccccccccccd",
+    "path": "8c04b2e36705ff2d"
+  },
+  "proving-wind-tailwind": {
+    "steps": 170,
+    "x": "4027d5555555554d",
+    "y": "4018000000000000",
+    "vx": "0000000000000000",
+    "vy": "0000000000000000",
+    "mode": "grounded",
+    "deaths": 0,
+    "highest": "40242aaaaaaaaaab",
+    "path": "4e6656b847576594"
+  },
   "test-tower-clear": {
     "steps": 8220,
     "x": "402bf2c5f92c5f89",
