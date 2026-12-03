@@ -37,6 +37,10 @@ const MOMENTS = [
   { y: 796, name: 'nub-under-the-lid' },
   { y: 799, name: 'last-bar' },
   { y: 809, name: 'crown-lantern' },
+  { y: 812, name: 'finale-decoy' },
+  { y: 820, name: 'finale-nub' },
+  { y: 822, name: 'finale-over-the-lid' },
+  { y: 828, name: 'finale-bar' },
   { y: 834, name: 'crown-shrine' },
 ];
 /** Thorns this far above the feet must already be on screen. */
@@ -134,8 +138,8 @@ async function moments({ page }, { outDir, device, port }) {
   return { screenshot: shots.at(-1), shots, missed, hiddenThorns: hidden.length, firstHidden: hidden[0] ?? null, pass: missed.length === 0 && hidden.length === 0 };
 }
 
-/** The pods the main route drinks: two Lumen, three Wisp, two Feather, then Lumen and Wisp in the last room. */
-const CLEAR_POTIONS = 9;
+/** The pods the main route drinks: two Lumen, three Wisp, two Feather, Lumen and Wisp in the last room, and Lumen and Wisp in the finale. */
+const CLEAR_POTIONS = 11;
 /** The secrets replay also drinks the seed ladder's Lumen and the Ember beside the second seed. */
 const SECRETS_POTIONS = CLEAR_POTIONS + 2;
 

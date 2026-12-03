@@ -15,10 +15,10 @@ const section = world.entities.sections.find((s) => s.id === 'e-crown')!;
 const ours = <T extends { readonly id: string }>(list: readonly T[]) => list.filter((e) => e.id.startsWith('e-crown:'));
 const crown = world.entities.shrines.find((s) => s.kind === 'crown')!;
 const lantern = (id: string) => world.entities.lanterns.find((l) => l.id === id)!;
-/** The crown's floor, where the potion rooms above the lantern at 618 end. */
+/** The last lantern's floor, where the potion rooms above the lantern at 618 end and the finale begins. */
 const CROWN_FLOOR = 809;
 /** The potions the main route drinks, in order: the pods are few, and each is a room's key. */
-const CLEAR_POTIONS = ['lumen', 'lumen', 'wisp', 'wisp', 'wisp', 'feather', 'feather', 'lumen', 'wisp'];
+const CLEAR_POTIONS = ['lumen', 'lumen', 'wisp', 'wisp', 'wisp', 'feather', 'feather', 'lumen', 'wisp', 'lumen', 'wisp'];
 /** The secrets replay drinks Lumen first for the seed ladder, and Ember above the Feather ledges for the seed beside the wall. */
 const SECRETS_POTIONS = ['lumen', ...CLEAR_POTIONS.slice(0, 6), 'ember', ...CLEAR_POTIONS.slice(6)];
 
@@ -60,7 +60,7 @@ describe('e-crown, the gauntlet and the crown', () => {
     });
   }
 
-  it('drinks nine potions on the main route, in the rooms\' order, and takes no seed', () => {
+  it('drinks eleven potions on the main route, in the rooms\' order, and takes no seed', () => {
     const { events } = play('biome-1-e-crown-clear');
     expect(potionsTaken(events)).toEqual(CLEAR_POTIONS);
     expect(events.some((e) => e.kind === 'seedTaken')).toBe(false);
