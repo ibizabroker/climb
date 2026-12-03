@@ -1,5 +1,5 @@
-import type { HiddenPlatform, PotionKind } from '../level/entities';
-import { isOnTop, moveAndCollide } from './collide';
+import type { HiddenPlatform, PotionKind, Wind } from '../level/entities';
+import { isOnTop, moveAcross, moveAndCollide } from './collide';
 import { PLAYER_BODY } from './player';
 import {
   stateAt,
@@ -13,6 +13,7 @@ import { activeWorld } from './solids';
 import { touchesTile } from './triggers';
 import { msToSteps, type Tuning } from './tuning';
 import { STEP_SECONDS, type InputFrame, type Player, type Rect } from './types';
+import { WIND_DRIFT, windAt } from './wind';
 import type { World } from './world';
 
 interface PotionRule {
@@ -81,17 +82,18 @@ function hold(run: RunState, before: RunState, world: World): RunState {
 }
 
 /**
- * Whether a fall from where the player is lands within the jump buffer, so the press becomes a ground jump.
- * It ignores jump cut and steering, which a buffer window this short barely feels.
+ * Whether a fall from where the player is lands within the jump buffer, so the press becomes a ground jump. It drifts
+ * the body with the wind as `stepWind` does, and ignores jump cut and steering, which a buffer window this short barely feels.
  */
-function landsWithinBuffer(player: Player, tuning: Tuning, solids: readonly Rect[]): boolean {
+function landsWithinBuffer(player: Player, tuning: Tuning, solids: readonly Rect[], winds: readonly Wind[]): boolean {
   let { pos } = player;
   let vy = player.vel.y;
   for (let step = 0; step < msToSteps(tuning.jumpBufferMs); step++) {
     vy = Math.max(vy - (vy > 0 ? tuning.gravity : tuning.gravity * tuning.fallGravityMultiplier) * STEP_SECONDS, -tuning.maxFallSpeed);
     const moved = moveAndCollide(pos, PLAYER_BODY, { x: player.vel.x * STEP_SECONDS, y: vy * STEP_SECONDS }, solids, 0);
     if (moved.contacts.below) return true;
-    pos = moved.pos;
+    const side = windAt(moved.pos, winds);
+    pos = side === null ? moved.pos : moveAcross(moved.pos, PLAYER_BODY, side * WIND_DRIFT * STEP_SECONDS, solids);
   }
   return false;
 }
@@ -104,7 +106,7 @@ function wispJump(run: RunState, input: InputFrame, tuning: Tuning, world: World
   const { player } = run;
   const { mode } = player;
   if (run.potion?.kind !== 'wisp' || !input.jumpPressed || mode.kind !== 'airborne' || mode.bufferedJump !== 0) return run;
-  if (landsWithinBuffer(player, tuning, activeWorld(run, world).solids)) return run;
+  if (landsWithinBuffer(player, tuning, activeWorld(run, world).solids, world.entities.winds)) return run;
   return {
     ...ended(run, world),
     player: {
