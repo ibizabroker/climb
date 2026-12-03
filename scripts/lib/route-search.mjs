@@ -47,7 +47,38 @@ export function createSearch({ world, tuning, stepRun }) {
     for (const a of [-1, 0, 1]) for (const h of [16, 60]) for (const again of [12, 24, 36]) yield { pre: [], hold: h, air: [a], again };
   }
 
+  /**
+   * Jumps held past the top into a glide, while the run holds the power. `hold` lets go that many steps in, or never at
+   * 260. A low one cuts the jump short and presses again at `glide` to float from under the full height. With Wisp, the
+   * first glide lets go ten steps before the air jump, so that press has room to come early, and the jump is held into
+   * a second glide. With a dash to spend, the hold goes on after it.
+   */
+  function* glides(run, useDash) {
+    if (!run.powers.glide) return;
+    const dirs = [-1, 0, 1];
+    const holds = [100, 160, 260];
+    if (kind(run) === 'grounded') {
+      const leads = [[], ...[-1, 1].flatMap((d) => [6, 14, 30].map((runUp) => Array(runUp).fill(frame(d, false, false))))];
+      for (const pre of leads) for (const a of dirs) {
+        for (const h of holds) {
+          yield { pre, hold: h, air: [a] };
+          for (const b of dirs) if (b !== a) yield { pre, hold: h, air: [a, 14, b] };
+        }
+        for (const h of [1, 8]) for (const glide of [12, 24]) yield { pre, hold: h, air: [a], glide };
+      }
+      if (run.potion?.kind === 'wisp') for (const a of dirs) for (const again of [50, 80, 110, 140]) yield { pre: [], hold: again - 10, air: [a], again, float: true };
+      if (useDash && run.powers.dash && run.dash.charges > 0) for (const d of [-1, 1]) for (const at of [14, 34]) yield { pre: [], hold: 260, air: [d, at, d], dash: at };
+    } else {
+      for (const h of holds) for (const a of dirs) yield { pre: [], hold: h, air: [a] };
+    }
+  }
+
   function* macros(run, useDash) {
+    yield* plainMacros(run, useDash);
+    yield* glides(run, useDash);
+  }
+
+  function* plainMacros(run, useDash) {
     yield* wisps(run);
     if (useDash) yield* dashes(run);
     const k = kind(run);
@@ -90,10 +121,11 @@ export function createSearch({ world, tuning, stepRun }) {
     const [a, s, b] = m.air;
     const n = Math.max(m.hold, 1);
     for (let i = 0; i < 260; i++) {
-      const again = m.again !== undefined && i >= m.again && i < m.again + 30;
+      const again = m.again !== undefined && i >= m.again && (m.float || i < m.again + 30);
+      const glide = m.glide !== undefined && i >= m.glide;
       // The hold lets go the step before Wisp's press, as a key must.
-      const jump = (m.hold > 0 && i < (m.again === undefined ? n : Math.min(n, m.again - 1))) || again;
-      keys[pre.length + i] = frameKey(m.walk ?? (s !== undefined && i >= s ? b : a), jump, (m.hold > 0 && i === 0) || i === m.again, i === m.dash);
+      const jump = (m.hold > 0 && i < (m.again === undefined ? n : Math.min(n, m.again - 1))) || again || glide;
+      keys[pre.length + i] = frameKey(m.walk ?? (s !== undefined && i >= s ? b : a), jump, (m.hold > 0 && i === 0) || i === m.again || i === m.glide, i === m.dash);
     }
     return { keys, air: pre.length };
   }
