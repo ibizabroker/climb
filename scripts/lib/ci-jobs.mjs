@@ -1,5 +1,6 @@
 // The CI jobs that run tests a change can skip, and the paths that start each. CI's `jobs` step asks `jobsFor` which
-// to run; slow-lanes.test.mjs keeps every file a job's tests import inside that job's paths.
+// to run; ci-jobs.test.mjs keeps every file a job's tests import inside that job's paths.
+import { execFileSync } from 'node:child_process';
 import { matchesGlob } from 'node:path';
 
 // Files every job's tests may load, so a change to one runs every job.
@@ -42,3 +43,8 @@ export function jobsFor(files) {
   }
   return jobs;
 }
+
+/** The files changed between `base` and HEAD. `--no-renames` lists both paths of a move, so moving a file a job
+ * reads away still starts that job. */
+export const changedSince = (base, cwd = '.') =>
+  execFileSync('git', ['diff', '--name-only', '--no-renames', `${base}...HEAD`], { cwd, encoding: 'utf8' }).split('\n').filter(Boolean);
