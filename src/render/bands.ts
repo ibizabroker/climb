@@ -81,7 +81,30 @@ export const BIOME_1_BANDS: BandSet = {
   aurora: null,
 };
 
-const WORLD_BANDS: Partial<Record<WorldId, BandSet>> = { 'biome-1': BIOME_1_BANDS };
+/**
+ * Biome 2, the Canopy, is the climb's one warm biome, and each band turns its haze at least 8 degrees from every other:
+ * a plum dusk on the shore, a rose sky over the Cap Sea, honey under the gills of the Vault, then a burnt amber as the
+ * light goes. Amber is redder and darker than the test tower's, which sat 3 degrees from honey and read as the same
+ * place. The rose to honey handover is the lighting reveal, about one screen tall. The edges are the plan's first
+ * guess and move once the biome's lanterns have heights.
+ */
+export const BIOME_2_BANDS: BandSet = {
+  colors: {
+    sky: [0x2a1a3a, 0x3a1828, 0x3a2010, 0x2c1014],
+    haze: [0x8a5072, 0xe07a5a, 0xe0a44e, 0xd8702c],
+    glow: [0xff8a5c, 0xffb08a, 0xffd476, 0xff9a3c],
+    mist: [0x5e4262, 0xa85a5a, 0xa8743a, 0x9a4a2c],
+  },
+  edges: [
+    { at: 150, half: 12 },
+    { at: 350, half: 6 },
+    { at: 720, half: 14 },
+  ],
+  aurora: null,
+};
+
+/** `proving-canopy` stands in for `biome-2` until that world exists. */
+const WORLD_BANDS: Partial<Record<WorldId, BandSet>> = { 'biome-1': BIOME_1_BANDS, 'proving-canopy': BIOME_2_BANDS };
 
 /** The bands a world shows: its biome's own, or the test tower's for a dev world. */
 export const bandsFor = (id: WorldId, levelHeight: number): BandSet => WORLD_BANDS[id] ?? towerBands(levelHeight);
