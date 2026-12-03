@@ -92,12 +92,16 @@ async function takeLightDieRespawn({ page }, { outDir, device }) {
   return { screenshot: [landedShot, backShot, endShot], events, checks, pass: Object.values(checks).every(Boolean) };
 }
 
-/** A carried spark and a lit socket survive a reload: Continue comes back at the socket with the spark in the pip. */
+/**
+ * A carried spark and both kindled sockets survive a reload. After the replay lights both sockets, Umbo takes the third
+ * spark. Continue comes back at the left socket, the checkpoint, with the right socket still lit and the spark in the pip,
+ * and touching the right socket again spends nothing.
+ */
 async function saveKeepsSpark({ page }, { outDir, device }) {
   await openTitle(page, WORLD);
   await startFromTitle(page, 'normal');
-  await play(page, REPLAY.frames.slice(0, TO_SOCKETS));
-  await walkRight(page, 100);
+  await play(page, REPLAY.frames);
+  await walkRight(page, 110);
   const carried = await getState(page);
   const written = JSON.parse((await page.evaluate((key) => localStorage.getItem(key), SAVE_KEY)) ?? 'null');
   await openTitle(page, WORLD);
@@ -108,16 +112,22 @@ async function saveKeepsSpark({ page }, { outDir, device }) {
   const resumed = await getState(page);
   const pip = await pipOf(page);
   const screenshot = await shoot(page, outDir, `sparks-continue-${device}`);
-  const [left] = resumed.world.entities.lanterns;
+  await watchEvents(page);
+  await walkRight(page, 24);
+  const touched = await getState(page);
+  const events = await stopEvents(page);
+  const [left, right] = resumed.world.entities.lanterns;
   const checks = {
-    carriedBeforeReload: carried.run.sparks === 1 && carried.run.sparksTaken === 2,
-    saved: written?.lanternId === left.id && written?.sparks === 1 && written?.sparkTaken?.length === 2,
+    carriedBeforeReload: carried.run.sparks === 1 && carried.run.sparksTaken === 3 && carried.run.lit === 2,
+    saved: written?.lanternId === left.id && written?.sparks === 1 && written?.sparkTaken?.length === 3 && written?.kindled?.length === 2,
     continueOffered: label === 'Continue',
-    resumedAtSocket: atBase(resumed.player, left.base) && resumed.run.checkpoint === left.id && resumed.run.lit >= 1,
-    sparkKept: resumed.run.sparksTaken === 2,
+    resumedAtSocket: atBase(resumed.player, left.base) && resumed.run.checkpoint === left.id && resumed.run.lit === 2,
+    sparkKept: resumed.run.sparks === 1 && resumed.run.sparksTaken === 3,
     pipMint: pip.shown && pip.color === MINT && pip.fill === 'currentColor',
+    touchedRight: touched.player.pos.x >= right.base.x - 0.5,
+    touchSpendsNothing: touched.run.sparks === 1 && touched.run.lit === 2 && !events.some((event) => event.kind === 'lanternKindled'),
   };
-  return { screenshot, written, pip, checks, pass: Object.values(checks).every(Boolean) };
+  return { screenshot, written, pip, events, touchedAt: touched.player.pos, checks, pass: Object.values(checks).every(Boolean) };
 }
 
 /** A gamer run walks through a spark and lands on both sockets, and takes and lights nothing. It shows no pip. */
