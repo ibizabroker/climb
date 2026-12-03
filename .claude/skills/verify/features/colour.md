@@ -4,11 +4,13 @@ Biome 1's look by height: the four teal bands in `BIOME_1_BANDS` (`src/render/ba
 
 ## Sub-features
 
+- `canopy-colour-tour` shows Biome 2's four bands, `BIOME_2_BANDS`, in the dev world `proving-canopy`, until `biome-2` has lanterns to rest at. It stops at nine spots, bottom to top: `canopy-dusk-floor` and `canopy-dusk` (plum), `canopy-rose-low` and `canopy-rose`, `canopy-honey-low`, `canopy-honey` and `canopy-honey-high`, then `canopy-amber` and `canopy-amber-gate`. Each rest has a lantern, a thorn bed, a potion and a seed. It saves the same shots and prints the same `reads` as `colour-tour`.
 - `colour-tour` stops at seven spots, bottom to top: `floor` (`a-floor:0`), `hollow` (`b-hollow:0`), `shrine` (`c-shrine:1`), `roots` (`d-roots:1`), `crown-base` (`e-crown:0`), `crown-lantern` (`e-crown:5`), and `crown`, which plays `biome-1-e-crown-clear.json` to its end at the top, where the feet rest near tile 834. It hides the HUD, the touch overlays and the climb's title and end cards, and saves `<spot>-<device>.png` at each.
 
 ## How to get to it (user POV)
 
 - Open `?world=biome-1&start=<lantern id>` on the dev server. Climb to see each band hand over to the next between lanterns.
+- Open `?world=proving-canopy&start=proving-canopy:<n>` for Biome 2's bands, with `n` from 0 at the floor to 8 under the gate.
 
 ## What to read
 
@@ -20,6 +22,7 @@ Biome 1's look by height: the four teal bands in `BIOME_1_BANDS` (`src/render/ba
 
 ```
 node scripts/drive.mjs colour-tour --port 5180 --device desktop --out /tmp/colour
+node scripts/drive.mjs canopy-colour-tour --port 5180 --device desktop --out /tmp/colour
 ```
 
-It passes when at every spot even the darkest tenth of the air is brighter than the ledges (`darkAirOverFill` above 1). On phones the `floor` spot varies by about 0.3 in `airOverFill` between runs, from the haze pocket's drifting noise. The other spots agree within about 0.1. Compare palettes by running it before and after a change, on `desktop`, `iphone-13`, and `pixel-7`, and comparing the shots and `reads` spot by spot.
+Each passes when at every spot even the darkest tenth of the air is brighter than the ledges (`darkAirOverFill` above 1). On phones the `floor` spot varies by about 0.3 in `airOverFill` between runs, from the haze pocket's drifting noise. The other spots agree within about 0.1. Compare palettes by running it before and after a change, on `desktop`, `iphone-13`, and `pixel-7`, and comparing the shots and `reads` spot by spot.
