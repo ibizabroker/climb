@@ -45,6 +45,7 @@ import {
 } from './render/quality';
 import { createTerrain } from './render/terrain';
 import { createThorns } from './render/thorns';
+import { createWind } from './render/wind';
 import { createSpores } from './render/spores';
 import { createWake } from './render/wake';
 import { createDashTrail } from './render/dash-trail';
@@ -87,6 +88,7 @@ const wake = createWake(PLAYER_BODY);
 const stage = createStage(container, columnDrawHeight(world.height), bandsFor(worldId, world.height), quality, wake.marks);
 const hud = createHud(container);
 if (world.entities.hazards.length > 0) stage.scene.add(createThorns(world.entities.hazards, world.solids, stage.uniforms));
+if (world.entities.winds.length > 0) stage.scene.add(createWind(world.entities.winds, stage.uniforms));
 const lanterns = createLanterns(world.entities.lanterns, stage.uniforms);
 if (world.entities.lanterns.length > 0) stage.scene.add(lanterns.mesh);
 const crumblerRects = world.entities.crumblers.map(({ rect }) => rect);
