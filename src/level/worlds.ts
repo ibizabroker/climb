@@ -7,6 +7,7 @@ import { TEST_TOWER } from './chunks/test-tower';
 import { PROVING_CRUMBLE } from './proving/crumble';
 import { PROVING_CROWN } from './proving/crown';
 import { PROVING_DASH } from './proving/dash';
+import { PROVING_GLIDE } from './proving/glide';
 import { PROVING_LANTERNS } from './proving/lanterns';
 import { PROVING_POTIONS } from './proving/potions';
 import { PROVING_THORNS } from './proving/thorns';
@@ -34,6 +35,7 @@ export const WORLDS = {
   'proving-thorns': fixture(PROVING_THORNS),
   'proving-crumble': fixture(PROVING_CRUMBLE),
   'proving-dash': fixture(PROVING_DASH),
+  'proving-glide': fixture(PROVING_GLIDE),
   'proving-potions': fixture(PROVING_POTIONS),
   'proving-crown': fixture(PROVING_CROWN),
   'proving-wind': fixture(PROVING_WIND),
