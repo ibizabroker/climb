@@ -108,6 +108,11 @@ export const SECTION_MUSIC: Readonly<Record<string, readonly MusicSpan[]>> = {
     { from: 0, key: 'gauntlet' },
     { from: 247, key: 'crown' },
   ],
+  '2a-shore': [{ from: 0, key: 'climb' }],
+  '2b-sea': [{ from: 0, key: 'climb' }],
+  '2c-vault': [{ from: 0, key: 'climb' }],
+  '2d-gills': [{ from: 0, key: 'climb' }],
+  '2e-ember': [{ from: 0, key: 'gauntlet' }, { from: 155, key: 'crown' }],
 };
 
 /** Tiles past a key's edge the player must be before the score leaves the key, so hopping on a seam does not toggle it. */

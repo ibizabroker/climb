@@ -1,6 +1,7 @@
 import { TEST_ROOM, worldOf, type World } from '../sim/world';
 import type { ChunkStack } from './biome';
 import { BIOME_1 } from './biome-1';
+import { BIOME_2 } from './biome-2';
 import { STRESS_TALL } from './chunks/stress-tall';
 import { TEST_TOWER } from './chunks/test-tower';
 import { PROVING_CRUMBLE } from './proving/crumble';
@@ -27,6 +28,7 @@ export const WORLDS = {
   'test-room': { kind: 'built', world: TEST_ROOM },
   'stress-tall': fixture(STRESS_TALL),
   'biome-1': { kind: 'biome', chunks: BIOME_1 },
+  'biome-2': { kind: 'biome', chunks: BIOME_2 },
   'proving-lanterns': fixture(PROVING_LANTERNS),
   'proving-thorns': fixture(PROVING_THORNS),
   'proving-crumble': fixture(PROVING_CRUMBLE),
