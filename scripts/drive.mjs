@@ -326,6 +326,7 @@ const DEVICE_LIMITS = {
   'menu-settings-reach': only(PHONES, 'it checks both phone orientations'),
   'dash-button': only(PHONES, 'desktop shows no touch controls'),
   'dash-touch': CDP_TOUCH,
+  'glide-touch': only(PHONES, 'desktop shows no touch controls'),
   ...Object.fromEntries(
     Object.keys(touchScenarios)
       .filter((touch) => touch !== 'touch-desktop')

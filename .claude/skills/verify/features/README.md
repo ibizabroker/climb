@@ -41,6 +41,7 @@ This directory is the maintained source for verifying the user-facing behavior o
 - [hud](hud.md)
 - [crumble](crumble.md)
 - [dash](dash.md)
+- [glide](glide.md)
 - [potions](potions.md)
 - [biome-1-a](biome-1-a.md)
 - [hollow](hollow.md)
