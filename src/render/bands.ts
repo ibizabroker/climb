@@ -64,7 +64,7 @@ export function towerBands(levelHeight: number): BandSet {
  * clear cyan forest from the shrine up, a deep blue-teal night for the gauntlet, and a saturated, brighter jewel teal
  * at the crown. Every glow stays bluer than Umbo's mint and saturated, so none pales toward white. Each handover sits
  * between the resting views of two lanterns, which reach from 27 tiles under a lantern to 15 over it: 196 and 271, 478
- * and 562, 618 and 672. Heights are from the biome's floor.
+ * and 562, 618 and 681. Heights are from the biome's floor.
  */
 export const BIOME_1_BANDS: BandSet = {
   colors: {

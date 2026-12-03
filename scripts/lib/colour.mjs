@@ -13,7 +13,7 @@ const SPOTS = [
   { name: 'shrine', start: 'c-shrine:1' },
   { name: 'roots', start: 'd-roots:1' },
   { name: 'crown-base', start: 'e-crown:0' },
-  { name: 'crown-lantern', start: 'e-crown:2' },
+  { name: 'crown-lantern', start: 'e-crown:5' },
   { name: 'crown', start: 'e-crown:0', replay: 'biome-1-e-crown-clear', feet: 686 },
 ];
 

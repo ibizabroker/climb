@@ -89,7 +89,7 @@ describe('musicKeyAt', () => {
     expect(musicKeyAt(sections, 5, null)).toBe('floor');
     expect(musicKeyAt(sections, 200, null)).toBe('climb');
     expect(musicKeyAt(sections, 600, null)).toBe('gauntlet');
-    expect(musicKeyAt(sections, 690, null)).toBe('crown');
+    expect(musicKeyAt(sections, 826, null)).toBe('crown');
   });
 
   it('holds the key while the player hops on a seam and changes it once they are clear of it', () => {

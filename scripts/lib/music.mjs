@@ -63,7 +63,7 @@ const BIOME_1_HEIGHTS = [
   { y: 7, key: 'floor' },
   { y: 199, key: 'climb' },
   { y: 622, key: 'gauntlet' },
-  { y: 672, key: 'crown' },
+  { y: 809, key: 'crown' },
 ];
 
 async function openBiome1(page, port) {
