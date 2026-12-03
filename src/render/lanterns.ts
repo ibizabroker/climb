@@ -57,13 +57,16 @@ const VERTEX = `
 attribute vec2 corner;
 attribute vec2 state;
 attribute float seed;
+attribute vec2 socket;
 varying vec2 vQ;
 varying vec2 vState;
+varying vec2 vSocket;
 varying float vSeed;
 varying float vH;
 void main() {
   vQ = corner;
   vState = state;
+  vSocket = socket;
   vSeed = seed;
   vec4 world = modelMatrix * vec4(position, 1.0);
   vH = world.y;
@@ -72,12 +75,15 @@ void main() {
 
 // A pod-lamp: a thin stalk that rises at the left of the base and arches over to the right, with three teardrop pods
 // hanging from the arch on threads. It has no dome and no spots, so it cannot read as another Umbo. Unlit the pods are
-// dark with a gleam of haze on one side. Lit they glow mint and pour a cone of light down onto the ledge.
+// dark with a gleam of haze on one side. Lit they glow mint and pour a cone of light down onto the ledge. A dormant
+// lantern, a socket, has empty husks for pods and no mint at all, until Umbo carries a spark that could light it: then
+// a mint ember beats slowly in its big husk.
 const FRAGMENT = `
 uniform float time;
 uniform vec3 base;
 varying vec2 vQ;
 varying vec2 vState;
+varying vec2 vSocket;
 varying float vSeed;
 varying float vH;
 ${BANDS_GLSL}
@@ -98,8 +104,15 @@ float pod(vec2 p, vec2 top, float size, float aa) {
   float e = length(vec2(c.x / (size * narrow), c.y / (size * 1.5)));
   return 1.0 - smoothstep(1.0 - aa / size, 1.0 + aa / size, e);
 }
+// The pod's rim alone: the pod less a smaller pod round the same centre.
+float husk(vec2 p, vec2 top, float size, float aa) {
+  vec2 centre = top - vec2(0.0, size * 1.5);
+  return max(pod(p, top, size, aa) - pod(p, centre + vec2(0.0, size * 0.9), size * 0.6, aa), 0.0);
+}
 void main() {
   float lit = vState.x;
+  // A socket shows as one until it lights.
+  float empty = vSocket.x * (1.0 - step(0.001, lit));
   float ignite = vState.y;
   vec2 u = vQ / ${SCALE.toFixed(2)};
   float aa = max(fwidth(u.y), 1e-4);
@@ -116,9 +129,9 @@ void main() {
   float threadA = line(abs(p.x - padA.x), 0.018, aa) * step(padA.y - 0.18, p.y) * step(p.y, padA.y);
   float threadB = line(abs(p.x - padB.x), 0.018, aa) * step(padB.y - 0.42, p.y) * step(p.y, padB.y);
   float threadC = line(abs(p.x - padC.x), 0.018, aa) * step(padC.y - 0.5, p.y) * step(p.y, padC.y);
-  float podA = pod(p, padA, ${glsl(PODS[0].size)}, aa);
-  float podB = pod(p, padB, ${glsl(PODS[1].size)}, aa);
-  float podC = pod(p, padC, ${glsl(PODS[2].size)}, aa);
+  float podA = mix(pod(p, padA, ${glsl(PODS[0].size)}, aa), husk(p, padA, ${glsl(PODS[0].size)}, aa), empty);
+  float podB = mix(pod(p, padB, ${glsl(PODS[1].size)}, aa), husk(p, padB, ${glsl(PODS[1].size)}, aa), empty);
+  float podC = mix(pod(p, padC, ${glsl(PODS[2].size)}, aa), husk(p, padC, ${glsl(PODS[2].size)}, aa), empty);
   float pods = max(podA, max(podB, podC));
   float threads = max(threadA, max(threadB, threadC));
   float shape = max(max(stem, threads), pods);
@@ -158,16 +171,21 @@ void main() {
   float cone = exp(-from.x * from.x / (widthAt * widthAt)) * smoothstep(-0.1, 0.15, from.y) * (1.0 - smoothstep(reach - 0.5, reach, from.y))
     / (1.0 + from.y * from.y * 0.25) * smoothstep(0.0, 0.2, u.y) * (1.0 - smoothstep(EDGE - 0.4, EDGE, abs(u.x)));
   color += MINT * ((hot + halo) * archShade * lit + cone * 0.36 * glowA);
-  gl_FragColor = vec4(color, shape);
+  // A spark carried makes a socket usable, so only then does mint show in it: an ember beating in the big husk.
+  vec2 centreA = padA - vec2(0.0, ${glsl(PODS[0].size * 1.5)});
+  float ember = (1.0 - smoothstep(0.04, 0.16, length(p - centreA))) * empty * vSocket.y * (0.55 + 0.45 * sin(time * 3.0));
+  color += MINT * ember * 1.6;
+  gl_FragColor = vec4(color, max(shape, ember));
 }`;
 
 export interface Lanterns {
   readonly mesh: Mesh;
   /**
    * Draws each lantern lit or not and sets the lamps that light the rock near the nearest lit ones. `lit` is null in a
-   * run with no lit lanterns to show, such as a gamer run, where every lantern looks like an unlit one. `now` is in seconds.
+   * run with no lit lanterns to show, such as a gamer run, where every lantern looks like an unlit one. `carrying` says a
+   * spark is carried, so every dark socket shows it could be lit. `now` is in seconds.
    */
-  frame(lit: readonly boolean[] | null, playerY: number, now: number): void;
+  frame(lit: readonly boolean[] | null, carrying: boolean, playerY: number, now: number): void;
 }
 
 /** Each lantern as a stalk and its hanging pods in one quad, all in one draw call, so a lit one costs only its fragments. */
@@ -187,11 +205,17 @@ export function createLanterns(lanterns: readonly Lantern[], uniforms: SharedUni
     index.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 2, i * 4 + 1, i * 4 + 3);
   });
   const state = new BufferAttribute(new Float32Array(count * 8), 2).setUsage(DynamicDrawUsage);
+  const socket = new BufferAttribute(new Float32Array(count * 8), 2).setUsage(DynamicDrawUsage);
+  lanterns.forEach(({ dormant }, i) => {
+    for (let k = 0; k < 4; k++) socket.setX(i * 4 + k, dormant ? 1 : 0);
+  });
+  let ready = false;
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new BufferAttribute(positions, 3));
   geometry.setAttribute('corner', new BufferAttribute(corners, 2));
   geometry.setAttribute('seed', new BufferAttribute(seeds, 1));
   geometry.setAttribute('state', state);
+  geometry.setAttribute('socket', socket);
   geometry.setIndex(index);
   const mesh = new Mesh(
     geometry,
@@ -216,7 +240,12 @@ export function createLanterns(lanterns: readonly Lantern[], uniforms: SharedUni
   let last = 0;
   return {
     mesh,
-    frame(lit, playerY, now) {
+    frame(lit, carrying, playerY, now) {
+      if (carrying !== ready) {
+        ready = carrying;
+        for (let v = 0; v < count * 4; v++) socket.setY(v, carrying ? 1 : 0);
+        socket.needsUpdate = true;
+      }
       const dt = seen ? Math.min(0.1, Math.max(0, now - last)) : 0;
       for (let i = 0; i < count; i++) {
         if (!lit?.[i]) since[i] = -1;

@@ -419,7 +419,7 @@ const loop = createLoop({
       sporeBurst = 0;
     }
     const carried = current.mode === 'normal' ? current.sparks : null;
-    lanterns.frame(current.mode === 'normal' ? current.lit : null, current.player.pos.y, performance.now() / 1000);
+    lanterns.frame(current.mode === 'normal' ? current.lit : null, (carried ?? 0) > 0, current.player.pos.y, performance.now() / 1000);
     life.frame(playerView.umbo.object.position.x, playerView.umbo.object.position.y, performance.now() / 1000);
     crumblers.frame(current, performance.now() / 1000);
     hiddenLedges.frame(current, performance.now() / 1000);
