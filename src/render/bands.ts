@@ -106,5 +106,5 @@ export const BIOME_2_BANDS: BandSet = {
 /** `proving-canopy` stands in for `biome-2` until that world exists. */
 const WORLD_BANDS: Partial<Record<WorldId, BandSet>> = { 'biome-1': BIOME_1_BANDS, 'proving-canopy': BIOME_2_BANDS };
 
-/** The bands a world shows: its biome's own, or the test tower's for a dev world. */
+/** The bands a world shows: its biome's own, the bands a proving column stands in for, or else the test tower's. */
 export const bandsFor = (id: WorldId, levelHeight: number): BandSet => WORLD_BANDS[id] ?? towerBands(levelHeight);
