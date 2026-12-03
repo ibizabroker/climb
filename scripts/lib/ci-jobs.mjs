@@ -49,6 +49,7 @@ export function jobsFor(files) {
 }
 
 /** The files changed between `base` and HEAD. `--no-renames` lists both paths of a move, so moving a file a job
- * reads away still starts that job. */
+ * reads away still starts that job. `-z` lists each path as it is, where a plain list quotes and escapes a path with
+ * an unusual character. */
 export const changedSince = (base, cwd = '.') =>
-  execFileSync('git', ['diff', '--name-only', '--no-renames', `${base}...HEAD`], { cwd, encoding: 'utf8' }).split('\n').filter(Boolean);
+  execFileSync('git', ['diff', '--name-only', '-z', '--no-renames', `${base}...HEAD`], { cwd, encoding: 'utf8' }).split('\0').filter(Boolean);
