@@ -1,8 +1,9 @@
 import { execFileSync } from 'node:child_process';
-import { readFileSync, statSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, normalize } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { jobOfTest, jobsFor } from './ci-jobs.mjs';
+import { changedSince, jobOfTest, jobsFor } from './ci-jobs.mjs';
 
 const jobs = (...files) => [...jobsFor(files)].sort();
 const slowTests = execFileSync('git', ['ls-files', '*.slow.test.ts', '*.slow.test.mjs', '**/biome-2/**/*.test.*'], { encoding: 'utf8' })
@@ -38,6 +39,25 @@ describe('the skippable CI jobs', () => {
 
   it('run nothing for a change no skippable test reads', () => {
     expect(jobs('src/render/scene.ts', 'scripts/lib/menus.mjs', 'index.html')).toEqual([]);
+  });
+
+  it('run slow when a Biome 1 replay is moved out of its folder', () => {
+    const repo = mkdtempSync(join(tmpdir(), 'ci-jobs-'));
+    const git = (...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: repo });
+    try {
+      mkdirSync(join(repo, 'scripts/replays'), { recursive: true });
+      writeFileSync(join(repo, 'scripts/replays/biome-1-clear.json'), '{"frames":[]}\n');
+      git('init', '-q');
+      git('add', '.');
+      git('commit', '-qm', 'base');
+      git('mv', 'scripts/replays/biome-1-clear.json', 'notes.json');
+      git('commit', '-qm', 'move');
+      const changed = changedSince('HEAD~1', repo);
+      expect(changed).toContain('scripts/replays/biome-1-clear.json');
+      expect([...jobsFor(changed)]).toEqual(['slow']);
+    } finally {
+      rmSync(repo, { recursive: true, force: true });
+    }
   });
 
   // A file a skippable test imports must start that test's job when it changes, or a PR could skip the test it breaks.
