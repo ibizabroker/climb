@@ -24,7 +24,7 @@ const BIOME_2 = ['**/biome-2/**', 'scripts/{replays,routes}/biome-2-*'];
 // `slow` runs the slow vitest project: Biome 1's searches and any slow test outside a biome-2 folder.
 // `biome-2` runs the biome-2 and biome-2-slow projects.
 export const JOBS = {
-  slow: ['src/level/biome-1/**', 'scripts/{replays,routes}/biome-1-*', 'scripts/lib/e-crown-gates.mjs', '**/*.slow.test.{ts,mjs}'],
+  slow: ['src/level/biome-1/**', 'scripts/{replays,routes}/biome-1-*', 'scripts/lib/{e-crown-gates,dash-gaps}.mjs', '**/*.slow.test.{ts,mjs}'],
   'biome-2': BIOME_2,
 };
 

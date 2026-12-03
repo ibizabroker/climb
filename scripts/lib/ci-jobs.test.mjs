@@ -23,16 +23,20 @@ function imports(file, seen = new Set()) {
   return seen;
 }
 
-/** The replays and routes `file` names: a literal path, or a template path whose every `${…}` some literal in
- * `file` fills, as `scripts/replays/${name}.json` with `name: 'biome-1-clear'`. */
-function dataNamedIn(file) {
-  const source = readFileSync(file, 'utf8');
-  const literals = new Set([...source.matchAll(/(['"`])((?:(?!\1)[^\n])*)\1/g)].map(([, , s]) => s));
+const literalsIn = (source) => [...source.matchAll(/(['"`])((?:(?!\1)[^\n])*)\1/g)].map(([, , s]) => s);
+
+/** The replays and routes `test` reads through `files`: a literal path, or a template path whose every `${…}` a
+ * literal in its own file or in `test` fills, as `scripts/replays/${name}.json` with `name: 'biome-1-clear'`. */
+function dataRead(test, files) {
   const named = new Set();
-  for (const [, path] of source.matchAll(/['"`](scripts\/(?:replays|routes)\/[^'"`\n]*)['"`]/g)) {
-    const parts = path.split(/\$\{[^}]*\}/).map((part) => part.replace(/[.*+?^()[\]{}|\\$]/g, '\\$&'));
-    const pattern = new RegExp(`^${parts.join('(.+)')}$`);
-    for (const data of dataFiles) if (data.match(pattern)?.slice(1).every((value) => literals.has(value))) named.add(data);
+  for (const file of files) {
+    const source = readFileSync(file, 'utf8');
+    const literals = new Set([...literalsIn(source), ...literalsIn(readFileSync(test, 'utf8'))]);
+    for (const [, path] of source.matchAll(/['"`](scripts\/(?:replays|routes)\/[^'"`\n]*)['"`]/g)) {
+      const parts = path.split(/\$\{[^}]*\}/).map((part) => part.replace(/[.*+?^()[\]{}|\\$]/g, '\\$&'));
+      const pattern = new RegExp(`^${parts.join('(.+)')}$`);
+      for (const data of dataFiles) if (data.match(pattern)?.slice(1).every((value) => literals.has(value))) named.add(data);
+    }
   }
   return named;
 }
@@ -99,7 +103,7 @@ describe('the skippable CI jobs', () => {
       if (otherBiome(file) && !jobsFor([file]).has(job)) continue;
       expect(jobsFor([file]).has(job), `${file} does not start ${job}`).toBe(true);
     }
-    for (const data of [...reached].flatMap((file) => [...dataNamedIn(file)])) {
+    for (const data of dataRead(test, reached)) {
       expect(jobsFor([data]).has(job), `${data} does not start ${job}`).toBe(true);
     }
   });
