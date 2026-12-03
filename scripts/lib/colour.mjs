@@ -7,7 +7,7 @@ import { OVERLAYS } from './umbo.mjs';
  * Where the tour stops in Biome 1: the floor, one resting lantern per band, the gauntlet under the crown, and the
  * crown itself, reached by playing the crown section's clear replay to the shrine.
  */
-const SPOTS = [
+const BIOME_1_SPOTS = [
   { name: 'floor', start: 'a-floor:0' },
   { name: 'hollow', start: 'b-hollow:0' },
   { name: 'shrine', start: 'c-shrine:1' },
@@ -16,6 +16,12 @@ const SPOTS = [
   { name: 'crown-lantern', start: 'e-crown:5' },
   { name: 'crown', start: 'e-crown:0', replay: 'biome-1-e-crown-clear', feet: 834 },
 ];
+
+/** Where the tour stops in Biome 2's colours: the floor and the eight rests of the proving column, two or three to a band. */
+const CANOPY_SPOTS = ['dusk-floor', 'dusk', 'rose-low', 'rose', 'honey-low', 'honey', 'honey-high', 'amber', 'amber-gate'].map((name, index) => ({
+  name: `canopy-${name}`,
+  start: `proving-canopy:${index}`,
+}));
 
 const COLUMN_WIDTH = 18;
 /** Frames pooled per spot, this far apart, so the thorns' pulse and the gills' flicker average out of the read. */
@@ -135,8 +141,8 @@ function readOf(colours) {
   };
 }
 
-async function visit(page, port, spot) {
-  await page.goto(`http://localhost:${port}/?world=biome-1&start=${spot.start}&play`);
+async function visit(page, port, world, spot) {
+  await page.goto(`http://localhost:${port}/?world=${world}&start=${spot.start}&play`);
   await page.waitForFunction(() => window.__climb !== undefined);
   await page.waitForFunction(() => window.__climb.getState().run.phase.kind === 'playing');
   if (spot.replay) {
@@ -171,15 +177,15 @@ const spinesOf = (page) =>
   });
 
 /**
- * Screenshots Biome 1 at the same spots on every run, with the page's overlays hidden, and measures the playable read at
+ * Screenshots a world at the same spots on every run, with the page's overlays hidden, and measures the playable read at
  * each, so palettes can be compared side by side. Passes when every spot reads: the ledges darker than even the
  * darkest tenth of the open air.
  */
-async function colourTour({ page }, { outDir, device, port }) {
+const tourOf = (world, spots) => async ({ page }, { outDir, device, port }) => {
   const shots = [];
   const reads = {};
-  for (const spot of SPOTS) {
-    await visit(page, port, spot);
+  for (const spot of spots) {
+    await visit(page, port, world, spot);
     // The crown's replay ends the run at the top, and the end card's dark veil would dim the read.
     await page.addStyleTag({ content: `${[...OVERLAYS, '.card'].join(', ')} { visibility: hidden !important; }` });
     const scale = await page.evaluate(() => window.devicePixelRatio);
@@ -202,6 +208,9 @@ async function colourTour({ page }, { outDir, device, port }) {
   }
   const pass = Object.values(reads).every(({ darkAirOverFill }) => darkAirOverFill !== null && darkAirOverFill > 1);
   return { screenshot: shots.at(-1), shots, reads, pass };
-}
+};
 
-export const colourScenarios = { 'colour-tour': colourTour };
+export const colourScenarios = {
+  'colour-tour': tourOf('biome-1', BIOME_1_SPOTS),
+  'canopy-colour-tour': tourOf('proving-canopy', CANOPY_SPOTS),
+};
