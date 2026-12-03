@@ -21,3 +21,9 @@ it('refuses a route in a world the registry does not have', () => {
   writeFileSync(route, JSON.stringify({ world: 'biome-9', start: null, hops: [], end: 60 }));
   expect(() => execFileSync('node', ['scripts/level-route.mjs', route], { stdio: 'pipe' })).toThrow(/no world biome-9/);
 });
+
+it("refuses a replay hop from another world than the route's", () => {
+  const route = join(dir, 'other-world.json');
+  writeFileSync(route, JSON.stringify({ world: 'biome-2', start: null, hops: [{ replay: 'biome-1-a-floor-clear' }], end: 60 }));
+  expect(() => execFileSync('node', ['scripts/level-route.mjs', route], { stdio: 'pipe' })).toThrow(/biome-1-a-floor-clear plays in biome-1, and this route plays in biome-2/);
+});
