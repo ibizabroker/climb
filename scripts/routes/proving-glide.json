@@ -1,0 +1,1 @@
+{ "world": "proving-glide", "start": null, "hops": [ { "x": [1, 2.2], "y": 3 }, { "x": [14, 17], "y": 3 } ], "end": 120 }
