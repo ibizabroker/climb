@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BIOME_2 } from '../../level/biome-2';
 import { checkWorld } from '../../level/check';
 import { mapOf, MAP_SCALE } from '../../level/map';
+import { worldOf } from '../../sim/world';
 import { loadWorld, WORLDS } from '../../level/worlds';
 import { MAX_LEVEL_TILES } from '../../render/terrain';
 
@@ -29,6 +30,11 @@ describe('Biome 2', () => {
       ['2d-gills', 520, 720],
       ['2e-ember', 720, 900],
     ]);
+  });
+
+  it('starts every run with the dash, however the world is built from its sections', () => {
+    expect(world.entry).toEqual({ dash: true, glide: false });
+    expect(worldOf(...BIOME_2).entry).toEqual(world.entry);
   });
 
   it("keeps each section's seam rows, so the sections meet whoever authors them", () => {

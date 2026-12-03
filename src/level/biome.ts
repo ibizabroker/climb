@@ -1,3 +1,4 @@
+import { NO_POWERS, type Powers } from '../sim/run-types';
 import type { Rect, Vec2 } from '../sim/types';
 import { parseChunk, type Chunk } from './chunk';
 import { entitiesOf, type Entities, type EntityDrafts, type Section } from './entities';
@@ -10,6 +11,8 @@ export interface Level {
   /** Bottom-centre of the `S` tile, which only the first chunk may hold. */
   readonly spawn: Vec2;
   readonly entities: Entities;
+  /** The bottom chunk's `entry`. */
+  readonly entry: Powers;
 }
 
 /** At least one chunk, bottom first. */
@@ -38,6 +41,7 @@ export function parseBiome(chunks: ChunkStack): Level {
   let bottom = 0;
   chunks.forEach((chunk, n) => {
     if (chunk.width !== width) throw new Error(`chunk ${chunk.id}: ${chunk.width} wide, expected ${width} like ${chunks[0].id}`);
+    if (n > 0 && chunk.entry) throw new Error(`chunk ${chunk.id}: entry powers outside the first chunk, ${chunks[0].id}`);
     const level = parseChunk(chunk);
     if (level.spawn) {
       if (n > 0) {
@@ -63,5 +67,5 @@ export function parseBiome(chunks: ChunkStack): Level {
     bottom += level.height;
   });
   if (!spawn) throw new Error(`chunk ${chunks[0].id}: no spawn`);
-  return { width, height: bottom, solids, spawn, entities: entitiesOf({ ...drafts, sections }) };
+  return { width, height: bottom, solids, spawn, entities: entitiesOf({ ...drafts, sections }), entry: chunks[0].entry ?? NO_POWERS };
 }
