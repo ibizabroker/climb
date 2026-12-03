@@ -6,6 +6,15 @@ on:
   push:
     branches: [main]
 
+permissions:
+  contents: read
+
+# `edited` stays so a PR moved to a new base reruns against it; a newer run for the same PR cancels the older one, so
+# a body edit or a quick second push does not leave two runs going. Pushes to main group by commit and never cancel.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
 jobs:
   check:
     runs-on: ubuntu-latest
