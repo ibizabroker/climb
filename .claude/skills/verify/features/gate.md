@@ -8,7 +8,7 @@ The crown shrine, the `C` tile, is drawn as a gate: two stalks that lean into a 
 
 ## How to verify
 
-Run `node scripts/drive.mjs gate-touch --port <port> --device <device>`. Every entry of `checks` is true: `touched.reach` is true, `touched.baseTiles` is false, and `rightEdge` is between `reach.left` and -0.5.
+Run `node scripts/drive.mjs gate-touch --port <port> --device <device>`. Every entry of `checks` is true: `touched.reach` is true, `touched.baseTiles` is false, and `rightEdge` is between `reach.left` and -0.5. The end card's fade is a CSS animation, which the harness clock does not drive, so the lane pauses it and sets it to each moment's time since the finish: `card.open.opacity` is 0 and `card.card.opacity` is 1.
 
 Read the screenshots. Each moment has a whole screen and an enlarged `-close` crop of the gate.
 
