@@ -28,6 +28,7 @@ export interface Posed {
   armFront: number;
   capDx: number;
   capSx: number;
+  capSy: number;
   wide: number;
   lid: number;
   core: number;
@@ -63,7 +64,7 @@ export function standing(): Posed {
     lean: 0, bodyY: 0,
     footBackX: UMBO.view.footB, footBackY: 0, footBackTurn: 0,
     footFrontX: UMBO.view.footF, footFrontY: 0, footFrontTurn: 0,
-    armBack: 0, armFront: 0, capDx: 0, capSx: 1, wide: 0, lid: 0, core: 1,
+    armBack: 0, armFront: 0, capDx: 0, capSx: 1, capSy: 1, wide: 0, lid: 0, core: 1,
   };
 }
 

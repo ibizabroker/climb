@@ -117,7 +117,7 @@ export function createRig(blinkSeed: number): Rig {
           lift: capLift.x,
           tilt: capTilt.x,
           sx: posed.capSx * (1 - (sink * M.cap.sinkSquashPerUnit) / 2),
-          sy: 1 + sink * M.cap.sinkSquashPerUnit,
+          sy: posed.capSy * (1 + sink * M.cap.sinkSquashPerUnit),
         },
       };
       const nearWall = clamp(frame.x / M.wall.rootX, 0, 1);

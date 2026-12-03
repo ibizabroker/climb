@@ -4,12 +4,11 @@ import { readFacts } from './facts';
 import type { Pose } from './pose';
 import { createRig } from './rig';
 
-
 export interface Animator {
   /** The pose of the latest step. */
   readonly pose: () => Pose;
-  /** Follows one simulation step: `current` is `previous` after `input`. */
-  readonly step: (previous: Player, current: Player, input: InputFrame, tuning: Tuning) => void;
+  /** Follows one simulation step: `current` is `previous` after `input`, and `gliding` is whether that step glided. */
+  readonly step: (previous: Player, current: Player, input: InputFrame, tuning: Tuning, gliding?: boolean) => void;
 }
 
 /**
@@ -22,8 +21,8 @@ export function createAnimator(blinkSeed: number, start: Player, tuning: Tuning)
   let pose = rig.step(readFacts(facing, start, start, IDLE_FRAME, tuning), tuning);
   return {
     pose: () => pose,
-    step(previous, current, input, tuning) {
-      const facts = readFacts(facing, previous, current, input, tuning);
+    step(previous, current, input, tuning, gliding) {
+      const facts = readFacts(facing, previous, current, input, tuning, gliding);
       facing = facts.facing;
       pose = rig.step(facts, tuning);
     },
