@@ -20,7 +20,8 @@ void main() {
 
 // Each tile row holds three lanes of streaks. A streak is brightest and thickest at its head, which leads the way the
 // wind blows, and thins to nothing at its tail, so a still frame shows the side as well as the motion does. Streaks
-// travel near the drift, so the eye reads the speed the sim moves Umbo.
+// travel near the drift, so the eye reads the speed the sim moves Umbo. Each lane runs a whole number of periods in one
+// turn of the wrapped clock, so the streaks do not jump when it wraps.
 const FRAGMENT = `
 uniform float time;
 varying vec2 vPos;
@@ -35,7 +36,8 @@ void main() {
   float h = hash1(lane + vSide * 17.0);
   float period = 2.4 + 2.2 * h;
   float speed = ${WIND_DRIFT.toFixed(1)} * (0.85 + 0.3 * h);
-  float u = fract((vSide * vPos.x - speed * time) / period + h * 7.0);
+  float cycles = floor(speed / period * ${WRAP_SECONDS.toFixed(1)} + 0.5);
+  float u = fract(vSide * vPos.x / period - cycles * (time / ${WRAP_SECONDS.toFixed(1)}) + h * 7.0);
   float len = (1.5 + 0.8 * hash1(lane * 3.1)) / period;
   float head = clamp(u / len, 0.0, 1.0) * step(u, len);
   float halfWidth = mix(0.01, 0.07, head * head);
