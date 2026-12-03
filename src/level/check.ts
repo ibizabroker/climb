@@ -11,7 +11,7 @@ export const LANTERN_GAP_TILES = 90;
  * coordinates are not the limit: drawn 16384 and 65536 tiles up, the rock showed no banding or jitter.
  */
 export const MAX_LEVEL_TILES = 4096;
-/** How far below a lantern, shrine, or potion the floor may be. */
+/** How far below a lantern, shrine, or potion the floor may be. A ledge Lumen lights is a floor to a potion, and to nothing else. */
 const FLOOR_BELOW_TILES = 2;
 /** How near a lantern thorns may grow, so a respawn never lands beside them. */
 const THORN_CLEARANCE_TILES = 2;
@@ -68,7 +68,8 @@ function placement(grid: Grid): string[] {
   for (const { x, y, tile } of grid.tiles()) {
     const kind = grid.kind(x, y)!;
     if (STANDING.has(kind) && grid.kind(x, y + 1) === 'solid') problems.push(grid.at(x, y, `'${tile}' overlaps a solid above it`));
-    const floored = Array.from({ length: FLOOR_BELOW_TILES }, (_, d) => grid.kind(x, y - 1 - d)).includes('solid');
+    const below = Array.from({ length: FLOOR_BELOW_TILES }, (_, d) => grid.kind(x, y - 1 - d));
+    const floored = below.includes('solid') || (kind === 'potion' && below.includes('hidden'));
     if (ON_FLOOR.has(kind) && !floored) problems.push(grid.at(x, y, `'${tile}' has no floor within ${FLOOR_BELOW_TILES} tiles below`));
     if (kind !== 'lantern') continue;
     for (let dy = -THORN_CLEARANCE_TILES; dy <= THORN_CLEARANCE_TILES; dy++) {

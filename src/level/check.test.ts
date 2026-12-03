@@ -41,6 +41,10 @@ describe('checkWorld', () => {
     expect(fixture(room('a', ['#...C....#']))).toEqual([]);
   });
 
+  it('takes a ledge Lumen lights as the floor of a potion, and of nothing else', () => {
+    expect(fixture(room('a', ['#...L.w..#', '#..hhhhh.#', ...empty(2)]))).toEqual(["chunk a, row 0, column 4: 'L' has no floor within 2 tiles below"]);
+  });
+
   it('names thorns within 2 tiles of a lantern', () => {
     expect(fixture(room('a', [], '#S.L..^..#'))).toEqual([]);
     expect(fixture(room('a', [], '#S.L.^...#'))).toEqual(['chunk a, row 0, column 5: thorns within 2 tiles of the lantern at column 3']);
