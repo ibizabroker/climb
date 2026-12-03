@@ -128,7 +128,7 @@ function parseSparks(value: unknown, taken: number): SparkCount | undefined {
   throw new Error(`replay start.sparks is not a whole number from 0 to ${most}, the slots and the sparks taken`);
 }
 
-/** A start names its lantern, seeds and sparks by id, so a level edit that renumbers them leaves the replay's start alone. */
+/** A start names its lantern, seeds, sparks and kindled sockets by id, so a level edit that renumbers them leaves the replay's start alone. */
 function parseStart(value: unknown, world: World): RunStart {
   if (!isRecord(value)) throw new Error('replay start is not an object');
   if (value['mode'] === 'gamer') return GAMER_START;
@@ -140,6 +140,8 @@ function parseStart(value: unknown, world: World): RunStart {
   const taken = indicesNamed(seeds, value['taken'], 'taken', 'seed');
   const sparkTaken = value['sparkTaken'] === undefined ? undefined : indicesNamed(sparks, value['sparkTaken'], 'sparkTaken', 'spark');
   const carried = parseSparks(value['sparks'], sparkTaken?.length ?? 0);
+  const sockets = lanterns.filter((candidate) => candidate.dormant);
+  const kindled = value['kindled'] === undefined ? undefined : indicesNamed(sockets, value['kindled'], 'kindled', 'socket');
   const start = {
     mode: 'normal',
     checkpoint: lantern?.index ?? null,
@@ -147,6 +149,7 @@ function parseStart(value: unknown, world: World): RunStart {
     taken,
     ...(carried === undefined ? {} : { sparks: carried }),
     ...(sparkTaken === undefined ? {} : { sparkTaken }),
+    ...(kindled === undefined ? {} : { kindled }),
   } as const;
   if (value['spawn'] === undefined) return start;
   if (lantern) throw new Error('replay start has both a checkpoint and a spawn');
@@ -185,15 +188,16 @@ function powersJson(powers: Powers): Partial<Powers> {
   return Object.fromEntries(POWERS.filter((power) => V2_POWERS.has(power) || powers[power]).map((power) => [power, powers[power]]));
 }
 
-/** Sparks are written only when the start has some, so a start from before sparks is written as it always was. */
+/** Sparks and kindled sockets are written only when the start has some, so a start from before sparks is written as it always was. */
 function startJson(start: RunStart, world: World): unknown {
   if (start.mode === 'gamer') return start;
   const { lanterns, seeds, sparks } = world.entities;
-  const { sparks: carried, sparkTaken, ...rest } = start;
+  const { sparks: carried, sparkTaken, kindled, ...rest } = start;
   const lantern = start.checkpoint === null ? null : lanterns[start.checkpoint];
   const taken = start.taken.map((index) => seeds[index]?.id);
   const sparkIds = (sparkTaken ?? []).map((index) => sparks[index]?.id);
-  if (lantern === undefined || [...taken, ...sparkIds].includes(undefined)) throw new RangeError('the replay start is from another world');
+  const kindledIds = (kindled ?? []).map((index) => lanterns[index]?.id);
+  if (lantern === undefined || [...taken, ...sparkIds, ...kindledIds].includes(undefined)) throw new RangeError('the replay start is from another world');
   return {
     ...rest,
     checkpoint: lantern?.id ?? null,
@@ -201,6 +205,7 @@ function startJson(start: RunStart, world: World): unknown {
     taken,
     ...(carried ? { sparks: carried } : {}),
     ...(sparkIds.length > 0 ? { sparkTaken: sparkIds } : {}),
+    ...(kindledIds.length > 0 ? { kindled: kindledIds } : {}),
   };
 }
 
