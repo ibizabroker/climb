@@ -4,14 +4,14 @@ const WIDTH = 18;
 /** Under Biome 1's 837, the tallest world the level check has measured, and 96 tiles into Biome 2's top band. */
 export const CANOPY_HEIGHT = 830;
 /** Feet heights of the lantern ledges, two or three to a Biome 2 band, each a resting view clear of every handover. */
-export const CANOPY_RESTS = [100, 200, 300, 400, 560, 680, 770, 815] as const;
+export const CANOPY_RESTS = [100, 198, 300, 398, 560, 680, 770, 814] as const;
 
 const OPEN = `#${'.'.repeat(WIDTH - 2)}#`;
 const put = (row: string, x: number, tiles: string): string => row.slice(0, x) + tiles + row.slice(x + tiles.length);
 
 const POTIONS = ['f', 'e', 'w', 'u'] as const;
 const STEP_SLOTS = [2, 7, 12, 7] as const;
-const GATE_LEDGE = CANOPY_HEIGHT - 6;
+const GATE_LEDGE = CANOPY_HEIGHT - 5;
 
 /** A ledge the climb must stand on: its row, counted up from the floor, and where its tiles start. */
 type Ledge = { readonly row: number; readonly x: number; readonly tiles: string };
@@ -23,32 +23,29 @@ const restLedges = (feet: number): Ledge[] => [
   { row: feet + 2, x: 1, tiles: '###' },
 ];
 
-const overlaps = (a: Ledge, b: Ledge): boolean => a.x < b.x + b.tiles.length && b.x < a.x + a.tiles.length;
-
 /**
- * Every ledge bottom to top: the fixed ones, with zigzag steps filling each gap at most 3 rows apart. A step takes the
- * next zigzag slot clear of the ledge under it, so it never roofs that ledge.
+ * Every ledge bottom to top: the fixed ones, with zigzag steps filling each gap. The zigzag is counted down from the
+ * ledge above, so the top step of a gap takes slot 12, under a rest's beside step and out from under its long ledge,
+ * and the bottom step takes slot 7, clear of the step over the rest below. Every rise is 3 but the top one or two,
+ * which are 2 where the gap is not a multiple of 3: a short rise anywhere lower brings a step within 4 tiles over the
+ * slot 7 step two below it, which roofs that step's hop. Both ends need an even count of steps, so the rests and the
+ * gate sit where each gap takes one: 1 to 3 rows over a multiple of 6.
  */
 function ledges(): Ledge[] {
   const fixed = [{ row: 0, x: 0, tiles: '' }, ...CANOPY_RESTS.flatMap(restLedges), { row: GATE_LEDGE, x: 5, tiles: '########' }];
-  const out: Ledge[] = [];
-  let slot = 0;
-  fixed.forEach((ledge, k) => {
+  return fixed.flatMap((ledge, k) => {
     const below = fixed[k - 1];
-    if (below) {
-      const gap = ledge.row - below.row;
-      const fill = Math.ceil(gap / 3) - 1;
-      for (let i = 1; i <= fill; i++) {
-        const under = out.at(-1) ?? below;
-        let step: Ledge;
-        do step = { row: below.row + Math.round((gap * i) / (fill + 1)), x: STEP_SLOTS[slot++ % 4] ?? 2, tiles: '####' };
-        while (overlaps(step, under));
-        out.push(step);
-      }
-    }
-    out.push(ledge);
+    if (!below) return [ledge];
+    const gap = ledge.row - below.row;
+    const fill = Math.ceil(gap / 3) - 1;
+    if (fill % 2) throw new Error(`proving-canopy: the gap under row ${ledge.row} takes ${fill} steps; move it a row or two`);
+    const steps = Array.from({ length: fill }, (_, i) => ({
+      row: below.row + 3 * (i + 1) - (i === fill - 1 && 3 * (fill + 1) - gap === 2 ? 1 : 0),
+      x: STEP_SLOTS[(i + 3 + 3 * fill) % 4] ?? 2,
+      tiles: '####',
+    }));
+    return [...steps, ledge];
   });
-  return out;
 }
 
 /**
