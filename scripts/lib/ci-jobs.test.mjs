@@ -24,22 +24,57 @@ function imports(file, seen = new Set()) {
 }
 
 const literalsIn = (source) => [...source.matchAll(/(['"`])((?:(?!\1)[^\n])*)\1/g)].map(([, , s]) => s);
+const DATA_DIRS = ['scripts/replays', 'scripts/routes'];
+// Reached files that name replays or routes without a read dataRead can name, and why each is safe to skip.
+const UNNAMED_READS = {
+  'src/level/chunks/stress-tall.ts': 'says replays in prose',
+  'src/game/replay-golden.ts': 'takes replays as an argument',
+  'scripts/lib/biome-2/gates.mjs': "reads the replay its caller names, and a caller's literal name resolves",
+};
 
-/** The replays and routes `test` reads through `files`: a literal path, or a template path whose every `${…}` a
- * literal in its own file or in `test` fills, as `scripts/replays/${name}.json` with `name: 'biome-1-clear'`. */
-function dataRead(test, files) {
-  const named = new Set();
-  const testLiterals = literalsIn(readFileSync(test, 'utf8'));
-  for (const file of files) {
-    const source = readFileSync(file, 'utf8');
-    const literals = new Set([...literalsIn(source), ...testLiterals]);
-    for (const [, path] of source.matchAll(/['"`](scripts\/(?:replays|routes)\/[^'"`\n]*)['"`]/g)) {
-      const parts = path.split(/\$\{[^}]*\}/).map((part) => part.replace(/[.*+?^()[\]{}|\\$]/g, '\\$&'));
-      const pattern = new RegExp(`^${parts.join('(.+)')}$`);
-      for (const data of dataFiles) if (data.match(pattern)?.slice(1).every((value) => literals.has(value))) named.add(data);
+/**
+ * The replays and routes `file` reads, and each read it makes whose files it cannot name. `literals` are the test's,
+ * which may fill the file's template paths. A path names data from the repo root, after a leading `${root}`, or from
+ * `file` when it starts with `.`, as `new URL(…, import.meta.url)` does. A template path reads the data files whose
+ * every `${…}` a literal in `file` or `literals` fills, as `scripts/replays/${name}.json` with `name: 'biome-1-clear'`.
+ * A data folder named whole, as `readdirSync(DIR)` or `join(DIR, file)` with `DIR = 'scripts/replays'` read it, reads
+ * the files in it that start with a `startsWith('…')` literal in `file`, or every file when it has none. A template
+ * path no literal fills is unresolved, and so is a file that names replays or routes and reads none, unless
+ * UNNAMED_READS lists it.
+ */
+function readsIn(file, source, literals = []) {
+  const read = [];
+  const unresolved = [];
+  const own = literalsIn(source);
+  const known = new Set([...own, ...literals]);
+  const prefixes = [...source.matchAll(/startsWith\(\s*['"`]([^'"`]+)['"`]/g)].map(([, prefix]) => prefix);
+  let reads = false;
+  for (const literal of own) {
+    const path = (literal.startsWith('.') ? join(dirname(file), literal) : literal.replace(/^\$\{[^}]*\}/, '')).replace(/\/$/, '');
+    const dir = DATA_DIRS.find((d) => path === d || path.startsWith(`${d}/`));
+    if (!dir) continue;
+    reads = true;
+    if (path === dir) {
+      const inDir = dataFiles.filter((data) => data.startsWith(`${dir}/`));
+      read.push(...(prefixes.length ? inDir.filter((data) => prefixes.some((p) => data.startsWith(`${dir}/${p}`))) : inDir));
+      continue;
     }
+    const parts = path.split(/\$\{[^}]*\}/).map((part) => part.replace(/[.*+?^()[\]{}|\\$]/g, '\\$&'));
+    const pattern = new RegExp(`^${parts.join('(.+)')}$`);
+    const fits = dataFiles.map((data) => data.match(pattern)).filter(Boolean);
+    const named = fits.filter((fit) => fit.slice(1).every((value) => known.has(value))).map(([data]) => data);
+    if (fits.length && !named.length) unresolved.push(`${file}: ${literal}`);
+    read.push(...named);
   }
-  return named;
+  if (!reads && /\b(?:replays|routes)\b/.test(source)) unresolved.push(file);
+  return { read, unresolved: file in UNNAMED_READS ? [] : unresolved };
+}
+
+/** The replays and routes `test` reads through `files`, and the reads among them whose files it cannot name. */
+function dataRead(test, files) {
+  const literals = literalsIn(readFileSync(test, 'utf8'));
+  const reads = [...files].map((file) => readsIn(file, readFileSync(file, 'utf8'), literals));
+  return { read: new Set(reads.flatMap((r) => r.read)), unresolved: reads.flatMap((r) => r.unresolved) };
 }
 
 // The world registry loads every biome, so a test may reach another biome's level files without running its tests.
@@ -84,6 +119,33 @@ describe('the skippable CI jobs', () => {
     }
   });
 
+  describe('read the replays and routes a file names', () => {
+    const reads = (file, source, literals) => readsIn(file, source, literals).read.sort();
+    const crown = ['scripts/replays/biome-1-e-crown-clear.json', 'scripts/replays/biome-1-e-crown-secrets.json', 'scripts/replays/biome-1-e-crown-upper.json'];
+
+    it('from the repo root, after a leading root', () => {
+      const source = "const name = 'biome-1-clear'; readFileSync(`${root}scripts/replays/${name}.json`)";
+      expect(reads('scripts/x.mjs', source)).toEqual(['scripts/replays/biome-1-clear.json']);
+    });
+
+    it('from the file, as new URL does', () => {
+      expect(reads('scripts/lib/x.mjs', "new URL('../replays/biome-1-gamer.json', import.meta.url)")).toEqual(['scripts/replays/biome-1-gamer.json']);
+      expect(reads('scripts/x.mjs', 'new URL(`./replays/${name}.json`, import.meta.url)', ['biome-1-gamer'])).toEqual(['scripts/replays/biome-1-gamer.json']);
+    });
+
+    it('in a folder listed or joined whole, kept to its startsWith prefix', () => {
+      const source = "const DIR = 'scripts/replays'; readdirSync(DIR).filter((f) => f.startsWith('biome-1-e-crown-')).map((f) => join(DIR, f))";
+      expect(reads('src/x.ts', source)).toEqual(crown);
+      expect(reads('src/x.ts', "readdirSync('scripts/routes')")).toEqual(dataFiles.filter((f) => f.startsWith('scripts/routes/')));
+    });
+
+    it('and fail closed on a read they cannot name', () => {
+      expect(readsIn('src/x.ts', "readFileSync(join(base, 'replays', name))").unresolved).toEqual(['src/x.ts']);
+      expect(readsIn('src/x.ts', 'readFileSync(`scripts/replays/${name}.json`)').unresolved).toEqual(['src/x.ts: scripts/replays/${name}.json']);
+      expect(readsIn('scripts/lib/biome-2/gates.mjs', 'readFileSync(`scripts/replays/${replay}.json`)').unresolved).toEqual([]);
+    });
+  });
+
   it('have slow tests to follow', () => {
     expect(slowTests.length).toBeGreaterThan(0);
   });
@@ -94,6 +156,8 @@ describe('the skippable CI jobs', () => {
     const job = jobOfTest(test);
     const reached = imports(test);
     const files = [...reached].filter((file) => !otherBiome(file));
-    expect([...files, ...dataRead(test, reached)].filter((file) => !jobsFor([file]).has(job)), `files that do not start ${job}`).toEqual([]);
+    const { read, unresolved } = dataRead(test, reached);
+    expect(unresolved, 'replay and route reads to name, or files to list in UNNAMED_READS').toEqual([]);
+    expect([...files, ...read].filter((file) => !jobsFor([file]).has(job)), `files that do not start ${job}`).toEqual([]);
   });
 });
