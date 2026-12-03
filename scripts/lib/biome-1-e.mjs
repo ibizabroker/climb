@@ -14,15 +14,30 @@ const MOMENTS = [
   { y: 574, name: 'thorn-pit' },
   { y: 577, name: 'chimney' },
   { y: 603, name: 'dash-over-thorns' },
-  { y: 618, name: 'middle-lantern' },
+  { y: 618, name: 'lumen-lantern' },
   { y: 625, name: 'lumen-ladder' },
-  { y: 631, name: 'feather-ledge' },
-  { y: 638, name: 'high-ledge' },
-  { y: 643, name: 'choice-ledge' },
-  { y: 652, name: 'second-ladder' },
-  { y: 661, name: 'feather-nub' },
-  { y: 672, name: 'crown-lantern' },
-  { y: 697, name: 'crown-shrine' },
+  { y: 640, name: 'lit-lid' },
+  { y: 643, name: 'lumen-run' },
+  { y: 660, name: 'lit-bridge' },
+  { y: 669, name: 'crumbler-steps' },
+  { y: 681, name: 'wisp-lantern' },
+  { y: 687, name: 'first-bar' },
+  { y: 693, name: 'ember-on-the-way' },
+  { y: 702, name: 'second-bar' },
+  { y: 708, name: 'thorn-strip' },
+  { y: 717, name: 'third-bar' },
+  { y: 722, name: 'feather-lantern' },
+  { y: 728, name: 'feather-float' },
+  { y: 733, name: 'feather-second-rise' },
+  { y: 741, name: 'ember-nook' },
+  { y: 764, name: 'crumbler-bridge' },
+  { y: 767, name: 'thorn-ceiling' },
+  { y: 775, name: 'last-lantern' },
+  { y: 787, name: 'last-ladder' },
+  { y: 796, name: 'nub-under-the-lid' },
+  { y: 799, name: 'last-bar' },
+  { y: 809, name: 'crown-lantern' },
+  { y: 834, name: 'crown-shrine' },
 ];
 /** Thorns this far above the feet must already be on screen. */
 const LOOK_TILES = 6;
@@ -119,14 +134,13 @@ async function moments({ page }, { outDir, device, port }) {
   return { screenshot: shots.at(-1), shots, missed, hiddenThorns: hidden.length, firstHidden: hidden[0] ?? null, pass: missed.length === 0 && hidden.length === 0 };
 }
 
-/**
- * The potions the secrets replay takes: the seed ladder's Lumen, the climb's four, Wisp for the closet, and the
- * second Lumen again, whose pod returns under Umbo standing on it 3 s after Wisp replaced it.
- */
-const SECRETS_POTIONS = 7;
+/** The pods the main route drinks: two Lumen, three Wisp, two Feather, then Lumen and Wisp in the last room. */
+const CLEAR_POTIONS = 9;
+/** The secrets replay also drinks the seed ladder's Lumen and the Ember beside the second seed. */
+const SECRETS_POTIONS = CLEAR_POTIONS + 2;
 
 export const eCrownScenarios = {
-  'e-crown-clear': playReplay('biome-1-e-crown-clear', 0, 4),
+  'e-crown-clear': playReplay('biome-1-e-crown-clear', 0, CLEAR_POTIONS),
   'e-crown-secrets': playReplay('biome-1-e-crown-secrets', 2, SECRETS_POTIONS),
   'e-crown-moments': moments,
 };

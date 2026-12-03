@@ -1,6 +1,6 @@
 # Biome 1, the whole climb
 
-Biome 1 is the default world: a page opened with no `?world=` climbs it. Its five sections stack from the root floor at tile 0 to the crown shrine at tile 697, and `scripts/replays/biome-1-clear.json` climbs all of them from a new climb's spawn in 148.9 seconds with no death (the crown at 147.89), earning the dash at the shrine near 338. `biome-1-gamer.json` holds the same inputs as a gamer run. Drive lanes that name no world still open the test tower, because `openPage` adds `world=test-tower` (`devQuery` in `scripts/lib/browser.mjs`).
+Biome 1 is the default world: a page opened with no `?world=` climbs it. Its five sections stack from the root floor at tile 0 to the crown shrine at tile 834, and `scripts/replays/biome-1-clear.json` climbs all of them from a new climb's spawn in 194.3 seconds with no death (the crown at 193.18), earning the dash at the shrine near 338. `biome-1-gamer.json` holds the same inputs as a gamer run. Drive lanes that name no world still open the test tower, because `openPage` adds `world=test-tower` (`devQuery` in `scripts/lib/browser.mjs`).
 
 ## Sub-features
 
@@ -13,5 +13,5 @@ Biome 1 is the default world: a page opened with no `?world=` climbs it. Its fiv
 ## Driving it with drive.mjs
 
 - **Clear.** Run `node scripts/drive.mjs biome-clear --port <port> --device <device>`. `checks` all read true. Read every `biome-1-<height>-<device>.png`: teal at every height, the ledges darkest, Umbo readable.
-- **Gamer best.** Run `node scripts/drive.mjs biome-gamer-best --port <port> --device desktop`. `time` reads `2:27.8` and `bests.times['biome-1/gamer']` is 17747.
+- **Gamer best.** Run `node scripts/drive.mjs biome-gamer-best --port <port> --device desktop`. `time` reads `3:13.1` and `bests.times['biome-1/gamer']` is 23182.
 - **Rebuild the replays.** Run `npm run level:route -- scripts/routes/biome-1-clear.json --out scripts/replays/biome-1-clear.json --gamer scripts/replays/biome-1-gamer.json`, then `npm run replays:update`. It fails when a section's replay no longer plays through from its entry ledge.
