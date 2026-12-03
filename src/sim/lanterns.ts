@@ -1,5 +1,6 @@
 import type { EntityIndex, Lantern } from '../level/entities';
 import { stateAt, withStateAt, type PerEntity, type RunStart, type SystemStep } from './run-types';
+import { sparkCount } from './sparks';
 import { touchesReach } from './triggers';
 import type { Rect } from './types';
 import type { World } from './world';
@@ -21,16 +22,20 @@ function highestLit(lanterns: readonly Lantern[], lit: PerEntity<'lantern', bool
 
 /**
  * Lights each lantern the player's body touches, and makes the highest lit one the checkpoint, so going back
- * down for a seed never costs progress. A gamer run has no lanterns to light.
+ * down for a seed never costs progress. A dormant lantern lights only while a spark is carried, and spends it, so of two
+ * touched on one step with one spark the first in index order lights. A gamer run has no lanterns to light.
  */
 export const stepLanterns: SystemStep = (run, { world }) => {
   if (run.mode !== 'normal') return run;
   const { lanterns } = world.entities;
-  let { lit } = run;
+  let { lit, sparks } = run;
   for (const lantern of lanterns) {
-    if (!stateAt(lit, lantern.index) && touchesReach(run.player, lantern.base, LANTERN_REACH)) lit = withStateAt(lit, lantern.index, true);
+    if (stateAt(lit, lantern.index) || (lantern.dormant && sparks === 0)) continue;
+    if (!touchesReach(run.player, lantern.base, LANTERN_REACH)) continue;
+    lit = withStateAt(lit, lantern.index, true);
+    if (lantern.dormant) sparks = sparkCount(sparks - 1);
   }
-  return lit === run.lit ? run : { ...run, lit, checkpoint: highestLit(lanterns, lit) };
+  return lit === run.lit ? run : { ...run, lit, sparks, checkpoint: highestLit(lanterns, lit) };
 };
 
 /**
