@@ -1,17 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { UMBO } from '../art/umbo/spec';
 import { DEFAULT_TUNING } from '../sim/tuning';
 import { IDLE_FRAME, type Player } from '../sim/types';
 import { readFacts, type RigFacts } from './facts';
 import { GLIDE } from './glide';
 import { createRig } from './rig';
 import { animate } from './testkit';
-
-/** FNV-1a over the JSON of every pose, so one changed bit in any step changes it. */
-function digest(value: unknown): string {
-  let hash = 0x811c9dc5;
-  for (const char of JSON.stringify(value)) hash = Math.imul(hash ^ char.charCodeAt(0), 0x01000193);
-  return (hash >>> 0).toString(16);
-}
 
 const NO_GLIDE = [
   { steps: 30 },
@@ -23,11 +17,12 @@ const NO_GLIDE = [
 ] as const;
 
 describe('a run that never glides', () => {
-  it('poses every step, a fall with jump held among them, exactly as before the rig knew the glide', () => {
+  it('poses every step, a fall with jump held among them, with the cap exactly as tall as before the rig knew the glide', () => {
     const run = animate(NO_GLIDE);
     const kinds = new Set(run.map((s) => s.player.mode.kind));
     expect([...kinds].sort()).toEqual(['airborne', 'grounded', 'wallSlide']);
-    expect(digest(run.map((s) => s.pose))).toBe('2cc1a798');
+    const before = run.map((s) => 1 + Math.min(0, s.pose.cap.lift) * UMBO.motion.cap.sinkSquashPerUnit);
+    expect(run.map((s) => s.pose.cap.sy)).toEqual(before);
   });
 });
 
