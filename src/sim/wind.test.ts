@@ -114,4 +114,24 @@ describe('wind', () => {
     expect(stillGrace).toBe(msToSteps(DEFAULT_TUNING.coyoteMs));
     for (const move of [-1, 0] as const) expect(lastFiringStep(walled(away), move)).toBe(stillGrace);
   });
+
+  it('leaves a Wisp press over a ledge to the jump buffer in still air, and spends Wisp when a headwind carries the body off the ledge first', () => {
+    const LEDGE = { left: 10, bottom: 4, right: 20, top: 5 };
+    const headwind: Wind = { rect: { left: 0, bottom: 1, right: 30, top: 12 }, side: -1 };
+    const ledged = (...winds: Wind[]): World => ({ ...field(...winds), solids: [{ left: 0, bottom: 0, right: 30, top: 1 }, LEDGE] });
+    const press = (world: World) => {
+      const run = startRun(world, NEW_CLIMB);
+      const x = LEDGE.left - PLAYER_BODY.halfWidth + 0.2;
+      const mode: PlayerMode = { kind: 'airborne', origin: { via: 'drop' }, steps: 0, bufferedJump: null, fallFrom: 6 };
+      const falling = { ...run, potion: { kind: 'wisp', stepsLeft: 500 } as const, player: { pos: { x, y: LEDGE.top + 0.6 }, vel: { x: 0, y: 0 }, mode } };
+      return simulateRun(falling, script({ steps: 1, jump: true }), world)[0]!;
+    };
+    const still = press(ledged());
+    expect(still.potion?.kind).toBe('wisp');
+    expect(still.player.vel.y).toBeLessThan(0);
+    const windy = press(ledged(headwind));
+    expect(windy.potion).toBeNull();
+    expect(windy.player.vel.y).toBe(DEFAULT_TUNING.jumpVelocity);
+  });
 });
+
