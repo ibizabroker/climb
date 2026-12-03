@@ -71,14 +71,33 @@ export function createSearch({ world, tuning, stepRun }) {
     }
   }
 
-  /** The frames of macro `m` from `run`, where `prev` is the frame played the step before: a jump still held from it is let go for a step before the macro presses it again. */
-  function expand(run, m, potions = true, prev = IDLE) {
+  /**
+   * A tree of the steps played from one run, keyed by frame, so macros that start with the same frames step them once.
+   * Many macros share a run-up, a hold or a first stretch of air, and the sim is deterministic.
+   */
+  const tree = (run) => ({ run, next: new Map() });
+  const frameKey = (f) => (f.move + 1) * 8 + (f.jumpHeld ? 4 : 0) + (f.jumpPressed ? 2 : 0) + (f.dashPressed ? 1 : 0);
+  function stepIn(at, f) {
+    const key = frameKey(f);
+    let next = at.next.get(key);
+    if (next === undefined) at.next.set(key, (next = tree(stepRun(at.run, f, world, tuning))));
+    return next;
+  }
+
+  /**
+   * The frames of macro `m` from the run at the root of `steps`, where `prev` is the frame played the step before: a
+   * jump still held from it is let go for a step before the macro presses it again.
+   */
+  function expand(steps, m, potions = true, prev = IDLE) {
+    const run = steps.run;
+    let at = steps;
     let r = run;
     const frames = [];
     const letGo = prev.jumpHeld && m.hold > 0 && m.pre.length === 0 ? [frame(prev.move, false, false)] : [];
     for (const f of [...letGo, ...m.pre]) {
       const prev = r;
-      r = stepRun(r, f, world, tuning);
+      at = stepIn(at, f);
+      r = at.run;
       frames.push(f);
       if (dead(r) || (!potions && pickedPotion(prev, r))) return null;
       if (kind(r) !== kind(run) && !(kind(run) === 'grounded' && kind(r) === 'grounded')) {
@@ -94,7 +113,8 @@ export function createSearch({ world, tuning, stepRun }) {
       const jump = (m.hold > 0 && i < (m.again === undefined ? n : Math.min(n, m.again - 1))) || again;
       const f = frame(m.walk ?? airAt(i), jump, (m.hold > 0 && i === 0) || i === m.again, i === m.dash);
       const prev = r;
-      r = stepRun(r, f, world, tuning);
+      at = stepIn(at, f);
+      r = at.run;
       frames.push(f);
       if (dead(r) || (!potions && pickedPotion(prev, r))) return null;
       if (i > 2 && decision(r)) break;
@@ -121,8 +141,9 @@ export function createSearch({ world, tuning, stepRun }) {
     for (let d = 0; d < depth && layer.length; d++) {
       const next = [];
       for (const node of layer) {
+        const steps = tree(node.run);
         for (const m of macros(node.run, dash)) {
-          const got = expand(node.run, m, potions, node.frames.at(-1) ?? prev);
+          const got = expand(steps, m, potions, node.frames.at(-1) ?? prev);
           if (!got) continue;
           const frames = node.frames.concat(got.frames);
           if (hits.length >= keep && frames.length >= hits[keep - 1].frames.length) continue;
