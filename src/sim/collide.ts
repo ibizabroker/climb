@@ -78,6 +78,11 @@ function correctCorner(
   return null;
 }
 
+/** Moves the body sideways by `dx` as `moveAndCollide` does with no rise or fall, and works out no contacts. */
+export function moveAcross(pos: Vec2, body: Body, dx: number, solids: readonly Rect[]): Vec2 {
+  return { x: sweepX(pos.x, pos.y, pos.x + dx, body, solids), y: pos.y };
+}
+
 /**
  * Moves the body by `delta`, x first and then y. Each axis sweeps the whole
  * displacement to the nearest face ahead, so no speed tunnels through a solid.

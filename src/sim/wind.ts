@@ -1,5 +1,5 @@
 import type { Wind } from '../level/entities';
-import { moveAndCollide } from './collide';
+import { moveAcross } from './collide';
 import { PLAYER_BODY } from './player';
 import type { SystemStep } from './run-types';
 import { activeWorld } from './solids';
@@ -29,7 +29,6 @@ export const stepWind: SystemStep = (run, { world }) => {
   if (player.mode.kind !== 'airborne') return run;
   const side = windAt(player.pos, world.entities.winds);
   if (side === null) return run;
-  const delta = { x: side * WIND_DRIFT * STEP_SECONDS, y: 0 };
-  const { pos } = moveAndCollide(player.pos, PLAYER_BODY, delta, activeWorld(run, world).solids, 0);
+  const pos = moveAcross(player.pos, PLAYER_BODY, side * WIND_DRIFT * STEP_SECONDS, activeWorld(run, world).solids);
   return { ...run, player: { ...player, pos } };
 };
