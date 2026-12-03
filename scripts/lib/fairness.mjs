@@ -12,6 +12,11 @@
 // hold are judged together: a press meets the bar when some aim near the replay's lands for every press time and every
 // hold within the bar of it. A press the run lands without, pressing nothing else in the flight, is optional.
 //
+// The glide: once the run holds the glide, a jump held past its top floats, so letting go is part of the press. Such a
+// jump's hold is measured at its full length, not cut off where the rise ends, and its release must meet the bar like
+// its press. A press in the air that fires no jump is a glide's own press, measured the same way: moved onto a step
+// where it would fire a jump, it fails. A run without the glide is measured exactly as before.
+//
 // The rhythm: in each flight with a wall jump, every wall jump fires a random lateness after it first becomes
 // possible, drawn anew for each jump, as a player reacting to each touch of the wall. Through the replay's chain the
 // stick follows the replay from the last press, as a practised rhythm does. After the chain's last press the search
@@ -45,13 +50,16 @@ export function createFairness({ world, tuning, stepRun, activeWorldCopy, PLAYER
   const BUFFER = Math.round(tuning.jumpBufferMs / MS);
   // Past this many steps a held jump rises no differently, so longer holds are the same hold.
   const RISE = Math.ceil(((tuning.jumpVelocity * (1 - tuning.jumpCutMultiplier)) / tuning.gravity) * STEP_HZ) + 2;
-  const effective = (hold) => Math.min(hold, RISE);
+  /** The longest hold that differs from a longer one, for a jump the run in `run` makes: with the glide, every hold does. */
+  const holdCap = (run) => (run.powers.glide ? Infinity : RISE);
   const mode = (run) => run.player.mode;
   const dead = (run) => mode(run).kind === 'dead' || run.phase.kind === 'dying';
   const grounded = (run) => mode(run).kind === 'grounded';
   const launched = (prev, run, via) => mode(run).kind === 'airborne' && mode(run).origin.via === via && (mode(prev).kind !== 'airborne' || mode(prev).origin.via !== via || mode(run).steps < mode(prev).steps);
   const jumpFires = (prev, run) => launched(prev, run, 'jump') || launched(prev, run, 'wallJump');
   const dashed = (prev, run) => mode(run).kind === 'dash' && mode(prev).kind !== 'dash';
+  /** Whether a jump press on the step from `prev` to `run` is a glide's: made in the air, and firing no jump. */
+  const opensGlide = (prev, run) => mode(run).kind === 'airborne' && !jumpFires(prev, run);
   const frameOf = (move, jumpHeld, jumpPressed, dash) => ({ move, jumpHeld, jumpPressed, dashHeld: dash, dashPressed: dash });
   const canWallJump = (run, move) => launched(run, stepRun(run, frameOf(move, true, true, false), world, tuning), 'wallJump');
 
@@ -83,6 +91,9 @@ export function createFairness({ world, tuning, stepRun, activeWorldCopy, PLAYER
         if (dash ? dashed(before(t), trace[t]) : jumpFires(before(t), trace[t])) fire = t;
         if (t > i && (frames[t].jumpPressed || frames[t].dashPressed)) break;
       }
+      // A press in the air that fires no jump opens the glide, once the run holds it.
+      const glide = fire === null && !dash && trace[i].powers.glide && mode(trace[i]).kind === 'airborne';
+      if (glide) fire = i;
       if (fire === null) continue;
       let hold = 0;
       if (!dash) while (i + hold < frames.length && frames[i + hold].jumpHeld && (hold === 0 || !frames[i + hold].jumpPressed)) hold++;
@@ -91,8 +102,9 @@ export function createFairness({ world, tuning, stepRun, activeWorldCopy, PLAYER
       if (end >= trace.length) continue;
       const ledge = floorUnder(trace[end]);
       const goal = { x: trace[end].player.pos.x, y: ledge.top, ledge };
-      const kind = dash ? 'dash' : launched(before(fire), trace[fire], 'wallJump') ? 'wall jump' : 'jump';
-      presses.push({ i, fire, kind, hold: dash ? 0 : effective(hold), end, goal });
+      const kind = dash ? 'dash' : glide ? 'glide' : launched(before(fire), trace[fire], 'wallJump') ? 'wall jump' : 'jump';
+      const cap = holdCap(trace[fire]);
+      presses.push({ i, fire, kind, hold: dash ? 0 : Math.min(hold, cap), cap, end, goal });
     }
     for (const [n, p] of presses.entries()) {
       const prev = presses[n - 1];
@@ -204,11 +216,11 @@ export function createFairness({ world, tuning, stepRun, activeWorldCopy, PLAYER
         } else next.buffered = improvised ? BUFFER : Math.max(0, node.buffered - 1);
       }
       if (!node.fired) {
-        if (t >= node.at && (p.kind === 'dash' ? dashed(node.run, run) : jumpFires(node.run, run))) {
+        if (p.kind === 'glide' ? t === node.at && opensGlide(node.run, run) : t >= node.at && (p.kind === 'dash' ? dashed(node.run, run) : jumpFires(node.run, run))) {
           next.fired = true;
           next.fireT = t;
           next.fireIdx = p.fire;
-        } else if (t >= node.at + BUFFER) return { node: next, verdict: -1 };
+        } else if (t >= node.at + (p.kind === 'glide' ? 0 : BUFFER)) return { node: next, verdict: -1 };
       }
       return { node: next, verdict: t >= p.i || node.none ? judge(p, run, next.left) : dead(run) ? -1 : 0 };
     }
@@ -301,7 +313,7 @@ export function createFairness({ world, tuning, stepRun, activeWorldCopy, PLAYER
       return found;
     };
     if (p.kind === 'dash') span(0);
-    else for (const dir of [1, -1]) for (let n = dir === 1 ? 0 : 1; n <= 2 * BAR && p.hold + dir * n >= 1 && span(effective(p.hold + dir * n)); n++);
+    else for (const dir of [1, -1]) for (let n = dir === 1 ? 0 : 1; n <= 2 * BAR && p.hold + dir * n >= 1 && span(Math.min(p.hold + dir * n, p.cap)); n++);
     return new Map([...out].filter(([, v]) => v));
   }
 
@@ -310,7 +322,7 @@ export function createFairness({ world, tuning, stepRun, activeWorldCopy, PLAYER
    * time and hold within k steps of it.
    */
   function joint(spans, p) {
-    const at = (h) => (p.kind === 'dash' ? spans.get(0) : h >= 1 ? spans.get(effective(h)) : undefined);
+    const at = (h) => (p.kind === 'dash' ? spans.get(0) : h >= 1 ? spans.get(Math.min(h, p.cap)) : undefined);
     const fits = (s0, h0, k) => {
       for (let h = h0 - k; h <= h0 + k; h++) {
         const span = at(h);
@@ -353,7 +365,7 @@ export function createFairness({ world, tuning, stepRun, activeWorldCopy, PLAYER
         const own = spans.get(p.hold);
         const early = own && own.lo <= 0 && own.hi >= 0 ? Math.abs(own.lo) : 0;
         const late = own && own.lo <= 0 && own.hi >= 0 ? own.hi : 0;
-        const covers = (h) => (spans.get(effective(h))?.lo ?? 1) <= 0 && (spans.get(effective(h))?.hi ?? -1) >= 0;
+        const covers = (h) => (spans.get(Math.min(h, p.cap))?.lo ?? 1) <= 0 && (spans.get(Math.min(h, p.cap))?.hi ?? -1) >= 0;
         const side = (dir) => {
           let n = 0;
           while (n < 2 * BAR && p.hold + dir * (n + 1) >= 1 && covers(p.hold + dir * (n + 1))) n++;
@@ -362,7 +374,7 @@ export function createFairness({ world, tuning, stepRun, activeWorldCopy, PLAYER
         const holdShort = p.kind === 'dash' ? null : side(-1);
         const holdLong = p.kind === 'dash' ? null : side(1);
         const k = joint(spans, p);
-        row = { p, x, y, early, late, holdShort, holdLong, full: p.kind !== 'dash' && p.hold + holdLong >= RISE, joint: k, below: k < BAR };
+        row = { p, x, y, early, late, holdShort, holdLong, full: p.kind !== 'dash' && p.hold + holdLong >= p.cap, joint: k, below: k < BAR };
       }
       rows.push(row);
       onRow(row);
