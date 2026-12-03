@@ -52,6 +52,10 @@ describe('the world registry', () => {
     expect(worldIdOf(null)).toBeNull();
     expect(DEFAULT_WORLD).toBe('biome-1');
   });
+
+  it('starts Biome 1 with no power', () => {
+    expect(loadWorld('biome-1').entry).toEqual({ dash: false, glide: false });
+  });
 });
 
 describe('biome 1 seams', () => {

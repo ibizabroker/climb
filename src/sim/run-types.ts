@@ -1,4 +1,4 @@
-import type { EntityIndex, EntityKind, PotionKind, Power } from '../level/entities';
+import { POWERS, type EntityIndex, type EntityKind, type PotionKind, type Power } from '../level/entities';
 import { spawnPlayer } from './player';
 import { msToSteps, type Tuning } from './tuning';
 import type { InputFrame, Player, Side, Vec2 } from './types';
@@ -40,6 +40,12 @@ export type RunMode = 'normal' | 'gamer';
 
 export type Powers = Readonly<Record<Power, boolean>>;
 export const NO_POWERS: Powers = { dash: false, glide: false };
+
+/** Every power that either holds. Returns `powers` itself when `more` adds none. */
+export function withPowers(powers: Powers, more: Powers): Powers {
+  if (POWERS.every((power) => powers[power] || !more[power])) return powers;
+  return Object.fromEntries(POWERS.map((power) => [power, powers[power] || more[power]])) as Record<Power, boolean>;
+}
 
 /** `steps` is whole steps since the phase began, 0 on the step that began it. */
 export type RunPhase =
@@ -114,7 +120,10 @@ type RunProgress =
 export type RunState = RunCommon & RunProgress;
 export type NormalRun = Extract<RunState, { readonly mode: 'normal' }>;
 
-/** Where a run begins. A replay and a save each hold one. A gamer run always begins at the level spawn with nothing. */
+/**
+ * Where a run begins. A replay and a save each hold one. Every run also holds its world's entry powers. A gamer run
+ * always begins at the level spawn with nothing else.
+ */
 export type RunStart =
   | {
       readonly mode: 'normal';
@@ -157,7 +166,7 @@ export function startRun(world: World, start: RunStart): RunState {
     potionSpots: perEntity(potions, () => READY),
     crumblers: perEntity(crumblers, () => STANDING),
     held: perEntity(hidden, () => false),
-    powers: normal?.powers ?? NO_POWERS,
+    powers: withPowers(normal?.powers ?? NO_POWERS, world.entry),
     dash: { charges: DASH_CHARGES, cooldown: 0 },
     potion: null,
     finishedAt: null,

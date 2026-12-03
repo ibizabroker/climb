@@ -1,5 +1,6 @@
 import { parseBiome, type ChunkStack } from '../level/biome';
 import { NO_ENTITIES, type Entities } from '../level/entities';
+import { NO_POWERS, type Powers } from './run-types';
 import type { Player, Rect, Vec2 } from './types';
 
 export const FALL_LIMIT_TILES = 32;
@@ -15,6 +16,8 @@ export interface World {
   readonly height: number;
   /** Everything in the level that is not a static solid. */
   readonly entities: Entities;
+  /** The powers every run here starts with, as Umbo arrives from the biome below. */
+  readonly entry: Powers;
 }
 
 function closeColumnAbove(height: number, width: number): Rect[] {
@@ -39,6 +42,7 @@ export function worldOf(...chunks: ChunkStack): World {
     fallLimit: FALL_LIMIT_TILES,
     height: level.height,
     entities: level.entities,
+    entry: NO_POWERS,
   };
 }
 
@@ -56,4 +60,5 @@ export const TEST_ROOM: World = {
   fallLimit: FALL_LIMIT_TILES,
   height: 32,
   entities: NO_ENTITIES,
+  entry: NO_POWERS,
 };

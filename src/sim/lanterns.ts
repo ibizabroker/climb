@@ -1,5 +1,5 @@
 import type { EntityIndex, Lantern } from '../level/entities';
-import { NO_POWERS, stateAt, withStateAt, type PerEntity, type RunStart, type SystemStep } from './run-types';
+import { stateAt, withStateAt, type PerEntity, type RunStart, type SystemStep } from './run-types';
 import { touchesReach } from './triggers';
 import type { Rect } from './types';
 import type { World } from './world';
@@ -34,13 +34,13 @@ export const stepLanterns: SystemStep = (run, { world }) => {
 };
 
 /**
- * Where a run begins when it starts at the lantern named `id`, with every power whose shrine lies below that
- * lantern already unlocked, as if the climb had passed them. Null when no lantern has the id.
+ * Where a run begins when it starts at the lantern named `id`, with the world's entry powers and every power whose
+ * shrine lies below that lantern already unlocked, as if the climb had passed them. Null when no lantern has the id.
  */
 export function startAtLantern(world: World, id: string | null): Extract<RunStart, { readonly mode: 'normal' }> | null {
   const lantern = world.entities.lanterns.find((candidate) => candidate.id === id);
   if (!lantern) return null;
-  let powers = NO_POWERS;
+  let powers = world.entry;
   for (const shrine of world.entities.shrines) {
     if (shrine.kind === 'power' && shrine.base.y < lantern.base.y) powers = { ...powers, [shrine.power]: true };
   }

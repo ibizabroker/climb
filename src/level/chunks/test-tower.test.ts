@@ -3,6 +3,7 @@ import { PLAYER_BODY, spawnPlayer, stepPlayer } from '../../sim/player';
 import { DEFAULT_TUNING } from '../../sim/tuning';
 import { IDLE_FRAME, STEP_HZ, type InputFrame, type Player } from '../../sim/types';
 import { FALL_LIMIT_TILES, type World } from '../../sim/world';
+import { NO_POWERS } from '../../sim/run-types';
 import { NO_ENTITIES } from '../entities';
 import { parseBiome, type Level } from '../biome';
 import { TEST_TOWER, TEST_TOWER_BANDS } from './test-tower';
@@ -49,7 +50,7 @@ function landsWithoutWallJump(from: Ledge, to: Ledge, x: number, policy: Policy,
   const solids = level.solids
     .filter((r) => r.top > low - 8 && r.bottom < Math.max(from.top, to.top) + 8)
     .map((r) => (r.bottom > from.top ? { ...r, bottom: r.bottom - ceilingDrop } : r));
-  const world: World = { solids, spawn: { x, y: from.top }, fallLimit: FALL_LIMIT_TILES, height: level.height, entities: NO_ENTITIES };
+  const world: World = { solids, spawn: { x, y: from.top }, fallLimit: FALL_LIMIT_TILES, height: level.height, entities: NO_ENTITIES, entry: NO_POWERS };
   let player = spawnPlayer(world);
   let left = false;
   for (let step = 0; step < 3 * STEP_HZ; step++) {
