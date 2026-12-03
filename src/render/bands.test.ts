@@ -132,6 +132,11 @@ describe('Biome 2 bands', () => {
     expect(bandsFor('biome-2', loadWorld('biome-2').height)).toBe(bands);
   });
 
+  it.fails('hand over between the biome-2 world\'s lanterns: the scaffold lanterns at 152, 342 and 722 sit on the handovers until the section lanes settle their heights', () => {
+    const world = loadWorld('biome-2');
+    for (const { base } of world.entities.lanterns) expect(restsClear(bands, base.y), `the lantern at ${base.y}`).toBe(true);
+  });
+
   it('show in the proving column, which reaches every band and rests clear of every handover', () => {
     const world = loadWorld('proving-canopy');
     expect(CANOPY_HEIGHT).toBeGreaterThan(bands.edges[2].at + bands.edges[2].half + FEET_BELOW + FEET_ABOVE);
