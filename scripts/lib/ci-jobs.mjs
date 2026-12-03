@@ -22,10 +22,11 @@ const SHARED = [
 const BIOME_2 = ['**/biome-2/**', 'scripts/{replays,routes}/biome-2-*'];
 
 // `slow` runs the slow vitest project: Biome 1's searches and any slow test outside a biome-2 folder.
-// `biome-2` runs the biome-2 and biome-2-slow projects.
+// `biome-2` runs the biome-2 and biome-2-slow projects. Its world test checks the level against MAX_LEVEL_TILES, which
+// src/render/terrain.ts owns, so terrain and the files it imports start it too.
 export const JOBS = {
   slow: ['src/level/biome-1/**', 'scripts/{replays,routes}/biome-1-*', 'scripts/lib/{e-crown-gates,dash-gaps}.mjs', '**/*.slow.test.{ts,mjs}'],
-  'biome-2': BIOME_2,
+  'biome-2': [...BIOME_2, 'src/render/{terrain,glsl,bands,layout,wake,marks,rock,quality}.ts', 'src/game/camera.ts'],
 };
 
 const matches = (file, globs) => globs.some((glob) => matchesGlob(file, glob));
@@ -37,7 +38,7 @@ export const jobOfTest = (file) => (matches(file, BIOME_2) ? 'biome-2' : 'slow')
 export function jobsFor(files) {
   const jobs = new Set();
   for (const file of files) {
-    if (matches(file, BIOME_2)) jobs.add('biome-2');
+    if (matches(file, JOBS['biome-2'])) jobs.add('biome-2');
     else if (matches(file, JOBS.slow)) jobs.add('slow');
     else if (matches(file, SHARED)) return new Set(Object.keys(JOBS));
   }
