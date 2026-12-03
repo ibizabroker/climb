@@ -1,6 +1,7 @@
 import { stepCrown } from './crown';
 import { stepCrumblers } from './crumble';
 import { stepDash } from './dash';
+import { glideTuning } from './glide';
 import { stepHazards } from './hazards';
 import { stepLanterns } from './lanterns';
 import { stepPickups } from './pickups';
@@ -8,8 +9,10 @@ import { stepPlayer } from './player';
 import { effectiveTuning, stepPotions } from './potions';
 import { GAMER_START, startRun, type RunPhase, type RunState, type StepContext, type SystemStep } from './run-types';
 import { activeWorld } from './solids';
+import { stepSparks } from './sparks';
 import { msToSteps, type Tuning } from './tuning';
 import type { InputFrame } from './types';
+import { stepWind } from './wind';
 import type { World } from './world';
 
 /** The screen fades out for this long after a death, then the player respawns. */
@@ -21,13 +24,24 @@ const PLAYING: RunPhase = { kind: 'playing' };
 
 /**
  * Each sees what the ones before it did in the same step, and none runs for a dead player.
+ * Wind is first, so every other system reads where the wind left the player.
  * Lanterns come before hazards, so a lantern touched on a step that a hazard kills is the respawn point.
  * A fall kills inside stepPlayer, before any of these run, so a lantern touched on that step is not.
  * Hazards come before the rest, so a player they kill shakes no crumbler and takes nothing.
+ * Sparks come after hazards, so a player they kill takes no spark, as with a seed.
  * Pickups come before potions, so a potion's first step is the one after it was taken.
  * The crown is last, so the finish holds everything taken on its step.
  */
-const SYSTEMS: readonly SystemStep[] = [stepLanterns, stepHazards, stepCrumblers, stepPickups, stepPotions, stepCrown];
+const SYSTEMS: readonly SystemStep[] = [
+  stepWind,
+  stepLanterns,
+  stepHazards,
+  stepCrumblers,
+  stepPickups,
+  stepSparks,
+  stepPotions,
+  stepCrown,
+];
 
 /** A respawn is a fresh start from what a death keeps: lit lanterns, the checkpoint, powers, seeds, and the finish. Pause Restart does the same with no death. */
 export function respawned(run: RunState, world: World): RunState {
@@ -47,7 +61,8 @@ function phaseAfter(phase: Exclude<RunPhase, { kind: 'dying' }>, dead: boolean):
  * Advances the run by one fixed step. The result depends only on the four arguments, so a replay, a save,
  * and live play all share this one function.
  *
- * The order inside a step is fixed. The potion changes the tuning first, because the player moves with it.
+ * The order inside a step is fixed. The potion changes the tuning first, then the glide, because the player moves with
+ * it.
  * The dash reads the input next, because a dash press changes this step's move. The player then moves
  * against the solids that stand as the step begins. The systems in `SYSTEMS` follow and read where the
  * player ended up. The phase is last, because a death on this step starts the fade on this step.
@@ -61,7 +76,7 @@ export function stepRun(run: RunState, input: InputFrame, world: World, tuning: 
     return { ...run, step: run.step + 1, phase: { kind: 'dying', steps: phase.steps + 1 } };
   }
 
-  const step: StepContext = { before: run, input, world, tuning: effectiveTuning(tuning, run.potion) };
+  const step: StepContext = { before: run, input, world, tuning: glideTuning(effectiveTuning(tuning, run.potion), run, input) };
   const dashed = stepDash(run, step);
   const player = stepPlayer(dashed.player, input, activeWorld(dashed, world), step.tuning);
   let next: RunState = { ...dashed, step: run.step + 1, player };
