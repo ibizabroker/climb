@@ -1,9 +1,9 @@
 import type { Chunk } from '../chunk';
 
 /**
- * Biome 1's last 277 tiles: the gauntlet, the potion rooms, then the crown. The gauntlet climbs from the base lantern up
+ * Biome 1's last 277 tiles: the gauntlet, the potion rooms, the finale. The gauntlet climbs from the base lantern up
  * crumbler steps, over a thorn pit, up a chimney with single thorns on alternating faces between the touches of a plain
- * zigzag, and across a thorn bed that takes a jump and a dash, to the lantern at 618. From there to the crown each room
+ * zigzag, and across a thorn bed that takes a jump and a dash, to the lantern at 618. From there to the gate each room
  * is a floor with a gap in it, pods are scarce, and using one is the puzzle. Thorns line the walls, so no wall climbs
  * around a room. Bottom to top, with a lantern before each act:
  * - Lumen. Its light builds a ladder and shuts a lit lid over the way out, and the ledge underfoot stays when the light
@@ -17,9 +17,15 @@ import type { Chunk } from '../chunk';
  * - Feather. One drink rises to a ledge, floats and dashes over a thorn shelf, and rises again past a thorned lip.
  *   After crumbler steps, a second pod waits across a crumbler bridge under a thorn ceiling, where a floating hop
  *   dies: dash the gaps, or wait for the bridge, and rise beside the ceiling.
- * - All of it. A Lumen ladder over thorns ends at a nub under a lit lid. Wisp on the nub puts the light out, the lid
+ * - Both. A Lumen ladder over thorns ends at a nub under a lit lid. Wisp on the nub puts the light out, the lid
  *   opens, and the air jump has to last through the bar above.
- * A lip beside the crown's gap stops a walk back into it. The crown is small calm steps to the shrine.
+ * - The finale, from the last lantern to the gate. A gold pod sits on the lip on the way in. Its
+ *   light builds rungs to a nub, a shelf past the nub, and a lit lid over the shelf's far end. An Ember pod sits on the
+ *   first rung to be hopped. A Wisp pod floats at the foot of the nub, over the shelf's first tile: stepped into from
+ *   the nub it is taken in the air, and the shelf goes out with the light. Jumped over and walked back into, it is
+ *   taken standing on the shelf, which stays underfoot while the lid opens. The jump through the lid is a ground jump,
+ *   so the air jump is there for the bar above, which hangs over a floor as the first bar did.
+ * A lip beside the last lantern's gap stops a walk back into it. Two small steps past the last bar lead to the gate.
  * Lumen, on the right end of the shelf above the first crumblers, lights a hidden ladder to the first seed. Ember, on
  * the crumbler steps above the Feather ledges, clings to the wall beside the second seed until the crumbler bridge
  * that led there has grown back. The bottom rows keep the placeholder's entry: open on the left and the base lantern's
@@ -31,31 +37,31 @@ export const E_CROWN: Chunk = {
   rows: [
     '#................#',
     '#................#',
-    '#..C.............#',
-    '############.....#',
+    '#.........C......#',
+    '#..###############',
+    '#........##......#',
+    '##.......##......#',
+    '#........##......#',
+    '#.......^##......#',
+    '####^............#',
+    '#^.........####..#',
+    '#^...............#',
+    '#^...............#',
+    '#^.........#######',
+    '#^........#......#',
+    '#.........#......#',
+    '#####hhh###......#',
     '#................#',
-    '#................#',
-    '#.............####',
-    '#................#',
-    '#..........###...#',
-    '#................#',
-    '#......###.......#',
-    '#................#',
-    '#................#',
-    '#...###..........#',
-    '#................#',
-    '#................#',
-    '#.......###......#',
-    '#................#',
-    '#................#',
-    '#...........###..#',
-    '#................#',
-    '#................#',
-    '#.......###......#',
-    '#................#',
-    '#................#',
-    '#...###..........#',
-    '#................#',
+    '#...........w##..#',
+    '#hhhhhhhhhhhh##..#',
+    '#^...............#',
+    '#^.............hh#',
+    '#^...............#',
+    '#^...........hh.^#',
+    '#^..............^#',
+    '#^........e.....^#',
+    '#^......hhhhh...^#',
+    '#^.....u........^#',
     '#......#.....L...#',
     '####...###########',
     '#.......##.......#',

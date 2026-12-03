@@ -74,7 +74,7 @@ describe('biome 1 seams', () => {
   it('puts the dash shrine near 340 and the crown shrine at the top', () => {
     expect(world.entities.shrines).toEqual([
       { kind: 'power', power: 'dash', base: { x: 14.5, y: 338 } },
-      { kind: 'crown', base: { x: 3.5, y: 834 } },
+      { kind: 'crown', base: { x: 10.5, y: 834 } },
     ]);
   });
 
