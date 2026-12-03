@@ -42,7 +42,7 @@ export function worldOf(...chunks: ChunkStack): World {
     fallLimit: FALL_LIMIT_TILES,
     height: level.height,
     entities: level.entities,
-    entry: NO_POWERS,
+    entry: level.entry,
   };
 }
 

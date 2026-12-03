@@ -1,4 +1,3 @@
-import type { Powers } from '../sim/run-types';
 import { TEST_ROOM, worldOf, type World } from '../sim/world';
 import type { ChunkStack } from './biome';
 import { BIOME_1 } from './biome-1';
@@ -14,12 +13,11 @@ import { PROVING_THORNS } from './proving/thorns';
 
 /**
  * A biome gets every `level-check` rule. A fixture is a dev world that skips the pacing rules, so the test tower needs
- * no lanterns. A built world is hand-made rectangles with no tiles to check. `entry` is the powers every run of the
- * world starts with, none when absent.
+ * no lanterns. A built world is hand-made rectangles with no tiles to check.
  */
 export type WorldSource =
-  | { readonly kind: 'biome'; readonly chunks: ChunkStack; readonly entry?: Powers }
-  | { readonly kind: 'fixture'; readonly chunks: ChunkStack; readonly entry?: Powers }
+  | { readonly kind: 'biome'; readonly chunks: ChunkStack }
+  | { readonly kind: 'fixture'; readonly chunks: ChunkStack }
   | { readonly kind: 'built'; readonly world: World };
 
 const fixture = (...chunks: ChunkStack): WorldSource => ({ kind: 'fixture', chunks });
@@ -30,7 +28,7 @@ export const WORLDS = {
   'test-room': { kind: 'built', world: TEST_ROOM },
   'stress-tall': fixture(STRESS_TALL),
   'biome-1': { kind: 'biome', chunks: BIOME_1 },
-  'biome-2': { kind: 'biome', chunks: BIOME_2, entry: { dash: true, glide: false } },
+  'biome-2': { kind: 'biome', chunks: BIOME_2 },
   'proving-lanterns': fixture(PROVING_LANTERNS),
   'proving-thorns': fixture(PROVING_THORNS),
   'proving-crumble': fixture(PROVING_CRUMBLE),
@@ -51,7 +49,5 @@ export function worldIdOf(id: string | null): WorldId | null {
 /** Parses on each call, so importing the registry parses nothing. */
 export function loadWorld(id: WorldId): World {
   const source: WorldSource = WORLDS[id];
-  if (source.kind === 'built') return source.world;
-  const world = worldOf(...source.chunks);
-  return source.entry ? { ...world, entry: source.entry } : world;
+  return source.kind === 'built' ? source.world : worldOf(...source.chunks);
 }

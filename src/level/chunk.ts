@@ -1,3 +1,4 @@
+import type { Powers } from '../sim/run-types';
 import type { Rect, Side, Vec2 } from '../sim/types';
 import type { EntityDrafts, PotionKind, Power } from './entities';
 
@@ -6,6 +7,11 @@ export interface Chunk {
   readonly width: number;
   /** Top row first, one character per tile from `TILES`. */
   readonly rows: readonly string[];
+  /**
+   * The powers every run of the world starts with, as Umbo arrives from the biome below. Only the bottom chunk, the
+   * one with the spawn, may name them. None when absent.
+   */
+  readonly entry?: Powers;
 }
 
 export type Tile =
