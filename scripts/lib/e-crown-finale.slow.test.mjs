@@ -8,7 +8,7 @@ const full = (kind) => ({ kind, stepsLeft: POTIONS[kind].steps });
 const upstairs = { x: [1, 16.7], y: 822 };
 const pastTheBar = { x: [1, 3.6], y: 829 };
 const gates = [
-  { name: 'no route climbs from the last lantern floor to the nub without Lumen', from: 809, goal: { x: [13, 14.7], y: 820 } },
+  { name: 'no route climbs from the last lantern floor to the nub without Lumen', from: 809, goal: { x: [12.6, 15.4], y: 820 } },
   { name: 'no route leaves the nub for the floor over the lid in the dark', from: 820, goal: upstairs },
   { name: 'no route passes the lit lid while Lumen lasts', from: 820, potion: full('lumen'), goal: upstairs },
   { name: 'no route from the nub reaches the ledge past the bar on a Wisp taken off the shelf', from: 820, potion: full('wisp'), goal: pastTheBar },
