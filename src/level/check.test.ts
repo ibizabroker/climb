@@ -56,6 +56,19 @@ describe('checkWorld', () => {
     expect(fixture(tall(lanternAt - 2))).toEqual([]);
   });
 
+  it('counts only fixed lanterns as checkpoints, since a socket may go unlit', () => {
+    const rows = Array.from({ length: 2 * LANTERN_GAP_TILES - 1 }, (_, i) => (i === 10 ? '#l.......#' : i === 11 ? '##.......#' : '#........#'));
+    expect(checkWorld({ kind: 'biome', chunks: [room('a', rows, '#Sk......#')] }, NO_LIMIT)).toEqual([
+      expect.stringMatching(/tiles of climb to the top since the last checkpoint/),
+    ]);
+  });
+
+  it('names a dormant lantern with no spark below it', () => {
+    const socket = ['#...l....#', '#...#....#'];
+    expect(fixture(room('a', socket, '#S.k.....#'))).toEqual([]);
+    expect(fixture(room('a', socket, '#S.......#'))).toEqual(["chunk a, row 0, column 4: 'l' has no spark below it to light it"]);
+  });
+
   it('names a world taller than the render limit', () => {
     const limit = { maxHeight: 2 };
     expect(checkWorld({ kind: 'fixture', chunks: [room('top', [])] }, limit)).toEqual([]);

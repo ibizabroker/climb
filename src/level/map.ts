@@ -22,7 +22,12 @@ const COLORS = {
   crumbler: [0xd9, 0x90, 0x3a],
   hidden: [0x5a, 0x8c, 0xe0],
   lantern: [0x52, 0xff, 0xc6],
+  dormant: [0x2a, 0x80, 0x63],
+  spark: [0xc8, 0xff, 0xec],
+  headwind: [0x1c, 0x24, 0x34],
+  tailwind: [0x34, 0x24, 0x1c],
   dash: [0xb0, 0x7c, 0xff],
+  glide: [0xff, 0xa8, 0x5c],
   crown: [0xff, 0xd3, 0x4d],
   feather: [0xb8, 0xc8, 0xff],
   ember: [0xff, 0x6a, 0x2a],
@@ -87,13 +92,15 @@ export function mapOf(world: World): MapImage {
 
   fill({ left: 0, right: width / MAP_SCALE, bottom: 0, top: world.height }, COLORS.empty);
   const { entities: e } = world;
+  for (const w of e.winds) fill(w.rect, w.side < 0 ? COLORS.headwind : COLORS.tailwind);
   for (const s of world.solids) fill(s, COLORS.solid);
   for (const h of e.hazards) fill(h.rect, COLORS.thorns);
   for (const c of e.crumblers) fill(c.rect, COLORS.crumbler, 1);
   for (const h of e.hidden) fill(h.rect, COLORS.hidden, 1);
   for (const p of e.potions) tile(p.pos, COLORS[p.kind]);
   for (const s of e.seeds) tile(s.pos, COLORS.seed);
-  for (const s of e.shrines) tile(s.base, s.kind === 'crown' ? COLORS.crown : COLORS.dash, 2);
+  for (const s of e.sparks) tile(s.pos, COLORS.spark);
+  for (const s of e.shrines) tile(s.base, s.kind === 'crown' ? COLORS.crown : COLORS[s.power], 2);
   tile(world.spawn, COLORS.spawn);
   for (const section of e.sections) {
     const y = (world.height - section.bottom) * MAP_SCALE - 1;
@@ -101,7 +108,7 @@ export function mapOf(world: World): MapImage {
     text(section.id, tilesWidth + 4, section.bottom + 0.25, COLORS.edge);
   }
   for (const l of e.lanterns) {
-    tile(l.base, COLORS.lantern, 2);
+    tile(l.base, l.dormant ? COLORS.dormant : COLORS.lantern, 2);
     text(l.id, tilesWidth + 4, l.base.y + 3, COLORS.lantern);
   }
   return { width, height, rgba };

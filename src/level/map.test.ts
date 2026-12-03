@@ -25,4 +25,11 @@ describe('mapOf', () => {
     expect(new Set([...colours, rgbAt(image, 0, 0, world.height).join(), rgbAt(image, 2, 3, world.height).join()]).size).toBe(8);
     expect(rgbAt(image, 1, 2, world.height)).toEqual([0x52, 0xff, 0xc6]);
   });
+
+  it('colours each Biome 2 tile apart: a socket, a spark, the glide shrine, and each side of wind', () => {
+    const world = worldOf({ id: 't', width: 8, rows: ['#......#', '#lkG<>D#', '#S.....#', '########'] });
+    const image = mapOf(world);
+    const colours = [1, 2, 3, 4, 5, 6].map((x) => rgbAt(image, x, 2, world.height).join());
+    expect(new Set([...colours, rgbAt(image, 6, 1, world.height).join(), rgbAt(image, 0, 0, world.height).join()]).size).toBe(8);
+  });
 });
