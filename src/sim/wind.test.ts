@@ -1,0 +1,96 @@
+import { describe, expect, it } from 'vitest';
+import { entitiesOf, type Wind } from '../level/entities';
+import { PLAYER_BODY } from './player';
+import { NEW_CLIMB, NO_POWERS, startRun, withStateAt, type RunState, type StepContext } from './run-types';
+import { script, simulateRun } from './testkit';
+import { DEFAULT_TUNING } from './tuning';
+import { IDLE_FRAME, STEP_HZ, type PlayerMode, type Side } from './types';
+import { stepWind, WIND_DRIFT } from './wind';
+import { FALL_LIMIT_TILES, type World } from './world';
+
+const DRIFT = WIND_DRIFT / STEP_HZ;
+const zone = (side: Side): Wind => ({ rect: { left: 6, bottom: 1, right: 20, top: 12 }, side });
+const CRUMBLER = { left: 12, bottom: 7, right: 13, top: 11 };
+
+/** A floor with a zone of wind over its middle and a crumbler standing in the zone. */
+function field(...winds: Wind[]): World {
+  return {
+    solids: [{ left: 0, bottom: 0, right: 30, top: 1 }],
+    spawn: { x: 2, y: 1 },
+    fallLimit: FALL_LIMIT_TILES,
+    height: 30,
+    entities: entitiesOf({ winds, crumblers: [{ rect: CRUMBLER }] }),
+    entry: NO_POWERS,
+  };
+}
+
+const AIRBORNE: PlayerMode = { kind: 'airborne', origin: { via: 'jump' }, steps: 3, bufferedJump: null, fallFrom: 5 };
+const at = (world: World, x: number, y: number, mode: PlayerMode = AIRBORNE): RunState => {
+  const run = startRun(world, NEW_CLIMB);
+  return { ...run, player: { pos: { x, y }, vel: { x: 2, y: -1 }, mode } };
+};
+const blow = (run: RunState, world: World) => {
+  const step: StepContext = { before: run, input: IDLE_FRAME, world, tuning: DEFAULT_TUNING };
+  return stepWind(run, step);
+};
+
+describe('wind', () => {
+  it('moves an airborne body whose centre is in a zone the way it blows, by the drift for one step, and keeps its velocity', () => {
+    for (const side of [-1, 1] as const) {
+      const world = field(zone(side));
+      const after = blow(at(world, 9, 3), world).player;
+      expect(after.pos.x).toBeCloseTo(9 + side * DRIFT, 12);
+      expect(after.pos.y).toBe(3);
+      expect(after.vel).toEqual({ x: 2, y: -1 });
+    }
+  });
+
+  it('reads the zone at the centre of the body, not its feet', () => {
+    const world = field(zone(1));
+    expect(blow(at(world, 9, 12 - PLAYER_BODY.height / 2 - 0.01), world).player.pos.x).toBeGreaterThan(9);
+    expect(blow(at(world, 9, 12 - PLAYER_BODY.height / 2), world).player.pos.x).toBe(9);
+  });
+
+  it('returns the run itself outside every zone and in a world with none', () => {
+    const world = field(zone(1));
+    const outside = at(world, 3, 3);
+    expect(blow(outside, world)).toBe(outside);
+    const still = field();
+    const inside = at(still, 9, 3);
+    expect(blow(inside, still)).toBe(inside);
+  });
+
+  it('moves no grounded, wall-sliding or dashing body, so the dash answers a headwind', () => {
+    const world = field(zone(-1));
+    const modes: PlayerMode[] = [
+      { kind: 'grounded' },
+      { kind: 'wallSlide', side: 1, steps: 0, fallFrom: 5 },
+      { kind: 'dash', side: 1, steps: 2, sinceGround: null, bufferedJump: null, fallFrom: 5 },
+    ];
+    for (const mode of modes) {
+      const run = at(world, 9, 3, mode);
+      expect(blow(run, world)).toBe(run);
+    }
+  });
+
+  it('stops at a crumbler that stands, and carries the body on once the crumbler has fallen', () => {
+    const world = field(zone(1));
+    const touching = CRUMBLER.left - PLAYER_BODY.halfWidth;
+    const run = at(world, touching - DRIFT / 2, 8);
+    expect(blow(run, world).player.pos.x).toBe(touching);
+    const fallen = { ...run, crumblers: withStateAt(run.crumblers, world.entities.crumblers[0]!.index, { kind: 'gone', steps: 0 }) };
+    expect(blow(fallen, world).player.pos.x).toBeCloseTo(touching + DRIFT / 2, 12);
+  });
+
+  it('is steady: a jump through a tailwind lands as far ahead as the drift times its airborne steps, and a headwind as far back', () => {
+    const jump = script({ steps: 1, move: 1, jump: true }, { steps: 20, move: 1, jump: true }, { steps: 80, move: 1 });
+    const flight = (world: World) => simulateRun(startRun(world, { ...NEW_CLIMB, spawn: { x: 7, y: 1 } }), jump, world);
+    const still = flight(field());
+    const airborne = still.filter((run) => run.player.mode.kind === 'airborne').length;
+    for (const side of [-1, 1] as const) {
+      const windy = flight(field(zone(side)));
+      expect(windy.at(-1)!.player.mode.kind).toBe('grounded');
+      expect(windy.at(-1)!.player.pos.x - still.at(-1)!.player.pos.x).toBeCloseTo(side * airborne * DRIFT, 9);
+    }
+  });
+});
