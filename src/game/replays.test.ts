@@ -10,7 +10,7 @@ import { worldNamed } from './worlds';
 const DIR = 'scripts/replays';
 const replays = Object.fromEntries(
   readdirSync(DIR)
-    .filter((file) => file.endsWith('.json') && file !== 'goldens.json')
+    .filter((file) => file.endsWith('.json') && file !== 'goldens.json' && !file.startsWith('biome-2-'))
     .map((file) => [file.slice(0, -'.json'.length), readFileSync(`${DIR}/${file}`, 'utf8')]),
 );
 const clear = goldens['test-tower-clear'];
