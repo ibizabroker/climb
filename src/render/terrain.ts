@@ -26,12 +26,6 @@ const PAD = 2;
 
 /** The largest texture size every WebGL2 device must support, in texels on a side. */
 const MAX_FIELD_ROWS = 2048;
-/**
- * The tallest level the terrain is built for. The field bakes at load in time that grows with height: about 100 ms for
- * 750 tiles on a Pixel 7 preset at a quarter of CPU speed, so about half a second here. The shader's float world
- * coordinates are not the limit: drawn 16384 and 65536 tiles up, the rock showed no banding or jitter.
- */
-export const MAX_LEVEL_TILES = 4096;
 const RADIUS = Math.ceil(REACH * TEXELS_PER_TILE);
 /** The length of a texel offset by its squared length: the bake compares whole squared lengths and looks the length up once. */
 const OFFSET_LENGTH: number[] = [];
