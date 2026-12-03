@@ -50,3 +50,4 @@ This directory is the maintained source for verifying the user-facing behavior o
 - [biome-1-e](biome-1-e.md)
 - [colour](colour.md)
 - [biome-1](biome-1.md)
+- [biome-2](biome-2.md)
