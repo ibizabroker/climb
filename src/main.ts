@@ -53,6 +53,7 @@ import { createShrines } from './render/shrine';
 import { createGates } from './render/gate';
 import { createAnimator } from './rig/animator';
 import { runEvents, type RunEvent } from './sim/events';
+import { isGliding } from './sim/glide';
 import { PLAYER_BODY } from './sim/player';
 import { recordReplay, type Replay, type ReplayRecorder } from './sim/replay';
 import { respawned, stepRun } from './sim/run';
@@ -388,7 +389,7 @@ const loop = createLoop({
     audio.play(events, current.player.pos.y / world.height);
     keepProgress(events);
     if (events.some((event) => event.kind === 'respawned')) place(current);
-    else animator.step(previous.player, current.player, input, stepTuning);
+    else animator.step(previous.player, current.player, input, stepTuning, isGliding(previous, input));
     dashTrail.step(current.player);
     touchControls.showDash(current.powers.dash);
     if (current.dash.charges > previous.dash.charges) touchControls.glintDash();

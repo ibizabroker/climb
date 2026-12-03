@@ -1,5 +1,6 @@
 import { UMBO } from '../art/umbo/spec';
 import type { RigFacts } from './facts';
+import { glideGoals } from './glide';
 import { runAmount, runGoals } from './run-cycle';
 import { REST, clamp, lerp, standing, withFeet, type Gait, type Goals, type RigScale, type Triple } from './stance';
 
@@ -115,6 +116,8 @@ export function goalsFor(facts: RigFacts, gait: Gait, scale: RigScale): Goals {
     }
     case 'air':
       return airGoals(facts, facts.motion.fallTiles, scale);
+    case 'glide':
+      return glideGoals(facts, scale);
     case 'wall':
       return wallGoals();
     case 'dash':

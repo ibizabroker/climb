@@ -5,6 +5,7 @@ import type { InputFrame, Player, Side } from '../sim/types';
 export type RigMotion =
   | { readonly kind: 'ground' }
   | { readonly kind: 'air'; /** Tiles fallen from the highest point of this fall. */ readonly fallTiles: number }
+  | { readonly kind: 'glide' }
   | { readonly kind: 'wall' }
   | { readonly kind: 'dash' };
 
@@ -60,7 +61,8 @@ function eventsOf(previous: Player, current: Player, tuning: Tuning): RigEvent[]
 
 /**
  * Reads one step of the simulation for the rig: `current` is `previous` after `input`.
- * `lastFacing` is the facing of the step before, which holds while the input is neutral.
+ * `lastFacing` is the facing of the step before, which holds while the input is neutral. `gliding` is whether the
+ * step glided, which two players cannot say because the power belongs to the run.
  */
 export function readFacts(
   lastFacing: Side,
@@ -68,6 +70,7 @@ export function readFacts(
   current: Player,
   input: InputFrame,
   tuning: Tuning,
+  gliding = false,
 ): RigFacts {
   const facing = facingAfter(lastFacing, previous, current, input, tuning);
   const { mode, pos, vel } = current;
@@ -80,7 +83,8 @@ export function readFacts(
         facing,
         forward: vel.x * facing,
         rise: vel.y,
-        motion: { kind: 'air', fallTiles: mode.fallFrom - pos.y },
+        // A jump out of a glide rises on the step it fires, and that step is a takeoff, not a glide.
+        motion: gliding && vel.y <= 0 ? { kind: 'glide' } : { kind: 'air', fallTiles: mode.fallFrom - pos.y },
         events,
       };
     case 'wallSlide':
