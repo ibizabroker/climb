@@ -3,7 +3,7 @@ import { entitiesOf, type Wind } from '../level/entities';
 import { PLAYER_BODY } from './player';
 import { NEW_CLIMB, NO_POWERS, startRun, withStateAt, type RunState, type StepContext } from './run-types';
 import { script, simulateRun } from './testkit';
-import { DEFAULT_TUNING } from './tuning';
+import { DEFAULT_TUNING, msToSteps } from './tuning';
 import { IDLE_FRAME, STEP_HZ, type PlayerMode, type Side } from './types';
 import { stepWind, WIND_DRIFT } from './wind';
 import { FALL_LIMIT_TILES, type World } from './world';
@@ -92,5 +92,26 @@ describe('wind', () => {
       expect(windy.at(-1)!.player.mode.kind).toBe('grounded');
       expect(windy.at(-1)!.player.pos.x - still.at(-1)!.player.pos.x).toBeCloseTo(side * airborne * DRIFT, 9);
     }
+  });
+
+  it('keeps the wall-jump grace that steering away has in still air in a wind that blows away from the wall, with the stick away or let go', () => {
+    const WALL = { left: 20, bottom: 1, right: 21, top: 40 };
+    const away: Wind = { rect: { left: 0, bottom: 1, right: WALL.left, top: 40 }, side: -1 };
+    const walled = (...winds: Wind[]): World => ({ ...field(...winds), solids: [{ left: 0, bottom: 0, right: 30, top: 1 }, WALL] });
+    const slideSteps = 60;
+    const lastFiringStep = (world: World, move: -1 | 0) => {
+      const fires = (after: number) => {
+        const start = startRun(world, { ...NEW_CLIMB, spawn: { x: WALL.left - PLAYER_BODY.halfWidth, y: 30 } });
+        const frames = script({ steps: slideSteps, move: 1 }, { steps: after, move }, { steps: 1, move, jump: true });
+        const { mode } = simulateRun(start, frames, world).at(-1)!.player;
+        return mode.kind === 'airborne' && mode.origin.via === 'wallJump';
+      };
+      let last = -1;
+      while (fires(last + 1)) last++;
+      return last;
+    };
+    const stillGrace = lastFiringStep(walled(), -1);
+    expect(stillGrace).toBe(msToSteps(DEFAULT_TUNING.coyoteMs));
+    for (const move of [-1, 0] as const) expect(lastFiringStep(walled(away), move)).toBe(stillGrace);
   });
 });

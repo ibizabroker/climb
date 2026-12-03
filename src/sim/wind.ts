@@ -3,15 +3,15 @@ import { moveAndCollide } from './collide';
 import { PLAYER_BODY } from './player';
 import type { SystemStep } from './run-types';
 import { activeWorld } from './solids';
-import { STEP_SECONDS, type Player, type Side } from './types';
+import { STEP_SECONDS, type Side, type Vec2 } from './types';
 
 /** Tiles per second that a zone of wind moves an airborne body the way it blows. */
 export const WIND_DRIFT = 5;
 
 /** The side of the first zone that holds the body's centre, or null. A zone holds its left and bottom edges, not its right and top. */
-export function windAt(player: Player, winds: readonly Wind[]): Side | null {
-  const x = player.pos.x;
-  const y = player.pos.y + PLAYER_BODY.height / 2;
+export function windAt(pos: Vec2, winds: readonly Wind[]): Side | null {
+  const x = pos.x;
+  const y = pos.y + PLAYER_BODY.height / 2;
   for (const { rect, side } of winds) {
     if (rect.left <= x && x < rect.right && rect.bottom <= y && y < rect.top) return side;
   }
@@ -27,7 +27,7 @@ export function windAt(player: Player, winds: readonly Wind[]): Side | null {
 export const stepWind: SystemStep = (run, { world }) => {
   const { player } = run;
   if (player.mode.kind !== 'airborne') return run;
-  const side = windAt(player, world.entities.winds);
+  const side = windAt(player.pos, world.entities.winds);
   if (side === null) return run;
   const delta = { x: side * WIND_DRIFT * STEP_SECONDS, y: 0 };
   const { pos } = moveAndCollide(player.pos, PLAYER_BODY, delta, activeWorld(run, world).solids, 0);
