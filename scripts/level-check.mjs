@@ -1,16 +1,14 @@
 // Checks every registered world's layout and prints each problem with the chunk, row, and column to fix.
-// Exits 1 on any problem, including a world taller than MAX_LEVEL_TILES from src/render/terrain.ts.
+// Exits 1 on any problem, including a world taller than MAX_LEVEL_TILES, the terrain's limit.
 import { runnerImport } from 'vite';
 
 const root = new URL('..', import.meta.url).pathname;
 const load = async (path) => (await runnerImport(new URL(`../${path}`, import.meta.url).pathname, { root, logLevel: 'error' })).module;
 
-const [{ WORLDS, loadWorld }, { checkWorld }, terrain] = await Promise.all([
+const [{ WORLDS, loadWorld }, { checkWorld, MAX_LEVEL_TILES: maxHeight }] = await Promise.all([
   load('src/level/worlds.ts'),
   load('src/level/check.ts'),
-  load('src/render/terrain.ts'),
 ]);
-const maxHeight = terrain.MAX_LEVEL_TILES;
 console.log(`render limit: ${maxHeight} tiles`);
 
 const PARSE_RUNS = 5;

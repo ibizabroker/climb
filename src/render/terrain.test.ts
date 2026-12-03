@@ -1,6 +1,7 @@
 import { Box3, type DataTexture, type Mesh, type ShaderMaterial } from 'three';
 import { describe, expect, it } from 'vitest';
 import { columnDrawHeight } from '../game/camera';
+import { MAX_LEVEL_TILES } from '../level/check';
 import { parseChunk } from '../level/chunk';
 import { STRESS_TALL } from '../level/chunks/stress-tall';
 import { TEST_TOWER } from '../level/chunks/test-tower';
@@ -9,7 +10,7 @@ import { towerBands } from './bands';
 import { sharedUniforms } from './glsl';
 import { COLUMN_WIDTH } from './layout';
 import { QUALITY } from './quality';
-import { bakeField, createTerrain, MAX_LEVEL_TILES, terrainStrips, type Field } from './terrain';
+import { bakeField, createTerrain, terrainStrips, type Field } from './terrain';
 
 const TEXELS = 4;
 const REACH = 1.5;

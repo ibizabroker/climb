@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { BIOME_2 } from '../../level/biome-2';
-import { checkWorld } from '../../level/check';
+import { checkWorld, MAX_LEVEL_TILES } from '../../level/check';
 import { mapOf, MAP_SCALE } from '../../level/map';
 import { worldOf } from '../../sim/world';
 import { loadWorld, WORLDS } from '../../level/worlds';
-import { MAX_LEVEL_TILES } from '../../render/terrain';
 
 const world = loadWorld('biome-2');
 
