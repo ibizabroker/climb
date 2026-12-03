@@ -1,10 +1,11 @@
-// Finds the inputs that carry a run from waypoint to waypoint in Biome 1, and writes them as a replay.
+// Finds the inputs that carry a run from waypoint to waypoint in a biome, and writes them as a replay.
 // usage: node scripts/level-route.mjs <route.json> [--out replay.json] [--gamer gamer.json] [--fair]
-// A route is { start: <lantern id, or null for the spawn of a new climb>, hops, end }. A hop is a ledge to stand on,
-// { x: [x0, x1], y }, a seed count to reach, { seeds, at: [x, y] }, fixed input, { tokens: 'RP12 R30' }, or a section's
-// replay, { replay: <name in scripts/replays> }. `end` idles that many steps. --gamer also writes the same inputs
-// as a gamer run, checked the same way. A ledge or seed hop searches plain moves first and dashes only when they
-// find no route, or from the start when its `opts` say `dash: true`; `opts` also take the beam's `depth` and `beam`.
+// A route is { world, start: <lantern id, or null for the spawn of a new climb>, hops, end }, and `world` defaults to
+// biome-1. A hop is a ledge to stand on, { x: [x0, x1], y }, a seed count to reach, { seeds, at: [x, y] }, fixed
+// input, { tokens: 'RP12 R30' }, or a section's replay, { replay: <name in scripts/replays> }. `end` idles that many
+// steps. --gamer also writes the same inputs as a gamer run, checked the same way. A ledge or seed hop searches plain
+// moves first and dashes only when they find no route, or from the start when its `opts` say `dash: true`; `opts`
+// also take the beam's `depth` and `beam`.
 // A route with `potions: false` never searches a path that picks up a potion. --fair holds each search and tokens hop
 // to both bars of scripts/lib/fairness.mjs, the window and the rhythm: a search hop takes the first of the shortest few
 // routes its search finds that meets both (plain moves, then dashes), and the tool exits 1, writing nothing, at the
@@ -21,7 +22,7 @@ import { createSearch, dead, frame, kind } from './lib/route-search.mjs';
 const root = new URL('..', import.meta.url).pathname;
 const load = async (path) => (await runnerImport(`${root}${path}`, { root, logLevel: 'error' })).module;
 const { unpressableStep } = await load('src/debug/replay-frames.ts');
-const [{ loadWorld }, { stepRun }, { startRun, NEW_CLIMB, GAMER_START }, { startAtLantern }, { DEFAULT_TUNING }, { parseReplay, stringifyReplay }, { playReplay }, { worldNamed }, { activeWorldCopy }, { PLAYER_BODY }, { STEP_HZ }] =
+const [{ loadWorld, worldIdOf }, { stepRun }, { startRun, NEW_CLIMB, GAMER_START }, { startAtLantern }, { DEFAULT_TUNING }, { parseReplay, stringifyReplay }, { playReplay }, { worldNamed }, { activeWorldCopy }, { PLAYER_BODY }, { STEP_HZ }] =
   await Promise.all([
     load('src/level/worlds.ts'),
     load('src/sim/run.ts'),
@@ -36,10 +37,11 @@ const [{ loadWorld }, { stepRun }, { startRun, NEW_CLIMB, GAMER_START }, { start
     load('src/sim/types.ts'),
   ]);
 
-const WORLD = 'biome-1';
-const world = loadWorld(WORLD);
 const routePath = process.argv[2];
 const route = JSON.parse(readFileSync(routePath, 'utf8'));
+const WORLD = route.world ?? 'biome-1';
+if (!worldIdOf(WORLD)) throw new Error(`${routePath}: no world ${WORLD}`);
+const world = loadWorld(WORLD);
 const tuning = DEFAULT_TUNING;
 const DIRS = { L: -1, N: 0, R: 1 };
 const { play, solve } = createSearch({ world, tuning, stepRun });
