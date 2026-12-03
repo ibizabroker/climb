@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { spawnPlayer } from './player';
 import { GAMER_START, NEW_CLIMB, perEntity, startRun, stateAt, withStateAt, type RunState } from './run-types';
 import { GARDEN, TOWER } from './testkit';
+import { worldOf } from './world';
 
 const [low, high] = GARDEN.entities.lanterns.map((lantern) => lantern.index);
 const [, farSeed] = GARDEN.entities.seeds.map((seed) => seed.index);
@@ -44,6 +45,14 @@ describe('startRun', () => {
     const spawn = { x: 14, y: 1 };
     expect(startRun(GARDEN, { ...NEW_CLIMB, spawn }).player).toMatchObject({ pos: spawn, mode: { kind: 'grounded' } });
     expect(startRun(GARDEN, { ...NEW_CLIMB, spawn, checkpoint: high! }).player.pos).toEqual({ x: 9, y: 15 });
+  });
+
+  it('starts with no spark carried or taken, or with the sparks the start names', () => {
+    const world = worldOf({ id: 'sparks', width: 6, rows: ['......', 'S.k.k.', '######'] });
+    const second = world.entities.sparks[1]!.index;
+    expect(startRun(world, NEW_CLIMB)).toMatchObject({ sparks: 0, sparkTaken: [false, false] });
+    expect(startRun(world, { ...NEW_CLIMB, sparks: 1, sparkTaken: [second] })).toMatchObject({ sparks: 1, sparkTaken: [false, true] });
+    expect(startRun(world, GAMER_START)).not.toHaveProperty('sparks');
   });
 
   it('starts a gamer run at the spawn with no lantern state at all', () => {

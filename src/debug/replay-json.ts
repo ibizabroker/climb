@@ -4,6 +4,7 @@ import { PLAYER_BODY } from '../sim/player';
 import type { Replay } from '../sim/replay';
 import { GAMER_START, NO_POWERS, type Powers, type RunStart } from '../sim/run-types';
 import { DEFAULT_TUNING, inTuningRange, type Tuning } from '../sim/tuning';
+import { SPARK_SLOTS } from '../sim/sparks';
 import type { InputFrame, Vec2 } from '../sim/types';
 import type { World } from '../sim/world';
 import { encodeFrames, parseFrameRows } from './replay-frames';
@@ -109,22 +110,42 @@ function parsePowers(value: unknown): Powers {
   return powers;
 }
 
-/** A start names its lantern and seeds by id, so a level edit that renumbers them leaves the replay's start alone. */
+function indicesNamed<I>(entities: readonly { readonly id: string; readonly index: I }[], value: unknown, field: string, noun: string): I[] {
+  if (!Array.isArray(value)) throw new Error(`replay start.${field} is not an array`);
+  return value.map((id: unknown) => {
+    const entity = entities.find((candidate) => candidate.id === id);
+    if (!entity) throw new Error(`replay start.${field} ${JSON.stringify(id)} is not a ${noun} of the world`);
+    return entity.index;
+  });
+}
+
+/** Absent in a replay from before sparks, which carried none. */
+function parseSparks(value: unknown): number | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value <= SPARK_SLOTS) return value;
+  throw new Error(`replay start.sparks is not a whole number from 0 to ${SPARK_SLOTS}`);
+}
+
+/** A start names its lantern, seeds and sparks by id, so a level edit that renumbers them leaves the replay's start alone. */
 function parseStart(value: unknown, world: World): RunStart {
   if (!isRecord(value)) throw new Error('replay start is not an object');
   if (value['mode'] === 'gamer') return GAMER_START;
   if (value['mode'] !== 'normal') throw new Error("replay start.mode is not 'normal' or 'gamer'");
-  const { lanterns, seeds } = world.entities;
+  const { lanterns, seeds, sparks } = world.entities;
   const id = value['checkpoint'];
   const lantern = lanterns.find((candidate) => candidate.id === id);
   if (id !== null && !lantern) throw new Error(`replay start.checkpoint ${JSON.stringify(id)} is not a lantern of the world`);
-  if (!Array.isArray(value['taken'])) throw new Error('replay start.taken is not an array');
-  const taken = value['taken'].map((seedId: unknown) => {
-    const seed = seeds.find((candidate) => candidate.id === seedId);
-    if (!seed) throw new Error(`replay start.taken ${JSON.stringify(seedId)} is not a seed of the world`);
-    return seed.index;
-  });
-  const start = { mode: 'normal', checkpoint: lantern?.index ?? null, powers: parsePowers(value['powers']), taken } as const;
+  const taken = indicesNamed(seeds, value['taken'], 'taken', 'seed');
+  const carried = parseSparks(value['sparks']);
+  const sparkTaken = value['sparkTaken'] === undefined ? undefined : indicesNamed(sparks, value['sparkTaken'], 'sparkTaken', 'spark');
+  const start = {
+    mode: 'normal',
+    checkpoint: lantern?.index ?? null,
+    powers: parsePowers(value['powers']),
+    taken,
+    ...(carried === undefined ? {} : { sparks: carried }),
+    ...(sparkTaken === undefined ? {} : { sparkTaken }),
+  } as const;
   if (value['spawn'] === undefined) return start;
   if (lantern) throw new Error('replay start has both a checkpoint and a spawn');
   return { ...start, spawn: parseSpawn(value['spawn'], world) };
@@ -162,13 +183,23 @@ function powersJson(powers: Powers): Partial<Powers> {
   return Object.fromEntries(POWERS.filter((power) => V2_POWERS.has(power) || powers[power]).map((power) => [power, powers[power]]));
 }
 
+/** Sparks are written only when the start has some, so a start from before sparks is written as it always was. */
 function startJson(start: RunStart, world: World): unknown {
   if (start.mode === 'gamer') return start;
-  const { lanterns, seeds } = world.entities;
+  const { lanterns, seeds, sparks } = world.entities;
+  const { sparks: carried, sparkTaken, ...rest } = start;
   const lantern = start.checkpoint === null ? null : lanterns[start.checkpoint];
   const taken = start.taken.map((index) => seeds[index]?.id);
-  if (lantern === undefined || taken.includes(undefined)) throw new RangeError('the replay start is from another world');
-  return { ...start, checkpoint: lantern?.id ?? null, powers: powersJson(start.powers), taken };
+  const sparkIds = (sparkTaken ?? []).map((index) => sparks[index]?.id);
+  if (lantern === undefined || [...taken, ...sparkIds].includes(undefined)) throw new RangeError('the replay start is from another world');
+  return {
+    ...rest,
+    checkpoint: lantern?.id ?? null,
+    powers: powersJson(start.powers),
+    taken,
+    ...(carried ? { sparks: carried } : {}),
+    ...(sparkIds.length > 0 ? { sparkTaken: sparkIds } : {}),
+  };
 }
 
 /** Version 2. `world` is the world that `replay.world` names. */
