@@ -20,12 +20,12 @@ const DEEP = process.env.E_CROWN_GATES_DEEP === '1';
 const SEARCH = { dash: true, depth: DEEP ? 12 : 8, beam: DEEP ? 80 : 60, potions: false };
 export const GATE_TIMEOUT = DEEP ? 7_200_000 : 1_200_000;
 
-/** Where the upper replay first stands at height `y`, stopped, with what it holds there. A height names one ledge. */
-export function arrivalAt(y) {
+/** Where the upper replay first stands at height `y`, where `when` holds too, stopped, with what it holds there. A height names one ledge. */
+export function arrivalAt(y, when = () => true) {
   const { replay } = parseReplay(readFileSync('scripts/replays/biome-1-e-crown-upper.json', 'utf8'), worldNamed);
   let run = startRun(world, replay.start);
   for (const f of replay.frames) {
-    if (run.player.mode.kind === 'grounded' && run.player.pos.y === y) {
+    if (run.player.mode.kind === 'grounded' && run.player.pos.y === y && when(run)) {
       for (let n = 0; n < 60 && run.player.vel.x !== 0; n++) run = stepRun(run, IDLE, world, tuning);
       return run;
     }
