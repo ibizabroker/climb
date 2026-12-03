@@ -29,9 +29,10 @@ const literalsIn = (source) => [...source.matchAll(/(['"`])((?:(?!\1)[^\n])*)\1/
  * literal in its own file or in `test` fills, as `scripts/replays/${name}.json` with `name: 'biome-1-clear'`. */
 function dataRead(test, files) {
   const named = new Set();
+  const testLiterals = literalsIn(readFileSync(test, 'utf8'));
   for (const file of files) {
     const source = readFileSync(file, 'utf8');
-    const literals = new Set([...literalsIn(source), ...literalsIn(readFileSync(test, 'utf8'))]);
+    const literals = new Set([...literalsIn(source), ...testLiterals]);
     for (const [, path] of source.matchAll(/['"`](scripts\/(?:replays|routes)\/[^'"`\n]*)['"`]/g)) {
       const parts = path.split(/\$\{[^}]*\}/).map((part) => part.replace(/[.*+?^()[\]{}|\\$]/g, '\\$&'));
       const pattern = new RegExp(`^${parts.join('(.+)')}$`);
@@ -73,7 +74,7 @@ describe('the skippable CI jobs', () => {
 
   it('run slow when a Biome 1 replay is moved out of its folder', () => {
     const repo = mkdtempSync(join(tmpdir(), 'ci-jobs-'));
-    const git = (...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: repo });
+    const git = (...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...args], { cwd: repo });
     try {
       mkdirSync(join(repo, 'scripts/replays'), { recursive: true });
       writeFileSync(join(repo, 'scripts/replays/biome-1-clear.json'), '{"frames":[]}\n');
@@ -99,10 +100,7 @@ describe('the skippable CI jobs', () => {
   it.each(slowTests)('start the job of %s for a change to any file it imports or reads', (test) => {
     const job = jobOfTest(test);
     const reached = imports(test);
-    for (const file of reached) {
-      if (otherBiome(file) && !jobsFor([file]).has(job)) continue;
-      expect(jobsFor([file]).has(job), `${file} does not start ${job}`).toBe(true);
-    }
+    for (const file of reached) expect(jobsFor([file]).has(job) || otherBiome(file), `${file} does not start ${job}`).toBe(true);
     for (const data of dataRead(test, reached)) {
       expect(jobsFor([data]).has(job), `${data} does not start ${job}`).toBe(true);
     }
