@@ -24,6 +24,9 @@ export interface Save {
   /** Sparks taken and where each stood, as with seeds. Absent reads as none. */
   readonly sparkTaken?: readonly string[];
   readonly sparkTakenAt?: readonly (readonly [number, number])[];
+  /** Sockets kindled and where each stands, as with seeds, so Continue finds them lit. Absent reads as none. */
+  readonly kindled?: readonly string[];
+  readonly kindledAt?: readonly (readonly [number, number])[];
   /** Steps climbed across every session of this climb. */
   readonly steps: number;
 }
@@ -54,6 +57,7 @@ export function saveOf(run: RunState, world: World, worldId: string, offset: num
   if (!lantern) return null;
   const takenSeeds = world.entities.seeds.filter((seed) => run.taken[seed.index]);
   const takenSparks = world.entities.sparks.filter((spark) => run.sparkTaken[spark.index]);
+  const kindled = socketsOf(world).filter((socket) => run.lit[socket.index]);
   return {
     version: 1,
     world: worldId,
@@ -71,8 +75,15 @@ export function saveOf(run: RunState, world: World, worldId: string, offset: num
           sparkTaken: takenSparks.map((spark) => spark.id),
           sparkTakenAt: takenSparks.map((spark) => [spark.pos.x, spark.pos.y] as const),
         }),
+    ...(socketsOf(world).length === 0
+      ? {}
+      : { kindled: kindled.map((socket) => socket.id), kindledAt: kindled.map((socket) => [socket.pos.x, socket.pos.y] as const) }),
   };
 }
+
+/** The world's sockets, each standing at its base. */
+const socketsOf = (world: World) =>
+  world.entities.lanterns.filter((lantern) => lantern.dormant).map(({ id, index, base }) => ({ id, index, pos: base }));
 
 function lanternFor(lanterns: readonly Lantern[], id: unknown, y: unknown): Lantern | null {
   if (typeof y !== 'number') return null;
@@ -106,8 +117,8 @@ function takenOf<K extends EntityKind>(
 /**
  * Reads a stored save. Null when nothing usable is stored, the save is for another world, or no lantern
  * of this world stands where it did, so the title offers no Continue. A lantern whose id now names another
- * height falls back to the highest one at or below its saved height, and a seed or spark that is gone or moved is
- * dropped. The sparks carried are clamped to the slots and to the sparks taken, so a bad count never stops Continue.
+ * height falls back to the highest one at or below its saved height, and a seed, spark or kindled socket that is gone
+ * or moved is dropped. The sparks carried are clamped to the slots and to the sparks taken, so a bad count never stops Continue.
  */
 export function parseSave(raw: string | null, world: World, worldId: string): Resume | null {
   const stored = parseJson(raw);
@@ -122,8 +133,16 @@ export function parseSave(raw: string | null, world: World, worldId: string): Re
   const carried = stored['sparks'];
   const most = Math.min(SPARK_SLOTS, sparkTaken.length);
   const sparks = sparkCount(Number.isSafeInteger(carried) ? Math.max(0, Math.min(most, carried as number)) : 0);
-  const start = { mode: 'normal', checkpoint: lantern.index, powers, taken } as const;
-  return { start: world.entities.sparks.length === 0 ? start : { ...start, sparks, sparkTaken }, steps };
+  const sockets = socketsOf(world);
+  const start = {
+    mode: 'normal',
+    checkpoint: lantern.index,
+    powers,
+    taken,
+    ...(world.entities.sparks.length === 0 ? {} : { sparks, sparkTaken }),
+    ...(sockets.length === 0 ? {} : { kindled: takenOf(sockets, stored['kindled'], stored['kindledAt']) }),
+  } as const;
+  return { start, steps };
 }
 
 /** A lit lantern, a seed, a spark, or a power changes what a save holds. */

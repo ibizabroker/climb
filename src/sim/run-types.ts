@@ -135,6 +135,8 @@ export type RunStart =
       readonly sparks?: SparkCount;
       /** Sparks already taken. Absent reads as none. */
       readonly sparkTaken?: readonly EntityIndex<'spark'>[];
+      /** Sockets already kindled, which start lit. Absent reads as none. */
+      readonly kindled?: readonly EntityIndex<'lantern'>[];
       /**
        * Where the feet start when `checkpoint` is null, in place of the level spawn. Only a replay recorded
        * before runs existed sets it. A death still returns to the level spawn.
@@ -176,7 +178,7 @@ export function startRun(world: World, start: RunStart): RunState {
     ...common,
     mode: 'normal',
     checkpoint,
-    lit: perEntity(lanterns, (lantern) => lantern === at),
+    lit: perEntity(lanterns, (lantern) => lantern === at || (normal.kindled?.includes(lantern.index) ?? false)),
     sparks: normal.sparks ?? NO_SPARKS,
     sparkTaken: perEntity(world.entities.sparks, (spark) => normal.sparkTaken?.includes(spark.index) ?? false),
   };
