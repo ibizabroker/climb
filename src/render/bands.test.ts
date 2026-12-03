@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { loadWorld } from '../level/worlds';
 import { CANOPY_HEIGHT, CANOPY_RESTS } from '../level/proving/canopy';
 import { bandsFor, BIOME_2_BANDS, towerBands, type Bands, type BandSet } from './bands';
+import { TERRAIN_COLOR } from './terrain';
 
 const centres = (height: number) => towerBands(height).edges.map(({ at }) => at);
 
@@ -101,7 +102,7 @@ describe('Biome 1 bands', () => {
     for (const { base } of world.entities.lanterns) expect(restsClear(bands, base.y), `the lantern at ${base.y}`).toBe(true);
   });
 
-  it('are the biome\'s own, while every dev world keeps the test tower\'s', () => {
+  it('are the biome\'s own, while a dev world with no biome of its own keeps the test tower\'s', () => {
     expect(bandsFor('test-tower', 250)).toEqual(towerBands(250));
     expect(bands).not.toEqual(towerBands(world.height));
   });
@@ -120,8 +121,11 @@ describe('Biome 2 bands', () => {
     expectDistinctPlaces(bands);
   });
 
-  it('leave the ledges the darkest thing: every colour is lighter than the terrain\'s fill', () => {
-    for (const color of all) expect(luminance(color), color.toString(16)).toBeGreaterThan(luminance(0x05060a));
+  it('leave the ledges the darkest thing: every colour is lighter than the terrain\'s fill by a contrast of 1.1 or more', () => {
+    for (const color of all) {
+      expect(luminance(color), color.toString(16)).toBeGreaterThan(luminance(TERRAIN_COLOR));
+      expect(contrast(color, TERRAIN_COLOR), color.toString(16)).toBeGreaterThanOrEqual(1.1);
+    }
   });
 
   it('show in the proving column, which reaches every band and rests clear of every handover', () => {
