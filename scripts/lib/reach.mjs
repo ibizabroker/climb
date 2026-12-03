@@ -5,14 +5,15 @@ import { runnerImport } from 'vite';
 const ROOT = new URL('../../', import.meta.url).pathname;
 const load = async (path) => (await runnerImport(`${ROOT}${path}`, { root: ROOT, logLevel: 'error' })).module;
 
-/** The sim's touch reaches, in tiles from a base: the lantern's, the power shrine's, and the crown's base tiles. */
+/** The sim's touch reaches, in tiles from a base: the lantern's, the power shrine's, the gate's, and the tiles at a base. */
 export async function loadReaches() {
-  const [{ LANTERN_REACH }, { POWER_SHRINE_REACH }, { BASE_TILES }] = await Promise.all([
+  const [{ LANTERN_REACH }, { POWER_SHRINE_REACH }, { GATE_REACH }, { BASE_TILES }] = await Promise.all([
     load('src/sim/lanterns.ts'),
     load('src/sim/dash.ts'),
+    load('src/sim/crown.ts'),
     load('src/sim/triggers.ts'),
   ]);
-  return { lantern: LANTERN_REACH, powerShrine: POWER_SHRINE_REACH, baseTiles: BASE_TILES };
+  return { lantern: LANTERN_REACH, powerShrine: POWER_SHRINE_REACH, gate: GATE_REACH, baseTiles: BASE_TILES };
 }
 
 /** Button events for runs of constant input, one `{ steps, move, jump }` segment after another, as `scriptInput` takes them. */

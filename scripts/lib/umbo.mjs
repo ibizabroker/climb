@@ -111,9 +111,9 @@ async function playerClip(page) {
   return { x, y, width: 2 * half, height: 2 * half };
 }
 
-/** Saves the device pixels around the player, enlarged without smoothing so each one stays visible. */
-export async function shootPlayer(page, path) {
-  const png = await page.screenshot({ clip: await playerClip(page) });
+/** Saves the device pixels inside `clip`, enlarged without smoothing so each one stays visible. */
+export async function shootZoomed(page, path, clip) {
+  const png = await page.screenshot({ clip });
   const zoomed = await page.evaluate(
     async ({ b64, target }) => {
       const image = new Image();
@@ -133,6 +133,9 @@ export async function shootPlayer(page, path) {
   writeFileSync(path, Buffer.from(zoomed, 'base64'));
   return png;
 }
+
+/** Saves the device pixels around the player, enlarged. */
+export const shootPlayer = async (page, path) => shootZoomed(page, path, await playerClip(page));
 
 /** Far enough ahead that a slow host cannot pass it first. The loop drops the jump like any long frame. */
 const PAUSE_LEAD_MS = 5000;

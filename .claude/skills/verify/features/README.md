@@ -45,6 +45,7 @@ This directory is the maintained source for verifying the user-facing behavior o
 - [biome-1-a](biome-1-a.md)
 - [hollow](hollow.md)
 - [c-shrine](c-shrine.md)
+- [gate](gate.md)
 - [d-roots](d-roots.md)
 - [biome-1-e](biome-1-e.md)
 - [colour](colour.md)
