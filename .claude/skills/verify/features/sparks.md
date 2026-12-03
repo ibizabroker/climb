@@ -20,7 +20,7 @@ A spark (`k`) is a save that Umbo carries. A dormant lantern, or socket (`l`), l
 - `getState().run.sparks` is the number of sparks carried, and `run.sparksTaken` counts the sparks taken. Both read 0 in a gamer run.
 - `getState().run.lit` and `run.checkpoint` work as for lanterns. Socket ids number with the fixed lanterns, bottom row first.
 - `getState().events` carries `sparkTaken` and `lanternKindled`. A kindled socket also fires `lanternLit` on the same step, just before it.
-- The save under `climb.save.v1` holds `sparks`, `sparkTaken` and `sparkTakenAt` only in a world that has sparks, and `kindled` and `kindledAt`, the sockets lit and where each stands, only in a world that has sockets. Continue starts each kindled socket lit, and drops one that moved. A count outside 0 to `min(SPARK_SLOTS, sparks taken)` is clamped. A value that is not a whole number reads as 0. In both cases Continue is still offered.
+- The save under `climb.save.v1` holds `sparks`, `sparkTaken` and `sparkTakenAt` only in a world that has sparks, and `kindled` and `kindledAt`, the sockets lit and where each stands, only in a world that has sockets. Continue starts each kindled socket lit, and drops one that moved or stands above the checkpoint. Each kindled socket and each spark carried is a spark taken, and the checkpoint counts once when it is a socket. Kindled sockets are kept first, up to the sparks taken, and the carried count is clamped to the slots and to what is left. A value that is not a whole number reads as 0. In every case Continue is still offered. A replay start names its kindled sockets by id in `start.kindled`, written only when there are some.
 
 ## Driving it with drive.mjs
 
