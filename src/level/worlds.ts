@@ -5,6 +5,7 @@ import { BIOME_2 } from './biome-2';
 import { STRESS_TALL } from './chunks/stress-tall';
 import { TEST_TOWER } from './chunks/test-tower';
 import { PROVING_CRUMBLE } from './proving/crumble';
+import { PROVING_CANOPY } from './proving/canopy';
 import { PROVING_CROWN } from './proving/crown';
 import { PROVING_DASH } from './proving/dash';
 import { PROVING_GLIDE } from './proving/glide';
@@ -41,6 +42,7 @@ export const WORLDS = {
   'proving-crown': fixture(PROVING_CROWN),
   'proving-wind': fixture(PROVING_WIND),
   'proving-sparks': fixture(PROVING_SPARKS),
+  'proving-canopy': fixture(PROVING_CANOPY),
 } as const satisfies Readonly<Record<string, WorldSource>>;
 
 export type WorldId = keyof typeof WORLDS;
