@@ -1,6 +1,7 @@
 import { PLAYER_BODY } from './player';
 import type { SystemStep } from './run-types';
-import type { Player, Rect } from './types';
+import type { Hazard } from '../level/entities';
+import type { Rect, Vec2 } from './types';
 
 /**
  * Each side of a thorn rectangle that does not kill, in tiles, so a graze that looks safe is safe. A check
@@ -10,8 +11,7 @@ import type { Player, Rect } from './types';
  */
 export const THORN_INSET = 0.15;
 
-function overlapsInset(player: Player, rect: Rect): boolean {
-  const { x, y } = player.pos;
+function overlapsInset({ x, y }: Vec2, rect: Rect): boolean {
   return (
     x + PLAYER_BODY.halfWidth > rect.left + THORN_INSET &&
     x - PLAYER_BODY.halfWidth < rect.right - THORN_INSET &&
@@ -20,9 +20,13 @@ function overlapsInset(player: Player, rect: Rect): boolean {
   );
 }
 
-/** Kills the player whose body overlaps a thorn rectangle shrunk by `THORN_INSET`. Thorns are not solid, so the body is inside when it dies. */
+/** Whether a body at `pos` overlaps a thorn rectangle shrunk by `THORN_INSET`. */
+export function inThorns(pos: Vec2, hazards: readonly Hazard[]): boolean {
+  return hazards.some((hazard) => hazard.kind === 'thorns' && overlapsInset(pos, hazard.rect));
+}
+
+/** Kills the player whose body is in thorns. Thorns are not solid, so the body is inside when it dies. */
 export const stepHazards: SystemStep = (run, { world }) => {
-  const hit = world.entities.hazards.some((hazard) => hazard.kind === 'thorns' && overlapsInset(run.player, hazard.rect));
-  if (!hit) return run;
+  if (!inThorns(run.player.pos, world.entities.hazards)) return run;
   return { ...run, player: { pos: run.player.pos, vel: { x: 0, y: 0 }, mode: { kind: 'dead', cause: 'thorns' } } };
 };

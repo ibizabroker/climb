@@ -154,6 +154,21 @@ describe('Wisp', () => {
     expect(near.at(-1)!.potion?.kind).toBe('wisp');
   });
 
+  it('spends Wisp on a press half a tile above thorns, since the fall dies there before it lands', () => {
+    const thorns = loadWorld('proving-glide');
+    const bed = thorns.entities.hazards[0]!.rect;
+    const pos = { x: (bed.left + bed.right) / 2, y: bed.top + 0.5 };
+    const above = startRun(thorns, NEW_CLIMB);
+    const run = {
+      ...above,
+      potion: { kind: 'wisp', stepsLeft: 500 },
+      player: { pos, vel: { x: 0, y: -DEFAULT_TUNING.maxFallSpeed }, mode: { kind: 'airborne', origin: { via: 'drop' }, steps: 9, bufferedJump: null, fallFrom: pos.y } },
+    } as const;
+    const trace = simulateRun(run, script({ steps: 2, jump: true }, { steps: 30 }), thorns);
+    expect(trace[0]!.potion).toBeNull();
+    expect(trace.every((step) => step.player.mode.kind !== 'dead')).toBe(true);
+  });
+
   it('gives no third jump', () => {
     expect(trace[35]!.player.mode.kind).toBe('airborne');
     expect(trace[35]!.player.vel.y).toBeLessThan(trace[34]!.player.vel.y + 1e-9);
