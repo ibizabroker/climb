@@ -7,7 +7,7 @@ import { changedSince, jobOfTest, jobsFor, jobsToRun } from './ci-jobs.mjs';
 
 const jobs = (...files) => [...jobsFor(files)].sort();
 const tracked = (...globs) => execFileSync('git', ['ls-files', ...globs], { encoding: 'utf8' }).split('\n').filter(Boolean);
-const slowTests = tracked('*.slow.test.ts', '*.slow.test.mjs', '**/biome-2/**/*.test.*');
+const slowTests = tracked('*.slow.test.ts', '*.slow.test.mjs', ':(glob)**/biome-2/**/*.test.*');
 const dataFiles = tracked('scripts/replays', 'scripts/routes');
 
 /** Every repo file `file` reaches through relative imports, side-effect imports included, itself included. */
@@ -68,6 +68,10 @@ describe('the skippable CI jobs', () => {
     expect([...jobsToRun(null, {})]).toEqual(['slow']);
   });
 
+  it('run only biome-2 for a change to the terrain, whose level limit the Biome 2 world test reads', () => {
+    expect(jobs('src/render/terrain.ts')).toEqual(['biome-2']);
+  });
+
   it('run nothing for a change no skippable test reads', () => {
     expect(jobs('src/render/scene.ts', 'scripts/lib/menus.mjs', 'index.html')).toEqual([]);
   });
@@ -100,9 +104,7 @@ describe('the skippable CI jobs', () => {
   it.each(slowTests)('start the job of %s for a change to any file it imports or reads', (test) => {
     const job = jobOfTest(test);
     const reached = imports(test);
-    for (const file of reached) expect(jobsFor([file]).has(job) || otherBiome(file), `${file} does not start ${job}`).toBe(true);
-    for (const data of dataRead(test, reached)) {
-      expect(jobsFor([data]).has(job), `${data} does not start ${job}`).toBe(true);
-    }
+    const files = [...reached].filter((file) => !otherBiome(file));
+    expect([...files, ...dataRead(test, reached)].filter((file) => !jobsFor([file]).has(job)), `files that do not start ${job}`).toEqual([]);
   });
 });
