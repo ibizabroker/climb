@@ -92,12 +92,12 @@ export function createSparks(sparks: readonly Spark[], uniforms: SharedUniforms)
   return {
     mesh,
     frame(run) {
-      sparks.forEach(({ index: i }, k) => {
-        const value = run.mode === 'normal' && stateAt(run.sparkTaken, i) ? 0 : 1;
-        if (shown.getX(k * 4) === value) return;
+      for (let k = 0; k < sparks.length; k++) {
+        const value = run.mode === 'normal' && stateAt(run.sparkTaken, sparks[k]!.index) ? 0 : 1;
+        if (shown.getX(k * 4) === value) continue;
         for (let v = 0; v < 4; v++) shown.setX(k * 4 + v, value);
         shown.needsUpdate = true;
-      });
+      }
     },
   };
 }
