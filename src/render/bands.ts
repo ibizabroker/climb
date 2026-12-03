@@ -86,7 +86,7 @@ export const BIOME_1_BANDS: BandSet = {
  * a plum dusk on the shore, a rose sky over the Cap Sea, honey under the gills of the Vault, then a burnt amber as the
  * light goes. Amber is redder and darker than the test tower's, which sat 3 degrees from honey and read as the same
  * place. The rose to honey handover is the lighting reveal, about one screen tall. The edges are the plan's first
- * guess and move once the biome's lanterns have heights.
+ * guess and move once the section lanes settle the biome's lantern heights.
  */
 export const BIOME_2_BANDS: BandSet = {
   colors: {
