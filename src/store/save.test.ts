@@ -197,6 +197,22 @@ describe('sparks', () => {
     expect(read({ kindled: undefined, kindledAt: undefined })?.start.kindled).toEqual([]);
   });
 
+  it('ties the sockets kindled to the sparks taken, counting a socket checkpoint once, and still offers Continue', () => {
+    const atFixed = { lanternId: fixed.id, y: fixed.base.y, kindled: [socket.id], kindledAt: [[socket.base.x, socket.base.y]] };
+    expect(read({ ...atFixed, sparks: 1, sparkTaken: [first!.id], sparkTakenAt: [[first!.pos.x, first!.pos.y]] })?.start).toMatchObject({ kindled: [socket.index], sparks: 0 });
+    expect(read({ ...atFixed, sparks: 1, sparkTaken: [], sparkTakenAt: [] })?.start).toMatchObject({ checkpoint: fixed.index, kindled: [], sparks: 0 });
+    expect(read({ sparks: 1, sparkTaken: [first!.id], sparkTakenAt: [[first!.pos.x, first!.pos.y]] })?.start).toMatchObject({ checkpoint, kindled: [], sparks: 0 });
+  });
+
+  it('drops a kindled socket above the checkpoint, so lighting another never moves the checkpoint up', () => {
+    const tall = worldOf({ id: 't', width: 8, rows: ['#.l....#', '#.##...#', '#....L.#', '#....#.#', '#Skk...#', '########'] });
+    const high = tall.entities.lanterns.find((lantern) => lantern.dormant)!;
+    const low = tall.entities.lanterns.find((lantern) => !lantern.dormant)!;
+    const run = startRun(tall, { ...NEW_CLIMB, checkpoint: low.index, sparkTaken: tall.entities.sparks.map((spark) => spark.index) });
+    const raw = JSON.stringify(saveOf({ ...run, lit: withStateAt(run.lit, high.index, true) }, tall, 't', 0));
+    expect(parseSave(raw, tall, 't')?.start).toMatchObject({ checkpoint: low.index, kindled: [] });
+  });
+
   it('writes no spark or socket fields in a world without them', () => {
     const keys = Object.keys(saveOf(normal(upper.index), world, 'w', 0)!);
     for (const key of ['sparks', 'kindled', 'kindledAt']) expect(keys).not.toContain(key);
