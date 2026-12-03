@@ -407,6 +407,7 @@ const loop = createLoop({
     playerView.draw(previous.player, current.player, alpha, animator.pose());
     dashTrail.draw(playerView.umbo.object.position.x, playerView.umbo.object.position.y, alpha);
     shrines.frame(current.powers, playerView.umbo.object.position.x, playerView.umbo.object.position.y, performance.now() / 1000);
+    gates.frame(current.finishedAt !== null, performance.now() / 1000);
     if (spores) {
       const { x, y } = playerView.umbo.object.position;
       spores.update(x, y + 0.75, Math.hypot(current.player.vel.x, current.player.vel.y), sporeBurst, performance.now() / 1000);
