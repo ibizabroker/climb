@@ -21,9 +21,15 @@ describe('parseBiome', () => {
 
   it('offsets every entity in the second chunk by the first chunk height', () => {
     const level = parseBiome([TEN('a', '#..#', true), TEN('b', '#L*#', false)]);
-    expect(level.entities.lanterns).toEqual([{ id: 'b:0', index: 0, base: { x: 1.5, y: 19 } }]);
+    expect(level.entities.lanterns).toEqual([{ id: 'b:0', index: 0, base: { x: 1.5, y: 19 }, dormant: false }]);
     expect(level.entities.seeds).toEqual([{ id: 'b:0', index: 0, pos: { x: 2.5, y: 19.5 } }]);
     expect(level.solids).toContainEqual({ left: 0, bottom: 10, right: 4, top: 11 });
+  });
+
+  it('offsets winds and sparks in the second chunk by the first chunk height', () => {
+    const level = parseBiome([TEN('a', '#..#', true), TEN('b', '#>k#', false)]);
+    expect(level.entities.winds).toEqual([{ rect: { left: 1, bottom: 19, right: 2, top: 20 }, side: 1 }]);
+    expect(level.entities.sparks).toEqual([{ id: 'b:0', index: 0, pos: { x: 2.5, y: 19.5 } }]);
   });
 
   it('numbers entities bottom to top across chunks', () => {

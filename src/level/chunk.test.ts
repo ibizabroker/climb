@@ -89,15 +89,32 @@ describe('parseChunk', () => {
 
   it('stands lanterns and shrines on the bottom of their tile', () => {
     const { drafts } = parse(['..C.', 'L.D.', '####']);
-    expect(drafts.lanterns).toEqual([{ id: 't:0', base: { x: 0.5, y: 1 } }]);
+    expect(drafts.lanterns).toEqual([{ id: 't:0', base: { x: 0.5, y: 1 }, dormant: false }]);
     expect(drafts.shrines).toEqual([
       { kind: 'power', power: 'dash', base: { x: 2.5, y: 1 } },
       { kind: 'crown', base: { x: 2.5, y: 2 } },
     ]);
   });
 
-  it('floats each potion and seed at the centre of its tile', () => {
-    const { drafts } = parse(['fewu*', '#####']);
+  it('numbers dormant lanterns in one list with the fixed ones', () => {
+    const { drafts } = parse(['l...', '..L.', '####']);
+    expect(drafts.lanterns).toEqual([
+      { id: 't:0', base: { x: 2.5, y: 1 }, dormant: false },
+      { id: 't:1', base: { x: 0.5, y: 2 }, dormant: true },
+    ]);
+  });
+
+  it('merges each side of wind into its own rectangles, bottom row first', () => {
+    const { drafts } = parse(['>>..', '<<>>', '<<>>', '####']);
+    expect(drafts.winds).toEqual([
+      { rect: { left: 0, bottom: 1, right: 2, top: 3 }, side: -1 },
+      { rect: { left: 2, bottom: 1, right: 4, top: 3 }, side: 1 },
+      { rect: { left: 0, bottom: 3, right: 2, top: 4 }, side: 1 },
+    ]);
+  });
+
+  it('floats each potion, seed and spark at the centre of its tile', () => {
+    const { drafts } = parse(['fewu*k', '######']);
     expect(drafts.potions.map((p) => [p.kind, p.pos])).toEqual([
       ['feather', { x: 0.5, y: 1.5 }],
       ['ember', { x: 1.5, y: 1.5 }],
@@ -105,6 +122,7 @@ describe('parseChunk', () => {
       ['lumen', { x: 3.5, y: 1.5 }],
     ]);
     expect(drafts.seeds).toEqual([{ id: 't:0', pos: { x: 4.5, y: 1.5 } }]);
+    expect(drafts.sparks).toEqual([{ id: 't:0', pos: { x: 5.5, y: 1.5 } }]);
   });
 
   it('numbers lanterns bottom up, so editing a row above them keeps their ids', () => {

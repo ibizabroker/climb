@@ -74,7 +74,7 @@ export const TOWER: World = worldOf(TEST_TOWER);
 export const GARDEN: World = {
   ...TEST_ROOM,
   entities: entitiesOf({
-    lanterns: [{ id: 'room:0', base: { x: 7.5, y: 6 } }, { id: 'room:1', base: { x: 9, y: 15 } }],
+    lanterns: [{ id: 'room:0', base: { x: 7.5, y: 6 }, dormant: false }, { id: 'room:1', base: { x: 9, y: 15 }, dormant: false }],
     crumblers: [{ rect: { left: 6, bottom: 5, right: 9, top: 6 } }],
     potions: [{ kind: 'wisp', pos: { x: 15, y: 2 } }],
     seeds: [{ id: 'room:0', pos: { x: 3, y: 4 } }, { id: 'room:1', pos: { x: 16, y: 9 } }],
@@ -95,7 +95,7 @@ export const PIT: World = {
   fallLimit: FALL_LIMIT_TILES,
   height: 60,
   entities: entitiesOf({
-    lanterns: [{ id: 'pit:0', base: { x: 10.5, y: 1 } }],
+    lanterns: [{ id: 'pit:0', base: { x: 10.5, y: 1 }, dormant: false }],
     crumblers: [{ rect: { left: 14, bottom: 3, right: 17, top: 4 } }],
     hidden: [{ rect: { left: 18, bottom: 3, right: 21, top: 4 } }],
     potions: [{ kind: 'lumen', pos: { x: 12.5, y: 1.5 } }],
