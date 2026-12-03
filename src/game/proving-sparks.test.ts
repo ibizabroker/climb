@@ -38,7 +38,7 @@ describe('the proving-sparks replay', () => {
       'lanternKindled',
     ]);
     const back = trace.findIndex((run) => run.phase.kind === 'arriving');
-    expect(trace[back]).toMatchObject({ sparks: 1, sparkTaken: [true, true], lit: [true, false], player: { pos: left!.base } });
+    expect(trace[back]).toMatchObject({ sparks: 1, sparkTaken: [true, true, false], lit: [true, false], player: { pos: left!.base } });
     expect(touchesReach(trace[back]!.player, right!.base, LANTERN_REACH)).toBe(false);
   });
 
