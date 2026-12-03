@@ -1,7 +1,7 @@
 import { entitiesOf } from '../level/entities';
 import { stepPlayer } from './player';
 import { stepRun } from './run';
-import type { RunState } from './run-types';
+import { NO_POWERS, type RunState } from './run-types';
 import { DEFAULT_TUNING, type Tuning } from './tuning';
 import type { InputFrame, Player } from './types';
 import { TEST_TOWER } from '../level/chunks/test-tower';
@@ -102,4 +102,5 @@ export const PIT: World = {
     seeds: [{ id: 'pit:0', pos: { x: 13.5, y: 1.5 } }],
     shrines: [{ kind: 'crown', base: { x: 26.5, y: 1 } }],
   }),
+  entry: NO_POWERS,
 };
