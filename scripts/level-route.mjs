@@ -2,7 +2,7 @@
 // usage: node scripts/level-route.mjs <route.json> [--out replay.json] [--gamer gamer.json] [--fair]
 // A route is { world, start: <lantern id, or null for the spawn of a new climb>, hops, end }, and `world` defaults to
 // biome-1. A hop is a ledge to stand on, { x: [x0, x1], y }, a seed count to reach, { seeds, at: [x, y] }, fixed
-// input, { tokens: 'RP12 R30' }, or a section's replay, { replay: <name in scripts/replays> }. `end` idles that many
+// input, { tokens: 'RP12 R30' }, or a section's replay in the route's world, { replay: <name in scripts/replays> }. `end` idles that many
 // steps. --gamer also writes the same inputs as a gamer run, checked the same way. A ledge or seed hop searches plain
 // moves first and dashes only when they find no route, or from the start when its `opts` say `dash: true`; `opts`
 // also take the beam's `depth` and `beam`.
@@ -171,6 +171,7 @@ function* approaches(moving, x) {
  */
 function replayHop(run, name) {
   const { replay } = parseReplay(readFileSync(`${root}scripts/replays/${name}.json`, 'utf8'), worldNamed);
+  if (replay.world !== WORLD) throw new Error(`${name} plays in ${replay.world}, and this route plays in ${WORLD}`);
   const own = playReplay(replay, world);
   let end = replay.frames.findLastIndex((f) => !idle(f)) + 1;
   while (end < own.length && !(kind(own[end - 1]) === 'grounded' && own[end - 1].player.vel.x === 0)) end++;
