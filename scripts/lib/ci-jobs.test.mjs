@@ -110,23 +110,35 @@ describe('the skippable CI jobs', () => {
     expect(jobs('src/render/terrain.ts', 'src/game/camera.ts', 'scripts/lib/menus.mjs', 'index.html')).toEqual([]);
   });
 
-  it('run slow when a Biome 1 replay is moved out of its folder', () => {
+  /** The files changed by `change`, run in a new repo whose one commit holds `file`. */
+  function changedIn(file, change) {
     const repo = mkdtempSync(join(tmpdir(), 'ci-jobs-'));
     const git = (...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...args], { cwd: repo });
     try {
-      mkdirSync(join(repo, 'scripts/replays'), { recursive: true });
-      writeFileSync(join(repo, 'scripts/replays/biome-1-clear.json'), '{"frames":[]}\n');
+      mkdirSync(join(repo, dirname(file)), { recursive: true });
+      writeFileSync(join(repo, file), '{"frames":[]}\n');
       git('init', '-q');
       git('add', '.');
       git('commit', '-qm', 'base');
-      git('mv', 'scripts/replays/biome-1-clear.json', 'notes.json');
-      git('commit', '-qm', 'move');
-      const changed = changedSince('HEAD~1', repo);
-      expect(changed).toContain('scripts/replays/biome-1-clear.json');
-      expect([...jobsFor(changed)]).toEqual(['slow']);
+      change(git, repo);
+      git('commit', '-qam', 'change');
+      return changedSince('HEAD~1', repo);
     } finally {
       rmSync(repo, { recursive: true, force: true });
     }
+  }
+
+  it('run slow when a Biome 1 replay is moved out of its folder', () => {
+    const changed = changedIn('scripts/replays/biome-1-clear.json', (git) => git('mv', 'scripts/replays/biome-1-clear.json', 'notes.json'));
+    expect(changed).toContain('scripts/replays/biome-1-clear.json');
+    expect([...jobsFor(changed)]).toEqual(['slow']);
+  });
+
+  it('run slow for a change to a Biome 1 replay with a non-ASCII name', () => {
+    const file = 'scripts/replays/biome-1-café.json';
+    const changed = changedIn(file, (git, repo) => writeFileSync(join(repo, file), '{"frames":[1]}\n'));
+    expect(changed).toEqual([file]);
+    expect([...jobsFor(changed)]).toEqual(['slow']);
   });
 
   describe('read the replays and routes a file names', () => {
