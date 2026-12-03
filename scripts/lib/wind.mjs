@@ -1,8 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { runnerImport } from 'vite';
 import { getState } from './movement.mjs';
 import { bodyScreenRectPx, freezeClock, until } from './umbo.mjs';
 
+const ROOT = new URL('../../', import.meta.url).pathname;
 const REPLAYS = new URL('../replays/', import.meta.url);
 const GOLDENS = JSON.parse(readFileSync(new URL('goldens.json', REPLAYS), 'utf8'));
 const NAMES = ['proving-wind-tailwind', 'proving-wind-feather', 'proving-wind-headwind'];
@@ -18,7 +20,6 @@ const MINT = [0x52, 0xff, 0xc6];
  * too bright reached 0.3%.
  */
 const MINT_SHARE = 0.0005;
-const WIND_DRIFT = 5;
 const FRAME_MS = 16;
 /** The harness clock runs 3 frames between the two shots, so a streak moves about 0.24 tiles. */
 const SHIFT_FRAMES = 3;
@@ -122,6 +123,7 @@ function readZone(page, a, b, zone) {
  * streaks show over the dark, carry no mint, and move the way the zone blows.
  */
 async function read({ page }, { port, outDir, device }) {
+  const { WIND_DRIFT } = (await runnerImport(`${ROOT}src/sim/wind.ts`, { root: ROOT, logLevel: 'error' })).module;
   const rooms = {};
   for (const { name, start } of ROOMS) {
     await open(page, port, start);
