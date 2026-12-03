@@ -1,6 +1,6 @@
 # Biome 1, the whole climb
 
-Biome 1 is the default world: a page opened with no `?world=` climbs it. Its five sections stack from the root floor at tile 0 to the crown shrine at tile 834, and `scripts/replays/biome-1-clear.json` climbs all of them from a new climb's spawn in 194.3 seconds with no death (the crown at 193.18), earning the dash at the shrine near 338. `biome-1-gamer.json` holds the same inputs as a gamer run. Drive lanes that name no world still open the test tower, because `openPage` adds `world=test-tower` (`devQuery` in `scripts/lib/browser.mjs`).
+Biome 1 is the default world: a page opened with no `?world=` climbs it. Its five sections stack from the root floor at tile 0 to the crown shrine at tile 834, and `scripts/replays/biome-1-clear.json` climbs all of them from a new climb's spawn in 23,790 steps, 198.25 seconds, with no death (the crown at 197.39), earning the dash at the shrine near 338. `biome-1-gamer.json` holds the same inputs as a gamer run. Drive lanes that name no world still open the test tower, because `openPage` adds `world=test-tower` (`devQuery` in `scripts/lib/browser.mjs`).
 
 ## Sub-features
 
