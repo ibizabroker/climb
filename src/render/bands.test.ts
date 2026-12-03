@@ -128,6 +128,10 @@ describe('Biome 2 bands', () => {
     }
   });
 
+  it('are the biome-2 world\'s own', () => {
+    expect(bandsFor('biome-2', loadWorld('biome-2').height)).toBe(bands);
+  });
+
   it('show in the proving column, which reaches every band and rests clear of every handover', () => {
     const world = loadWorld('proving-canopy');
     expect(CANOPY_HEIGHT).toBeGreaterThan(bands.edges[2].at + bands.edges[2].half + FEET_BELOW + FEET_ABOVE);
