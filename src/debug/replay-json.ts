@@ -1,4 +1,4 @@
-import { POWERS } from '../level/entities';
+import { POWERS, type Power } from '../level/entities';
 import { overlapsSolid } from '../sim/collide';
 import { PLAYER_BODY } from '../sim/player';
 import type { Replay } from '../sim/replay';
@@ -37,6 +37,9 @@ const V2_TUNING_KEYS: ReadonlySet<string> = new Set([
   'wallJumpLockMs',
   'cornerCorrection',
 ] satisfies (keyof Tuning)[]);
+
+/** A version 2 replay always names these. A power added since is written only when held, and reads as not held when absent. */
+const V2_POWERS: ReadonlySet<Power> = new Set(['dash']);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -99,6 +102,7 @@ function parsePowers(value: unknown): Powers {
   const powers = { ...NO_POWERS };
   for (const power of POWERS) {
     const has = isRecord(value) ? value[power] : undefined;
+    if (has === undefined && isRecord(value) && !V2_POWERS.has(power)) continue;
     if (typeof has !== 'boolean') throw new Error(`replay start.powers.${power} is not a boolean`);
     powers[power] = has;
   }
@@ -154,13 +158,17 @@ export function parseReplay(json: string, worldNamed: WorldLookup): LoadedReplay
   return { replay, world };
 }
 
+function powersJson(powers: Powers): Partial<Powers> {
+  return Object.fromEntries(POWERS.filter((power) => V2_POWERS.has(power) || powers[power]).map((power) => [power, powers[power]]));
+}
+
 function startJson(start: RunStart, world: World): unknown {
   if (start.mode === 'gamer') return start;
   const { lanterns, seeds } = world.entities;
   const lantern = start.checkpoint === null ? null : lanterns[start.checkpoint];
   const taken = start.taken.map((index) => seeds[index]?.id);
   if (lantern === undefined || taken.includes(undefined)) throw new RangeError('the replay start is from another world');
-  return { ...start, checkpoint: lantern?.id ?? null, taken };
+  return { ...start, checkpoint: lantern?.id ?? null, powers: powersJson(start.powers), taken };
 }
 
 /** Version 2. `world` is the world that `replay.world` names. */

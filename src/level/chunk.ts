@@ -38,6 +38,7 @@ export const TILES = {
   '=': { kind: 'crumbler' },
   h: { kind: 'hidden' },
   D: { kind: 'power', power: 'dash' },
+  G: { kind: 'power', power: 'glide' },
   C: { kind: 'crown' },
   f: { kind: 'potion', potion: 'feather' },
   e: { kind: 'potion', potion: 'ember' },

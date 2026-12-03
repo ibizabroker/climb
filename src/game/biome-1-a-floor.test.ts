@@ -18,7 +18,7 @@ describe.each(['biome-1-a-floor-clear', 'biome-1-a-floor-secrets'])('%s', (name)
   const end = trace.at(-1)!;
 
   it('starts at the entry lantern with no powers', () => {
-    expect(replay.start).toMatchObject({ mode: 'normal', checkpoint: world.entities.lanterns.find((l) => l.id === 'a-floor:0')!.index, powers: { dash: false } });
+    expect(replay.start).toMatchObject({ mode: 'normal', checkpoint: world.entities.lanterns.find((l) => l.id === 'a-floor:0')!.index, powers: { dash: false, glide: false } });
   });
 
   it('finishes standing on the section top with no death', () => {
