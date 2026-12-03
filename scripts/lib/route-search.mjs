@@ -3,6 +3,12 @@
 
 export const frame = (move, jumpHeld, jumpPressed, dash = false) => ({ move, jumpHeld, jumpPressed, dashHeld: dash, dashPressed: dash });
 const IDLE = frame(0, false, false);
+const frameKey = (move, jumpHeld, jumpPressed, dash) => (move + 1) * 8 + (jumpHeld ? 4 : 0) + (jumpPressed ? 2 : 0) + (dash ? 1 : 0);
+const FRAMES = Array.from({ length: 24 }, (_, k) => frame((k >> 3) - 1, (k & 4) > 0, (k & 2) > 0, (k & 1) > 0));
+const compareKeys = (p, q) => {
+  for (let j = 0; j < Math.min(p.length, q.length); j++) if (p[j] !== q[j]) return p[j] - q[j];
+  return p.length - q.length;
+};
 export const kind = (run) => run.player.mode.kind;
 export const dead = (run) => kind(run) === 'dead' || run.phase.kind === 'dying';
 export const decision = (run) => kind(run) === 'grounded' || kind(run) === 'wallSlide';
@@ -72,52 +78,57 @@ export function createSearch({ world, tuning, stepRun }) {
   }
 
   /**
-   * A tree of the steps played from one run, keyed by frame, so macros that start with the same frames step them once.
-   * Many macros share a run-up, a hold or a first stretch of air, and the sim is deterministic.
+   * The frames macro `m` can play from a run whose step before played `prev`, as keys into FRAMES: a jump still held
+   * from that step is let go for a step before the macro presses it again. The macro's air starts at `air`, and it
+   * stops before the end when it lands, dies or leaves the state it started in.
    */
-  const tree = (run) => ({ run, next: new Map() });
-  const frameKey = (f) => (f.move + 1) * 8 + (f.jumpHeld ? 4 : 0) + (f.jumpPressed ? 2 : 0) + (f.dashPressed ? 1 : 0);
-  function stepIn(at, f) {
-    const key = frameKey(f);
-    let next = at.next.get(key);
-    if (next === undefined) at.next.set(key, (next = tree(stepRun(at.run, f, world, tuning))));
-    return next;
-  }
-
-  /**
-   * The frames of macro `m` from the run at the root of `steps`, where `prev` is the frame played the step before: a
-   * jump still held from it is let go for a step before the macro presses it again.
-   */
-  function expand(steps, m, potions = true, prev = IDLE) {
-    const run = steps.run;
-    let at = steps;
-    let r = run;
-    const frames = [];
+  function script(m, prev) {
     const letGo = prev.jumpHeld && m.hold > 0 && m.pre.length === 0 ? [frame(prev.move, false, false)] : [];
-    for (const f of [...letGo, ...m.pre]) {
-      const prev = r;
-      at = stepIn(at, f);
-      r = at.run;
-      frames.push(f);
-      if (dead(r) || (!potions && pickedPotion(prev, r))) return null;
-      if (kind(r) !== kind(run) && !(kind(run) === 'grounded' && kind(r) === 'grounded')) {
-        if (m.walk === undefined) return null;
-      }
-    }
+    const pre = [...letGo, ...m.pre];
+    const keys = new Uint8Array(pre.length + 260);
+    pre.forEach((f, j) => { keys[j] = frameKey(f.move, f.jumpHeld, f.jumpPressed, f.dashPressed); });
     const [a, s, b] = m.air;
-    const airAt = (i) => (s !== undefined && i >= s ? b : a);
     const n = Math.max(m.hold, 1);
     for (let i = 0; i < 260; i++) {
       const again = m.again !== undefined && i >= m.again && i < m.again + 30;
       // The hold lets go the step before Wisp's press, as a key must.
       const jump = (m.hold > 0 && i < (m.again === undefined ? n : Math.min(n, m.again - 1))) || again;
-      const f = frame(m.walk ?? airAt(i), jump, (m.hold > 0 && i === 0) || i === m.again, i === m.dash);
-      const prev = r;
-      at = stepIn(at, f);
-      r = at.run;
-      frames.push(f);
-      if (dead(r) || (!potions && pickedPotion(prev, r))) return null;
-      if (i > 2 && decision(r)) break;
+      keys[pre.length + i] = frameKey(m.walk ?? (s !== undefined && i >= s ? b : a), jump, (m.hold > 0 && i === 0) || i === m.again, i === m.dash);
+    }
+    return { keys, air: pre.length };
+  }
+
+  /**
+   * Each macro's end state from `run`, or null, in the order of `ms`. The macros play in the order of their frames, so
+   * each steps only past where its frames part from the last one's: many share a run-up, a hold or a first stretch of
+   * air, and the sim is deterministic. Only the runs along the last macro are kept.
+   */
+  function expandAll(run, ms, potions = true, prev = IDLE) {
+    const scripts = ms.map((m) => script(m, prev));
+    const order = ms.map((_, i) => i).sort((i, j) => compareKeys(scripts[i].keys, scripts[j].keys));
+    const path = { keys: null, runs: [run] };
+    const out = [];
+    for (const i of order) out[i] = expand(path, ms[i], scripts[i], potions);
+    return out;
+  }
+
+  function expand(path, m, { keys, air }, potions) {
+    const run = path.runs[0];
+    let r = run;
+    const frames = [];
+    for (let j = 0; j < keys.length; j++) {
+      const before = r;
+      if (j + 1 < path.runs.length && path.keys[j] === keys[j]) r = path.runs[j + 1];
+      else {
+        path.runs.length = j + 1;
+        path.keys = keys;
+        path.runs.push((r = stepRun(r, FRAMES[keys[j]], world, tuning)));
+      }
+      frames.push(FRAMES[keys[j]]);
+      if (dead(r) || (!potions && pickedPotion(before, r))) return null;
+      if (j < air) {
+        if (kind(r) !== kind(run) && m.walk === undefined) return null;
+      } else if (j - air > 2 && decision(r)) break;
     }
     if (!decision(r)) return null;
     return { run: r, frames };
@@ -141,9 +152,7 @@ export function createSearch({ world, tuning, stepRun }) {
     for (let d = 0; d < depth && layer.length; d++) {
       const next = [];
       for (const node of layer) {
-        const steps = tree(node.run);
-        for (const m of macros(node.run, dash)) {
-          const got = expand(steps, m, potions, node.frames.at(-1) ?? prev);
+        for (const got of expandAll(node.run, [...macros(node.run, dash)], potions, node.frames.at(-1) ?? prev)) {
           if (!got) continue;
           const frames = node.frames.concat(got.frames);
           if (hits.length >= keep && frames.length >= hits[keep - 1].frames.length) continue;
