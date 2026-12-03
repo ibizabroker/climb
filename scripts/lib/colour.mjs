@@ -14,7 +14,7 @@ const SPOTS = [
   { name: 'roots', start: 'd-roots:1' },
   { name: 'crown-base', start: 'e-crown:0' },
   { name: 'crown-lantern', start: 'e-crown:5' },
-  { name: 'crown', start: 'e-crown:0', replay: 'biome-1-e-crown-clear', feet: 686 },
+  { name: 'crown', start: 'e-crown:0', replay: 'biome-1-e-crown-clear', feet: 834 },
 ];
 
 const COLUMN_WIDTH = 18;
@@ -142,7 +142,7 @@ async function visit(page, port, spot) {
   if (spot.replay) {
     const json = readFileSync(new URL(`../replays/${spot.replay}.json`, import.meta.url), 'utf8');
     await page.evaluate((text) => window.__climb.loadReplay(text), json);
-    await page.waitForFunction((y) => window.__climb.getState().player.pos.y >= y, spot.feet, { polling: 'raf', timeout: 90_000 });
+    await page.waitForFunction((y) => window.__climb.getState().player.pos.y >= y, spot.feet, { polling: 'raf', timeout: 180_000 });
   }
   await page.waitForTimeout(1500);
 }
