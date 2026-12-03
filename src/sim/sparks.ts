@@ -15,8 +15,9 @@ export function sparkCount(n: number): SparkCount {
 export const NO_SPARKS = sparkCount(0);
 
 /**
- * Takes each spark the body touches while a slot is free. Spending a spark on a dormant lantern belongs to
- * `stepLanterns`, the one system that writes `lit` and the checkpoint. A gamer run takes none. For now it returns the
- * run as it is.
+ * Takes each spark the body touches while a slot is free. It never spends one. `stepLanterns` spends a carried spark
+ * on a dormant lantern, as the one system that writes `lit` and the checkpoint. It runs first, so a spark taken on the
+ * step the body touches a dormant lantern lights it on the next step. With one spark, two dormant lanterns touched on
+ * one step light only the first in index order. A gamer run takes none. For now it returns the run as it is.
  */
 export const stepSparks: SystemStep = (run) => run;
