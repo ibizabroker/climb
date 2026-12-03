@@ -103,8 +103,8 @@ export const BIOME_2_BANDS: BandSet = {
   aurora: null,
 };
 
-/** `proving-canopy` stands in for `biome-2` until that world exists. */
-const WORLD_BANDS: Partial<Record<WorldId, BandSet>> = { 'biome-1': BIOME_1_BANDS, 'proving-canopy': BIOME_2_BANDS };
+/** `proving-canopy` shows Biome 2's bands at rests clear of every handover, while `biome-2`'s scaffold lanterns still sit on them. */
+const WORLD_BANDS: Partial<Record<WorldId, BandSet>> = { 'biome-1': BIOME_1_BANDS, 'biome-2': BIOME_2_BANDS, 'proving-canopy': BIOME_2_BANDS };
 
 /** The bands a world shows: its biome's own, the bands a proving column stands in for, or else the test tower's. */
 export const bandsFor = (id: WorldId, levelHeight: number): BandSet => WORLD_BANDS[id] ?? towerBands(levelHeight);
