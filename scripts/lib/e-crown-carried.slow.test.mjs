@@ -1,11 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { POTIONS } from '../../src/sim/potions.ts';
-import { readFileSync } from 'node:fs';
-import { parseReplay } from '../../src/debug/replay-json.ts';
-import { worldNamed } from '../../src/game/worlds.ts';
-import { startRun } from '../../src/sim/run-types.ts';
 import { stepRun } from '../../src/sim/run.ts';
-import { GATE_TIMEOUT, IDLE, arrivalAt, routesAround, tuning, world } from './e-crown-gates.mjs';
+import { GATE_TIMEOUT, arrivalAt, routesAround, tuning, world } from './e-crown-gates.mjs';
 
 // A potion from the room before can still be running when the player meets the next gate. None of these opens it.
 // Lumen is left out: the Wisp and Feather rooms have no hidden ledges for it to light. The Ember pod sits on the ledge
@@ -20,18 +16,7 @@ const FASTEST_722_TO_741 = 549;
 const FASTEST_ROUTE = 'R14 RJP1 RJ5 RJD1 RJ9 R69 RJP1 RJ13 LJ46 L113 LJP1 LJ21 RJ38 R69 L6 RJP1 RJ13 LJ46 L20 NJP1 NJ13 RJ16 R32';
 
 /** Where the upper replay first stands at 722 holding the Feather, stopped, with all of it left. */
-function besideTheFeather() {
-  const { replay } = parseReplay(readFileSync('scripts/replays/biome-1-e-crown-upper.json', 'utf8'), worldNamed);
-  let run = startRun(world, replay.start);
-  for (const f of replay.frames) {
-    if (run.player.mode.kind === 'grounded' && run.player.pos.y === 722 && run.potion?.kind === 'feather') {
-      for (let n = 0; n < 60 && run.player.vel.x !== 0; n++) run = stepRun(run, IDLE, world, tuning);
-      return { ...run, potion: full('feather') };
-    }
-    run = stepRun(run, f, world, tuning);
-  }
-  throw new Error('the upper replay never stands at 722 with the Feather');
-}
+const besideTheFeather = () => ({ ...arrivalAt(722, (run) => run.potion?.kind === 'feather'), potion: full('feather') });
 const carried = [
   { name: 'the Ember that sits before the second bar at that bar', from: 702, potion: full('ember'), goal: { x: [15, 16.7], y: 703 } },
   { name: "the second ledge's Feather over the crumbler steps to the top of the thorn ceiling", from: 741, potion: { kind: 'feather', stepsLeft: POTIONS.feather.steps - FASTEST_722_TO_741 }, goal: { x: [1, 8.6], y: 772 } },
