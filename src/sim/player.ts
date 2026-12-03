@@ -11,7 +11,6 @@ import {
   type Side,
   type Vec2,
 } from './types';
-import { WIND_DRIFT, windAt } from './wind';
 import type { World } from './world';
 
 export const PLAYER_BODY: Body = { halfWidth: 0.375, height: 0.875 };
@@ -190,11 +189,8 @@ function wallLeftInGrace(
 ): Side | null {
   if (mode.kind !== 'airborne' || mode.origin.via !== 'wall') return null;
   if (mode.steps > coyoteSteps) return null;
-  const { from } = mode.origin;
-  // A wind that blows away from the wall has carried the body off it as well as the stick has.
-  const blown = windAt(pos, world.entities.winds) === -from ? WIND_DRIFT * STEP_SECONDS * (mode.steps + 1) : 0;
-  const reach = wallGraceReach(tuning, coyoteSteps) + blown;
-  return isBesideWall(pos, PLAYER_BODY, world.solids, from, reach) ? from : null;
+  const { from, blown = 0 } = mode.origin;
+  return isBesideWall(pos, PLAYER_BODY, world.solids, from, wallGraceReach(tuning, coyoteSteps) + blown) ? from : null;
 }
 
 /** The steps a dash moves on. The last moves only what is left of `dashMs`, so the distance is the speed times the time. */

@@ -94,25 +94,43 @@ describe('wind', () => {
     }
   });
 
-  it('keeps the wall-jump grace that steering away has in still air in a wind that blows away from the wall, with the stick away or let go', () => {
-    const WALL = { left: 20, bottom: 1, right: 21, top: 40 };
-    const away: Wind = { rect: { left: 0, bottom: 1, right: WALL.left, top: 40 }, side: -1 };
-    const walled = (...winds: Wind[]): World => ({ ...field(...winds), solids: [{ left: 0, bottom: 0, right: 30, top: 1 }, WALL] });
+  it('keeps the coyote grace of a wall-jump off either wall, with the stick away or let go, in a wind that blows the body off the wall, however soon it leaves the zone', () => {
     const slideSteps = 60;
-    const lastFiringStep = (world: World, move: -1 | 0) => {
+    const walls = { [-1]: { left: 9, bottom: 1, right: 10, top: 40 }, [1]: { left: 20, bottom: 1, right: 21, top: 40 } };
+    const besideWall = (wall: Side) => (wall === 1 ? walls[1].left - PLAYER_BODY.halfWidth : walls[-1].right + PLAYER_BODY.halfWidth);
+    const walled = (wall: Side, ...winds: Wind[]): World => ({ ...field(...winds), solids: [{ left: 0, bottom: 0, right: 30, top: 1 }, walls[wall]] });
+    const slide = (world: World, wall: Side, after: number, move: Side | 0) => {
+      const start = startRun(world, { ...NEW_CLIMB, spawn: { x: besideWall(wall), y: 30 } });
+      return simulateRun(start, script({ steps: slideSteps, move: wall }, { steps: after, move }, { steps: 1, move, jump: true }), world);
+    };
+    const grace = (wall: Side, move: Side | 0, ...winds: Wind[]) => {
       const fires = (after: number) => {
-        const start = startRun(world, { ...NEW_CLIMB, spawn: { x: WALL.left - PLAYER_BODY.halfWidth, y: 30 } });
-        const frames = script({ steps: slideSteps, move: 1 }, { steps: after, move }, { steps: 1, move, jump: true });
-        const { mode } = simulateRun(start, frames, world).at(-1)!.player;
+        const { mode } = slide(walled(wall, ...winds), wall, after, move).at(-1)!.player;
         return mode.kind === 'airborne' && mode.origin.via === 'wallJump';
       };
       let last = -1;
       while (fires(last + 1)) last++;
       return last;
     };
-    const stillGrace = lastFiringStep(walled(), -1);
-    expect(stillGrace).toBe(msToSteps(DEFAULT_TUNING.coyoteMs));
-    for (const move of [-1, 0] as const) expect(lastFiringStep(walled(away), move)).toBe(stillGrace);
+    const coyote = msToSteps(DEFAULT_TUNING.coyoteMs);
+    const centre = slide(walled(1), 1, 0, 0)[slideSteps - 1]!.player.pos.y + PLAYER_BODY.height / 2;
+    const sky = { left: 0, bottom: 1, right: 30, top: 40 };
+    for (const wall of [-1, 1] as const) {
+      const away = -wall as Side;
+      const x = besideWall(wall);
+      for (const move of [away, 0] as const) {
+        const still = grace(wall, move);
+        if (move === away) expect(still).toBe(coyote);
+        expect({
+          wall,
+          move,
+          toward: grace(wall, move, { rect: sky, side: wall }),
+          away: grace(wall, move, { rect: sky, side: away }),
+          leftThroughItsFarSide: grace(wall, move, { rect: { ...sky, ...(wall === 1 ? { left: x - 0.2 } : { right: x + 0.2 }) }, side: away }),
+          fallenThroughItsBottom: grace(wall, move, { rect: { ...sky, bottom: centre - 0.1 }, side: away }),
+        }).toEqual({ wall, move, toward: still, away: coyote, leftThroughItsFarSide: coyote, fallenThroughItsBottom: coyote });
+      }
+    }
   });
 
   it('leaves a Wisp press over a ledge to the jump buffer in still air, and spends Wisp when a headwind carries the body off the ledge first', () => {
