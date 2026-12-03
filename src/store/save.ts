@@ -1,6 +1,8 @@
-import { POWERS, type Lantern } from '../level/entities';
+import { POWERS, type EntityIndex, type EntityKind, type Lantern } from '../level/entities';
 import { NO_POWERS, type Powers, type RunMode, type RunStart, type RunState } from '../sim/run-types';
 import type { RunEvent } from '../sim/events';
+import { SPARK_SLOTS, sparkCount } from '../sim/sparks';
+import type { Vec2 } from '../sim/types';
 import type { World } from '../sim/world';
 
 export const SAVE_STORAGE_KEY = 'climb.save.v1';
@@ -17,6 +19,11 @@ export interface Save {
   readonly taken: readonly string[];
   /** Where each seed in `taken` stood, in step with it. Absent in older saves, which trust the id. */
   readonly takenAt?: readonly (readonly [number, number])[];
+  /** Sparks carried. Absent in saves from before sparks, which read as none. */
+  readonly sparks?: number;
+  /** Sparks taken and where each stood, as with seeds. Absent reads as none. */
+  readonly sparkTaken?: readonly string[];
+  readonly sparkTakenAt?: readonly (readonly [number, number])[];
   /** Steps climbed across every session of this climb. */
   readonly steps: number;
 }
@@ -46,6 +53,7 @@ export function saveOf(run: RunState, world: World, worldId: string, offset: num
   const lantern = world.entities.lanterns[run.checkpoint];
   if (!lantern) return null;
   const takenSeeds = world.entities.seeds.filter((seed) => run.taken[seed.index]);
+  const takenSparks = world.entities.sparks.filter((spark) => run.sparkTaken[spark.index]);
   return {
     version: 1,
     world: worldId,
@@ -55,6 +63,14 @@ export function saveOf(run: RunState, world: World, worldId: string, offset: num
     taken: takenSeeds.map((seed) => seed.id),
     takenAt: takenSeeds.map((seed) => [seed.pos.x, seed.pos.y] as const),
     steps: offset + run.step,
+    // A world with no sparks writes no spark fields, so its saves read as they did before sparks.
+    ...(world.entities.sparks.length === 0
+      ? {}
+      : {
+          sparks: run.sparks,
+          sparkTaken: takenSparks.map((spark) => spark.id),
+          sparkTakenAt: takenSparks.map((spark) => [spark.pos.x, spark.pos.y] as const),
+        }),
   };
 }
 
@@ -69,10 +85,29 @@ function lanternFor(lanterns: readonly Lantern[], id: unknown, y: unknown): Lant
   return best;
 }
 
+/** The things a save names in `ids`, each still standing where `at` says. With no `at`, an older save, the id is trusted. */
+function takenOf<K extends EntityKind>(
+  things: readonly { readonly id: string; readonly index: EntityIndex<K>; readonly pos: Vec2 }[],
+  ids: unknown,
+  at: unknown,
+): EntityIndex<K>[] {
+  const named = Array.isArray(ids) ? ids : [];
+  const where = Array.isArray(at) ? at : null;
+  return things
+    .filter((thing) => {
+      const slot = named.indexOf(thing.id);
+      if (slot < 0) return false;
+      const pos: unknown = where?.[slot];
+      return where === null || (Array.isArray(pos) && pos[0] === thing.pos.x && pos[1] === thing.pos.y);
+    })
+    .map((thing) => thing.index);
+}
+
 /**
  * Reads a stored save. Null when nothing usable is stored, the save is for another world, or no lantern
  * of this world stands where it did, so the title offers no Continue. A lantern whose id now names another
- * height falls back to the highest one at or below its saved height, and a seed that is gone or moved is dropped.
+ * height falls back to the highest one at or below its saved height, and a seed or spark that is gone or moved is
+ * dropped. The sparks carried are clamped to the slots and to the sparks taken, so a bad count never stops Continue.
  */
 export function parseSave(raw: string | null, world: World, worldId: string): Resume | null {
   const stored = parseJson(raw);
@@ -82,22 +117,18 @@ export function parseSave(raw: string | null, world: World, worldId: string): Re
   if (!lantern || typeof steps !== 'number' || !Number.isSafeInteger(steps) || steps < 0) return null;
   const saved = isRecord(stored['powers']) ? stored['powers'] : {};
   const powers: Powers = { ...NO_POWERS, ...Object.fromEntries(POWERS.map((power) => [power, saved[power] === true])) };
-  const ids = Array.isArray(stored['taken']) ? stored['taken'] : [];
-  const at = Array.isArray(stored['takenAt']) ? stored['takenAt'] : null;
-  const taken = world.entities.seeds
-    .filter((seed) => {
-      const slot = ids.indexOf(seed.id);
-      if (slot < 0) return false;
-      const pos: unknown = at?.[slot];
-      return at === null || (Array.isArray(pos) && pos[0] === seed.pos.x && pos[1] === seed.pos.y);
-    })
-    .map((seed) => seed.index);
-  return { start: { mode: 'normal', checkpoint: lantern.index, powers, taken }, steps };
+  const taken = takenOf(world.entities.seeds, stored['taken'], stored['takenAt']);
+  const sparkTaken = takenOf(world.entities.sparks, stored['sparkTaken'], stored['sparkTakenAt']);
+  const carried = stored['sparks'];
+  const most = Math.min(SPARK_SLOTS, sparkTaken.length);
+  const sparks = sparkCount(Number.isSafeInteger(carried) ? Math.max(0, Math.min(most, carried as number)) : 0);
+  const start = { mode: 'normal', checkpoint: lantern.index, powers, taken } as const;
+  return { start: world.entities.sparks.length === 0 ? start : { ...start, sparks, sparkTaken }, steps };
 }
 
-/** A lit lantern, a seed, or a power changes what a save holds. */
+/** A lit lantern, a seed, a spark, or a power changes what a save holds. */
 export const changesSave = (events: readonly RunEvent[]): boolean =>
-  events.some((event) => event.kind === 'lanternLit' || event.kind === 'seedTaken' || event.kind === 'powerUnlocked');
+  events.some((event) => ['lanternLit', 'seedTaken', 'sparkTaken', 'powerUnlocked'].includes(event.kind));
 
 /** Each storage call returns whether it landed or what it found. A blocked store loses only persistence. */
 export function loadSave(world: World, worldId: string): Resume | null {
