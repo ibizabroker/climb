@@ -111,8 +111,8 @@ float husk(vec2 p, vec2 top, float size, float aa) {
 }
 void main() {
   float lit = vState.x;
-  // A socket shows as one until it lights.
-  float empty = vSocket.x * (1.0 - step(0.001, lit));
+  // A socket shows as one until it lights. The flag drops on the frame it lights, while its bloom still starts from 0.
+  float empty = vSocket.x;
   float ignite = vState.y;
   vec2 u = vQ / ${SCALE.toFixed(2)};
   float aa = max(fwidth(u.y), 1e-4);
@@ -205,6 +205,7 @@ export function createLanterns(lanterns: readonly Lantern[], uniforms: SharedUni
     index.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 2, i * 4 + 1, i * 4 + 3);
   });
   const state = new BufferAttribute(new Float32Array(count * 8), 2).setUsage(DynamicDrawUsage);
+  /** Whether each lantern is a dark socket, and whether a spark is carried. */
   const socket = new BufferAttribute(new Float32Array(count * 8), 2).setUsage(DynamicDrawUsage);
   lanterns.forEach(({ dormant }, i) => {
     for (let k = 0; k < 4; k++) socket.setX(i * 4 + k, dormant ? 1 : 0);
@@ -254,6 +255,11 @@ export function createLanterns(lanterns: readonly Lantern[], uniforms: SharedUni
         const t = since[i]!;
         bloom[i] = t < 0 ? 0 : catching(t) * breathing(now, i * 2.39);
         for (let k = 0; k < 4; k++) state.setXY(i * 4 + k, bloom[i]!, t < 0 ? 0 : Math.min(1, t / IGNITE_SECONDS));
+        const empty = lanterns[i]!.dormant && t < 0 ? 1 : 0;
+        if (socket.getX(i * 4) !== empty) {
+          for (let k = 0; k < 4; k++) socket.setX(i * 4 + k, empty);
+          socket.needsUpdate = true;
+        }
       }
       state.needsUpdate = true;
       seen = true;
