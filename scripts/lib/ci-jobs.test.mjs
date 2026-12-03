@@ -61,12 +61,8 @@ describe('the skippable CI jobs', () => {
     expect(jobs('src/level/biome-2/a-shore.ts', 'scripts/lib/biome-2/a-shore-gates.slow.test.mjs', 'scripts/routes/biome-2-a-shore-clear.json')).toEqual(['biome-2']);
   });
 
-  it('run only biome-2 for a change to the terrain, whose level limit the Biome 2 world test reads', () => {
-    expect(jobs('src/render/terrain.ts')).toEqual(['biome-2']);
-  });
-
   it('run nothing for a change no skippable test reads', () => {
-    expect(jobs('src/render/scene.ts', 'scripts/lib/menus.mjs', 'index.html')).toEqual([]);
+    expect(jobs('src/render/terrain.ts', 'src/game/camera.ts', 'scripts/lib/menus.mjs', 'index.html')).toEqual([]);
   });
 
   it('run slow when a Biome 1 replay is moved out of its folder', () => {

@@ -5,6 +5,12 @@ import type { WorldSource } from './worlds';
 
 /** Most tiles of climb from one checkpoint (the spawn or a lantern) to the next, or to the top. */
 export const LANTERN_GAP_TILES = 90;
+/**
+ * The tallest level the renderer's terrain is built for. The field bakes at load in time that grows with height: about 100 ms for
+ * 750 tiles on a Pixel 7 preset at a quarter of CPU speed, so about half a second here. The shader's float world
+ * coordinates are not the limit: drawn 16384 and 65536 tiles up, the rock showed no banding or jitter.
+ */
+export const MAX_LEVEL_TILES = 4096;
 /** How far below a lantern, shrine, or potion the floor may be. */
 const FLOOR_BELOW_TILES = 2;
 /** How near a lantern thorns may grow, so a respawn never lands beside them. */
