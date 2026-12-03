@@ -1,7 +1,7 @@
-import type { Rect, Vec2 } from '../sim/types';
+import type { Rect, Side, Vec2 } from '../sim/types';
 
 /** The entity lists whose members each carry one state in a run. */
-export type EntityKind = 'lantern' | 'crumbler' | 'hidden' | 'potionSpot' | 'seed';
+export type EntityKind = 'lantern' | 'crumbler' | 'hidden' | 'potionSpot' | 'seed' | 'spark';
 
 /**
  * A member's place in its world's list of that kind. Only `entitiesOf` makes one, so read it from the
@@ -12,12 +12,15 @@ export type EntityIndex<K extends EntityKind> = number & { readonly __entity: K 
 /** `<chunkId>:<n>`. Stable while the chunk keeps its lantern order, so a save can name a lantern across level edits. */
 export type LanternId = string & { readonly __id: 'lantern' };
 export type SeedId = string & { readonly __id: 'seed' };
+export type SparkId = string & { readonly __id: 'spark' };
 
 export interface Lantern {
   readonly id: LanternId;
   readonly index: EntityIndex<'lantern'>;
   /** Bottom-centre of the lantern tile, where the feet stand after a respawn here. */
   readonly base: Vec2;
+  /** A socket: only a carried spark lights it. */
+  readonly dormant: boolean;
 }
 
 export type HazardKind = 'thorns';
@@ -63,6 +66,20 @@ export interface Seed {
   readonly pos: Vec2;
 }
 
+/** Steady sideways wind with no state. `side` is the way it blows. */
+export interface Wind {
+  readonly rect: Rect;
+  readonly side: Side;
+}
+
+/** A save carried to a dormant lantern. */
+export interface Spark {
+  readonly id: SparkId;
+  readonly index: EntityIndex<'spark'>;
+  /** Centre of the tile. */
+  readonly pos: Vec2;
+}
+
 /** One per chunk of a biome. `top` is the next section's `bottom`. */
 export interface Section {
   /** The chunk's id. */
@@ -79,6 +96,8 @@ export interface Entities {
   readonly potions: readonly PotionSpot[];
   readonly shrines: readonly Shrine[];
   readonly seeds: readonly Seed[];
+  readonly winds: readonly Wind[];
+  readonly sparks: readonly Spark[];
   /** Bottom to top. */
   readonly sections: readonly Section[];
 }
@@ -95,6 +114,8 @@ export interface EntityDrafts {
   readonly potions: readonly Draft<PotionSpot>[];
   readonly shrines: readonly Shrine[];
   readonly seeds: readonly NamedDraft<Seed>[];
+  readonly winds: readonly Wind[];
+  readonly sparks: readonly NamedDraft<Spark>[];
   readonly sections: readonly Section[];
 }
 
@@ -121,6 +142,8 @@ export function entitiesOf(drafts: Partial<EntityDrafts>): Entities {
     potions: numbered(drafts.potions),
     shrines: drafts.shrines ?? [],
     seeds: numbered(named<SeedId, NamedDraft<Seed>>('seed', drafts.seeds)),
+    winds: drafts.winds ?? [],
+    sparks: numbered(named<SparkId, NamedDraft<Spark>>('spark', drafts.sparks)),
     sections: drafts.sections ?? [],
   };
 }
