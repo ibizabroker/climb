@@ -12,6 +12,8 @@
     "preview": "vite preview",
     "test": "vitest run --project fast",
     "test:slow": "vitest run --project slow --maxWorkers=100%",
+    "test:biome-2": "vitest run --project biome-2",
+    "test:biome-2:slow": "vitest run --project biome-2-slow --maxWorkers=100%",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.sim.json --noEmit",
     "lint": "eslint .",
     "drive": "node scripts/drive.mjs",
