@@ -1,26 +1,45 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, normalize } from 'node:path';
+import { dirname, join, matchesGlob, normalize } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { changedSince, jobOfTest, jobsFor, jobsToRun } from './ci-jobs.mjs';
 
 const jobs = (...files) => [...jobsFor(files)].sort();
-const slowTests = execFileSync('git', ['ls-files', '*.slow.test.ts', '*.slow.test.mjs', '**/biome-2/**/*.test.*'], { encoding: 'utf8' })
-  .split('\n')
-  .filter(Boolean);
+const tracked = (...globs) => execFileSync('git', ['ls-files', ...globs], { encoding: 'utf8' }).split('\n').filter(Boolean);
+const slowTests = tracked('*.slow.test.ts', '*.slow.test.mjs', '**/biome-2/**/*.test.*');
+const dataFiles = tracked('scripts/replays', 'scripts/routes');
 
-/** Every repo file `file` reaches through relative imports, itself included. */
+/** Every repo file `file` reaches through relative imports, side-effect imports included, itself included. */
 function imports(file, seen = new Set()) {
   if (seen.has(file)) return seen;
   seen.add(file);
-  for (const [, spec] of readFileSync(file, 'utf8').matchAll(/(?:from|import\()\s*['"](\.[^'"]+)['"]/g)) {
+  for (const [, spec] of readFileSync(file, 'utf8').matchAll(/(?:\bfrom|\bimport\s*\(?)\s*['"](\.[^'"]+)['"]/g)) {
     const path = normalize(join(dirname(file), spec));
     const found = [path, `${path}.ts`, `${path}/index.ts`].find((p) => statSync(p, { throwIfNoEntry: false })?.isFile());
-    if (found) imports(found, seen);
+    if (!found) throw new Error(`${file} imports ${spec}, which is no file`);
+    imports(found, seen);
   }
   return seen;
 }
+
+/** The replays and routes `file` names: a literal path, or a template path whose every `${…}` some literal in
+ * `file` fills, as `scripts/replays/${name}.json` with `name: 'biome-1-clear'`. */
+function dataNamedIn(file) {
+  const source = readFileSync(file, 'utf8');
+  const literals = new Set([...source.matchAll(/(['"`])((?:(?!\1)[^\n])*)\1/g)].map(([, , s]) => s));
+  const named = new Set();
+  for (const [, path] of source.matchAll(/['"`](scripts\/(?:replays|routes)\/[^'"`\n]*)['"`]/g)) {
+    const parts = path.split(/\$\{[^}]*\}/).map((part) => part.replace(/[.*+?^()[\]{}|\\$]/g, '\\$&'));
+    const pattern = new RegExp(`^${parts.join('(.+)')}$`);
+    for (const data of dataFiles) if (data.match(pattern)?.slice(1).every((value) => literals.has(value))) named.add(data);
+  }
+  return named;
+}
+
+// The world registry loads every biome, so a test may reach another biome's level files without running its tests.
+const viaWorlds = imports('src/level/worlds.ts');
+const otherBiome = (file) => matchesGlob(file, 'src/level/biome-*/**') && viaWorlds.has(file);
 
 describe('the skippable CI jobs', () => {
   it('all run for a change to the sim, the shared level code, the search, or CI', () => {
@@ -67,14 +86,21 @@ describe('the skippable CI jobs', () => {
     }
   });
 
-  // A file a skippable test imports must start that test's job when it changes, or a PR could skip the test it breaks.
-  // Another biome's files may be imported (the world registry loads every world) without running its tests.
-  it.each(slowTests)('start the job of %s for a change to any file it imports', (test) => {
+  it('have slow tests to follow', () => {
+    expect(slowTests.length).toBeGreaterThan(0);
+  });
+
+  // A file a skippable test imports or reads must start that test's job when it changes, or a PR could skip the test
+  // it breaks.
+  it.each(slowTests)('start the job of %s for a change to any file it imports or reads', (test) => {
     const job = jobOfTest(test);
-    for (const file of imports(test)) {
-      const started = jobsFor([file]);
-      if (started.size === 1 && !started.has(job) && file.includes('/biome-')) continue;
-      expect(started.has(job), `${file} does not start ${job}`).toBe(true);
+    const reached = imports(test);
+    for (const file of reached) {
+      if (otherBiome(file) && !jobsFor([file]).has(job)) continue;
+      expect(jobsFor([file]).has(job), `${file} does not start ${job}`).toBe(true);
+    }
+    for (const data of [...reached].flatMap((file) => [...dataNamedIn(file)])) {
+      expect(jobsFor([data]).has(job), `${data} does not start ${job}`).toBe(true);
     }
   });
 });
