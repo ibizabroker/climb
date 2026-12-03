@@ -112,18 +112,20 @@ function parsePowers(value: unknown): Powers {
 
 function indicesNamed<I>(entities: readonly { readonly id: string; readonly index: I }[], value: unknown, field: string, noun: string): I[] {
   if (!Array.isArray(value)) throw new Error(`replay start.${field} is not an array`);
-  return value.map((id: unknown) => {
+  return value.map((id: unknown, n) => {
+    if (value.indexOf(id) !== n) throw new Error(`replay start.${field} names ${JSON.stringify(id)} twice`);
     const entity = entities.find((candidate) => candidate.id === id);
     if (!entity) throw new Error(`replay start.${field} ${JSON.stringify(id)} is not a ${noun} of the world`);
     return entity.index;
   });
 }
 
-/** Absent in a replay from before sparks, which carried none. */
-function parseSparks(value: unknown): number | undefined {
+/** Absent in a replay from before sparks, which carried none. A spark carried is one taken, so no more than `taken`. */
+function parseSparks(value: unknown, taken: number): number | undefined {
   if (value === undefined) return undefined;
-  if (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value <= SPARK_SLOTS) return value;
-  throw new Error(`replay start.sparks is not a whole number from 0 to ${SPARK_SLOTS}`);
+  const most = Math.min(SPARK_SLOTS, taken);
+  if (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value <= most) return value;
+  throw new Error(`replay start.sparks is not a whole number from 0 to ${most}, the slots and the sparks taken`);
 }
 
 /** A start names its lantern, seeds and sparks by id, so a level edit that renumbers them leaves the replay's start alone. */
@@ -136,8 +138,8 @@ function parseStart(value: unknown, world: World): RunStart {
   const lantern = lanterns.find((candidate) => candidate.id === id);
   if (id !== null && !lantern) throw new Error(`replay start.checkpoint ${JSON.stringify(id)} is not a lantern of the world`);
   const taken = indicesNamed(seeds, value['taken'], 'taken', 'seed');
-  const carried = parseSparks(value['sparks']);
   const sparkTaken = value['sparkTaken'] === undefined ? undefined : indicesNamed(sparks, value['sparkTaken'], 'sparkTaken', 'spark');
+  const carried = parseSparks(value['sparks'], sparkTaken?.length ?? 0);
   const start = {
     mode: 'normal',
     checkpoint: lantern?.index ?? null,
