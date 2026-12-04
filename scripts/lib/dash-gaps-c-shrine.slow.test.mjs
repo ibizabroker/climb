@@ -5,4 +5,7 @@ describeDashGaps([
   { name: 'c-shrine: the shrine to 340', replay: 'biome-1-c-shrine-clear', from: 338, goal: { x: [1, 5.6], y: 340 } },
   { name: 'c-shrine: 340 to 343', replay: 'biome-1-c-shrine-clear', from: 340, goal: { x: [13, 16.6], y: 343 } },
   { name: 'c-shrine: 343 to 345', replay: 'biome-1-c-shrine-clear', from: 343, goal: { x: [1, 5.6], y: 345 } },
+  { name: 'c-shrine: under the thorn column, 369 to 372', replay: 'biome-1-c-shrine-clear', from: 369, goal: { x: [1, 6.7], y: 372 } },
+  { name: 'c-shrine: through the gap at 381, 377 to 380', replay: 'biome-1-c-shrine-clear', from: 377, goal: { x: [5, 16.6], y: 380 } },
+  { name: 'c-shrine: over the post, 386 to 387', replay: 'biome-1-c-shrine-clear', from: 386, goal: { x: [1, 5.6], y: 387 } },
 ]);
