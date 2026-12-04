@@ -14,8 +14,9 @@
 //
 // The glide: once the run holds the glide, a jump held past its top floats, so letting go is part of the press. Such a
 // jump's hold is measured up to the flight's landing, not cut off where the rise ends, and its release must meet the
-// bar like its press. A jump that lands before its hold ends takes any longer hold. A press in the air that fires no jump is a glide's own press, measured the same way: moved onto a step
-// where it would fire a jump, it fails. A run without the glide is measured exactly as before.
+// bar like its press. A jump that lands before its hold ends takes any longer hold. A press in the air that fires no
+// jump is a glide's own press, measured the same way: moved onto a step where it would fire a jump, it fails. A run
+// without the glide is measured exactly as before.
 //
 // The rhythm: in each flight with a wall jump, every wall jump fires a random lateness after it first becomes
 // possible, drawn anew for each jump, as a player reacting to each touch of the wall. Through the replay's chain the
@@ -54,7 +55,9 @@ export function createFairness({ world, tuning, stepRun, activeWorldCopy, PLAYER
    * The longest hold that differs from a longer one, for a jump pressed at `i` in a flight that lands at `end`. With the
    * glide, a hold floats the fall until the landing, and a hold past it changes nothing.
    */
-  const holdCap = (run, i, end) => (run.powers.glide ? end - i + 1 : RISE);
+  const holdStill = (run, i, end) => (run.powers.glide ? end - i + 1 : RISE);
+  /** The longest hold measured. A glide's press moved later by up to `CAP` lands later by as much, so it has room. */
+  const holdCap = (run, i, end) => holdStill(run, i, end) + (run.powers.glide ? CAP : 0);
   const mode = (run) => run.player.mode;
   const dead = (run) => mode(run).kind === 'dead' || run.phase.kind === 'dying';
   const grounded = (run) => mode(run).kind === 'grounded';
@@ -107,7 +110,7 @@ export function createFairness({ world, tuning, stepRun, activeWorldCopy, PLAYER
       const goal = { x: trace[end].player.pos.x, y: ledge.top, ledge };
       const kind = dash ? 'dash' : glide ? 'glide' : launched(before(fire), trace[fire], 'wallJump') ? 'wall jump' : 'jump';
       const cap = holdCap(trace[fire], i, end);
-      presses.push({ i, fire, kind, hold: dash ? 0 : Math.min(hold, cap), cap, end, goal });
+      presses.push({ i, fire, kind, hold: dash ? 0 : Math.min(hold, cap), cap, still: holdStill(trace[fire], i, end), end, goal });
     }
     for (const [n, p] of presses.entries()) {
       const prev = presses[n - 1];
@@ -377,7 +380,7 @@ export function createFairness({ world, tuning, stepRun, activeWorldCopy, PLAYER
         const holdShort = p.kind === 'dash' ? null : side(-1);
         const holdLong = p.kind === 'dash' ? null : side(1);
         const k = joint(spans, p);
-        row = { p, x, y, early, late, holdShort, holdLong, full: p.kind !== 'dash' && p.hold + holdLong >= p.cap, joint: k, below: k < BAR };
+        row = { p, x, y, early, late, holdShort, holdLong, full: p.kind !== 'dash' && p.hold + holdLong >= p.still, joint: k, below: k < BAR };
       }
       rows.push(row);
       onRow(row);
