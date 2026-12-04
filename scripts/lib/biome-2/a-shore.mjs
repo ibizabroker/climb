@@ -19,7 +19,8 @@ const MOMENTS = [
   { y: 68, name: 'feather-lantern' },
   { y: 73, name: 'feather-back' },
   { y: 82, name: 'second-spark' },
-  { y: 90, name: 'socket-and-wisp-stair' },
+  { y: 86, name: 'socket-and-wisp-tunnel' },
+  { y: 93, name: 'wisp-stair' },
   { y: 114, name: 'last-wisp-rise' },
   { y: 149, name: 'top' },
 ];
@@ -109,18 +110,18 @@ async function moments({ page }, { outDir, device, port }) {
   return { screenshot: shots.at(-1), shots, missed, hiddenThorns: hidden.length, firstHidden: hidden[0] ?? null, pass: missed.length === 0 && hidden.length === 0 };
 }
 
-/** Random keys for 30 s from the spawn and 30 s from the lantern at 68, counting frames with the body inside a solid. */
+/** Random keys for 20 s each from the spawn, the lantern at 68 and the socket at 86 below the Wisp tunnel, counting frames with the body inside a solid. */
 async function fuzz({ page }, { outDir, device, port }) {
   const KEYS = ['Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'KeyA', 'KeyD', 'KeyX', 'ShiftLeft'];
   const random = mulberry32(6);
   const runs = [];
-  for (const start of ['', '&start=2a-shore:2']) {
+  for (const start of ['', '&start=2a-shore:2', '&start=2a-shore:3']) {
     await page.goto(`http://localhost:${port}/?world=biome-2${start}&play`);
     await page.waitForFunction(() => window.__climb !== undefined);
     const { body, world } = await getState(page);
     await startTracking(page);
     const held = new Set();
-    const end = Date.now() + 30_000;
+    const end = Date.now() + 20_000;
     while (Date.now() < end) {
       const key = KEYS[Math.floor(random() * KEYS.length)];
       if (held.delete(key)) await page.keyboard.up(key);
