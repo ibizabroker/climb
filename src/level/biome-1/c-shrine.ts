@@ -25,7 +25,15 @@ import type { Chunk } from '../chunk';
  * - 345: lantern `c-shrine:2`, so a death in the test above does not replay the gaps.
  * - 349: a thorn shelf to dash over, a seed hovering just above it, then a 10-tile wall with no ledge, climbed by
  *   dashing back into it after each wall jump, and a dash kept low under a thorn ceiling.
- * - 366 to 400: a calm climb to the seam.
+ * - 368 to 391: three rooms where the dash is aimed past thorns, each too wide to cross without it.
+ *   - 368: from the ledge on the right, jump and dash left under a thorn column, near the top of the jump. A dash too
+ *     low falls back down with nothing to die on.
+ *   - 376: from the nub on the left, jump straight up and dash right through the one-tile gap in a thorn column at
+ *     the top of the jump, or dash off the wall beside it as a slide passes the gap.
+ *   - 385: jump left from the ledge over a thorn post, fall below the thorns under the ledge at 391, then dash onto
+ *     the ledge at 386. A dash at the top of the jump meets those thorns. Thorns on the right wall from 391 and on
+ *     the right ends of the ledges at 391 and 394 leave no wall to climb past the room.
+ * - 391 to 400: a calm climb to the seam.
  */
 export const C_SHRINE: Chunk = {
   id: 'c-shrine',
@@ -33,33 +41,33 @@ export const C_SHRINE: Chunk = {
   rows: [
     '#.........########',
     '#................#',
-    '#................#',
-    '#....####........#',
-    '#................#',
-    '#................#',
-    '#...........####.#',
-    '#................#',
-    '#................#',
-    '#.....####.......#',
-    '#................#',
-    '#................#',
-    '#####............#',
+    '#..#####.........#',
+    '#...............^#',
+    '#...............^#',
+    '#........####^..^#',
+    '#...............^#',
+    '#...............^#',
+    '#..####^........^#',
+    '#..^^^^..........#',
     '#................#',
     '#................#',
-    '#......####......#',
     '#................#',
+    '#####..^^^.......#',
+    '#####..^^^..###..#',
+    '#..^^............#',
+    '#..^^............#',
+    '#..^^..........###',
     '#................#',
-    '#............#####',
+    '#..^^............#',
+    '#..^^#############',
+    '#....#############',
+    '#......^^^.......#',
+    '###....^^^.......#',
+    '#......^^^.......#',
+    '#......^^^.......#',
+    '#...##...........#',
     '#................#',
-    '#................#',
-    '#.......####.....#',
-    '#................#',
-    '#................#',
-    '#.####...........#',
-    '#................#',
-    '#................#',
-    '#.......####.....#',
-    '#................#',
+    '#######..........#',
     '#................#',
     '#................#',
     '#.............####',
