@@ -116,9 +116,10 @@ describe('2b-sea, the Cap Sea', () => {
     /**
      * Steps `frameAt`, told whether the feet have left the ground yet, until they land again and then for `tail` steps
      * more with the same input. Returns the first landing, the end, whether the socket was lit on any step on the
-     * way (a death included), and whether Umbo died.
+     * way (a death included), and whether Umbo died. The tail outlasts every outcome: the last miss that holds left
+     * into the thorn wall dies 123 steps after landing, and nothing changes from 130 steps on.
      */
-    const fall = (start: RunState, frameAt: (t: number, left: boolean) => InputFrame, tail = 60) => {
+    const fall = (start: RunState, frameAt: (t: number, left: boolean) => InputFrame, tail = 300) => {
       let run = start;
       let left = false;
       let landing: RunState | null = null;
@@ -147,32 +148,37 @@ describe('2b-sea, the Cap Sea', () => {
       }
     });
 
-    it('lets every jump-dash miss from 233 die in the thorns, and keeps the first spark through every other miss that lives, with 230 never lit', () => {
+    it('never lights 230 on a miss from 233, keeps the first spark through every miss that lets go of left, and lets every miss that holds left die on the thorn wall', () => {
       const rest = restAt(233);
-      const missed = (strategies: ((t: number) => InputFrame)[]) =>
+      type Strategy = (t: number) => InputFrame;
+      const missed = (strategies: Strategy[]) =>
         strategies.map((s) => fall(rest, s)).filter(({ landing }) => landing?.player.pos.y !== 236);
-      const jumps: ((t: number) => InputFrame)[] = [];
-      for (let r = 0; r < 40; r += 2) jumps.push((t) => input(-1, t >= r, t === r));
-      for (let a = 0; a < 60; a += 3) jumps.push((t) => input(t < a ? 0 : -1, true, t === 0));
-      for (let b = 0; b < 60; b += 3) jumps.push((t) => input(t < b ? -1 : 0, true, t === 0));
-      for (let h = 1; h < 40; h += 2) jumps.push((t) => input(-1, t < h, t === 0));
-      const jumpDashes: ((t: number) => InputFrame)[] = [];
+      const holdLeft: Strategy[] = [];
+      for (let r = 0; r < 40; r += 2) holdLeft.push((t) => input(-1, t >= r, t === r));
+      for (let a = 0; a < 60; a += 3) holdLeft.push((t) => input(t < a ? 0 : -1, true, t === 0));
+      for (let h = 1; h < 40; h += 2) holdLeft.push((t) => input(-1, t < h, t === 0));
+      const jumpDashes: Strategy[] = [];
       for (let h = 8; h <= 32; h += 4) for (let k = 4; k <= 44; k += 4) jumpDashes.push((t) => dashing(t < h, t === 0, t === k));
+      const letGo: Strategy[] = [];
+      for (let b = 0; b < 60; b += 3) letGo.push((t) => input(t < b ? -1 : 0, true, t === 0));
       const dashMisses = missed(jumpDashes);
-      const misses = [...missed(jumps), ...dashMisses];
-      const live = misses.filter(({ died }) => !died);
+      const held = [...missed(holdLeft), ...dashMisses];
+      const released = missed(letGo);
+      const misses = [...held, ...released];
+      const where = (list: typeof misses) => list.map(({ landing }) => landing?.player.pos);
+      expect(where(misses.filter(({ lit }) => lit))).toEqual([]);
+      expect(where(misses.filter(({ died, end }) => !died && !keptSpark(end)))).toEqual([]);
+      expect(where(released.filter(({ died }) => died))).toEqual([]);
+      expect(where(held.filter(({ died }) => !died))).toEqual([]);
+      expect(released.length).toBeGreaterThan(15);
       expect(dashMisses.length).toBeGreaterThan(50);
-      expect(dashMisses.filter(({ died }) => !died).map(({ landing }) => landing?.player.pos)).toEqual([]);
-      expect(live.length).toBeGreaterThan(60);
-      expect(misses.filter(({ lit }) => lit).map(({ landing }) => landing?.player.pos)).toEqual([]);
-      expect(live.filter(({ end }) => !keptSpark(end)).map(({ landing }) => landing?.player.pos)).toEqual([]);
     });
 
-    /** A jump that lands on 236 is no miss: Umbo with left held leaves the 2-wide crumbler 33 to 40 steps after landing and lights the socket 61 to 71 steps after landing. A drop toward the wall lights it from x 5.5 or less. */
+    /** A jump that lands on 236 is no miss. In the two cases below, Umbo with left held leaves the 2-wide crumbler 33 and 38 steps after landing and lights the socket 61 and 66 steps after landing. A drop toward the wall lights it from x 5.5 or less. */
     it('accepts lighting the second socket by walking off 236 after a landing with left held, or in a drop from x 5.5 with the stick toward the wall', () => {
       const walkOff = restAt(233);
       const lights = (h: number, k: number) => {
-        const { landing, end } = fall(walkOff, (t) => dashing(t < h, t === 0, t === k), 200);
+        const { landing, end } = fall(walkOff, (t) => dashing(t < h, t === 0, t === k));
         return landing!.player.pos.y === 236 && lightsSocket(end);
       };
       expect(lights(24, 40)).toBe(true);
