@@ -1,23 +1,30 @@
 import type { Chunk } from '../chunk';
 
 /**
- * Biome 2 from height 150 to 340, the Cap Sea, where wind meets Biome 1's pods. Each room's pod is its key, and each
- * Feather ledge is five up past a thorn lip, as high as Feather rises on a jump held 20 to 27 steps.
+ * Biome 2 from height 150 to 340, the Cap Sea, where wind meets Biome 1's pods. Each room's pod is its key. Each
+ * Feather ledge is five or six up past a thorn lip, beyond a plain jump, and no Feather ledge is in reach of a later
+ * room's gate: a full-hold Feather float rises about 9.2 tiles.
  *
  * - 152 to 175: crumbler steps in a crosswind, left against it with a dash, then right with it toward a thorn wall. The
  *   first spark waits on the exit ledge.
  * - 178 to 194: Feather with the wind onto T1, then three ledges to the first fixed lantern. The Ember behind it is the
- *   wrong pod.
- * - 194 to 202: Wisp from a crumbler against the wind onto E, past a thorn skirt. The Lumen is the wrong pod.
- * - 205 to 215: the first socket, before the short hard room. Feather against the wind onto G, then with it onto H,
- *   toward the thorn wall.
- * - 215 to 230: Lumen's hidden rungs to M, where the second socket waits before the long crumbler stretch. The first
- *   spark lights one socket or the other. The second spark and a seed sit on a hidden ledge off to the left.
+ *   wrong pod: it replaces the Feather.
+ * - 194 to 205: a roof over the lantern and the crumbler at 197. No jump under it rises past it, so the Feather carried
+ *   from 178 is no help. Jump from the crumbler, dash out past the roof's end against the wind, and spend Wisp in the
+ *   open shaft; the wind carries Umbo back over the roof. The Feather by the wall is the other wrong pod: over the
+ *   lantern the roof is thorns, and a full Feather float dies on them.
+ * - 205 to 215: Feather against the wind onto G, then with it onto H, toward the thorn wall. The first socket stands on
+ *   a step by the wall, off the way to G: hop onto it to spend the first spark here, or carry it on.
+ * - 215 to 230: Lumen's hidden rungs to M. The second spark and a seed sit on a hidden ledge off to the left, free
+ *   only once the first spark is spent, and the second socket stands on a ledge just above them, away from M.
  * - 230 to 254: crumbler steps in the other crosswind to the second fixed lantern.
- * - 254 to 270: Wisp drunk at the lantern, carried up three ledges and spent against the wind onto Q, where the third
- *   socket waits.
- * - 270 to 280: Feather with the wind onto R, then with the other wind onto S, toward the other thorn wall.
- * - 280 to 339: crumbler bands in both winds, then a calm stair to the seam, with a seed out by the right wall.
+ * - 254 to 269: Wisp drunk at the lantern, carried up three ledges and spent against the wind onto Q, which is wide and
+ *   has a solid face, so a short jump falls back to the ledge below. The third socket stands on Q, and a spark carried
+ *   this far lights it on landing.
+ * - 269 to 293: crumbler bands in both winds.
+ * - 293 to 304: Feather with the wind onto R, then with the other wind onto S. The ledge at 307 caps the float, and a
+ *   stick still held after landing on S walks off it into the other thorn wall.
+ * - 304 to 339: a calm stair to the seam, where what is left of the Feather runs out, with a seed out by the right wall.
  *
  * The bottom 4 rows and the top 4 rows are the seam, and the section keeps them and its 190 rows: the entry lantern on a
  * right ledge at 151, open on the left, and the last ledge on the left at 338.
@@ -58,14 +65,25 @@ export const B_SEA: Chunk = {
     '#................#',
     '#...........####.#',
     '#................#',
-    '#................#',
-    '#......####......#',
-    '#................#',
+    '#...............^#',
+    '#........####...^#',
+    '#...............^#',
+    '#^<<<<<<<<<<<<<<^#',
+    '#^<<<####^<<<<<<^#',
+    '#^<<<<<<^^<<<<<<^#',
+    '#^<<<<<<<<<<<<<<^#',
     '#^<<<<<<<<<<<<<<.#',
-    '#^==<<<<<<<<<<<<.#',
+    '#^<<<<<<<<<<<<<<.#',
+    '#^>>>>>>>>>>>>>>.#',
+    '#^>>>>>>>>>>^#####',
+    '#^>>>>>>>>>>^^>>^#',
+    '#^>>>>>>>>>>>>>>^#',
+    '#^>>>>>>>>>>>>>>^#',
+    '#^>f>>>>>>>>>>>>^#',
+    '#^#######<<<<<<<^#',
     '#^<<<<<<<<<<<<<<^#',
     '#^<<<<<<<<<<<<<<^#',
-    '#^<<<<<==<<<<<<<^#',
+    '#^<<<<<<<<==<<<<^#',
     '#^<<<<<<<<<<<<<<^#',
     '#^<<<<<<<<<<<<<<^#',
     '#^<<<<<<<<<<==<<^#',
@@ -85,25 +103,14 @@ export const B_SEA: Chunk = {
     '#^<<<<<<<<<<<<<<^#',
     '#^<<<<<<<==<<<<<^#',
     '#^<<<<<<<<<<<<<<^#',
-    '#^<<<<<<<<<<<<<<^#',
-    '#^<<<####^<<<<<<.#',
-    '#^<<<<<<^^<<<<<<.#',
-    '#^<<<<<<<<<<<<<<.#',
-    '#^<<<<<<<<<<<<<<.#',
-    '#^>>>>>>>>>>>>>>.#',
-    '#^>>>>>>>>>>^#####',
-    '#^>>>>>>>>>>^^>>^#',
-    '#^>>>>>>>>>>>>>>^#',
-    '#^>>>>>>>>>>>>>>^#',
-    '#^>f>l>>>>>>>>>>^#',
-    '#^######^>>>>>>>^#',
-    '#^>>>>>>>>>>>>>>^#',
+    '#^>>>l>>>>>>>>>>^#',
+    '#^#######>>>>>>>^#',
     '#^>>>>>>>>>>>>>>^#',
     '#^>>>>>>>>>>>>>>^#',
     '#^>>>>>>>>>>>>>>^#',
     '#^>>>>>>>>>>>>>>^#',
     '#^..............^#',
-    '#^......###.....^#',
+    '#^......####....^#',
     '#^..............^#',
     '#^..............^#',
     '#^...........###^#',
@@ -135,8 +142,8 @@ export const B_SEA: Chunk = {
     '#^>>>>>>>>>>>>>>^#',
     '#^>>>>>>>==>>>>>^#',
     '#^>>>>>>>>>>>>>>^#',
-    '#^...........l..^#',
-    '#^...........#####',
+    '#^...l..........^#',
+    '#^..###......#####',
     '#^..............^#',
     '#^.k*...........^#',
     '#^.hh......hhh..^#',
@@ -159,19 +166,19 @@ export const B_SEA: Chunk = {
     '#^<<<<<<<<<<^#####',
     '#^<<<<<<<<<<^^^^^#',
     '#^<<<<<<<<<<<<<<^#',
-    '#^<<<<<<<<<<<<<<^#',
-    '#^...f....l.....^#',
-    '#^..########....^#',
-    '#^....<<<<<<<<<<.#',
-    '#^....<<<<<<<<<<.#',
-    '#^....<<<<<<<#####',
-    '#^....<<<<<<<^^^^#',
+    '#^<<l<<<<<<<<<<<^#',
+    '#^###....f......^#',
+    '#^##########....^#',
+    '#^....<<<<<<<<<<^#',
+    '#^^^^^#######<<<^#',
     '#^....<<<<<<<<<<^#',
     '#^....<<<<<<<<<<^#',
     '#^....<<<<<<<<<<^#',
+    '#^....<<<<<<<<<<^#',
+    '#^....<<<<<<<<<<^#',
+    '#.....<==<<<<<<<^#',
     '#.....<<<<<<<<<<^#',
-    '#.....<<==<<<<<<^#',
-    '#u.L.w..........^#',
+    '#f.L.w..........^#',
     '######..........^#',
     '#...............^#',
     '#^..............^#',
