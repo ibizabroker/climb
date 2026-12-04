@@ -154,12 +154,12 @@ describe('Wisp', () => {
     expect(near.at(-1)!.potion?.kind).toBe('wisp');
   });
 
-  describe('a press 1 tile above the floor, falling at full speed', () => {
-    const at = (glide: boolean) => {
+  describe('a press above the floor, falling at full speed', () => {
+    const at = (glide: boolean, height = 1) => {
       const run = runAt(2.5, { kind: 'wisp', stepsLeft: 500 }, {
-        pos: { x: 2.5, y: FLOOR + 1 },
+        pos: { x: 2.5, y: FLOOR + height },
         vel: { x: 0, y: -DEFAULT_TUNING.maxFallSpeed },
-        mode: { kind: 'airborne', origin: { via: 'drop' }, steps: 0, bufferedJump: null, fallFrom: FLOOR + 1 },
+        mode: { kind: 'airborne', origin: { via: 'drop' }, steps: 0, bufferedJump: null, fallFrom: FLOOR + height },
       });
       return { ...run, powers: { ...run.powers, glide } };
     };
@@ -168,18 +168,21 @@ describe('Wisp', () => {
       return { step: i, grounded: trace[i]?.player.pos.y === FLOOR, wisp: trace[i]?.potion?.kind === 'wisp' };
     };
 
-    it('as a tap becomes a ground jump and keeps Wisp, with the glide or without', () => {
+    it('1 tile up, as a tap, becomes a ground jump and keeps Wisp, with the glide or without', () => {
       for (const glide of [false, true]) {
-        const tap = jumpOf(play(at(glide), { steps: 2, jump: true }, { steps: 40 }));
+        const tap = jumpOf(play(at(glide), { steps: 1, jump: true }, { steps: 40 }));
         expect(tap, `glide ${glide}`).toMatchObject({ grounded: true, wisp: true });
       }
     });
 
-    it('held into a glide that outlasts the buffer spends Wisp before the buffer ends, so the press is not lost', () => {
-      const held = jumpOf(play(at(true), { steps: 60, jump: true }));
-      expect(held).toMatchObject({ grounded: false, wisp: false });
-      expect(held.step).toBeGreaterThan(0);
-      expect(held.step).toBeLessThan(msToSteps(DEFAULT_TUNING.jumpBufferMs));
+    it('1 tile up, held into a glide that outlasts the buffer, spends Wisp on the step after the press', () => {
+      expect(jumpOf(play(at(true), { steps: 60, jump: true }))).toEqual({ step: 1, grounded: false, wisp: false });
+    });
+
+    it('half a tile up, held into a glide that lands in the buffer, becomes a ground jump and keeps Wisp', () => {
+      const held = jumpOf(play(at(true, 0.5), { steps: 60, jump: true }));
+      expect(held).toMatchObject({ grounded: true, wisp: true });
+      expect(held.step).toBeLessThanOrEqual(msToSteps(DEFAULT_TUNING.jumpBufferMs));
     });
   });
 
@@ -201,7 +204,8 @@ describe('Wisp', () => {
   it('spends nothing on a press made before Wisp was taken', () => {
     const high = { x: 2.5, y: FLOOR + 6 };
     const mode = { kind: 'airborne', origin: { via: 'drop' }, steps: 3, bufferedJump: 1, fallFrom: high.y } as const;
-    const [next] = play(runAt(2.5, { kind: 'wisp', stepsLeft: POTIONS.wisp.steps }, { pos: high, mode }), { steps: 1 });
+    const run = runAt(2.5, { kind: 'wisp', stepsLeft: POTIONS.wisp.steps }, { pos: high, mode });
+    const [next] = play({ ...run, powers: { ...run.powers, glide: true } }, { steps: 1 });
     expect(next!.potion?.kind).toBe('wisp');
     expect(next!.player.vel.y).toBeLessThan(0);
   });
