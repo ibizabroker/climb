@@ -17,6 +17,7 @@ Fixed lanterns stand at 342, 397, and 438. The socket at 421 takes the spark fro
 
 - `c-vault-clear` plays `biome-2-c-vault-clear` from the entry lantern. It drinks Lumen and two Wisps, unlocks the glide, never dies, and ends where the sim ends, to the bit.
 - `c-vault-secrets` plays `biome-2-c-vault-secrets`. It also takes the spark, kindles the socket, and takes both seeds.
+- `c-vault-fuzz` mashes seeded input for 20 s from each fixed lantern, 60 s in all, and fails if a living body is ever inside a solid.
 - `c-vault-moments` screenshots each lantern and room as the clear replay reaches it, and fails if thorns within six tiles above the feet are off screen.
 
 ## Driving it with drive.mjs
@@ -24,6 +25,7 @@ Fixed lanterns stand at 342, 397, and 438. The socket at 421 takes the spark fro
 - Run `node scripts/drive.mjs c-vault-clear --port <port> --device desktop --out <dir>`. `pass` is true and `drift` is empty.
 - Run `node scripts/drive.mjs c-vault-secrets --port <port> --device pixel-7 --out <dir>`. `pass` is true, and `tally` shows 2 seeds and 1 spark.
 - Run `node scripts/drive.mjs c-vault-moments --port <port> --device iphone-13 --out <dir>`. Open every `c-vault-<moment>-iphone-13.png`: each shows the pod, the gap, and the hazard before Umbo must act.
+- Run `node scripts/drive.mjs c-vault-fuzz --port <port> --device desktop --out <dir>`. `pass` is true and every run's `firstInside` is null.
 
 ## Tests
 
