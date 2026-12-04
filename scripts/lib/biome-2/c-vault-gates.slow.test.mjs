@@ -7,7 +7,7 @@ const replay = 'biome-2-c-vault-clear';
 const LID_TOP = { x: [1, 16.7], y: 371 };
 const TEACH_FAR_LEDGE = { x: [14, 16.7], y: 388 };
 const WISP_FAR_LEDGE = { x: [14, 16.7], y: 440 };
-const LAST_FAR_LEDGE = { x: [14, 16.7], y: 457 };
+const LAST_FAR_LEDGE = { x: [13, 16.7], y: 457 };
 
 it('the dark vault has no way up to the lid without Lumen', { timeout: GATE_TIMEOUT }, () => {
   expect(routesAround({ replay, from: 342, goal: LID_TOP })).toEqual([]);
