@@ -8,9 +8,15 @@ import type { Chunk } from '../chunk';
  *   end. At 305 a thorn bed splits the ledge and a thorn ceiling hangs over its near end, so the hop over the bed is
  *   jumped from the bed's edge, not from under the ceiling. A thorn on the right wall at 304 stops the chimney's exit
  *   from skipping that ledge.
- * - 310 to 329: the climb on to the shrine with base moves and a thorn floor to jump.
+ * - 311 to 329, the last climb without the dash, over a thorn floor: two stones with a thorn on the far tip, so a jump
+ *   onto each must stop short, and a full jump off the first meets the thorns over it; two crumbling planks with a
+ *   thorn gap between them, to the right wall's ledge at 321; a hop back left onto the shelf at 324, under a thorn
+ *   ceiling that a full jump hits; a step at 326 below the lantern's ledge, left from its right edge to clear the
+ *   ledge's corner. Thorns on the left wall from 321 stop a chimney from the planks to the step, so the
+ *   stones, the planks, the shelf and the step are each the only way on.
  * - 329: lantern `c-shrine:1`. A seed sits in a pocket to the right under a ledge with a thorny lip, too far for a
- *   jump.
+ *   jump. The thorn ceiling at 328 also keeps every jump from the shelf and the step out of the pocket.
+ * - 329 to 335: a two-wide chimney left of the lantern, one wall jump up into the shrine's room.
  * - 338: the shrine, in an alcove. Three 7-tile gaps follow, each too wide for a jump and easy with a jump and a dash:
  *   left to 340, right and up to 343, left to 345. The ledge at 335 below them catches every miss, with nothing to
  *   die on, and Umbo climbs back to the shrine to try again.
@@ -88,30 +94,30 @@ export const C_SHRINE: Chunk = {
     '#............#####',
     '#............#####',
     '#............#####',
-    '#....#############',
-    '#...........^#####',
-    '#...........^#####',
-    '###..............#',
+    '#..###############',
+    '#..#........^#####',
+    '#..#........^#####',
+    '#................#',
     '#..............*.#',
     '#...L............#',
-    '#..###........####',
+    '#..###..^^^^^.####',
     '#................#',
     '#................#',
-    '###..............#',
+    '#^...##..........#',
+    '#^...............#',
+    '#^......###......#',
+    '#^...............#',
+    '#^...............#',
+    '#............#####',
     '#................#',
     '#................#',
-    '#....####........#',
-    '#................#',
-    '#................#',
-    '#.........####...#',
-    '#................#',
-    '#................#',
-    '#....####........#',
-    '#................#',
+    '#...===^^===.....#',
     '#................#',
     '###..............#',
     '#................#',
-    '#.....^^^^.......#',
+    '#..^...^.........#',
+    '#..###.###.......#',
+    '#^^^^^^^^^.......#',
     '#############....#',
     '#.....^^.........#',
     '#................#',
