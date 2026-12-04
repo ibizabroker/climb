@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { runnerImport } from 'vite';
-import { shoot } from '../movement.mjs';
+import { getState, isInsideSolid, scriptInput, shoot } from '../movement.mjs';
+import { fuzzScript } from '../tower.mjs';
 
 const ROOT = new URL('../../../', import.meta.url).pathname;
 const load = async (path) => (await runnerImport(`${ROOT}${path}`, { root: ROOT, logLevel: 'error' })).module;
@@ -26,6 +27,9 @@ const MOMENTS = [
 ];
 /** Thorns this far above the feet must already be on screen. */
 const LOOK_TILES = 6;
+/** Each fuzz starts at one of the section's fixed lanterns and mashes input this long, 60 s in all. */
+const FUZZ_STARTS = ['2c-vault:0', '2c-vault:1', '2c-vault:3'];
+const FUZZ_STEPS = 20 * 120;
 
 async function openSection(page, port) {
   await page.goto(`http://localhost:${port}/?world=biome-2&start=2c-vault:0&play`);
@@ -114,9 +118,41 @@ async function moments({ page }, { outDir, device, port }) {
   return { screenshot: shots.at(-1), shots, missed, hiddenThorns: hidden.length, firstHidden: hidden[0] ?? null, pass: missed.length === 0 && hidden.length === 0 };
 }
 
+/** Mashes seeded input from each fixed lantern and fails if a living body is ever inside a solid. */
+async function fuzz({ page, consoleErrors }, { outDir, device, port }) {
+  const runs = [];
+  for (const [i, start] of FUZZ_STARTS.entries()) {
+    await page.goto(`http://localhost:${port}/?world=biome-2&start=${start}&play`);
+    await page.waitForFunction(() => window.__climb !== undefined);
+    const { body, world } = await getState(page);
+    await page.evaluate(() => {
+      const seen = [];
+      window.__climbFuzzDone = false;
+      const sample = () => {
+        const { player } = window.__climb.getState();
+        seen.push({ pos: player.pos, mode: player.mode.kind });
+        if (!window.__climbFuzzDone) requestAnimationFrame(sample);
+      };
+      window.__climbFuzz = seen;
+      requestAnimationFrame(sample);
+    });
+    const base = await scriptInput(page, fuzzScript(20 + i, FUZZ_STEPS));
+    await page.waitForFunction((end) => window.__climb.getState().tick > end, base + FUZZ_STEPS, { polling: 1000, timeout: 4 * FUZZ_STEPS * (1000 / 120) });
+    const samples = await page.evaluate(() => {
+      window.__climbFuzzDone = true;
+      return window.__climbFuzz;
+    });
+    const inside = samples.filter((s) => s.mode !== 'dead' && isInsideSolid(s.pos, body, world.solids));
+    runs.push({ start, frames: samples.length, highest: Math.max(...samples.map((s) => s.pos.y)), firstInside: inside[0] ?? null });
+  }
+  const screenshot = await shoot(page, outDir, `c-vault-fuzz-${device}`);
+  return { screenshot, runs, pass: consoleErrors.length === 0 && runs.every((r) => r.frames > 0 && r.firstInside === null) };
+}
+
 /** The drive scenarios of section 2c-vault: the clear replay drinks Lumen and two Wisps, the secrets replay also takes the spark and both seeds. */
 export const cVaultScenarios = {
   'c-vault-clear': playReplay('biome-2-c-vault-clear', { seeds: 0, potions: 3, sparks: 0 }),
   'c-vault-secrets': playReplay('biome-2-c-vault-secrets', { seeds: 2, potions: 3, sparks: 1 }),
   'c-vault-moments': moments,
+  'c-vault-fuzz': fuzz,
 };
