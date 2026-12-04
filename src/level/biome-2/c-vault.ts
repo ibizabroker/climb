@@ -15,8 +15,9 @@ import type { Chunk } from '../chunk';
  * - The Wisp crossing, 432 to 448: a rising crossing that takes a glide, the air jump, and a glide. The Ember beside
  *   the Wisp is a decoy.
  * - The last crossing, 449 to 469: a socket, then the same rise under a thorn ceiling, so the air jump must wait until
- *   the glide has come down. The Lumen beside the Wisp is a decoy. A step on the far wall stops the landing, and three
- *   short jumps up a walled shaft lead out, so a jump too far hits a wall.
+ *   the glide has come down. The Lumen beside the Wisp is a decoy. The landing is a two-tile step at the foot of the
+ *   far wall, and three short jumps lead up a shaft out of the room. The shaft's left wall reaches down to the thorn
+ *   ceiling, so a jump up it that falls short slides down that wall onto the step.
  * - Still air, 470 to 519: a calm zigzag to the top ledge.
  *
  * No Feather: its float crosses either Wisp crossing without the Wisp.
@@ -90,12 +91,12 @@ export const C_VAULT: Chunk = {
     '##############...#',
     '##############...#',
     '###############..#',
-    '#^^^^^^^^^^^.....#',
+    '#^^^^^^^^^^^..#..#',
     '#................#',
     '#...............##',
     '#...............##',
     '#...............##',
-    '#.............^###',
+    '#............^####',
     '#................#',
     '#................#',
     '#..#^^^^^^^^^^^^^#',
