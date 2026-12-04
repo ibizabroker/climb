@@ -4,15 +4,18 @@ import type { Chunk } from '../chunk';
  * Biome 2 from height 0 to 150, the shore at dusk. Umbo arrives from the gate with the dash and climbs a calm
  * arrival to the first room. Every room's pod is its key, and wind is taught, tested and twisted:
  *
- * - 17 to 26: Wisp on the left ledge, a gap one tile too wide for a jump that a tailwind carries, then a rise of
- *   seven only Wisp's air jump makes. Spending it over the gap is the wrong first try.
+ * - 17 to 26: Wisp on the left ledge, a gap a plain jump crosses only in the tailwind, then a rise of seven only
+ *   Wisp's air jump makes. Spending it over the gap is the wrong first try.
  * - 26 to 37: a spark on the main line and a socket right before a headwind gap over thorns that only the dash crosses.
  * - 37 to 52: Lumen. A tailwind and the dash reach the first hidden ledge, a short hop against the wind the second,
  *   and the wind turned the other way the third. Two seeds wait on hidden ledges off the line.
- * - 52 to 68: crumbler steps in a crosswind to the lantern at 68.
- * - 68 to 82: Feather in wind. The float rises past thorned ledge ends, and the tailwind carries it toward thorn walls.
- * - 82 to 121: a second spark, a socket with Wisp, crumbler steps in a crosswind where a late press spends Wisp, and
- *   Wisp's air jump to the last ledge. Calm steps lead to the top.
+ * - 52 to 68: crumbler steps in a crosswind to the lantern at 68. Each step into the wind rises three, and the middle one
+ *   takes the dash.
+ * - 68 to 86: Feather in wind. The float rises past thorned ledge ends, and the tailwind carries it toward the walls,
+ *   thorned from 70, so no wall jump climbs the room.
+ * - 86 to 121: a second spark and its socket at 86. The only way on from the pocket above is a tunnel one tile high
+ *   through the Wisp pod, so a Feather still held from 68 becomes Wisp there. Crumbler steps in a crosswind follow,
+ *   where a late press spends Wisp, and Wisp's air jump reaches the last ledge. Calm steps lead to the top.
  *
  * The bottom 4 rows and the top 4 rows are the seam, and the section keeps them and its 150 rows: the entry lantern on
  * a right ledge at 1, open on the left, and the last ledge on the left at 148.
@@ -76,15 +79,15 @@ export const A_SHORE: Chunk = {
     '#^<<<<<<<<<<<<<<^#',
     '#^<<<<<<<<<<<<<<^#',
     '#^<<<<<<<<<<===<^#',
-    '#^<<<<<<<<<<<<<<^#',
-    '#^<<<<<<<<<<<<<<^#',
-    '#^<<<<<<<===<<<<^#',
-    '#.<<<<<<<<<<<<<<.#',
-    '#....w.l.........#',
-    '#..#####.........#',
+    '##...............#',
+    '##...............#',
+    '##..##############',
+    '##..####.........#',
+    '##...w...........#',
+    '##########.......#',
+    '#.........##.....#',
     '#................#',
-    '#................#',
-    '#^...............#',
+    '#^............l..#',
     '#^..........####.#',
     '#^...............#',
     '#^...............#',
@@ -92,31 +95,31 @@ export const A_SHORE: Chunk = {
     '#^....####......^#',
     '#^<<<<<<<<<<<<<<^#',
     '#^<<<<<<<<<<<<<<^#',
-    '#.<<<<<<<<<<<<<<^#',
-    '#.###^<<<<<<<<<<^#',
-    '#.<<<^<<<<<<<<<<^#',
-    '#.>>>>>>>>>>>>>>^#',
-    '#.>>>>>>>>>>>>>>^#',
-    '#.>>>>>>>>>>>>>>^#',
-    '#.>>>>>>>>>>^###^#',
-    '#.>>>>>>>>>>^>>>^#',
-    '#.>>>>>>>>>>>>>>^#',
+    '#^<<<<<<<<<<<<<<^#',
+    '#^###^<<<<<<<<<<^#',
+    '#^<<<^<<<<<<<<<<^#',
+    '#^>>>>>>>>>>>>>>^#',
+    '#^>>>>>>>>>>>>>>^#',
+    '#^>>>>>>>>>>>>>>^#',
+    '#^>>>>>>>>>>^###^#',
+    '#^>>>>>>>>>>^>>>^#',
+    '#^>>>>>>>>>>>>>>^#',
     '#.>>>>>>>>>>>>>>.#',
     '#.f.L............#',
     '#######..........#',
     '#.>>>>>>>>>>>>>>^#',
     '#^>>>>>>>>>>>>>>^#',
-    '#^>>>>>>>>>>>>>>^#',
-    '#^>>>>>>>>>==>>>^#',
-    '#^>>>>>>>>>>>>>>^#',
+    '#^>>>>>>>>==>>>>^#',
     '#^>>>>>>>>>>>>>>^#',
     '#^>>>>>>>>>>>>>>^#',
     '#^>>>==>>>>>>>>>^#',
     '#^>>>>>>>>>>>>>>^#',
     '#^>>>>>>>>>>>>>>^#',
+    '#^>>>>>>>>==>>>>^#',
     '#^>>>>>>>>>>>>>>^#',
-    '#^>>>>>>>>>==>>>^#',
     '#^>>>>>>>>>>>>>>^#',
+    '#^>>>>>>>>>>>>>>^#',
+    '#^>==>>>>>>>>>>>^#',
     '#^>>>>>>>>>>>>>>^#',
     '#^..............^#',
     '#^....####......^#',
@@ -152,7 +155,7 @@ export const A_SHORE: Chunk = {
     '#>>>>>>>>>>.....^#',
     '#>>>>>>>>>>......#',
     '#>>>>>>>>>>......#',
-    '#>>>>>>>>>>#####.#',
+    '#>>>>>>>>>>>######',
     '#>w>>>>>>>>......#',
     '#####............#',
     '#................#',

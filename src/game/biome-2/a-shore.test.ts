@@ -25,9 +25,9 @@ function play(name: string) {
 const kinds = (events: ReturnType<typeof play>['events'], kind: string) => events.filter((e) => e.kind === kind);
 
 describe('2a-shore, the shore at dusk', () => {
-  it('has the entry lantern and one at 68, each with a socket above it at 33 and 90', () => {
+  it('has the entry lantern and one at 68, each with a socket above it at 33 and 86', () => {
     const lanterns = ours(world.entities.lanterns).map((l) => [l.base.y, l.dormant]);
-    expect(lanterns).toEqual([[2, false], [33, true], [68, false], [90, true]]);
+    expect(lanterns).toEqual([[2, false], [33, true], [68, false], [86, true]]);
   });
 
   it('puts two sparks on the main line, each below its socket, two seeds, and four pods', () => {
