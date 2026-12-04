@@ -81,7 +81,7 @@ describe('2c-vault, the Gill Vault', () => {
     expect(inSection(world.entities.potions).filter((p) => p.kind === 'feather')).toEqual([]);
   });
 
-  it('keeps a miss off the block at 460 in the pocket at 457 with the stick still held, short of the last crossing', () => {
+  it('keeps a miss off the block at 460 in the pocket at 457 with the stick and any glide still held, short of the last crossing', () => {
     const { replay, trace } = play('biome-2-c-vault-clear');
     const frame = (move: InputFrame['move'], jumpHeld: boolean, jumpPressed: boolean): InputFrame => ({ move, jumpHeld, jumpPressed, dashHeld: false, dashPressed: false });
     const settle = (run: RunState, move: InputFrame['move']) => {
@@ -95,6 +95,8 @@ describe('2c-vault, the Gill Vault', () => {
     for (const walk of [20, 32, 48, 64, 96, 300]) misses[`walk left ${walk} steps`] = (t) => frame(t < walk ? -1 : 0, false, false);
     for (let hold = 1; hold <= 15; hold++) misses[`jump ${hold} steps holding left`] = (t) => frame(-1, t < hold, t === 0);
     for (const late of [30, 45, 46, 47, 60]) misses[`full jump, left from step ${late}`] = (t) => frame(t < late ? 0 : -1, t < 27, t === 0);
+    misses['walk left gliding'] = () => frame(-1, true, false);
+    for (const late of [66, 80, 100]) misses[`full jump gliding, left from step ${late}`] = (t) => frame(t < late ? 0 : -1, true, t === 0);
     const backOnBlock = (run: RunState) => run.player.pos.y === 460 && run.player.pos.x >= 15.6;
     const outcomes = rests.flatMap((rest) =>
       Object.entries(misses).map(([name, input]) => {
