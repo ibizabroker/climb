@@ -2,7 +2,7 @@
 
 `2b-sea` climbs from 150 to 340 in `biome-2`. Open it at `?world=biome-2&start=2b-sea:0`. Wind meets Biome 1's pods here, and each room's pod is its key. The layout and its rooms are described in the doc comment of `src/level/biome-2/b-sea.ts`.
 
-Lanterns, bottom first: `2b-sea:0` at 152 (fixed), `:1` at 194 (fixed), `:2` at 206 (socket on a step off the way to G), `:3` at 230 (socket on a ledge above the hidden spark, away from M), `:4` at 254 (fixed), `:5` at 269 (socket on Q). No lantern rests in a band handover. Sparks wait at 175 (on the main line) and 227 (on a hidden ledge off Lumen's ladder, free only once the first is spent). Decoys: the Ember behind the first Feather, which replaces it, and the Feather by the wall at the first fixed lantern, whose full float dies on the thorn roof over it.
+Lanterns, bottom first: `2b-sea:0` at 152 (fixed), `:1` at 194 (fixed), `:2` at 206 (socket on a step by a plain rock wall, off the way to G), `:3` at 230 (socket on a ledge against the wall above the hidden spark, away from M and out from under the crumbler at 236), `:4` at 254 (fixed), `:5` at 269 (socket on Q). No lantern rests in a band handover. Sparks wait at 175 (on the main line) and 227 (on a hidden ledge off Lumen's ladder, free only once the first is spent). Decoys: the Ember behind the first Feather, which replaces it, and the Feather by the wall at the first fixed lantern, whose full float dies on the thorn roof over it.
 
 ## Sub-features
 
