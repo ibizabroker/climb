@@ -1,23 +1,24 @@
 # Biome 2, 2c-vault, the Gill Vault
 
-`2c-vault` runs from height 340 to 520 of `biome-2`. Open it at `?world=biome-2&start=2c-vault:0`. Umbo arrives with the dash and finds the glide shrine in the hall above the dark vault. Each room's pod is its key, and three more pods are decoys.
+`2c-vault` runs from height 340 to 520 of `biome-2`. Open it at `?world=biome-2&start=2c-vault:0`. Umbo arrives with the dash and finds the glide shrine in the hall above the dark vault. Each room's pod is its key, and two more pods are decoys.
 
 | Height | Room | Key | Decoy |
 | --- | --- | --- | --- |
-| 342 to 370 | The dark vault: hidden rungs to a lid that Lumen keeps shut. Wait on the top rung for the light to die, then jump through. | Lumen | |
+| 342 to 370 | The dark vault: hidden rungs to a lid that Lumen keeps shut. Wait on the top rung, which is rock, for the light to die, then jump through. | Lumen | |
 | 371 to 396 | The shrine hall: the glide shrine, a chimney to a one-tile perch, and a glide over a safe floor to a far ledge. | Glide | |
-| 397 to 420 | The long glide: from a perch over a thorn bed to a ledge on the far wall. Letting go early drops Umbo on a lower pillar, which only leads back. | Glide | Feather under the thorn ceiling |
-| 421 to 437 | The socket corridor, then a rising crossing: glide, Wisp's air jump, glide. | Wisp | Ember |
-| 438 to 458 | The last crossing, under a thorn ceiling: glide down first, then the air jump, or the ceiling kills. | Wisp | Lumen |
-| 459 to 519 | Still air: a calm zigzag to the top ledge. | | |
+| 397 to 420 | The long glide: a socket, then from a perch over a thorn bed to a ledge on the far wall. Letting go early drops Umbo on a lower pillar, which only leads back. | Glide | |
+| 421 to 431 | A plain climb to the second fixed lantern. | | |
+| 432 to 448 | The lantern corridor, then a rising crossing: glide, Wisp's air jump, glide. | Wisp | Ember |
+| 449 to 469 | A socket, then the last crossing under a thorn ceiling: glide down first, then the air jump, or the ceiling kills. A four-tile hole leads out. | Wisp | Lumen |
+| 470 to 519 | Still air: a calm zigzag to the top ledge. | | |
 
-Fixed lanterns stand at 342, 397, and 438. The socket at 421 takes the spark from the dark vault's side rung. The seeds are on a hidden rung near the vault's lid and on the pillar under the long glide.
+Fixed lanterns stand at 342 and 432, 90 tiles apart, and the next section's entry lantern is 90 tiles higher, at 522. Sockets stand at 397, before the long glide, and at 449, before the last crossing. The one spark, on the dark vault's side rung, lights whichever socket Umbo reaches first, or the higher one if he jumps over the lower. The seeds are on a hidden rung near the vault's lid and on the pillar under the long glide. The section has no Feather, because its float crosses either Wisp crossing without the Wisp.
 
 ## Sub-features
 
 - `c-vault-clear` plays `biome-2-c-vault-clear` from the entry lantern. It drinks Lumen and two Wisps, unlocks the glide, never dies, and ends where the sim ends, to the bit.
-- `c-vault-secrets` plays `biome-2-c-vault-secrets`. It also takes the spark, kindles the socket, and takes both seeds.
-- `c-vault-fuzz` mashes seeded input for 20 s from each fixed lantern, 60 s in all, and fails if a living body is ever inside a solid.
+- `c-vault-secrets` plays `biome-2-c-vault-secrets`. It also takes the spark, kindles the socket at 397, and takes both seeds.
+- `c-vault-fuzz` mashes seeded input for 30 s from each of the two fixed lanterns, 60 s in all, and fails if a living body is ever inside a solid.
 - `c-vault-moments` screenshots each lantern and room as the clear replay reaches it, and fails if thorns within six tiles above the feet are off screen.
 
 ## Driving it with drive.mjs
@@ -30,4 +31,4 @@ Fixed lanterns stand at 342, 397, and 438. The socket at 421 takes the spark fro
 ## Tests
 
 - `src/game/biome-2/c-vault.test.ts` holds the lanterns, the shrine, the pods, and what each replay drinks and takes.
-- `scripts/lib/biome-2/c-vault-gates.slow.test.mjs` searches each gate with no pickups: the dark vault, the glide's far ledge, and both Wisp crossings, bare and with their decoy drunk.
+- `scripts/lib/biome-2/c-vault-gates.slow.test.mjs` searches each gate with no pickups: the dark vault, the glide's far ledge, the climb under the lantern floor, and both Wisp crossings, bare and with their decoy drunk.
