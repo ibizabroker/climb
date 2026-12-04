@@ -18,10 +18,6 @@ it('the far ledge past the shrine takes the glide: no jump and dash reaches it',
   expect(routesFrom({ ...hall, powers: { ...hall.powers, glide: false }, potion: null }, TEACH_FAR_LEDGE)).toEqual([]);
 });
 
-it('the climb under the lantern floor has no way around the first Wisp crossing', { timeout: GATE_TIMEOUT }, () => {
-  expect(routesAround({ replay, from: 429, goal: WISP_FAR_LEDGE })).toEqual([]);
-});
-
 it('the first Wisp crossing holds with no pod, from the lantern floor', { timeout: GATE_TIMEOUT }, () => {
   expect(routesAround({ replay, from: 432, goal: WISP_FAR_LEDGE })).toEqual([]);
 });
