@@ -86,9 +86,16 @@ describe('fairness with the glide', { timeout: 120_000 }, () => {
     expect(shortest).toBeGreaterThan(2 * RISE);
     const [row] = lever.measure(start(GLIDE), hop(shortest + 3)).rows;
     expect(row.p).toMatchObject({ kind: 'jump', hold: shortest + 3 });
-    expect(row).toMatchObject({ holdShort: 3, full: false, joint: bar, below: false });
+    expect(row).toMatchObject({ holdShort: 3, joint: bar, below: false });
     const [plain] = lever.measure(start(NONE), hop(shortest + 3)).rows;
     expect(plain.p.hold).toBe(RISE);
+  });
+
+  it('says any longer hold lands for a glide that lands before its hold ends, as a hold far past the landing does', () => {
+    const [row] = lever.measure(start(GLIDE), hop(shortest + 3)).rows;
+    expect(row.p.hold + row.holdLong).toBeGreaterThan(row.p.end - row.p.i);
+    expect(row.full).toBe(true);
+    expect(lands(hop(shortest + 3 + 100))).toBe(true);
   });
 
   it('passes a glide let go on the last step that lands, since an aim 50 ms later lands at every release within the bar', () => {

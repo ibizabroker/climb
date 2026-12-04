@@ -13,8 +13,8 @@
 // hold within the bar of it. A press the run lands without, pressing nothing else in the flight, is optional.
 //
 // The glide: once the run holds the glide, a jump held past its top floats, so letting go is part of the press. Such a
-// jump's hold is measured at its full length, not cut off where the rise ends, and its release must meet the bar like
-// its press. A press in the air that fires no jump is a glide's own press, measured the same way: moved onto a step
+// jump's hold is measured up to the flight's landing, not cut off where the rise ends, and its release must meet the
+// bar like its press. A jump that lands before its hold ends takes any longer hold. A press in the air that fires no jump is a glide's own press, measured the same way: moved onto a step
 // where it would fire a jump, it fails. A run without the glide is measured exactly as before.
 //
 // The rhythm: in each flight with a wall jump, every wall jump fires a random lateness after it first becomes
@@ -50,8 +50,11 @@ export function createFairness({ world, tuning, stepRun, activeWorldCopy, PLAYER
   const BUFFER = Math.round(tuning.jumpBufferMs / MS);
   // Past this many steps a held jump rises no differently, so longer holds are the same hold.
   const RISE = Math.ceil(((tuning.jumpVelocity * (1 - tuning.jumpCutMultiplier)) / tuning.gravity) * STEP_HZ) + 2;
-  /** The longest hold that differs from a longer one, for a jump the run in `run` makes: with the glide, every hold does. */
-  const holdCap = (run) => (run.powers.glide ? Infinity : RISE);
+  /**
+   * The longest hold that differs from a longer one, for a jump pressed at `i` in a flight that lands at `end`. With the
+   * glide, a hold floats the fall until the landing, and a hold past it changes nothing.
+   */
+  const holdCap = (run, i, end) => (run.powers.glide ? end - i + 1 : RISE);
   const mode = (run) => run.player.mode;
   const dead = (run) => mode(run).kind === 'dead' || run.phase.kind === 'dying';
   const grounded = (run) => mode(run).kind === 'grounded';
@@ -103,7 +106,7 @@ export function createFairness({ world, tuning, stepRun, activeWorldCopy, PLAYER
       const ledge = floorUnder(trace[end]);
       const goal = { x: trace[end].player.pos.x, y: ledge.top, ledge };
       const kind = dash ? 'dash' : glide ? 'glide' : launched(before(fire), trace[fire], 'wallJump') ? 'wall jump' : 'jump';
-      const cap = holdCap(trace[fire]);
+      const cap = holdCap(trace[fire], i, end);
       presses.push({ i, fire, kind, hold: dash ? 0 : Math.min(hold, cap), cap, end, goal });
     }
     for (const [n, p] of presses.entries()) {
