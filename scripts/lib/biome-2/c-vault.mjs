@@ -23,7 +23,7 @@ const MOMENTS = [
   { y: 437, name: 'wisp-crossing' },
   { y: 449, name: 'last-socket' },
   { y: 454, name: 'thorn-ceiling-crossing' },
-  { y: 460, name: 'two-tile-gap' },
+  { y: 460, name: 'walled-shaft' },
   { y: 471, name: 'still-air' },
   { y: 519, name: 'top-ledge' },
 ];
