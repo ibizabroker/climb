@@ -26,14 +26,18 @@ import type { Chunk } from '../chunk';
  * - 349: a thorn shelf to dash over, a seed hovering just above it, then a 10-tile wall with no ledge, climbed by
  *   dashing back into it after each wall jump, and a dash kept low under a thorn ceiling.
  * - 368 to 391: three rooms where the dash is aimed past thorns, each too wide to cross without it.
- *   - 368: from the ledge on the right, jump and dash left under a thorn column, near the top of the jump. A dash too
- *     low falls back down with nothing to die on.
- *   - 376: from the nub on the left, jump straight up and dash right through the one-tile gap in a thorn column at
- *     the top of the jump, or dash off the wall beside it as a slide passes the gap.
- *   - 385: jump left from the ledge over a thorn post, fall below the thorns under the ledge at 391, then dash onto
- *     the ledge at 386. A dash at the top of the jump meets those thorns. Thorns on the right wall from 391 and on
- *     the right ends of the ledges at 391 and 394 leave no wall to climb past the room.
- * - 391 to 400: a calm climb to the seam.
+ *   - 368: from the ledge on the right, jump and dash left under a hanging column onto the floor at 372. A miss falls
+ *     back down with nothing to die on. The column's thorns face the ledge and rock faces the floor, so a jump from
+ *     the floor meets rock.
+ *   - 372: lantern `c-shrine:3`, so a death in the slot or at the post restarts here, past the dash room and this jump.
+ *   - 377: the nub under a rock ceiling. Any jump of about 125 ms or more bumps the ceiling level with the one-tile
+ *     slot in the thorn column, and a dash right then goes through. Sliding down the wall past the slot works too.
+ *   - 380: lantern `c-shrine:4`, so a death at the post does not replay the slot.
+ *   - 385: jump left from the ledge over a thorn post, fall below the thorn tuft under the roof at 391, then dash
+ *     onto the ledge at 386. A dash at the top of the jump meets the tuft. The tuft is clear of the ledge, so a jump
+ *     straight up from it is safe. The roof spans the room to the right wall, so no wall climbs past it, and the
+ *     only way up is the gap above the ledge.
+ * - 391 to 400: a calm climb to the seam with nothing to die on. A miss lands on the roof.
  */
 export const C_SHRINE: Chunk = {
   id: 'c-shrine',
@@ -42,31 +46,31 @@ export const C_SHRINE: Chunk = {
     '#.........########',
     '#................#',
     '#..#####.........#',
-    '#...............^#',
-    '#...............^#',
-    '#........####^..^#',
-    '#...............^#',
-    '#...............^#',
-    '#..####^........^#',
-    '#..^^^^..........#',
+    '#................#',
+    '#................#',
+    '#........####....#',
+    '#................#',
+    '#................#',
+    '#..###############',
+    '#.....^..........#',
     '#................#',
     '#................#',
     '#................#',
     '#####..^^^.......#',
     '#####..^^^..###..#',
-    '#..^^............#',
-    '#..^^............#',
-    '#..^^..........###',
+    '###^^............#',
+    '###^^............#',
+    '###^^..........###',
     '#................#',
-    '#..^^............#',
-    '#..^^#############',
+    '#..^^......L.....#',
     '#....#############',
-    '#......^^^.......#',
-    '###....^^^.......#',
-    '#......^^^.......#',
-    '#......^^^.......#',
+    '#....#############',
+    '###....#^^.......#',
+    '#......#^^.......#',
+    '#......###.......#',
     '#...##...........#',
     '#................#',
+    '#..L.............#',
     '#######..........#',
     '#................#',
     '#................#',
