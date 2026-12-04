@@ -4,7 +4,11 @@ import type { Chunk } from '../chunk';
  * Section c, the dash shrine, biome heights 270 to 400. The bottom row's ledge at columns 1 to 7 and the top row's at
  * 10 to 16 are where the placeholders put them, so the sections below and above meet it at their seams.
  *
- * - 270 to 329: the climb to the shrine with base moves: thorn-tipped ledges, a chimney, a thorn floor to jump.
+ * - 270 to 310: thorn-tipped ledges, each landed on its bare span, and a chimney up from a floor thorned at its right
+ *   end. At 305 a thorn bed splits the ledge and a thorn ceiling hangs over its near end, so the hop over the bed is
+ *   jumped from the bed's edge, not from under the ceiling. A thorn on the right wall at 304 stops the chimney's exit
+ *   from skipping that ledge.
+ * - 310 to 329: the climb on to the shrine with base moves and a thorn floor to jump.
  * - 329: lantern `c-shrine:1`. A seed sits in a pocket to the right under a ledge with a thorny lip, too far for a
  *   jump.
  * - 338: the shrine, in an alcove. Three 7-tile gaps follow, each too wide for a jump and easy with a jump and a dash:
@@ -109,14 +113,14 @@ export const C_SHRINE: Chunk = {
     '#................#',
     '#.....^^^^.......#',
     '#############....#',
-    '#......^^^^......#',
+    '#.....^^.........#',
     '#................#',
-    '#............#####',
+    '#.............####',
     '#................#',
     '#........^.......#',
-    '#.....######....^#',
-    '#...............^#',
-    '#...............^#',
+    '#.....#######...^#',
+    '#................#',
+    '#................#',
     '#####............#',
     '#................#',
     '#................#',
