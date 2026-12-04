@@ -65,8 +65,8 @@ function phaseAfter(phase: Exclude<RunPhase, { kind: 'dying' }>, dead: boolean):
  * and live play all share this one function.
  *
  * The order inside a step is fixed. The potion changes the tuning first, because every part of the step reads it. The
- * glide changes only this step's move, because it lasts only while jump is held, so Wisp's look ahead past this step
- * falls at the speed a released jump gives.
+ * glide changes only this step's move, because it lasts only while jump is held. Wisp, which looks past this step,
+ * asks the glide itself whether the look ahead floats.
  * The dash reads the input next, because a dash press changes this step's move. The player then moves
  * against the solids that stand as the step begins. The systems in `SYSTEMS` follow and read where the
  * player ended up. The phase is last, because a death on this step starts the fade on this step.
