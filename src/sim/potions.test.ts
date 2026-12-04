@@ -154,6 +154,35 @@ describe('Wisp', () => {
     expect(near.at(-1)!.potion?.kind).toBe('wisp');
   });
 
+  describe('a press 1 tile above the floor, falling at full speed', () => {
+    const at = (glide: boolean) => {
+      const run = runAt(2.5, { kind: 'wisp', stepsLeft: 500 }, {
+        pos: { x: 2.5, y: FLOOR + 1 },
+        vel: { x: 0, y: -DEFAULT_TUNING.maxFallSpeed },
+        mode: { kind: 'airborne', origin: { via: 'drop' }, steps: 0, bufferedJump: null, fallFrom: FLOOR + 1 },
+      });
+      return { ...run, powers: { ...run.powers, glide } };
+    };
+    const jumpOf = (trace: readonly RunState[]) => {
+      const i = trace.findIndex((run) => run.player.vel.y === DEFAULT_TUNING.jumpVelocity);
+      return { step: i, grounded: trace[i]?.player.pos.y === FLOOR, wisp: trace[i]?.potion?.kind === 'wisp' };
+    };
+
+    it('as a tap becomes a ground jump and keeps Wisp, with the glide or without', () => {
+      for (const glide of [false, true]) {
+        const tap = jumpOf(play(at(glide), { steps: 2, jump: true }, { steps: 40 }));
+        expect(tap, `glide ${glide}`).toMatchObject({ grounded: true, wisp: true });
+      }
+    });
+
+    it('held into a glide that outlasts the buffer spends Wisp before the buffer ends, so the press is not lost', () => {
+      const held = jumpOf(play(at(true), { steps: 60, jump: true }));
+      expect(held).toMatchObject({ grounded: false, wisp: false });
+      expect(held.step).toBeGreaterThan(0);
+      expect(held.step).toBeLessThan(msToSteps(DEFAULT_TUNING.jumpBufferMs));
+    });
+  });
+
   it('spends Wisp on a press half a tile above thorns, since the fall dies there before it lands', () => {
     const thorns = loadWorld('proving-glide');
     const bed = thorns.entities.hazards[0]!.rect;
@@ -167,6 +196,14 @@ describe('Wisp', () => {
     const trace = simulateRun(run, script({ steps: 2, jump: true }, { steps: 30 }), thorns);
     expect(trace[0]!.potion).toBeNull();
     expect(trace.every((step) => step.player.mode.kind !== 'dead')).toBe(true);
+  });
+
+  it('spends nothing on a press made before Wisp was taken', () => {
+    const high = { x: 2.5, y: FLOOR + 6 };
+    const mode = { kind: 'airborne', origin: { via: 'drop' }, steps: 3, bufferedJump: 1, fallFrom: high.y } as const;
+    const [next] = play(runAt(2.5, { kind: 'wisp', stepsLeft: POTIONS.wisp.steps }, { pos: high, mode }), { steps: 1 });
+    expect(next!.potion?.kind).toBe('wisp');
+    expect(next!.player.vel.y).toBeLessThan(0);
   });
 
   it('gives no third jump', () => {

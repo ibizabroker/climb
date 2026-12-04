@@ -64,8 +64,9 @@ function phaseAfter(phase: Exclude<RunPhase, { kind: 'dying' }>, dead: boolean):
  * Advances the run by one fixed step. The result depends only on the four arguments, so a replay, a save,
  * and live play all share this one function.
  *
- * The order inside a step is fixed. The potion changes the tuning first, then the glide, because the player moves with
- * it.
+ * The order inside a step is fixed. The potion changes the tuning first, because every part of the step reads it. The
+ * glide changes only this step's move, because it lasts only while jump is held, so Wisp's look ahead past this step
+ * falls at the speed a released jump gives.
  * The dash reads the input next, because a dash press changes this step's move. The player then moves
  * against the solids that stand as the step begins. The systems in `SYSTEMS` follow and read where the
  * player ended up. The phase is last, because a death on this step starts the fade on this step.
@@ -79,9 +80,9 @@ export function stepRun(run: RunState, input: InputFrame, world: World, tuning: 
     return { ...run, step: run.step + 1, phase: { kind: 'dying', steps: phase.steps + 1 } };
   }
 
-  const step: StepContext = { before: run, input, world, tuning: glideTuning(effectiveTuning(tuning, run.potion), run, input) };
+  const step: StepContext = { before: run, input, world, tuning: effectiveTuning(tuning, run.potion) };
   const dashed = stepDash(run, step);
-  const player = stepPlayer(dashed.player, input, activeWorld(dashed, world), step.tuning);
+  const player = stepPlayer(dashed.player, input, activeWorld(dashed, world), glideTuning(step.tuning, run, input));
   let next: RunState = { ...dashed, step: run.step + 1, player };
   for (const system of SYSTEMS) {
     if (next.player.mode.kind === 'dead') break;
