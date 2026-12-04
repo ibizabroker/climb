@@ -16,9 +16,10 @@ import type { Chunk } from '../chunk';
  *   the Wisp is a decoy.
  * - The last crossing, 449 to 469: a socket, then the same rise under a thorn ceiling, so the air jump must wait until
  *   the glide has come down. The ceiling steps two tiles up over the middle. The Lumen beside the Wisp is a decoy. The
- *   landing is a pocket at the foot of the far wall, with a one-tile lip on its left and the shaft's left wall reaching
- *   down to 460 above it, so a short jump or a walk off the shaft's first block, left held, ends in the pocket. A thorn
- *   on the lip's outer face stops a glide without Wisp from wall-climbing it. Three short jumps lead up the shaft.
+ *   landing is a three-tile pocket at the foot of the far wall, with a one-tile lip on its left and the shaft's left
+ *   wall reaching down to 460 above it, so a short jump or a walk off the shaft's first block, left held and gliding
+ *   or not, ends in the pocket and never on the lip. Two thorns stacked on the lip's outer face stop a glide or a dash
+ *   without Wisp from wall-climbing it. Three short jumps lead up the shaft.
  * - Still air, 470 to 519: a calm zigzag to the top ledge.
  *
  * No Feather: its float crosses either Wisp crossing without the Wisp.
@@ -90,14 +91,14 @@ export const C_VAULT: Chunk = {
     '#................#',
     '##############..##',
     '##############...#',
-    '########^^^^##...#',
-    '########....###..#',
-    '#^^^^^^^......#..#',
+    '#######^^^^^##...#',
+    '#######.....###..#',
+    '#^^^^^^.......#..#',
     '#.............#..#',
     '#...............##',
-    '#...............##',
-    '#...........^#..##',
-    '#.............####',
+    '#..........^....##',
+    '#..........^#...##',
+    '#............#####',
     '#................#',
     '#................#',
     '#..#^^^^^^^^^^^^^#',
