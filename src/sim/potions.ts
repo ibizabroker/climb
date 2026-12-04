@@ -13,7 +13,7 @@ import {
 import { activeWorld } from './solids';
 import { touchesTile } from './triggers';
 import { msToSteps, type Tuning } from './tuning';
-import { STEP_SECONDS, type InputFrame, type Player, type Rect } from './types';
+import { STEP_SECONDS, type Player, type Rect } from './types';
 import { WIND_DRIFT, windAt } from './wind';
 import type { World } from './world';
 
@@ -83,15 +83,16 @@ function hold(run: RunState, before: RunState, world: World): RunState {
 }
 
 /**
- * Whether a fall from where the player is lands within the jump buffer, so the press becomes a ground jump. It drifts
- * the body with the wind as `stepWind` does. A fall into thorns does not land, because the thorns kill on the step the
- * jump would fire. It ignores jump cut and steering, which a buffer window this short barely feels.
+ * Whether a fall from where the player is lands within `steps`, so the buffered press becomes a ground jump. It falls
+ * at the full speed, as a released jump does, and drifts the body with the wind as `stepWind` does. A fall into thorns
+ * does not land, because the thorns kill on the step the jump would fire. It ignores jump cut and steering, which a
+ * buffer window this short barely feels.
  */
-function landsWithinBuffer(player: Player, tuning: Tuning, solids: readonly Rect[], world: World): boolean {
+function landsWithin(steps: number, player: Player, tuning: Tuning, solids: readonly Rect[], world: World): boolean {
   const { winds, hazards } = world.entities;
   let { pos } = player;
   let vy = player.vel.y;
-  for (let step = 0; step < msToSteps(tuning.jumpBufferMs); step++) {
+  for (let step = 0; step < steps; step++) {
     vy = Math.max(vy - (vy > 0 ? tuning.gravity : tuning.gravity * tuning.fallGravityMultiplier) * STEP_SECONDS, -tuning.maxFallSpeed);
     const moved = moveAndCollide(pos, PLAYER_BODY, { x: player.vel.x * STEP_SECONDS, y: vy * STEP_SECONDS }, solids, 0);
     const side = windAt(moved.pos, winds);
@@ -105,12 +106,18 @@ function landsWithinBuffer(player: Player, tuning: Tuning, solids: readonly Rect
 /**
  * A press in the air that found nothing to jump from spends Wisp on a full jump from where the player is. A press
  * just above a floor is left to the jump buffer, so it becomes the ground jump it would be without Wisp and keeps it.
+ * A glide held after the press can slow the fall so the buffer runs out in the air, so each step looks again at the
+ * steps the buffer has left, and spends Wisp on the first step a fall at full speed no longer lands in them. A press
+ * made before Wisp was taken is not spent on it.
  */
-function wispJump(run: RunState, input: InputFrame, tuning: Tuning, world: World): RunState {
+function wispJump(run: RunState, tuning: Tuning, world: World): RunState {
   const { player } = run;
   const { mode } = player;
-  if (run.potion?.kind !== 'wisp' || !input.jumpPressed || mode.kind !== 'airborne' || mode.bufferedJump !== 0) return run;
-  if (landsWithinBuffer(player, tuning, activeWorld(run, world).solids, world)) return run;
+  const { potion } = run;
+  if (potion?.kind !== 'wisp' || mode.kind !== 'airborne' || mode.bufferedJump === null) return run;
+  if (mode.bufferedJump > POTIONS.wisp.steps - potion.stepsLeft) return run;
+  const left = msToSteps(tuning.jumpBufferMs) - mode.bufferedJump;
+  if (landsWithin(left, player, tuning, activeWorld(run, world).solids, world)) return run;
   return {
     ...ended(run, world),
     player: {
@@ -147,10 +154,10 @@ function take(run: RunState, world: World): RunState {
  * Spots already coming back count first, so a spot spent on this step starts its 3 seconds at 0.
  * Wisp's jump comes before the count down, so a press on the potion's last step still jumps.
  */
-export const stepPotions: SystemStep = (run, { before, input, tuning, world }) => {
+export const stepPotions: SystemStep = (run, { before, tuning, world }) => {
   let next = hold(run, before, world);
   next = returning(next, world);
-  next = wispJump(next, input, tuning, world);
+  next = wispJump(next, tuning, world);
   next = countDown(next, world);
   return take(next, world);
 };
