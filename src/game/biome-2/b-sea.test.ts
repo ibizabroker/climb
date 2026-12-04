@@ -114,19 +114,24 @@ describe('2b-sea, the Cap Sea', () => {
     };
     const input = (move: -1 | 0 | 1, jumpHeld: boolean, jumpPressed: boolean): InputFrame => ({ move, jumpHeld, jumpPressed, dashHeld: false, dashPressed: false });
     /**
-     * Steps `frameAt`, told whether the feet have left the ground yet, until they land again and then for 60 steps more
-     * with the same input. Returns the first landing and the end.
+     * Steps `frameAt`, told whether the feet have left the ground yet, until they land again and then for `tail` steps
+     * more with the same input. Returns the first landing, the end, whether the socket was lit on any step on the
+     * way (a death included), and whether Umbo died.
      */
-    const fall = (start: RunState, frameAt: (t: number, left: boolean) => InputFrame) => {
+    const fall = (start: RunState, frameAt: (t: number, left: boolean) => InputFrame, tail = 60) => {
       let run = start;
       let left = false;
       let landing: RunState | null = null;
-      for (let t = 0; t < 1200 && (landing === null || run.step <= landing.step + 60); t++) {
+      let lit = false;
+      let died = false;
+      for (let t = 0; t < 1200 && (landing === null || run.step <= landing.step + tail); t++) {
         run = stepRun(run, frameAt(t, left), world, DEFAULT_TUNING);
+        if (run.mode === 'normal' && stateAt(run.lit, socket.index)) lit = true;
+        if (run.phase.kind === 'dying') died = true;
         if (run.player.mode.kind !== 'grounded') left = true;
         else if (left && landing === null) landing = run;
       }
-      return { landing, end: run };
+      return { landing, end: run, lit, died };
     };
     const dashing = (jumpHeld: boolean, jumpPressed: boolean, dash: boolean): InputFrame => ({ move: -1, jumpHeld, jumpPressed, dashHeld: dash, dashPressed: dash });
     const lightsSocket = (run: RunState) => run.mode === 'normal' && stateAt(run.lit, socket.index);
@@ -142,28 +147,36 @@ describe('2b-sea, the Cap Sea', () => {
       }
     });
 
-    it('keeps the first spark through every natural miss of the jump or jump-dash from 233 to the crumbler at 236, a miss being any landing off 236', () => {
+    it('lets every jump-dash miss from 233 die in the thorns, and keeps the first spark through every other miss that lives, with 230 never lit', () => {
       const rest = restAt(233);
-      const strategies: ((t: number) => InputFrame)[] = [];
-      for (let r = 0; r < 40; r += 2) strategies.push((t) => input(-1, t >= r, t === r));
-      for (let a = 0; a < 60; a += 3) strategies.push((t) => input(t < a ? 0 : -1, true, t === 0));
-      for (let b = 0; b < 60; b += 3) strategies.push((t) => input(t < b ? -1 : 0, true, t === 0));
-      for (let h = 1; h < 40; h += 2) strategies.push((t) => input(-1, t < h, t === 0));
-      for (let h = 8; h <= 32; h += 4) for (let k = 4; k <= 44; k += 4) strategies.push((t) => dashing(t < h, t === 0, t === k));
-      const misses = strategies.map((s) => fall(rest, s)).filter(({ landing }) => landing?.player.pos.y !== 236);
-      expect(misses.length).toBeGreaterThan(80);
-      expect(misses.filter(({ end }) => !keptSpark(end)).map(({ landing }) => landing?.player.pos)).toEqual([]);
+      const missed = (strategies: ((t: number) => InputFrame)[]) =>
+        strategies.map((s) => fall(rest, s)).filter(({ landing }) => landing?.player.pos.y !== 236);
+      const jumps: ((t: number) => InputFrame)[] = [];
+      for (let r = 0; r < 40; r += 2) jumps.push((t) => input(-1, t >= r, t === r));
+      for (let a = 0; a < 60; a += 3) jumps.push((t) => input(t < a ? 0 : -1, true, t === 0));
+      for (let b = 0; b < 60; b += 3) jumps.push((t) => input(t < b ? -1 : 0, true, t === 0));
+      for (let h = 1; h < 40; h += 2) jumps.push((t) => input(-1, t < h, t === 0));
+      const jumpDashes: ((t: number) => InputFrame)[] = [];
+      for (let h = 8; h <= 32; h += 4) for (let k = 4; k <= 44; k += 4) jumpDashes.push((t) => dashing(t < h, t === 0, t === k));
+      const dashMisses = missed(jumpDashes);
+      const misses = [...missed(jumps), ...dashMisses];
+      const live = misses.filter(({ died }) => !died);
+      expect(dashMisses.length).toBeGreaterThan(50);
+      expect(dashMisses.filter(({ died }) => !died).map(({ landing }) => landing?.player.pos)).toEqual([]);
+      expect(live.length).toBeGreaterThan(60);
+      expect(misses.filter(({ lit }) => lit).map(({ landing }) => landing?.player.pos)).toEqual([]);
+      expect(live.filter(({ end }) => !keptSpark(end)).map(({ landing }) => landing?.player.pos)).toEqual([]);
     });
 
-    /** A jump that lands on 236 is no miss: left held 20 to 36 steps walks off the 2-wide crumbler onto the socket. A drop toward the wall lights it from x 5.5 or less. */
+    /** A jump that lands on 236 is no miss: Umbo with left held leaves the 2-wide crumbler 33 to 40 steps after landing and lights the socket 61 to 71 steps after landing. A drop toward the wall lights it from x 5.5 or less. */
     it('accepts lighting the second socket by walking off 236 after a landing with left held, or in a drop from x 5.5 with the stick toward the wall', () => {
       const walkOff = restAt(233);
       const lights = (h: number, k: number) => {
-        const { landing, end } = fall(walkOff, (t) => dashing(t < h, t === 0, t === k));
+        const { landing, end } = fall(walkOff, (t) => dashing(t < h, t === 0, t === k), 200);
         return landing!.player.pos.y === 236 && lightsSocket(end);
       };
       expect(lights(24, 40)).toBe(true);
-      expect(lights(24, 32)).toBe(false);
+      expect(lights(24, 32)).toBe(true);
       const rest = restAt(236);
       const nearWall = { ...rest, player: { ...rest.player, pos: { ...rest.player.pos, x: 5.5 } } };
       const { end } = fall(nearWall, (_, left) => input(left ? -1 : 0, false, false));
