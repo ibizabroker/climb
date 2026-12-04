@@ -9,7 +9,7 @@
 | 397 to 420 | The long glide: a socket behind a step at the room's dead end, then from a perch over a thorn bed to a ledge on the far wall. Letting go early drops Umbo on a lower pillar, which only leads back. | Glide | |
 | 421 to 431 | A plain climb to the second fixed lantern. | | |
 | 432 to 448 | The lantern corridor, then a rising crossing: glide, Wisp's air jump, glide. | Wisp | Ember |
-| 449 to 469 | A socket, then the last crossing under a thorn ceiling: glide down first, then the air jump, or the ceiling kills. A step on the far wall stops the landing, and three short jumps up a walled shaft lead out. | Wisp | Lumen |
+| 449 to 469 | A socket, then the last crossing under a thorn ceiling: glide down first, then the air jump, or the ceiling kills. A two-tile step at the foot of the far wall stops the landing, and three short jumps up a shaft lead out. A jump up the shaft that falls short slides down its wall onto the step. | Wisp | Lumen |
 | 470 to 519 | Still air: a calm zigzag to the top ledge. | | |
 
 Fixed lanterns stand at 342 and 432, 90 tiles apart, and the next section's entry lantern is 90 tiles higher, at 522. Sockets stand at 397, before the long glide, and at 449, before the last crossing. The one spark, on the dark vault's side rung, lights the socket at 397 only if Umbo turns back to the room's dead end for it. Otherwise he carries it to 449, where the way on passes the socket. The seeds are on a hidden rung near the vault's lid and on the pillar under the long glide. The section has no Feather, because its float crosses either Wisp crossing without the Wisp.
@@ -30,5 +30,5 @@ Fixed lanterns stand at 342 and 432, 90 tiles apart, and the next section's entr
 
 ## Tests
 
-- `src/game/biome-2/c-vault.test.ts` holds the lanterns, the shrine, the pods, and what each replay drinks and takes. It also plays the clear replay carrying a spark, which passes the socket at 397 and lights the one at 449.
+- `src/game/biome-2/c-vault.test.ts` holds the lanterns, the shrine, the pods, and what each replay drinks and takes. It also plays the clear replay carrying a spark, which passes the socket at 397 and lights the one at 449. It drops Umbo off the block at 460 with short or late jumps and walks to the left, and each must land on the step at 457 or higher.
 - `scripts/lib/biome-2/c-vault-gates.slow.test.mjs` searches each gate with no pickups: the dark vault, the glide's far ledge, and both Wisp crossings, bare and with their decoy drunk.

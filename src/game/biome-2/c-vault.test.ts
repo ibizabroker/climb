@@ -4,8 +4,10 @@ import { parseReplay } from '../../debug/replay-json';
 import { loadWorld } from '../../level/worlds';
 import { runEvents } from '../../sim/events';
 import { playReplay } from '../../sim/replay';
-import { startRun } from '../../sim/run-types';
+import { stepRun } from '../../sim/run';
+import { startRun, type RunState } from '../../sim/run-types';
 import { sparkCount } from '../../sim/sparks';
+import type { InputFrame } from '../../sim/types';
 import { worldNamed } from '../worlds';
 
 const world = loadWorld('biome-2');
@@ -77,6 +79,36 @@ describe('2c-vault, the Gill Vault', () => {
 
   it('has no Feather, since its float crosses either Wisp crossing without the Wisp', () => {
     expect(inSection(world.entities.potions).filter((p) => p.kind === 'feather')).toEqual([]);
+  });
+
+  it('catches a miss off the block at 460 on the step at 457, short of the thorns past the last crossing', () => {
+    const { replay, trace } = play('biome-2-c-vault-clear');
+    const frame = (move: InputFrame['move'], jumpHeld: boolean, jumpPressed: boolean): InputFrame => ({ move, jumpHeld, jumpPressed, dashHeld: false, dashPressed: false });
+    const settle = (run: RunState, move: InputFrame['move']) => {
+      for (let t = 0; t < 40; t++) run = stepRun(run, frame(move, false, false), world, replay.tuning);
+      while (run.player.vel.x !== 0) run = stepRun(run, frame(0, false, false), world, replay.tuning);
+      return run;
+    };
+    const landed = trace.find((run) => run.player.mode.kind === 'grounded' && run.player.pos.y === 460)!;
+    const rests = [settle(landed, 0), settle(landed, 1)];
+    const misses: Record<string, (t: number) => InputFrame> = {};
+    for (let walk = 20; walk <= 32; walk += 4) misses[`walk left ${walk} steps`] = (t) => frame(t < walk ? -1 : 0, false, false);
+    for (const hold of [1, 4, 8, 12]) misses[`jump ${hold} steps holding left`] = (t) => frame(-1, t < hold, t === 0);
+    for (const late of [45, 46, 47]) misses[`full jump, left from step ${late}`] = (t) => frame(t < late ? 0 : -1, t < 27, t === 0);
+    const landings = rests.flatMap((rest) =>
+      Object.entries(misses).map(([name, input]) => {
+        let run = rest;
+        let left = false;
+        for (let t = 0; t < 300; t++) {
+          run = stepRun(run, input(t), world, replay.tuning);
+          if (run.player.mode.kind === 'dead') return `${name} from x ${rest.player.pos.x.toFixed(2)}: dies`;
+          if (run.player.mode.kind !== 'grounded') left = true;
+          else if (left) return run.player.pos.y >= 457 ? null : `${name} from x ${rest.player.pos.x.toFixed(2)}: lands at ${run.player.pos.y}`;
+        }
+        return `${name} from x ${rest.player.pos.x.toFixed(2)}: never lands`;
+      }),
+    );
+    expect(landings.filter((miss) => miss !== null)).toEqual([]);
   });
 
   it('takes both seeds and the spark on the secrets replay, and kindles the socket before the long glide', () => {
