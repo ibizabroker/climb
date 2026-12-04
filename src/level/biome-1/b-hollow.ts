@@ -10,6 +10,8 @@ import type { Chunk } from '../chunk';
  * lantern at 196 the same lessons hang over thorns, with the plank run again at 218. Past the first crumblers over
  * thorns, a Feather pod at 206 opens the shaft up the right wall, whose ledges sit 8 apart, past any jump without it,
  * to the second seed at 230. A lip roofs the seed, so no ledge above or beside it reaches it without the Feather.
+ * From 238 to the seam the crumblers return as three lids that the player opens by pushing their free end, so the
+ * lessons below are turned around: here the player wants the crumbler to fall.
  */
 export const B_HOLLOW: Chunk = {
   id: 'b-hollow',
@@ -22,7 +24,8 @@ export const B_HOLLOW: Chunk = {
     // below, so each lid, a crumbler run from the left wall at 262, 248 and 240, opens only when the player pushes its
     // one free end from the notch under a solid cap. The lowest notch is a jump from the floor, the middle one a wall
     // jump off the right wall, and the top one a jump from the step at 258, which the climb drops back to while the lid
-    // falls.
+    // falls. A player who lets go in the top notch lands on the bare cap over the middle notch and climbs back, with
+    // no hazard on the way.
     '#................#',
     '#................#',
     '#...###..........#',
@@ -39,7 +42,7 @@ export const B_HOLLOW: Chunk = {
     '#................#',
     '#....###.........#',
     '#................#',
-    '#............^^^^#',
+    '#................#',
     '#.###........#####',
     '#=============...#',
     '#................#',
