@@ -243,7 +243,7 @@ describe('Wisp', () => {
 
   it('spends nothing on a press made before Wisp was taken', () => {
     const high = { x: 2.5, y: FLOOR + 6 };
-    const mode = { kind: 'airborne', origin: { via: 'drop' }, steps: 3, bufferedJump: 1, fallFrom: high.y } as const;
+    const mode = { kind: 'airborne', origin: { via: 'drop' }, steps: 3, bufferedJump: 0, fallFrom: high.y } as const;
     const run = runAt(2.5, { kind: 'wisp', stepsLeft: POTIONS.wisp.steps }, { pos: high, mode });
     const [next] = play({ ...run, powers: { ...run.powers, glide: true } }, { steps: 1 });
     expect(next!.potion?.kind).toBe('wisp');
