@@ -14,9 +14,11 @@ import type { Chunk } from '../chunk';
  *   open shaft; the wind carries Umbo back over the roof. The Feather by the wall is the other wrong pod: over the
  *   lantern the roof is thorns, and a full Feather float dies on them.
  * - 205 to 215: Feather against the wind onto G, then with it onto H, toward the thorn wall. The first socket stands on
- *   a step by the wall, off the way to G: hop onto it to spend the first spark here, or carry it on.
+ *   a step by the wall, off the way to G: hop onto it to spend the first spark here, or carry it on. The wall by the
+ *   step and the underside of H are plain rock, so a Feather hop onto the step bumps them and lives.
  * - 215 to 230: Lumen's hidden rungs to M. The second spark and a seed sit on a hidden ledge off to the left, free
- *   only once the first spark is spent, and the second socket stands on a ledge just above them, away from M.
+ *   only once the first spark is spent, and the second socket stands on a ledge against the wall just above them,
+ *   away from M and left of the crumbler at 236, so a crumbler that drops or a jump to it that falls short passes it by.
  * - 230 to 254: crumbler steps in the other crosswind to the second fixed lantern.
  * - 254 to 269: Wisp drunk at the lantern, carried up three ledges and spent against the wind onto Q, which is wide and
  *   has a solid face, so a short jump falls back to the ledge below. The third socket stands on Q, and a spark carried
@@ -25,6 +27,10 @@ import type { Chunk } from '../chunk';
  * - 293 to 304: Feather with the wind onto R, then with the other wind onto S. The ledge at 307 caps the float, and a
  *   stick still held after landing on S walks off it into the other thorn wall.
  * - 304 to 339: a calm stair to the seam, where what is left of the Feather runs out, with a seed out by the right wall.
+ *
+ * The plan asks for at most one main-route pod per 30 tiles. The section breaks that on purpose at the bottom, where
+ * Feather, Wisp, Feather and Lumen are taught and tested in four short rooms from 178 to 215. The upper half spaces its
+ * two keys 39 tiles apart.
  *
  * The bottom 4 rows and the top 4 rows are the seam, and the section keeps them and its 190 rows: the entry lantern on a
  * right ledge at 151, open on the left, and the last ledge on the left at 338.
@@ -140,13 +146,13 @@ export const B_SEA: Chunk = {
     '#^>>==>>>>>>>>>>^#',
     '#^>>>>>>>>>>>>>>^#',
     '#^>>>>>>>>>>>>>>^#',
-    '#^>>>>>>>==>>>>>^#',
-    '#^>>>>>>>>>>>>>>^#',
-    '#^...l..........^#',
-    '#^..###......#####',
-    '#^..............^#',
-    '#^.k*...........^#',
-    '#^.hh......hhh..^#',
+    '##>>>>>>>==>>>>>^#',
+    '##>>>>>>>>>>>>>>^#',
+    '##l.............^#',
+    '####.........#####',
+    '##..............^#',
+    '#^...k*.........^#',
+    '#^...hh....hhh..^#',
     '#^..............^#',
     '#^..............^#',
     '#^.....hhh......^#',
@@ -159,16 +165,16 @@ export const B_SEA: Chunk = {
     '#^<<<<<<<<<<<<<<^#',
     '#^<<u<<<<<<<<<<<^#',
     '#^####^<<<<<<<<<^#',
-    '#^^^^^^<<<<<<<<<.#',
-    '#^<<<<<<<<<<<<<<.#',
-    '#^<<<<<<<<<<<<<<.#',
-    '#^<<<<<<<<<<<<<<.#',
-    '#^<<<<<<<<<<^#####',
-    '#^<<<<<<<<<<^^^^^#',
-    '#^<<<<<<<<<<<<<<^#',
-    '#^<<l<<<<<<<<<<<^#',
-    '#^###....f......^#',
-    '#^##########....^#',
+    '######^<<<<<<<<<.#',
+    '##<<<<<<<<<<<<<<.#',
+    '##<<<<<<<<<<<<<<.#',
+    '##<<<<<<<<<<<<<<.#',
+    '##<<<<<<<<<<^#####',
+    '##<<<<<<<<<<^^^^^#',
+    '##<<<<<<<<<<<<<<^#',
+    '##l<<<<<<<<<<<<<^#',
+    '#####....f......^#',
+    '############....^#',
     '#^....<<<<<<<<<<^#',
     '#^^^^^#######<<<^#',
     '#^....<<<<<<<<<<^#',
