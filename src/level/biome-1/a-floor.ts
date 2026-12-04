@@ -7,9 +7,9 @@ import type { Chunk } from '../chunk';
  * floor with thorns ahead of it, where a death costs four tiles. After it the thorns sit between ledges: a pit, the
  * same lone kick onto a ledge beside a thorn bed, stepping stones, a chimney with a thorn floor and a seed in a roofed
  * nook above its exit, and a last pit. The top rows keep the placeholder's seam: a right ledge at 129 under open air.
- * Below the seam, thorns cover part of every ledge from 114, so each jump is aimed: the near end of the right ledges
- * at 114 and 120 asks for a full jump, the far half of the wide ledges at 117 and 123 and the back of the left ledge at
- * 126 punish an overshoot, and the ledge at 120 leaves two tiles between thorns.
+ * Below the seam, thorns cover part of every ledge from 114, so each jump is aimed at a target the player can see:
+ * the far end of the right ledges at 114 and 120 punishes an overshoot into the wall, the far half of the wide ledges
+ * at 117 and 123 catches a full leftward jump, and the back of the left ledge at 126 punishes an overshoot.
  */
 export const A_FLOOR: Chunk = {
   id: 'a-floor',
@@ -23,13 +23,13 @@ export const A_FLOOR: Chunk = {
     '#...^^^^^........#',
     '#...########.....#',
     '#................#',
-    '#............^..^#',
+    '#..............^^#',
     '#............#####',
     '#................#',
-    '#...^^^^.........#',
+    '#...^^^^^........#',
     '#...########.....#',
     '###..............#',
-    '#*...........^...#',
+    '#*..............^#',
     '####.........#####',
     '#................#',
     '#................#',
