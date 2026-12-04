@@ -4,16 +4,20 @@ import type { Chunk } from '../chunk';
  * Biome 2 from height 340 to 520, the Gill Vault, where Umbo gains the glide. Each room's pod is its key.
  *
  * - The dark vault, 342 to 370: Lumen lights hidden rungs up to a lid, and the lid is lit too, so it stays shut until
- *   the light dies. A side rung holds the spark, and a rung by the lid holds a seed.
+ *   the light dies. The top rung is rock, so a jump into the lid or through it lands back on it. A side rung holds
+ *   the spark, and a rung by the lid holds a seed.
  * - The shrine hall, 371 to 396: the glide shrine, a chimney to a one-tile perch, and a glide down to a far ledge over a
  *   floor. A jump and a dash fall short, and a fall only costs the climb back.
- * - The long glide, 397 to 420: from a perch over a thorn bed to a ledge on the far wall, under a thorn ceiling. The
- *   pillar halfway holds a seed and leads only back. The Feather beside the perch is a decoy: its jump meets the ceiling.
- * - The Wisp crossing, 421 to 437: the socket, then a rising crossing that takes a glide, the air jump, and a glide.
- *   The Ember beside the Wisp is a decoy.
- * - The last crossing, 438 to 458: the same rise under a thorn ceiling, so the air jump must wait until the glide has
- *   come down. The Lumen beside the Wisp is a decoy.
- * - Still air, 459 to 519: a calm zigzag to the top ledge.
+ * - The long glide, 397 to 420: a socket, then from a perch over a thorn bed to a ledge on the far wall, under a thorn
+ *   ceiling. The pillar halfway holds a seed and leads only back.
+ * - A plain climb, 421 to 431, up to the floor of the second fixed lantern, 90 tiles above the first.
+ * - The Wisp crossing, 432 to 448: a rising crossing that takes a glide, the air jump, and a glide. The Ember beside
+ *   the Wisp is a decoy.
+ * - The last crossing, 449 to 469: a socket, then the same rise under a thorn ceiling, so the air jump must wait until
+ *   the glide has come down. The Lumen beside the Wisp is a decoy. A two-tile gap leads out.
+ * - Still air, 470 to 519: a calm zigzag to the top ledge.
+ *
+ * No Feather: its float crosses either Wisp crossing without the Wisp.
  *
  * The bottom 4 rows and the top 4 rows are the seam: the entry lantern on a right ledge at 341, open on the left, and the
  * last ledge on the left at 518.
@@ -76,22 +80,11 @@ export const C_VAULT: Chunk = {
     '#................#',
     '#.........########',
     '#................#',
-    '#................#',
-    '########.........#',
-    '#................#',
-    '#................#',
-    '#.........########',
-    '#................#',
-    '#................#',
-    '########.........#',
-    '#................#',
-    '#.........########',
-    '#................#',
-    '##############...#',
-    '##############...#',
-    '##############...#',
-    '##############.###',
-    '#^^^^^^^^^^^^^...#',
+    '###############..#',
+    '############.....#',
+    '############.....#',
+    '############....##',
+    '#^^^^^^^^^^^.....#',
     '#................#',
     '#.............#..#',
     '#................#',
@@ -103,7 +96,7 @@ export const C_VAULT: Chunk = {
     '#..###############',
     '#................#',
     '###...w..u.......#',
-    '#...........L....#',
+    '#...........l....#',
     '###############..#',
     '###############..#',
     '#................#',
@@ -120,7 +113,18 @@ export const C_VAULT: Chunk = {
     '#..###############',
     '#................#',
     '###..w..e........#',
-    '#...........l....#',
+    '#...........L....#',
+    '#############....#',
+    '#................#',
+    '#................#',
+    '#.............####',
+    '#................#',
+    '#................#',
+    '#.......####.....#',
+    '#................#',
+    '#.####...........#',
+    '#................#',
+    '#................#',
     '#############....#',
     '#^^^^^^^^........#',
     '#................#',
@@ -129,7 +133,7 @@ export const C_VAULT: Chunk = {
     '#...............##',
     '#................#',
     '#................#',
-    '#f............#..#',
+    '#.............#..#',
     '#................#',
     '###.............##',
     '#................#',
@@ -144,7 +148,7 @@ export const C_VAULT: Chunk = {
     '#...##############',
     '#................#',
     '###..............#',
-    '#.....L..........#',
+    '#.....l..........#',
     '###############..#',
     '#................#',
     '#................#',
@@ -174,7 +178,7 @@ export const C_VAULT: Chunk = {
     '#######hhh########',
     '#................#',
     '#................#',
-    '#......hhh.......#',
+    '#......###.......#',
     '#.*..............#',
     '#.hh.............#',
     '#............hhh.#',

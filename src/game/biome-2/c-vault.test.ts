@@ -28,12 +28,12 @@ function play(name: string) {
 const potionsTaken = (events: ReturnType<typeof play>['events']) => events.flatMap((e) => (e.kind === 'potionTaken' ? [e.potion] : []));
 
 describe('2c-vault, the Gill Vault', () => {
-  it('has three fixed lanterns and one socket between them, the socket before the Wisp crossing', () => {
+  it('has fixed lanterns 90 tiles apart, with a socket before the long glide and one before the last crossing', () => {
     expect(ours(world.entities.lanterns).map((l) => [l.id, l.base.y, l.dormant])).toEqual([
       ['2c-vault:0', 342, false],
-      ['2c-vault:1', 397, false],
-      ['2c-vault:2', 421, true],
-      ['2c-vault:3', 438, false],
+      ['2c-vault:1', 397, true],
+      ['2c-vault:2', 432, false],
+      ['2c-vault:3', 449, true],
     ]);
   });
 
@@ -42,8 +42,8 @@ describe('2c-vault, the Gill Vault', () => {
     expect(glide.map((s) => s.base.y)).toEqual([371]);
   });
 
-  it('has six pods, three of them decoys, one spark and two seeds', () => {
-    expect(inSection(world.entities.potions).map((p) => p.kind)).toEqual(['lumen', 'feather', 'wisp', 'ember', 'wisp', 'lumen']);
+  it('has five pods, two of them decoys, one spark and two seeds', () => {
+    expect(inSection(world.entities.potions).map((p) => p.kind)).toEqual(['lumen', 'wisp', 'ember', 'wisp', 'lumen']);
     expect(ours(world.entities.sparks)).toHaveLength(1);
     expect(ours(world.entities.seeds)).toHaveLength(2);
   });
@@ -66,12 +66,17 @@ describe('2c-vault, the Gill Vault', () => {
     expect(events.some((e) => e.kind === 'seedTaken' || e.kind === 'sparkTaken')).toBe(false);
   });
 
-  it('takes both seeds and the spark on the secrets replay, and kindles the socket with it', () => {
+  it('has no Feather, since its float crosses either Wisp crossing without the Wisp', () => {
+    expect(inSection(world.entities.potions).filter((p) => p.kind === 'feather')).toEqual([]);
+  });
+
+  it('takes both seeds and the spark on the secrets replay, and kindles the socket before the long glide', () => {
     const { events } = play('biome-2-c-vault-secrets');
     const seeds = events.flatMap((e) => (e.kind === 'seedTaken' ? [world.entities.seeds[e.seed]!.id] : []));
     expect(seeds.sort()).toEqual(ours(world.entities.seeds).map((s) => s.id).sort());
     expect(events.filter((e) => e.kind === 'sparkTaken')).toHaveLength(1);
-    expect(events.filter((e) => e.kind === 'lanternKindled')).toHaveLength(1);
+    const kindled = events.flatMap((e) => (e.kind === 'lanternKindled' ? [world.entities.lanterns[e.lantern]!.base.y] : []));
+    expect(kindled).toEqual([397]);
     expect(potionsTaken(events)).toEqual(CLEAR_POTIONS);
   });
 });
