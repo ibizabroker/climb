@@ -81,7 +81,7 @@ describe('2c-vault, the Gill Vault', () => {
     expect(inSection(world.entities.potions).filter((p) => p.kind === 'feather')).toEqual([]);
   });
 
-  it('catches a miss off the block at 460 on the step at 457, short of the thorns past the last crossing', () => {
+  it('keeps a miss off the block at 460 in the pocket at 457 with the stick still held, short of the last crossing', () => {
     const { replay, trace } = play('biome-2-c-vault-clear');
     const frame = (move: InputFrame['move'], jumpHeld: boolean, jumpPressed: boolean): InputFrame => ({ move, jumpHeld, jumpPressed, dashHeld: false, dashPressed: false });
     const settle = (run: RunState, move: InputFrame['move']) => {
@@ -92,23 +92,30 @@ describe('2c-vault, the Gill Vault', () => {
     const landed = trace.find((run) => run.player.mode.kind === 'grounded' && run.player.pos.y === 460)!;
     const rests = [settle(landed, 0), settle(landed, 1)];
     const misses: Record<string, (t: number) => InputFrame> = {};
-    for (let walk = 20; walk <= 32; walk += 4) misses[`walk left ${walk} steps`] = (t) => frame(t < walk ? -1 : 0, false, false);
-    for (const hold of [1, 4, 8, 12]) misses[`jump ${hold} steps holding left`] = (t) => frame(-1, t < hold, t === 0);
-    for (const late of [45, 46, 47]) misses[`full jump, left from step ${late}`] = (t) => frame(t < late ? 0 : -1, t < 27, t === 0);
-    const landings = rests.flatMap((rest) =>
+    for (const walk of [20, 32, 48, 64, 96, 300]) misses[`walk left ${walk} steps`] = (t) => frame(t < walk ? -1 : 0, false, false);
+    for (let hold = 1; hold <= 15; hold++) misses[`jump ${hold} steps holding left`] = (t) => frame(-1, t < hold, t === 0);
+    for (const late of [30, 45, 46, 47, 60]) misses[`full jump, left from step ${late}`] = (t) => frame(t < late ? 0 : -1, t < 27, t === 0);
+    const backOnBlock = (run: RunState) => run.player.pos.y === 460 && run.player.pos.x >= 15.6;
+    const outcomes = rests.flatMap((rest) =>
       Object.entries(misses).map(([name, input]) => {
+        const miss = `${name} from x ${rest.player.pos.x.toFixed(2)}`;
         let run = rest;
         let left = false;
-        for (let t = 0; t < 300; t++) {
+        let landedAt: number | null = null;
+        for (let t = 0; t < 600; t++) {
           run = stepRun(run, input(t), world, replay.tuning);
-          if (run.player.mode.kind === 'dead') return `${name} from x ${rest.player.pos.x.toFixed(2)}: dies`;
+          if (run.player.mode.kind === 'dead') return `${miss}: dies`;
           if (run.player.mode.kind !== 'grounded') left = true;
-          else if (left) return run.player.pos.y >= 457 ? null : `${name} from x ${rest.player.pos.x.toFixed(2)}: lands at ${run.player.pos.y}`;
+          else if (left && landedAt === null && !backOnBlock(run)) landedAt = t;
+          if (landedAt !== null && t === landedAt + 60) {
+            const kept = run.player.mode.kind === 'grounded' && run.player.pos.y >= 457;
+            return kept ? null : `${miss}: ${run.player.mode.kind} at ${run.player.pos.y.toFixed(2)} 60 steps after landing`;
+          }
         }
-        return `${name} from x ${rest.player.pos.x.toFixed(2)}: never lands`;
+        return left ? `${miss}: never lands` : null;
       }),
     );
-    expect(landings.filter((miss) => miss !== null)).toEqual([]);
+    expect(outcomes.filter((miss) => miss !== null)).toEqual([]);
   });
 
   it('takes both seeds and the spark on the secrets replay, and kindles the socket before the long glide', () => {
