@@ -186,6 +186,29 @@ describe('Wisp', () => {
     });
   });
 
+  describe('with the glide, a press made in a dash', () => {
+    const dashing = (hold: number) => {
+      const run = runAt(2.5, { kind: 'wisp', stepsLeft: 500 }, {
+        pos: { x: 2.5, y: FLOOR + 4 },
+        vel: { x: 0, y: -2 },
+        mode: { kind: 'airborne', origin: { via: 'drop' }, steps: 30, bufferedJump: null, fallFrom: FLOOR + 4 },
+      });
+      const glider = { ...run, powers: { dash: true, glide: true } };
+      const trace = play(glider, { steps: 1, dash: true, move: 1 }, { steps: 9, move: 1 }, { steps: hold, jump: true, move: 1 }, { steps: 40, move: 1 });
+      const end = trace.findIndex((step, i) => i > 0 && step.player.mode.kind !== 'dash');
+      return { end, wisp: trace.findIndex((step) => step.player.vel.y === DEFAULT_TUNING.jumpVelocity) };
+    };
+
+    it('and held to its end spends Wisp as the dash ends', () => {
+      const { end, wisp } = dashing(40);
+      expect(wisp).toBe(end);
+    });
+
+    it('and let go before its end spends nothing', () => {
+      expect(dashing(1).wisp).toBe(-1);
+    });
+  });
+
   it('spends Wisp on a press half a tile above thorns, since the fall dies there before it lands', () => {
     const thorns = loadWorld('proving-glide');
     const bed = thorns.entities.hazards[0]!.rect;

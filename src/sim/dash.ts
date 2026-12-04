@@ -41,6 +41,10 @@ function jumpsNow(player: Player, input: InputFrame, tuning: Tuning): boolean {
   return input.jumpPressed && (mode.kind === 'grounded' || mode.kind === 'wallSlide' || isInLedgeGrace(mode, msToSteps(tuning.coyoteMs)));
 }
 
+/**
+ * A jump buffered in the air rides through the dash, as does one pressed in it, and fires as the dash ends if it still
+ * can. With the glide, such a press still held then may spend Wisp, as `stepPotions` decides.
+ */
 function startDash(player: Player, side: Side, tuning: Tuning): Player {
   const { mode, pos } = player;
   return {
