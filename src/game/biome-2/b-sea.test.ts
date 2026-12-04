@@ -4,7 +4,10 @@ import { parseReplay } from '../../debug/replay-json';
 import { loadWorld } from '../../level/worlds';
 import { runEvents } from '../../sim/events';
 import { playReplay } from '../../sim/replay';
-import { startRun } from '../../sim/run-types';
+import { stepRun } from '../../sim/run';
+import { startRun, stateAt, type RunState } from '../../sim/run-types';
+import { DEFAULT_TUNING } from '../../sim/tuning';
+import type { InputFrame } from '../../sim/types';
 import { worldNamed } from '../worlds';
 
 const world = loadWorld('biome-2');
@@ -99,4 +102,55 @@ describe('2b-sea, the Cap Sea', () => {
     const seeds = events.flatMap((e) => (e.kind === 'seedTaken' ? [world.entities.seeds[e.seed]!.id] : []));
     expect(seeds.sort()).toEqual(ours(world.entities.seeds).map((s) => s.id).sort());
   });
+
+  describe('a miss in the crosswind band above M', () => {
+    const socket = lantern('2b-sea:3');
+    /** Where the clear replay comes to rest on first landing at `y`, still carrying the first spark. */
+    const restAt = (y: number) => {
+      const { trace } = play('biome-2-b-sea-clear');
+      let run = trace.find((r) => r.player.mode.kind === 'grounded' && r.player.pos.y === y)!;
+      for (let n = 0; n < 60 && run.player.vel.x !== 0; n++) run = stepRun(run, input(0, false, false), world, DEFAULT_TUNING);
+      return run;
+    };
+    const input = (move: -1 | 0 | 1, jumpHeld: boolean, jumpPressed: boolean): InputFrame => ({ move, jumpHeld, jumpPressed, dashHeld: false, dashPressed: false });
+    /**
+     * Steps `frameAt`, told whether the feet have left the ground yet, until they land again and then for 60 steps more
+     * with the same input. Returns the first landing and the end.
+     */
+    const fall = (start: RunState, frameAt: (t: number, left: boolean) => InputFrame) => {
+      let run = start;
+      let left = false;
+      let landing: RunState | null = null;
+      for (let t = 0; t < 1200 && (landing === null || run.step <= landing.step + 60); t++) {
+        run = stepRun(run, frameAt(t, left), world, DEFAULT_TUNING);
+        if (run.player.mode.kind !== 'grounded') left = true;
+        else if (left && landing === null) landing = run;
+      }
+      return { landing, end: run };
+    };
+    const keptSpark = (run: RunState) => run.mode === 'normal' && run.sparks === 1 && !stateAt(run.lit, socket.index);
+
+    it('keeps the first spark when the crumbler at 236 drops under an idle Umbo who steers nowhere or toward 239', () => {
+      const rest = restAt(236);
+      expect(keptSpark(rest)).toBe(true);
+      for (const move of [0, 1] as const) {
+        const { landing, end } = fall(rest, (_, left) => input(left ? move : 0, false, false));
+        expect(landing!.player.pos.y).toBeLessThan(236);
+        expect(keptSpark(end)).toBe(true);
+      }
+    });
+
+    it('keeps the first spark through every natural miss of the jump from 233 to the crumbler at 236', () => {
+      const rest = restAt(233);
+      const strategies: ((t: number) => InputFrame)[] = [];
+      for (let r = 0; r < 40; r += 2) strategies.push((t) => input(-1, t >= r, t === r));
+      for (let a = 0; a < 60; a += 3) strategies.push((t) => input(t < a ? 0 : -1, true, t === 0));
+      for (let b = 0; b < 60; b += 3) strategies.push((t) => input(t < b ? -1 : 0, true, t === 0));
+      for (let h = 1; h < 40; h += 2) strategies.push((t) => input(-1, t < h, t === 0));
+      const misses = strategies.map((s) => fall(rest, s)).filter(({ landing }) => landing?.player.pos.y !== 236);
+      expect(misses.length).toBeGreaterThan(40);
+      expect(misses.filter(({ end }) => !keptSpark(end)).map(({ landing }) => landing?.player.pos)).toEqual([]);
+    });
+  });
 });
+
