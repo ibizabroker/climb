@@ -18,7 +18,7 @@ import type { Chunk } from '../chunk';
  *   step and the underside of H are plain rock, so a Feather hop onto the step bumps them and lives.
  * - 215 to 230: Lumen's hidden rungs to M. The second spark and a seed sit on a hidden ledge off to the left, free
  *   only once the first spark is spent, and the second socket stands on a ledge against the wall just above them,
- *   away from M and left of the crumbler at 236, so a crumbler that drops or a jump to it that falls short passes it by.
+ *   away from M and left of the crumbler at 236. A jump that falls short or a drop with the stick neutral passes it by, but holding toward the wall during a drop, or after landing on 236, can still light it.
  * - 230 to 254: crumbler steps in the other crosswind to the second fixed lantern.
  * - 254 to 269: Wisp drunk at the lantern, carried up three ledges and spent against the wind onto Q, which is wide and
  *   has a solid face, so a short jump falls back to the ledge below. The third socket stands on Q, and a spark carried

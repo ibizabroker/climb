@@ -128,6 +128,8 @@ describe('2b-sea, the Cap Sea', () => {
       }
       return { landing, end: run };
     };
+    const dashing = (jumpHeld: boolean, jumpPressed: boolean, dash: boolean): InputFrame => ({ move: -1, jumpHeld, jumpPressed, dashHeld: dash, dashPressed: dash });
+    const lightsSocket = (run: RunState) => run.mode === 'normal' && stateAt(run.lit, socket.index);
     const keptSpark = (run: RunState) => run.mode === 'normal' && run.sparks === 1 && !stateAt(run.lit, socket.index);
 
     it('keeps the first spark when the crumbler at 236 drops under an idle Umbo who steers nowhere or toward 239', () => {
@@ -140,16 +142,32 @@ describe('2b-sea, the Cap Sea', () => {
       }
     });
 
-    it('keeps the first spark through every natural miss of the jump from 233 to the crumbler at 236', () => {
+    it('keeps the first spark through every natural miss of the jump or jump-dash from 233 to the crumbler at 236, a miss being any landing off 236', () => {
       const rest = restAt(233);
       const strategies: ((t: number) => InputFrame)[] = [];
       for (let r = 0; r < 40; r += 2) strategies.push((t) => input(-1, t >= r, t === r));
       for (let a = 0; a < 60; a += 3) strategies.push((t) => input(t < a ? 0 : -1, true, t === 0));
       for (let b = 0; b < 60; b += 3) strategies.push((t) => input(t < b ? -1 : 0, true, t === 0));
       for (let h = 1; h < 40; h += 2) strategies.push((t) => input(-1, t < h, t === 0));
+      for (let h = 8; h <= 32; h += 4) for (let k = 4; k <= 44; k += 4) strategies.push((t) => dashing(t < h, t === 0, t === k));
       const misses = strategies.map((s) => fall(rest, s)).filter(({ landing }) => landing?.player.pos.y !== 236);
-      expect(misses.length).toBeGreaterThan(40);
+      expect(misses.length).toBeGreaterThan(80);
       expect(misses.filter(({ end }) => !keptSpark(end)).map(({ landing }) => landing?.player.pos)).toEqual([]);
+    });
+
+    /** A jump that lands on 236 is no miss: left held 20 to 36 steps walks off the 2-wide crumbler onto the socket. A drop toward the wall lights it from x 5.5 or less. */
+    it('accepts lighting the second socket by walking off 236 after a landing with left held, or in a drop from x 5.5 with the stick toward the wall', () => {
+      const walkOff = restAt(233);
+      const lights = (h: number, k: number) => {
+        const { landing, end } = fall(walkOff, (t) => dashing(t < h, t === 0, t === k));
+        return landing!.player.pos.y === 236 && lightsSocket(end);
+      };
+      expect(lights(24, 40)).toBe(true);
+      expect(lights(24, 32)).toBe(false);
+      const rest = restAt(236);
+      const nearWall = { ...rest, player: { ...rest.player, pos: { ...rest.player.pos, x: 5.5 } } };
+      const { end } = fall(nearWall, (_, left) => input(left ? -1 : 0, false, false));
+      expect(lightsSocket(end)).toBe(true);
     });
   });
 });
