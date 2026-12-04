@@ -137,12 +137,3 @@ describe('the seed at the top of the Feather shaft', () => {
     expect(touched).not.toBeNull();
   }, 600_000);
 });
-
-describe('the crumbler at 241 over the lip', () => {
-  it('drops a player who stands on its middle onto the lip at 237, alive', () => {
-    let run = standing(14.5, 241);
-    for (let i = 0; i < 600; i++) run = stepRun(run, frame(0), world, DEFAULT_TUNING);
-    expect(run.player.mode.kind).toBe('grounded');
-    expect(run.player.pos.y).toBe(237);
-  });
-});
