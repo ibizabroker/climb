@@ -138,14 +138,22 @@ describe('2b-sea, the Cap Sea', () => {
     const lightsSocket = (run: RunState) => run.mode === 'normal' && stateAt(run.lit, socket.index);
     const keptSpark = (run: RunState) => run.mode === 'normal' && run.sparks === 1 && !stateAt(run.lit, socket.index);
 
-    it('keeps the first spark when the crumbler at 236 drops under an idle Umbo who steers nowhere or toward 239', () => {
+    it('lets an idle Umbo live with the first spark when the crumbler at 236 drops under him', () => {
       const rest = restAt(236);
       expect(keptSpark(rest)).toBe(true);
-      for (const move of [0, 1] as const) {
-        const { landing, end } = fall(rest, (_, left) => input(left ? move : 0, false, false));
-        expect(landing!.player.pos.y).toBeLessThan(236);
-        expect(keptSpark(end)).toBe(true);
-      }
+      const { landing, end, lit, died } = fall(rest, () => input(0, false, false));
+      expect(landing!.player.pos.y).toBeLessThan(236);
+      expect(lit).toBe(false);
+      expect(died).toBe(false);
+      expect(keptSpark(end)).toBe(true);
+    });
+
+    it('lands Umbo on 227 when he steers toward 239 as the crumbler drops, walks him right into the thorns to die, and keeps the carried spark through the death', () => {
+      const { landing, end, lit, died } = fall(restAt(236), (_, left) => input(left ? 1 : 0, false, false));
+      expect(landing!.player.pos.y).toBe(227);
+      expect(lit).toBe(false);
+      expect(died).toBe(true);
+      expect(keptSpark(end)).toBe(true);
     });
 
     it('never lights 230 on a miss from 233, keeps the first spark through every miss that lets go of left, and lets every miss that holds left die on the thorn wall', () => {
