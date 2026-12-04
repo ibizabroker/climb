@@ -207,6 +207,23 @@ describe('Wisp', () => {
     it('and let go before its end spends nothing', () => {
       expect(dashing(1).wisp).toBe(-1);
     });
+
+    it('a tap on its last step, over a floor a full-speed fall reaches in the buffer, keeps Wisp', () => {
+      const run = runAt(2.5, { kind: 'wisp', stepsLeft: 500 }, {
+        pos: { x: 2.5, y: FLOOR + 0.6 },
+        mode: { kind: 'airborne', origin: { via: 'drop' }, steps: 30, bufferedJump: null, fallFrom: FLOOR + 0.6 },
+      });
+      const glider = { ...run, powers: { dash: true, glide: true } };
+      const bare = { ...world, entities: { ...world.entities, potions: [] } };
+      const dashed = simulateRun(glider, script({ steps: 1, dash: true, move: 1 }, { steps: 40, move: 1 }), bare);
+      const end = dashed.findIndex((step, i) => i > 0 && step.player.mode.kind !== 'dash');
+      const tap = script({ steps: 1, dash: true, move: 1 }, { steps: end - 1, move: 1 }, { steps: 1, jump: true, move: 1 }, { steps: 40, move: 1 });
+      const trace = simulateRun(glider, tap, bare);
+      const jumped = trace.findIndex((step) => step.player.vel.y === DEFAULT_TUNING.jumpVelocity);
+      expect(trace[end - 1]!.player.mode.kind).toBe('dash');
+      expect(trace[jumped]!.player.pos.y).toBe(FLOOR);
+      expect(trace[jumped]!.potion?.kind).toBe('wisp');
+    });
   });
 
   it('spends Wisp on a press half a tile above thorns, since the fall dies there before it lands', () => {
