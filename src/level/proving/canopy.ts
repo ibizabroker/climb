@@ -3,7 +3,7 @@ import type { Chunk } from '../chunk';
 const WIDTH = 18;
 /** Under Biome 1's 837, the tallest world the level check has measured, and 96 tiles into Biome 2's top band. */
 export const CANOPY_HEIGHT = 830;
-/** Feet heights of the lantern ledges, two or three to a Biome 2 band, each a resting view clear of every handover. */
+/** Feet heights of the lantern ledges, one to three to a Biome 2 band, each a resting view clear of every handover. */
 export const CANOPY_RESTS = [100, 198, 300, 398, 560, 680, 770, 814] as const;
 
 const OPEN = `#${'.'.repeat(WIDTH - 2)}#`;
@@ -25,11 +25,12 @@ const restLedges = (feet: number): Ledge[] => [
 
 /**
  * Every ledge bottom to top: the fixed ones, with zigzag steps filling each gap. The zigzag is counted down from the
- * ledge above, so the top step of a gap takes slot 12, under a rest's beside step and out from under its long ledge,
- * and the bottom step takes slot 7, clear of the step over the rest below. Every rise is 3 but the top one or two,
- * which are 2 where the gap is not a multiple of 3: a short rise anywhere lower brings a step within 4 tiles over the
- * slot 7 step two below it, which roofs that step's hop. Both ends need an even count of steps, so the rests and the
- * gate sit where each gap takes one: 1 to 3 rows over a multiple of 6.
+ * ledge above, so the top step of a gap takes slot 12, under a rest's beside step, and the bottom step takes slot 7,
+ * clear of the step over the rest below. The rest's long ledge roofs the top step's left end 3 or 4 tiles up, so a
+ * jump from there onto the beside step can bonk its underside; the fairness check measured that hop fair. Every rise
+ * is 3 but the top one or two, which are 2 where the gap is not a multiple of 3: a short rise anywhere lower brings a
+ * step within 4 tiles over the slot 7 step two below it, which roofs that step's hop. Both ends need an even count of
+ * steps, so the rests and the gate sit where each gap takes one: 1 to 3 rows over a multiple of 6.
  */
 function ledges(): Ledge[] {
   const fixed = [{ row: 0, x: 0, tiles: '' }, ...CANOPY_RESTS.flatMap(restLedges), { row: GATE_LEDGE, x: 5, tiles: '########' }];

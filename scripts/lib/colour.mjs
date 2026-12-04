@@ -17,7 +17,7 @@ const BIOME_1_SPOTS = [
   { name: 'crown', start: 'e-crown:0', replay: 'biome-1-e-crown-clear', feet: 834 },
 ];
 
-/** Where the tour stops in Biome 2's colours: the floor and the eight rests of the proving column, two or three to a band. */
+/** Where the tour stops in Biome 2's colours: the floor and the eight rests of the proving column, two or three stops to a band. */
 const CANOPY_SPOTS = ['dusk-floor', 'dusk', 'rose-low', 'rose', 'honey-low', 'honey', 'honey-high', 'amber', 'amber-gate'].map((name, index) => ({
   name: `canopy-${name}`,
   start: `proving-canopy:${index}`,
