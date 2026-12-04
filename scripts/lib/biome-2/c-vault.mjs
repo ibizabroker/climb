@@ -16,20 +16,22 @@ const MOMENTS = [
   { y: 368, name: 'under-the-lid' },
   { y: 371, name: 'glide-shrine' },
   { y: 390, name: 'first-glide' },
-  { y: 397, name: 'glide-lantern' },
+  { y: 397, name: 'glide-socket' },
   { y: 412, name: 'long-glide' },
-  { y: 421, name: 'socket-corridor' },
-  { y: 426, name: 'wisp-crossing' },
-  { y: 438, name: 'last-lantern' },
-  { y: 443, name: 'thorn-ceiling-crossing' },
-  { y: 459, name: 'still-air' },
+  { y: 421, name: 'climb-to-lantern' },
+  { y: 432, name: 'wisp-lantern' },
+  { y: 437, name: 'wisp-crossing' },
+  { y: 449, name: 'last-socket' },
+  { y: 454, name: 'thorn-ceiling-crossing' },
+  { y: 460, name: 'two-tile-gap' },
+  { y: 471, name: 'still-air' },
   { y: 519, name: 'top-ledge' },
 ];
 /** Thorns this far above the feet must already be on screen. */
 const LOOK_TILES = 6;
-/** Each fuzz starts at one of the section's fixed lanterns and mashes input this long, 60 s in all. */
-const FUZZ_STARTS = ['2c-vault:0', '2c-vault:1', '2c-vault:3'];
-const FUZZ_STEPS = 20 * 120;
+/** Each fuzz starts at one of the section's two fixed lanterns and mashes input this long, 60 s in all. */
+const FUZZ_STARTS = ['2c-vault:0', '2c-vault:2'];
+const FUZZ_STEPS = 30 * 120;
 
 async function openSection(page, port) {
   await page.goto(`http://localhost:${port}/?world=biome-2&start=2c-vault:0&play`);
