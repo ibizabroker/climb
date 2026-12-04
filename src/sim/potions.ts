@@ -107,11 +107,13 @@ function landsWithin(steps: number, player: Player, tuning: Tuning, solids: read
 /**
  * Whether this step decides the buffered press `age` steps old. Without the glide a hold changes nothing, so the press
  * step decides. With it, the step after the press decides, once a tap and a hold can be told apart. A press made in a
- * dash waits for the dash to end, and decides then only if still held, since the release ended it.
+ * dash waits for the dash to end, and decides then only if still held, since the release ended it. A press on the
+ * dash's last step decides on the step after, like any other. A press one step before a dash keeps Wisp, since the step
+ * after it is a dash step and the buffer runs out before the dash ends.
  */
 function decides(age: number, run: RunState, before: RunState, input: InputFrame): boolean {
   if (!run.powers.glide) return age === 0;
-  return age === 1 || (before.player.mode.kind === 'dash' && input.jumpHeld);
+  return age === 1 || (age > 1 && before.player.mode.kind === 'dash' && input.jumpHeld);
 }
 
 /**
