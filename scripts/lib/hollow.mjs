@@ -20,6 +20,10 @@ const MOMENTS = [
   { name: 'second-lantern', step: 1600, y: 196 },
   { name: 'thorn-crumblers', step: 1630, y: 199 },
   { name: 'thorn-trench', step: 2000, y: 219 },
+  { name: 'lid-low', step: 2666, y: 240 },
+  { name: 'lid-wall', step: 3076, y: 248 },
+  { name: 'lid-top', step: 3548, y: 262 },
+  { name: 'lid-top-open', step: 3620, y: 262 },
   { name: 'seam', step: 'end', y: 268 },
 ];
 
