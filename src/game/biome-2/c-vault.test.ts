@@ -5,6 +5,7 @@ import { loadWorld } from '../../level/worlds';
 import { runEvents } from '../../sim/events';
 import { playReplay } from '../../sim/replay';
 import { startRun } from '../../sim/run-types';
+import { sparkCount } from '../../sim/sparks';
 import { worldNamed } from '../worlds';
 
 const world = loadWorld('biome-2');
@@ -17,14 +18,18 @@ const TOP_LEDGE = 519;
 /** The keys the main route drinks: Lumen for the dark vault, then Wisp for each of the two crossings past the shrine. */
 const CLEAR_POTIONS = ['lumen', 'wisp', 'wisp'];
 
-function play(name: string) {
-  const { replay } = parseReplay(readFileSync(`scripts/replays/${name}.json`, 'utf8'), worldNamed);
+/** Plays the replay `name`, carrying `sparks` from its start when given. */
+function play(name: string, sparks = 0) {
+  const parsed = parseReplay(readFileSync(`scripts/replays/${name}.json`, 'utf8'), worldNamed).replay;
+  const replay = parsed.start.mode === 'normal' ? { ...parsed, start: { ...parsed.start, sparks: sparkCount(sparks) } } : parsed;
   const trace = playReplay(replay, world);
   const runs = [startRun(world, replay.start), ...trace];
   const events = trace.flatMap((run, i) => runEvents(runs[i]!, run, world));
   return { replay, trace, events, end: trace.at(-1)! };
 }
 
+const kindled = (events: ReturnType<typeof play>['events']) =>
+  events.flatMap((e) => (e.kind === 'lanternKindled' ? [world.entities.lanterns[e.lantern]!.base.y] : []));
 const potionsTaken = (events: ReturnType<typeof play>['events']) => events.flatMap((e) => (e.kind === 'potionTaken' ? [e.potion] : []));
 
 describe('2c-vault, the Gill Vault', () => {
@@ -66,6 +71,10 @@ describe('2c-vault, the Gill Vault', () => {
     expect(events.some((e) => e.kind === 'seedTaken' || e.kind === 'sparkTaken')).toBe(false);
   });
 
+  it('lets a spark carried along the main route pass the socket at 397 and light the one at 449', () => {
+    expect(kindled(play('biome-2-c-vault-clear', 1).events)).toEqual([449]);
+  });
+
   it('has no Feather, since its float crosses either Wisp crossing without the Wisp', () => {
     expect(inSection(world.entities.potions).filter((p) => p.kind === 'feather')).toEqual([]);
   });
@@ -75,8 +84,7 @@ describe('2c-vault, the Gill Vault', () => {
     const seeds = events.flatMap((e) => (e.kind === 'seedTaken' ? [world.entities.seeds[e.seed]!.id] : []));
     expect(seeds.sort()).toEqual(ours(world.entities.seeds).map((s) => s.id).sort());
     expect(events.filter((e) => e.kind === 'sparkTaken')).toHaveLength(1);
-    const kindled = events.flatMap((e) => (e.kind === 'lanternKindled' ? [world.entities.lanterns[e.lantern]!.base.y] : []));
-    expect(kindled).toEqual([397]);
+    expect(kindled(events)).toEqual([397]);
     expect(potionsTaken(events)).toEqual(CLEAR_POTIONS);
   });
 });

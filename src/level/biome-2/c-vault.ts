@@ -8,18 +8,24 @@ import type { Chunk } from '../chunk';
  *   the spark, and a rung by the lid holds a seed.
  * - The shrine hall, 371 to 396: the glide shrine, a chimney to a one-tile perch, and a glide down to a far ledge over a
  *   floor. A jump and a dash fall short, and a fall only costs the climb back.
- * - The long glide, 397 to 420: a socket, then from a perch over a thorn bed to a ledge on the far wall, under a thorn
- *   ceiling. The pillar halfway holds a seed and leads only back.
+ * - The long glide, 397 to 420: a socket behind a step at the room's dead end, then from a perch over a thorn bed to a
+ *   ledge on the far wall, under a thorn ceiling. The way on leads left, so lighting the socket is a detour. The pillar
+ *   halfway holds a seed and leads only back.
  * - A plain climb, 421 to 431, up to the floor of the second fixed lantern, 90 tiles above the first.
  * - The Wisp crossing, 432 to 448: a rising crossing that takes a glide, the air jump, and a glide. The Ember beside
  *   the Wisp is a decoy.
  * - The last crossing, 449 to 469: a socket, then the same rise under a thorn ceiling, so the air jump must wait until
- *   the glide has come down. The Lumen beside the Wisp is a decoy. A two-tile gap leads out.
+ *   the glide has come down. The Lumen beside the Wisp is a decoy. A step on the far wall stops the landing, and three
+ *   short jumps up a walled shaft lead out, so a jump too far hits a wall.
  * - Still air, 470 to 519: a calm zigzag to the top ledge.
  *
  * No Feather: its float crosses either Wisp crossing without the Wisp.
  *
- * The bottom 4 rows and the top 4 rows are the seam: the entry lantern on a right ledge at 341, open on the left, and the
+ * The one spark lights the socket at 397 if Umbo turns back for it there, or the socket at 449 if he carries it on.
+ * Carrying it on saves both Wisp crossings after a death in the last one, but a death on the long glide then costs the
+ * climb from 342.
+ *
+ * The bottom 4 rows and the top 4 rows are the seam: the entry lantern on a right ledge at 342, open on the left, and the
  * last ledge on the left at 518.
  */
 export const C_VAULT: Chunk = {
@@ -78,17 +84,17 @@ export const C_VAULT: Chunk = {
     '########.........#',
     '#................#',
     '#................#',
-    '#.........########',
+    '#.........####...#',
     '#................#',
+    '##############..##',
+    '##############...#',
+    '##############...#',
     '###############..#',
-    '############.....#',
-    '############.....#',
-    '############....##',
     '#^^^^^^^^^^^.....#',
     '#................#',
-    '#.............#..#',
-    '#................#',
-    '#................#',
+    '#...............##',
+    '#...............##',
+    '#...............##',
     '#.............^###',
     '#................#',
     '#................#',
@@ -148,8 +154,8 @@ export const C_VAULT: Chunk = {
     '#...##############',
     '#................#',
     '###..............#',
-    '#.....l..........#',
-    '###############..#',
+    '#..............#l#',
+    '#############..###',
     '#................#',
     '#................#',
     '#............##..#',
