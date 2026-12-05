@@ -87,6 +87,24 @@ function dataRead(test, files) {
 const viaWorlds = imports('src/level/worlds.ts');
 const otherBiome = (file) => matchesGlob(file, 'src/level/biome-*/**') && viaWorlds.has(file);
 
+describe('the CI workflow', () => {
+  const workflow = readFileSync('.github/workflows/ci.yml', 'utf8');
+  const ids = [...workflow.slice(workflow.indexOf('\njobs:')).matchAll(/^ {2}([\w-]+):$/gm)].map(([, id]) => id).filter((id) => id !== 'ci');
+
+  it('has the ci job wait for every other job', () => {
+    const needs = workflow.match(/^ {2}ci:\n {4}needs: \[([^\]]*)\]/m)?.[1].split(',').map((id) => id.trim());
+    expect(needs?.sort()).toEqual([...ids].sort());
+  });
+
+  it('runs each skippable job only when its paths change, the biome-2 slow gates in two shards', () => {
+    for (const id of ['slow', 'biome-2', 'biome-2-slow']) {
+      const output = id === 'biome-2-slow' ? 'biome-2' : id;
+      expect(workflow, id).toMatch(new RegExp(`^ {2}${id}:\\n {4}needs: changes\\n {4}if: needs\\.changes\\.outputs\\.${output} == 'true'`, 'm'));
+    }
+    expect(workflow).toContain('npm run test:biome-2:slow -- --shard=${{ matrix.shard }}/2');
+  });
+});
+
 describe('the skippable CI jobs', () => {
   it('all run for a change to the sim, the shared level code, the search, or CI', () => {
     for (const file of ['src/sim/tuning.ts', 'src/level/worlds.ts', 'scripts/lib/route-search.mjs', 'package.json', '.github/workflows/ci.yml']) {

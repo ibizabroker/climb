@@ -76,11 +76,29 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run test:biome-2
-      - run: npm run test:biome-2:slow
+
+  # The slow Biome 2 gates split by file across two runners, as slow does, so the wall time follows half the work.
+  biome-2-slow:
+    needs: changes
+    if: needs.changes.outputs.biome-2 == 'true'
+    name: biome-2 slow (${{ matrix.shard }}/2)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run test:biome-2:slow -- --shard=${{ matrix.shard }}/2
 
   # The one check to require: it fails when a job above failed or was cancelled, and passes when each passed or skipped.
   ci:
-    needs: [check, changes, slow, biome-2]
+    needs: [check, changes, slow, biome-2, biome-2-slow]
     if: always()
     runs-on: ubuntu-latest
     steps:
