@@ -1,0 +1,16 @@
+{
+  "world": "biome-2",
+  "start": null,
+  "hops": [
+    { "replay": "biome-2-a-shore-clear" },
+    { "x": [10.5, 16.5], "y": 152 },
+    { "replay": "biome-2-b-sea-clear" },
+    { "x": [10.5, 16.5], "y": 342 },
+    { "replay": "biome-2-c-vault-clear" },
+    { "x": [10.5, 16.5], "y": 522 },
+    { "replay": "biome-2-d-gills-clear" },
+    { "x": [10.5, 16.5], "y": 722 },
+    { "replay": "biome-2-e-ember-clear" }
+  ],
+  "end": 60
+}
