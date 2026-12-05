@@ -85,8 +85,9 @@ export const BIOME_1_BANDS: BandSet = {
  * Biome 2, the Canopy, is the climb's one warm biome, and each band turns its haze at least 8 degrees from every other:
  * a plum dusk on the shore, a rose sky over the Cap Sea, honey under the gills of the Vault, then a burnt amber as the
  * light goes. Amber is redder and darker than the test tower's, which sat 3 degrees from honey and read as the same
- * place. The rose to honey handover is the lighting reveal, about one screen tall. The edges are the plan's first
- * guess and move once the section lanes settle the biome's lantern heights.
+ * place. The rose to honey handover is the lighting reveal, about one screen tall. Each edge sits in the widest gap
+ * between two lanterns' resting views nearest the plan's 150, 350 and 720: dusk gives way under the 152 lantern, honey
+ * comes in over the vault's entry at 342, and amber over the 734 socket.
  */
 export const BIOME_2_BANDS: BandSet = {
   colors: {
@@ -96,9 +97,9 @@ export const BIOME_2_BANDS: BandSet = {
     mist: [0x5e4262, 0xa85a5a, 0xa8743a, 0x9a4a2c],
   },
   edges: [
-    { at: 150, half: 12 },
-    { at: 350, half: 6 },
-    { at: 720, half: 14 },
+    { at: 113, half: 11 },
+    { at: 363.5, half: 6 },
+    { at: 758, half: 8 },
   ],
   aurora: null,
 };
