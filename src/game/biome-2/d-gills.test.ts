@@ -18,7 +18,7 @@ const inSection = <T extends { readonly pos: { readonly y: number } }>(list: rea
 const TOP_LEDGE = 719;
 /** The keys the main route drinks, one room each: Wisp, Feather, Lumen then Wisp, Lumen then Feather. */
 const CLEAR_POTIONS = ['wisp', 'feather', 'lumen', 'wisp', 'lumen', 'feather'];
-/** The sockets, each off the way on: on a step under the Feather's floor, and in a pocket on the lid beside each hole. */
+/** The sockets, each off the way on: on a step under the Feather's floor, in a pocket on the lid beside the middle hole, and at the end of a tunnel right of the top hole. */
 const SOCKETS = [547, 607, 674];
 
 function play(name: string) {
@@ -82,7 +82,7 @@ describe('2d-gills, the gills', () => {
 
   describe('each socket stays dark on natural play past it with the spark', () => {
     const { replay, trace } = play('biome-2-d-gills-clear');
-    const frame = (move: -1 | 0 | 1, jumpHeld: boolean, jumpPressed: boolean): InputFrame => ({ move, jumpHeld, jumpPressed, dashHeld: false, dashPressed: false });
+    const frame = (move: -1 | 0 | 1, jumpHeld: boolean, jumpPressed: boolean, dash = false): InputFrame => ({ move, jumpHeld, jumpPressed, dashHeld: dash, dashPressed: dash });
     const IDLE = frame(0, false, false);
     /** Where the clear replay first lands on `y` with the spark, left to stop. */
     const restAt = (y: number): RunState => {
@@ -90,19 +90,29 @@ describe('2d-gills, the gills', () => {
       for (let n = 0; n < 120 && run.player.vel.x !== 0; n++) run = stepRun(run, IDLE, world, replay.tuning);
       return run;
     };
-    /** Jumps toward the next ledge: wait-then-steer, run-up and steer-then-let-go, with full and short holds, each played to its first landing and then let go for 60 steps. */
-    const tries = (dir: -1 | 1) =>
-      [0, 6, 12, 18, 24, 36, 48].flatMap((v) =>
+    const DELAYS = [0, 6, 12, 18, 24, 36, 48];
+    /**
+     * Natural moves toward the next ledge: jumps (wait-then-steer, run-up, steer-then-let-go), jumps that dash on the way
+     * and dashes from the ledge, walk-offs with and without the glide, and jumps that turn back in the air, with full and
+     * short holds. Each is played to its first landing and then let go for 60 steps.
+     */
+    const tries = (dir: -1 | 1) => [
+      ...DELAYS.flatMap((v) =>
         [999, 29].flatMap((hold) => [
           (t: number) => frame(t < v ? 0 : dir, t < hold, t === 0),
           (t: number) => frame(dir, t >= v && t - v < hold, t === v),
           (t: number) => frame(t < v ? dir : 0, t < hold, t === 0),
+          (t: number) => frame(dir, t < hold, t === 0, t === v + 6),
+          (t: number) => frame(v + 6 > t ? dir : (-dir as -1 | 1), t < hold, t === 0),
         ]),
-      );
+      ),
+      ...DELAYS.flatMap((v) => [(t: number) => frame(dir, false, false, t === v), (t: number) => frame(dir, t >= v, false)]),
+      () => frame(dir, false, false),
+    ];
     it('lights the middle socket for a spark carried over the hole into its pocket with a run-up jump', () => {
       const lantern = world.entities.lanterns.find((l) => l.dormant && l.base.y === SOCKETS[1])!;
       let run = restAt(607);
-      const inputs = [...Array(22).fill(frame(-1, false, false)), ...Array(10).fill(IDLE), frame(1, true, true), ...Array(34).fill(frame(1, true, false)), ...Array(90).fill(frame(1, false, false)), ...Array(30).fill(IDLE)];
+      const inputs = [...Array(10).fill(frame(-1, false, false)), ...Array(10).fill(IDLE), ...Array(12).fill(frame(1, false, false)), frame(1, true, true), ...Array(15).fill(frame(1, true, false)), ...Array(172).fill(frame(1, false, false)), ...Array(30).fill(IDLE)];
       for (const input of inputs) run = stepRun(run, input, world, replay.tuning);
       expect(run.mode === 'normal' && stateAt(run.lit, lantern.index)).toBe(true);
     });
@@ -120,18 +130,16 @@ describe('2d-gills, the gills', () => {
         for (const [from, dir] of froms) {
           const rest = restAt(from);
           expect(rest.mode === 'normal' && rest.sparks).toBe(1);
-          {
-            for (const [n, input] of tries(dir).entries()) {
-              let run = rest;
-              let left = false;
-              let landed = -1;
-              for (let t = 0; t < 360 && run.player.mode.kind !== 'dead' && (landed < 0 || t < landed + 60); t++) {
-                run = stepRun(run, landed < 0 ? input(t) : IDLE, world, replay.tuning);
-                if (run.player.mode.kind !== 'grounded') left = true;
-                else if (left && landed < 0) landed = t;
-              }
-              if (run.mode === 'normal' && stateAt(run.lit, lantern.index)) lit.push(`${from} dir ${dir} try ${n}`);
+          for (const [n, input] of tries(dir).entries()) {
+            let run = rest;
+            let left = false;
+            let landed = -1;
+            for (let t = 0; t < 600 && run.player.mode.kind !== 'dead' && (landed < 0 || t < landed + 60); t++) {
+              run = stepRun(run, landed < 0 ? input(t) : IDLE, world, replay.tuning);
+              if (run.player.mode.kind !== 'grounded') left = true;
+              else if (left && landed < 0) landed = t;
             }
+            if (run.mode === 'normal' && stateAt(run.lit, lantern.index)) lit.push(`${from} dir ${dir} try ${n}`);
           }
         }
         expect(lit).toEqual([]);
