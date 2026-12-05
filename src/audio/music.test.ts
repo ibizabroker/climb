@@ -1,35 +1,37 @@
 import { describe, expect, it } from 'vitest';
 import { BIOME_1 } from '../level/biome-1';
+import { BIOME_2 } from '../level/biome-2';
 import { worldOf } from '../sim/world';
-import { FADE_SECONDS, KEYS, musicKeyAt, notesIn, retune, ROOT, SCALE, soundingAt, STREAMS, SLICE_SECONDS, type MusicKey } from './music';
+import { FADE_SECONDS, KEYS, MODES, musicKeyAt, notesIn, retune, ROOT, SCALE, soundingAt, STREAMS, SLICE_SECONDS, type MusicKey } from './music';
 
 const MUSIC_KEYS = Object.keys(KEYS) as MusicKey[];
 const SEED = 7;
 
 function play(key: MusicKey, seconds: number, seed = SEED) {
   const notes = [];
-  for (let t = 0; t < seconds; t += SLICE_SECONDS) notes.push(...notesIn(t, KEYS[key], seed));
+  for (let t = 0; t < seconds; t += SLICE_SECONDS) notes.push(...notesIn(t, KEYS[key], MODES[key], seed));
   return notes;
 }
 
 describe('notesIn', () => {
   it('gives the same notes for the same seed and time, and different ones for another seed', () => {
-    expect(notesIn(41.3, KEYS.gauntlet, SEED)).toEqual(notesIn(41.3, KEYS.gauntlet, SEED));
+    expect(notesIn(41.3, KEYS.gauntlet, SCALE, SEED)).toEqual(notesIn(41.3, KEYS.gauntlet, SCALE, SEED));
     expect(play('climb', 60, 1)).not.toEqual(play('climb', 60, 2));
   });
 
-  it('keeps every note in the minor pentatonic above the root', () => {
+  it("keeps every note in its key's mode above the root, and Biome 1's keys in the minor pentatonic", () => {
     for (const key of MUSIC_KEYS) {
       for (const note of play(key, 300)) {
         expect(note.midi).toBeGreaterThanOrEqual(ROOT);
-        expect(SCALE).toContain((note.midi - ROOT) % 12);
+        expect(MODES[key]).toContain((note.midi - ROOT) % 12);
       }
     }
+    for (const key of ['floor', 'climb', 'gauntlet', 'crown'] as const) expect(MODES[key]).toBe(SCALE);
   });
 
   it('never schedules more than 4 notes in any 200 ms window, aligned or not', () => {
     for (const key of MUSIC_KEYS) {
-      for (let t = 0; t < 300; t += 0.037) expect(notesIn(t, KEYS[key], SEED).length).toBeLessThanOrEqual(4);
+      for (let t = 0; t < 300; t += 0.037) expect(notesIn(t, KEYS[key], MODES[key], SEED).length).toBeLessThanOrEqual(4);
     }
   });
 
@@ -54,12 +56,23 @@ describe('notesIn', () => {
     expect(play('gauntlet', 120).some((note) => STREAMS[note.stream].part === 'bass')).toBe(true);
     expect(count('crown')).toBe(0);
   });
+
+  it('grows busier through Biome 2 from a shore busier than the floor, keeps the bass for the ember, and leaves the gate to the pad', () => {
+    const count = (key: MusicKey) => play(key, 120).length;
+    expect(count('shore')).toBeGreaterThan(count('floor'));
+    expect(count('shore')).toBeLessThan(count('sea'));
+    expect(count('sea')).toBeLessThan(count('vault'));
+    expect(count('vault')).toBeLessThan(count('ember'));
+    expect(play('vault', 120).some((note) => STREAMS[note.stream].part === 'bass')).toBe(false);
+    expect(play('ember', 120).some((note) => STREAMS[note.stream].part === 'bass')).toBe(true);
+    expect(count('gate')).toBe(0);
+  });
 });
 
 describe('retune', () => {
   const streamsOf = (key: MusicKey, from: number, to: number, ends = retune(key, null, 0)) => {
     const heard = new Set<string>();
-    for (let t = from; t < to; t += SLICE_SECONDS) for (const note of notesIn(t, soundingAt(ends, t), SEED)) heard.add(note.stream);
+    for (let t = from; t < to; t += SLICE_SECONDS) for (const note of notesIn(t, soundingAt(ends, t), MODES[key], SEED)) heard.add(note.stream);
     return heard;
   };
 
@@ -115,5 +128,23 @@ describe('musicKeyAt', () => {
   it('plays the climb in a world with no sections or an unnamed one', () => {
     expect(musicKeyAt([], 10, null)).toBe('climb');
     expect(musicKeyAt([{ id: 'test-tower', bottom: 0, top: 250 }], 10, null)).toBe('climb');
+  });
+
+  it("gives each of Biome 2's light bands its own key, and the calm climb past the ember's finale to the gate", () => {
+    const biome2 = worldOf(...BIOME_2).entities.sections;
+    const heard = [5, 140, 200, 330, 400, 600, 715, 730, 855, 870, 898].map((y) => [y, musicKeyAt(biome2, y, null)]);
+    expect(heard).toEqual([
+      [5, 'shore'],
+      [140, 'shore'],
+      [200, 'sea'],
+      [330, 'sea'],
+      [400, 'vault'],
+      [600, 'vault'],
+      [715, 'vault'],
+      [730, 'ember'],
+      [855, 'ember'],
+      [870, 'gate'],
+      [898, 'gate'],
+    ]);
   });
 });

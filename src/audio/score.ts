@@ -2,6 +2,7 @@ import {
   FADE_SECONDS,
   hz,
   KEYS,
+  MODES,
   notesIn,
   retune,
   ROOT,
@@ -24,8 +25,8 @@ const WET = 0.6;
 const PAD = {
   wave: 'sawtooth',
   detune: 7,
-  gain: { floor: 0.08, climb: 0.07, gauntlet: 0.065, crown: 0.095 },
-  cutoff: { floor: 380, climb: 620, gauntlet: 900, crown: 520 },
+  gain: { floor: 0.08, climb: 0.07, gauntlet: 0.065, crown: 0.095, shore: 0.075, sea: 0.07, vault: 0.065, ember: 0.06, gate: 0.09 },
+  cutoff: { floor: 380, climb: 620, gauntlet: 900, crown: 520, shore: 480, sea: 560, vault: 760, ember: 1100, gate: 640 },
 } as const;
 
 const PARTS: Readonly<Record<Part, { wave: OscillatorType; gain: number; attack: number; release: number }>> = {
@@ -177,7 +178,7 @@ export function createScore(ctx: BaseAudioContext, dry: AudioNode, wet: AudioNod
       if (band.scheduledUntil < now) band.scheduledUntil = now;
       while (band.scheduledUntil < now + LOOKAHEAD) {
         const t = band.scheduledUntil - band.startedAt;
-        for (const note of notesIn(t, soundingAt(band.ends, t), SEED)) play(band, note);
+        for (const note of notesIn(t, soundingAt(band.ends, t), MODES[band.key], SEED)) play(band, note);
         band.scheduledUntil += SLICE_SECONDS;
       }
     },
