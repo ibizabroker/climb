@@ -7,26 +7,31 @@ import type { Chunk } from '../chunk';
  * - 722: the entry lantern sits under a slab. The only way up is a hole one tile wide over the left shelf, and the Wisp
  *   pod floats in it, so whatever pod a climber carries out of 2d-gills becomes Wisp there.
  * - 728 to 734: Wisp in a headwind. The ledge on the right is six up and its end is thorned, so only the air jump reaches
- *   it. The spark waits on it.
- * - 737 to 748: a socket on a nub off the way at 740, then Feather on the left ledge at 746. The ledge across a headwind
- *   is two up and ten away: only Feather held into a glide, with the dash, crosses it.
+ *   it. The spark waits on it, and a post three tall stops a landing short of the socket in the pocket past it, so
+ *   only a jump over the post lights that socket. The nub at 740 roofs the pocket and reaches past the post, so a fall
+ *   from the room above lands on it or slides down its face to the spark ledge.
+ * - 737 to 748: Feather on the left ledge at 746. The ledge across a headwind is two up and ten away: only Feather held
+ *   into a glide, with the dash, crosses it.
  * - 748 to 766: Lumen on the landing lights a ladder of hidden rungs in a crosswind. A Feather on the second rung
- *   replaces the light, and the rungs above go dark. A seed waits on a hidden nook off the fourth rung. The hole out of
- *   the ladder is three wide, so a glide off the floor above lands on the floor's end before the hole.
- * - 766 to 773: the ladder's last rung leads under a ledge to a floor that closes the room below. Wisp waits on that
- *   ledge under a solid lid, where the air jump is wasted: drop back to the floor, where the sky is open. A seed waits
- *   on the lid's top.
+ *   replaces the light, and the rungs above go dark; it floats over the rung's end, so only a jump takes it. A seed
+ *   waits on a hidden nook off the fourth rung. A hidden block beside the last rung stops a landing short of the
+ *   thorns while the light holds, and leaves no wall to jump from once it goes out.
+ * - 766 to 773: the ladder's last rung leads through a hole to a step under the Wisp ledge. Wisp waits there under a
+ *   solid lid, where the air jump is wasted: hop the wall past the ledge and drop to the floor, where the sky is open.
+ *   The wall keeps a fall onto the floor from walking back into the hole, and the gap in the lid sits three past the
+ *   wall, too far for a jump off the wall to reach the lid's end. A seed waits on the lid's top.
  * - 773 to 794: crumbler steps in two winds to the lantern at 794. The lid, the ledge past it and the floor under the gap
- *   between them catch every miss, so no fall reaches the thorned walls of the rooms below.
+ *   between them catch every miss, and the wall on the floor keeps it out of the ladder.
  * - 794 to 806: a bar two tiles thick hangs past the Wisp ledge: dash under it, then jump in the air to the ledge past it.
  * - 806 to 840: steps to a socket on a nub off the way at 830, then the last climb. A rock nub at 819 breaks the open
  *   column under the finale's floor, so a fall from the floor is never long enough to kill.
  * - 840 to 858: the finale. Feather on the floor lifts to a ledge eight up, then a glide with the dash crosses a headwind
  *   to a ledge on the right, and what is left of the same drink rises eight to the exit. A rock post at the landing's far end
  *   stops a float that keeps drifting, under the thorns that keep the wall from being climbed. A Lumen pod on the
- *   launch ledge replaces the Feather and shuts a lit lid over it. Rock left of the exit and a lip over the right
- *   thorns keep a miss off the exit away from the finale's thorns.
- * - 858 to 899: a slab and a full step close the finale's top, then steps to the last lantern at 866 and a calm climb
+ *   launch ledge replaces the Feather and shuts a lit lid over it. The last lantern stands on the exit, so a miss off
+ *   it that falls back into the finale comes back there. Rock left of the exit and a lip over the right thorns keep
+ *   most of those misses alive.
+ * - 858 to 899: a slab and a full step close the finale's top, then steps and a calm climb
  *   to the gate to Biome 3 on the last ledge. A miss on the way lands on rock, never in the finale's thorns, and the
  *   ledges at 874 and 880 meet the walls, so no fall down a wall is long enough to kill.
  *
@@ -70,7 +75,7 @@ export const E_EMBER: Chunk = {
     '#................#',
     '#..####..........#',
     '#................#',
-    '#...........L....#',
+    '#................#',
     '#.........######.#',
     '#................#',
     '#................#',
@@ -78,7 +83,7 @@ export const E_EMBER: Chunk = {
     '#................#',
     '#............#####',
     '##########.......#',
-    '##########.......#',
+    '##########.L.....#',
     '#.........###....#',
     '#...............##',
     '#^..<<<<<<<<<<..^#',
@@ -164,16 +169,16 @@ export const E_EMBER: Chunk = {
     '#.......===......#',
     '#................#',
     '#..*.............#',
-    '#########...######',
+    '##########...#####',
     '#................#',
     '#................#',
-    '#w...............#',
-    '######...........#',
-    '#................#',
-    '#^...............#',
+    '#w....#..........#',
+    '####..#..........#',
+    '#.....#..........#',
+    '#^....#..........#',
     '#^...#############',
     '#^>>>>>>>>>>>>>>^#',
-    '#^>>>>>>>>>>>>>>^#',
+    '#h>>>>>>>>>>>>>>^#',
     '#^hhh>>>>>>>>>>>^#',
     '#^>>>>>>>>>>>>>>^#',
     '#^>>>>>>>>>>>>>*^#',
@@ -181,9 +186,9 @@ export const E_EMBER: Chunk = {
     '#^>>>>>>>>>>>>>>^#',
     '#^>>>>>>>>>>>>>>^#',
     '#^..<<<<<<<hhh<.^#',
+    '#^..f<<<<<<<<<<.^#',
     '#^..<<<<<<<<<<<.^#',
-    '#^..<<f<<<<<<<<.^#',
-    '#^..<<hhh<<<<<<.^#',
+    '#^..hhhhh<<<<<<.^#',
     '#^..<<<<<<<<<<<.^#',
     '#^..<<<<<<<<<<<.^#',
     '#^..<<<<<<<hhh<..#',
@@ -196,15 +201,15 @@ export const E_EMBER: Chunk = {
     '#...............^#',
     '#.....###........#',
     '#................#',
-    '#.............l..#',
-    '####..........####',
+    '#................#',
+    '####.........#####',
     '#................#',
     '#................#',
-    '#^....####.......#',
-    '#^<<<<<<<<<<<....#',
-    '#^<<<<<<<<<<<..k.#',
+    '#^....####.....#.#',
+    '#^<<<<<<<<<<<..#.#',
+    '#^<<<<<<<<<<<.k#l#',
     '#^<<<<<<<<<<^#####',
-    '#^<<<<<<<<<<<<<<^#',
+    '#^<<<<<<<<<<<<<<##',
     '#^<<<<<<<<<<<<<<^#',
     '#.<<<<<<<<<<<<<<^#',
     '#.<<<<<<<<<<<<<<^#',

@@ -33,13 +33,13 @@ const kindled = (events: Events) => events.flatMap((e) => (e.kind === 'lanternKi
 const potionsTaken = (events: Events) => events.flatMap((e) => (e.kind === 'potionTaken' ? [e.potion] : []));
 
 describe('2e-ember, the amber climb', () => {
-  it('has fixed lanterns at 722, 794 and 866, with a socket off the way between each pair', () => {
+  it('has fixed lanterns at 722, 794 and 858, with a socket off the way between each pair', () => {
     expect(ours(world.entities.lanterns).map((l) => [l.id, l.base.y, l.dormant])).toEqual([
       ['2e-ember:0', 722, false],
-      ['2e-ember:1', 740, true],
+      ['2e-ember:1', 734, true],
       ['2e-ember:2', 794, false],
       ['2e-ember:3', 830, true],
-      ['2e-ember:4', 866, false],
+      ['2e-ember:4', 858, false],
     ]);
   });
 
@@ -53,7 +53,7 @@ describe('2e-ember, the amber climb', () => {
       ['wisp', 726.5],
       ['feather', 746.5],
       ['lumen', 748.5],
-      ['feather', 754.5],
+      ['feather', 755.5],
       ['wisp', 769.5],
       ['wisp', 800.5],
       ['feather', 840.5],
@@ -78,7 +78,7 @@ describe('2e-ember, the amber climb', () => {
     });
   }
 
-  it('drinks only the keys on the clear replay, carries the spark past the socket at 740 and lights the one at 830', () => {
+  it('drinks only the keys on the clear replay, carries the spark past the socket at 734 and lights the one at 830', () => {
     const { events } = play('biome-2-e-ember-clear');
     expect(potionsTaken(events)).toEqual(KEYS);
     expect(events.filter((e) => e.kind === 'sparkTaken')).toHaveLength(1);
@@ -86,17 +86,18 @@ describe('2e-ember, the amber climb', () => {
     expect(events.some((e) => e.kind === 'seedTaken')).toBe(false);
   });
 
-  it('lets a spark carried in from 2d-gills pass the socket at 740 on the main route and light the one at 830', () => {
+  it('lets a spark carried in from 2d-gills pass the socket at 734 on the main route and light the one at 830', () => {
     const { events } = play('biome-2-e-ember-clear', 1);
     expect(events.filter((e) => e.kind === 'sparkTaken')).toEqual([]);
     expect(kindled(events)).toEqual([830]);
   });
 
-  it('lights the socket at 740 on the secrets replay instead, and takes both seeds with the same keys', () => {
+  it('lights the socket at 734 on the secrets replay instead, and takes both seeds with the same keys', () => {
     const { events } = play('biome-2-e-ember-secrets');
-    expect(kindled(events)).toEqual([740]);
+    expect(kindled(events)).toEqual([734]);
     const seeds = events.flatMap((e) => (e.kind === 'seedTaken' ? [world.entities.seeds[e.seed]!.id] : []));
     expect(seeds.sort()).toEqual(ours(world.entities.seeds).map((s) => s.id).sort());
     expect(potionsTaken(events)).toEqual(KEYS);
   });
+
 });
