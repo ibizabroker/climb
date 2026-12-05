@@ -12,7 +12,7 @@ The top of Biome 2, tiles 720 to 900 of `?world=biome-2`, in the amber band, and
 - **The bar, 794 to 806.** A bar two tiles thick hangs past the Wisp ledge: dash under it, then air jump to the ledge past it.
 - **The second socket, 830.** `2e-ember:3` on a nub off the way.
 - **The finale, 840 to 858.** Feather lifts eight to the launch ledge, a glide with the dash crosses a headwind, and what is left of the same drink rises eight to the exit. A Lumen pod on the launch ledge replaces the Feather and lights a lid over the ledge.
-- **The calm climb, 858 to 899**, past the lantern `2e-ember:4` at 866, to the gate.
+- **The calm climb, 858 to 899**, past the lantern `2e-ember:4` at 866, to the gate. Rock left of the exit at 858, a lip over the finale's right thorns at 856, and ledges at 874 and 880 that meet the walls keep a miss on the way from falling into the finale or far enough to die. A nub at 819 does the same for a fall off the finale's floor.
 
 ## Sub-features
 
