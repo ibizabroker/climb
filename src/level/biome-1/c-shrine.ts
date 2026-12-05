@@ -5,9 +5,10 @@ import type { Chunk } from '../chunk';
  * 10 to 16 are where the placeholders put them, so the sections below and above meet it at their seams.
  *
  * - 270 to 310: thorn-tipped ledges, each landed on its bare span, and a chimney up from a floor thorned at its right
- *   end. At 305 a thorn bed splits the ledge and a thorn ceiling hangs over its near end, so the hop over the bed is
- *   jumped from the bed's edge, not from under the ceiling. A thorn on the right wall at 304 stops the chimney's exit
- *   from skipping that ledge.
+ *   end. The ledges at 276, 279 and 282 keep one bare tile each and the chimney floor at 285 keeps two, so each landing
+ *   is tight. At 305 a thorn bed splits the ledge and a thorn ceiling hangs over its near end, so the hop over the bed
+ *   is jumped from the bed's edge, not from under the ceiling. A thorn on the right wall at 304 stops the chimney's
+ *   exit from skipping that ledge.
  * - 311 to 329, the last climb without the dash, over a thorn floor: two stones with a thorn on the far tip, so a jump
  *   onto each must stop short, and a full jump off the first meets the thorns over it; two crumbling planks with a
  *   thorn gap between them, to the right wall's ledge at 321; a hop back left onto the shelf at 324, under a thorn
@@ -156,16 +157,16 @@ export const C_SHRINE: Chunk = {
     '#..........##....#',
     '#..........##....#',
     '#................#',
-    '#..............^^#',
+    '#.............^^^#',
     '#...........######',
     '#................#',
-    '#^^^.............#',
+    '#^^^^^^..........#',
     '########.........#',
     '#................#',
-    '#.............^^^#',
+    '#.........^^^^^^^#',
     '#........#########',
     '#................#',
-    '#^^^^............#',
+    '#^^^^^...........#',
     '#######..........#',
     '#................#',
     '#................#',
