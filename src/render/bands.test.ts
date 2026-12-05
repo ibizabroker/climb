@@ -132,9 +132,9 @@ describe('Biome 2 bands', () => {
     expect(bandsFor('biome-2', loadWorld('biome-2').height)).toBe(bands);
   });
 
-  it('hand over between the biome-2 world\'s lanterns but the scaffold\'s at 152, 342 and 722, until the section lanes settle their heights', () => {
+  it('hand over between the biome-2 world\'s lanterns but the scaffold\'s at 152, 342 and 722 and the 2e-ember socket at 740, until the section lanes settle their heights', () => {
     const blended = loadWorld('biome-2').entities.lanterns.filter(({ base }) => !restsClear(bands, base.y));
-    expect(blended.map(({ base }) => base.y)).toEqual([152, 342, 722]);
+    expect(blended.map(({ base }) => base.y)).toEqual([152, 342, 722, 740]);
   });
 
   it('show in the proving column, which reaches every band and rests clear of every handover', () => {
