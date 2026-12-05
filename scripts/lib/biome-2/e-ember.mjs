@@ -12,8 +12,7 @@ const MOMENTS = [
   { y: 722, name: 'entry-lantern' },
   { y: 725, name: 'swap-hole' },
   { y: 728, name: 'wisp-headwind' },
-  { y: 734, name: 'spark' },
-  { y: 740, name: 'socket-off-the-way' },
+  { y: 734, name: 'spark-and-socket' },
   { y: 746, name: 'feather-headwind' },
   { y: 748, name: 'lumen-ladder' },
   { y: 760, name: 'ladder-crosswind' },
@@ -26,7 +25,7 @@ const MOMENTS = [
   { y: 840, name: 'finale-feather' },
   { y: 848, name: 'finale-launch' },
   { y: 850, name: 'finale-rise' },
-  { y: 866, name: 'last-lantern' },
+  { y: 858, name: 'last-lantern' },
   { y: 896, name: 'gate' },
 ];
 /** Thorns this far above the feet must already be on screen. */
@@ -117,7 +116,7 @@ async function moments({ page }, { outDir, device, port }) {
   return { screenshot: shots.at(-1), shots, missed, hiddenThorns: hidden.length, firstHidden: hidden[0] ?? null, pass: missed.length === 0 && hidden.length === 0 };
 }
 
-/** Random keys for 20 s each from the three fixed lanterns, at 722 under the slab, 794 under the bar and 866 below the gate, counting frames with the body inside a solid. */
+/** Random keys for 20 s each from the three fixed lanterns, at 722 under the slab, 794 under the bar and 858 on the finale's exit, counting frames with the body inside a solid. */
 async function fuzz({ page }, { outDir, device, port }) {
   const KEYS = ['Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'KeyA', 'KeyD', 'KeyX', 'ShiftLeft'];
   const random = mulberry32(5);
