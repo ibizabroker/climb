@@ -1,0 +1,39 @@
+# Biome 2, section e: the amber climb
+
+The top of Biome 2, tiles 720 to 900 of `?world=biome-2`, in the amber band, and the biome's finale. Umbo arrives at the entry lantern `2e-ember:0` at 722 with the dash and the glide. Every room's pod is its key, and the section ends at the gate to Biome 3 on the last ledge at 899:
+
+- **The swap hole, 722 to 728.** The entry lantern sits under a slab. The only way up is a hole one tile wide over the left shelf, with the Wisp pod in it, so any pod carried out of 2d-gills becomes Wisp.
+- **Wisp in a headwind, 728 to 734.** The ledge on the right is six up with a thorned end. Only the air jump reaches it. The spark waits on it.
+- **The first socket, 740.** `2e-ember:1` stands on a nub off the way, right of the climb to the Feather ledge.
+- **Feather into the headwind, 746 to 748.** The landing is two up and ten across a headwind. Only Feather held into a glide, with the dash, crosses it.
+- **Lumen's ladder, 748 to 766.** The Lumen pod on the landing lights hidden rungs in a crosswind. A Feather on the second rung is a decoy: it replaces the light. A seed waits on a hidden nook right of the fourth rung.
+- **The lid, 766 to 773.** Wisp waits under a solid lid, where the air jump is wasted. Drop to the ledge below, where the sky is open. A seed waits on the lid's top.
+- **Crumblers in two winds, 773 to 794**, to the lantern `2e-ember:2` at 794.
+- **The bar, 794 to 806.** A bar two tiles thick hangs past the Wisp ledge: dash under it, then air jump to the ledge past it.
+- **The second socket, 830.** `2e-ember:3` on a nub off the way.
+- **The finale, 840 to 858.** Feather lifts eight to the launch ledge, a glide with the dash crosses a headwind, and what is left of the same drink rises eight to the exit. A Lumen pod on the launch ledge replaces the Feather and lights a lid over the ledge.
+- **The calm climb, 858 to 899**, past the lantern `2e-ember:4` at 866, to the gate.
+
+## Sub-features
+
+- `e-ember-clear` plays `biome-2-e-ember-clear.json`, which drinks the six keys, takes the spark, carries it past the socket at 740 and lights the one at 830, and compares where Umbo stands at its end with the sim's last step.
+- `e-ember-secrets` plays `biome-2-e-ember-secrets.json`, which lights the socket at 740 instead and takes both seeds.
+- `e-ember-moments` plays the clear replay and screenshots each lantern, socket and room as the feet first reach its height.
+- `e-ember-fuzz` presses random keys from the three fixed lanterns.
+
+## How to get to it (user POV)
+
+- Open `?world=biome-2&start=2e-ember:0` on the dev server. `start=2e-ember:2` begins at 794 and `start=2e-ember:4` at 866.
+
+## Driving it with drive.mjs
+
+Preconditions: `dev.sh doctor <port>` prints `ok`. Each scenario opens `?world=biome-2` itself.
+
+- **Clear.** `node scripts/drive.mjs e-ember-clear --port <port> --device desktop`. `drift` is empty, and `tally` reads 0 deaths, 0 seeds, 6 potions, 1 spark and 1 kindled socket.
+- **Secrets.** `node scripts/drive.mjs e-ember-secrets --port <port> --device pixel-7`. The same, with 2 seeds.
+- **Moments.** `node scripts/drive.mjs e-ember-moments --port <port> --device iphone-13`. `missed` is empty and `hiddenThorns` is 0. Read each `e-ember-<moment>-<device>.png`: the pod, the gap and the hazard show before Umbo must act, and wind streaks show which way each lane blows.
+- **Fuzz.** `node scripts/drive.mjs e-ember-fuzz --port <port> --device desktop`. It presses random keys for 20 s each from the lanterns at 722, 794 and 866. `framesInsideSolid` is 0 and the console has no errors.
+
+## Replay
+
+Both replays start at the entry lantern with the dash and the glide, and end standing on the gate's ledge at 899 with the biome finished. Their goldens sit beside them. `src/game/biome-2/e-ember.test.ts` plays both, and `scripts/lib/biome-2/e-ember-gates*.slow.test.mjs` show each pod is needed, carried pods included.
