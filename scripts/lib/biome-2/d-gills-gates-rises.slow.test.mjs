@@ -1,15 +1,10 @@
 import { expect, it } from 'vitest';
 import { GATE_TIMEOUT, routesAround } from './gates.mjs';
 
-// 2d-gills' last two Feather rises, searched with the dash and no pickups: across to the ledge at 667, then up through
-// the hole in the top lid, which stands at 674 on both sides.
+// 2d-gills' second rung room to the ledge at 667, searched with the dash and no pickups. Without the Feather the ledge
+// at 659 cannot be reached, so the search runs from the lantern at 639. The rise to 674 is in d-gills-gates-rises-lid.
 const replay = 'biome-2-d-gills-clear';
 
-for (const [from, goal] of [
-  [659, { x: [10, 17], y: 667 }],
-  [667, { x: [1, 17], y: 674 }],
-]) {
-  it(`the rise from ${from} to ${goal.y} needs the Feather still lasting`, { timeout: GATE_TIMEOUT }, () => {
-    expect(routesAround({ replay, from, goal })).toEqual([]);
-  });
-}
+it('the ledge at 667 needs the Feather, from the lantern at 639', { timeout: GATE_TIMEOUT }, () => {
+  expect(routesAround({ replay, from: 639, goal: { x: [10, 17], y: 667 } })).toEqual([]);
+});
