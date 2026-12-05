@@ -13,10 +13,10 @@ import { createSearch } from './route-search.mjs';
 // the thorns; the same search with the span bare does go on.
 const world = loadWorld('biome-1');
 const spans = [
-  { name: 'the ledge at 277', bare: { row: 277, cols: [5, 6] }, from: 274, goals: [{ x: [1, 17], y: 280 }, { x: [1, 17], y: 283 }] },
-  { name: 'the ledge at 280', bare: { row: 280, cols: [9, 13] }, from: 277, goals: [{ x: [1, 17], y: 283 }, { x: [1, 17], y: 286 }] },
-  { name: 'the ledge at 283', bare: { row: 283, cols: [4, 7] }, from: 280, goals: [{ x: [1, 17], y: 286 }, { x: [1, 17], y: 299 }] },
-  { name: 'the chimney floor at 286', bare: { row: 286, cols: [12, 14] }, from: 283, goals: [{ x: [1, 17], y: 299 }], depth: 10 },
+  { name: 'the ledge at 277', bare: { row: 277, cols: [6, 6] }, from: 274, goals: [{ x: [1, 17], y: 280 }, { x: [1, 17], y: 283 }] },
+  { name: 'the ledge at 280', bare: { row: 280, cols: [9, 9] }, from: 277, goals: [{ x: [1, 17], y: 283 }, { x: [1, 17], y: 286 }] },
+  { name: 'the ledge at 283', bare: { row: 283, cols: [7, 7] }, from: 280, goals: [{ x: [1, 17], y: 286 }, { x: [1, 17], y: 299 }] },
+  { name: 'the chimney floor at 286', bare: { row: 286, cols: [12, 13] }, from: 283, goals: [{ x: [1, 17], y: 299 }], depth: 10 },
   { name: 'the near side of the bed at 305', bare: { row: 305, cols: [6, 8] }, from: 299, goals: [{ x: [9.6, 17], y: 305 }, { x: [1, 17], y: 308 }] },
   { name: 'the far side of the bed at 305', bare: { row: 305, cols: [10, 12] }, from: 302, goals: [{ x: [1, 17], y: 308 }, { x: [1, 17], y: 311 }] },
 ];
