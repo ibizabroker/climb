@@ -20,12 +20,16 @@ import type { Chunk } from '../chunk';
  *   holds a seed.
  * - Calm climbs lead to the lanterns at 588 and 639, and from 674 to the top ledge.
  *
- * Each pod room ends under a solid lid with one hole, so a miss on the calm climb above lands on the lid, and each thorn
- * column stops below a lid, a ledge or a two-row lip, so no landing touches it. A thorned wall stays only where a wall
- * climb would skip a pod. Fixed lanterns stand at 522, 588 and 639. Sockets stand off the way on, each in a pocket a
- * fall cannot drop into: at 547 behind a wall under the Feather's floor, and at 607 and 674 on the lid beside each
- * hole, under a roof with a low door. A carried spark passes each unless Umbo turns aside to it. The first spark is in the
- * Wisp alcove, the second on the lit side rung.
+ * Each pod room ends under a solid lid with one hole, so a miss on the calm climb above lands on the lid, and each
+ * thorn column stops below a lid, a ledge or a two-row lip, so no landing touches it. No thorns line the left wall
+ * beside a rise: the Feather and Wisp rises to 567, 607 and 674 fall back onto a floor, not a wall. A thorned wall
+ * stays only where a wall climb would skip a pod. A ledge or a cap closes the column above each calm climb's hole, the
+ * ledge at 634 reaches a tile further and the one at 698 runs to the right wall, so no calm-climb miss falls far enough
+ * to die. Fixed lanterns stand at 522, 588 and 639. Sockets stand off the way on, each in a pocket a fall cannot drop
+ * into: at 547 behind a wall under the Feather's floor, at 607 on the lid beside the hole under a roof with a two-row
+ * door, and at 674 at the end of a one-row tunnel under a block right of the top hole, which a jump across the hole
+ * that keeps holding on walks into. A glide onto the step before the tunnel stops short of it. A carried spark passes
+ * each unless Umbo turns aside to it. The first spark is in the Wisp alcove, the second on the lit side rung.
  *
  * The bottom 4 rows and the top 4 rows are the seam: the entry lantern on a right ledge at 522, open on the left, and the
  * last ledge on the left at 718.
