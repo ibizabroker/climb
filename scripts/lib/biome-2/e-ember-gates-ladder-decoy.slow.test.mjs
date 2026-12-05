@@ -11,7 +11,8 @@ const gates = [
 
 describe('the decoy Feather of the 2e-ember ladder', () => {
   for (const gate of gates) {
-    it(`${gate.name} needs its pod`, { timeout: GATE_TIMEOUT }, () => {
+    // About 110 s alone, but close to 300 s beside the other files of its CI shard, so it gets twice the shared limit.
+    it(`${gate.name} needs its pod`, { timeout: 2 * GATE_TIMEOUT }, () => {
       expect(routesAround({ replay, ...gate })).toEqual([]);
     });
   }

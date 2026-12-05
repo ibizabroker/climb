@@ -14,7 +14,8 @@ const SEARCH = { dash: true, depth: DEEP ? 12 : 8, beam: DEEP ? 80 : 60, potions
 // Wisp ledge or the wall's top. Every way on to the ledge past the lid leaves from one of those, so this gate also holds
 // that one. The search aims at the step, and any run it plays that stands at or above it without a pod fails the gate.
 describe('the Lumen ladder of 2e-ember', () => {
-  it('the Feather ledge holding a full Feather to anywhere at or above the top of the ladder needs its pod', { timeout: GATE_TIMEOUT }, () => {
+  // About 110 s alone, but close to 300 s beside the other files of its CI shard, so it gets twice the shared limit.
+  it('the Feather ledge holding a full Feather to anywhere at or above the top of the ladder needs its pod', { timeout: 2 * GATE_TIMEOUT }, () => {
     const above = [];
     const watch = (run, frame) => {
       const next = stepRun(run, frame, world, tuning);
