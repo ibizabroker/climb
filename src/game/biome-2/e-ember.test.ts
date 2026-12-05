@@ -143,16 +143,21 @@ describe('2e-ember, the amber climb', () => {
     };
     const lit = (starts: RunState[], dir: -1 | 1) => starts.flatMap((start) => moves(dir).filter((frameAt) => lights(start, frameAt))).length;
 
-    it('stays dark through every glide, dash and jump toward the crossing from the ledges around it, holding the Feather or not', () => {
-      expect(lit(restsAt(737), -1)).toBe(0);
-      expect(lit(restsAt(740), 1)).toBe(0);
-      expect(lit(restsAt(743, 1), 1)).toBe(0);
-      expect(lit(restsAt(746), 1)).toBe(0);
-    });
+    // The route's next move from each ledge around the socket: up to 740, up to 743, then toward the crossing from
+    // 743 and 746 holding the Feather.
+    for (const [y, nth, dir] of [[737, 0, -1], [740, 0, 1], [743, 1, 1], [746, 0, 1]] as const) {
+      it(`stays dark through every glide, dash and jump from ${y} toward the route`, () => {
+        expect(lit(restsAt(y, nth), dir)).toBe(0);
+      });
+    }
 
-    it('stays dark through every glide, dash and jump off the first rungs of the ladder, either way', () => {
-      for (const y of [751, 754]) for (const dir of [-1, 1] as const) expect(lit(restsAt(y), dir)).toBe(0);
-    });
+    for (const y of [751, 754]) {
+      for (const dir of [-1, 1] as const) {
+        it(`stays dark through every glide, dash and jump off the rung at ${y} ${dir < 0 ? 'left' : 'right'}`, () => {
+          expect(lit(restsAt(y), dir)).toBe(0);
+        });
+      }
+    }
 
     it('lights on a jump over the post from the spark ledge', () => {
       expect(lit(restsAt(734), 1)).toBeGreaterThan(0);
