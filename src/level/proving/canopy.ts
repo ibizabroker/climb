@@ -4,7 +4,7 @@ const WIDTH = 18;
 /** Under Biome 1's 837, the tallest world the level check has measured, and 96 tiles into Biome 2's top band. */
 export const CANOPY_HEIGHT = 830;
 /** Feet heights of the lantern ledges, one to three to a Biome 2 band, each a resting view clear of every handover. */
-export const CANOPY_RESTS = [100, 198, 300, 398, 560, 680, 770, 814] as const;
+export const CANOPY_RESTS = [82, 198, 300, 398, 560, 680, 794, 814] as const;
 
 const OPEN = `#${'.'.repeat(WIDTH - 2)}#`;
 const put = (row: string, x: number, tiles: string): string => row.slice(0, x) + tiles + row.slice(x + tiles.length);
