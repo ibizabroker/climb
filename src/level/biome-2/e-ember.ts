@@ -6,10 +6,11 @@ import type { Chunk } from '../chunk';
  *
  * - 722: the entry lantern sits under a slab. The only way up is a hole one tile wide over the left shelf, and the Wisp
  *   pod floats in it, so whatever pod a climber carries out of 2d-gills becomes Wisp there.
- * - 728 to 734: Wisp in a headwind. The ledge on the right is six up and its end is thorned, so only the air jump reaches
- *   it. The spark waits on it, and a post three tall stops a landing short of the socket in the pocket past it, so
- *   only a jump over the post lights that socket. The nub at 740 roofs the pocket and reaches past the post, so a fall
- *   from the room above lands on it or slides down its face to the spark ledge.
+ * - 728 to 734: Wisp in a headwind. The ledge on the right is six up, so only the air jump reaches it. The spark waits
+ *   on it, and a post three tall stops a landing short of the socket in the pocket past it, so only a jump over the
+ *   post lights that socket. The nub at 740 roofs the pocket and reaches past the post, so a fall from the room above
+ *   lands on it or slides down its face to the spark ledge. The floor at 737 runs to the left wall and roofs the room's
+ *   thorns, and the ledge's end is rock, so a miss on the calm hops above lands on rock and never falls back in.
  * - 737 to 748: Feather on the left ledge at 746. The ledge across a headwind is two up and ten away: only Feather held
  *   into a glide, with the dash, crosses it.
  * - 748 to 766: Lumen on the landing lights a ladder of hidden rungs in a crosswind. A Feather on the second rung
@@ -205,10 +206,10 @@ export const E_EMBER: Chunk = {
     '####.........#####',
     '#................#',
     '#................#',
-    '#^....####.....#.#',
+    '##########.....#.#',
     '#^<<<<<<<<<<<..#.#',
     '#^<<<<<<<<<<<.k#l#',
-    '#^<<<<<<<<<<^#####',
+    '#^<<<<<<<<<<######',
     '#^<<<<<<<<<<<<<<##',
     '#^<<<<<<<<<<<<<<^#',
     '#.<<<<<<<<<<<<<<^#',
