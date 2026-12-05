@@ -1,6 +1,6 @@
 import { sectionAt, type Section } from '../level/entities';
 
-export type MusicKey = 'floor' | 'climb' | 'gauntlet' | 'crown';
+export type MusicKey = 'floor' | 'climb' | 'gauntlet' | 'crown' | 'shore' | 'sea' | 'vault' | 'ember' | 'gate';
 
 export type Part = 'pluck' | 'voice' | 'bass';
 
@@ -26,6 +26,7 @@ export const STREAMS = {
   voice: { part: 'voice', period: 5.5, jitter: 1, offset: 3.5, octaves: [1, 2], velocity: 0.6 },
   run: { part: 'pluck', period: 0.75, jitter: 0.06, offset: 0.375, octaves: [2, 3], velocity: 0.45 },
   pulse: { part: 'bass', period: 0.75, jitter: 0, offset: 0.1, octaves: [0, 0], velocity: 0.8 },
+  tide: { part: 'voice', period: 4.4, jitter: 0.4, offset: 0.9, octaves: [0, 0], velocity: 0.8 },
 } as const satisfies Record<string, Stream>;
 
 export type StreamId = keyof typeof STREAMS;
@@ -37,10 +38,37 @@ export const KEYS: Readonly<Record<MusicKey, readonly StreamId[]>> = {
   climb: ['low', 'high', 'voice'],
   gauntlet: ['low', 'run', 'voice', 'pulse'],
   crown: [],
+  shore: ['low', 'high', 'voice'],
+  sea: ['low', 'high', 'voice', 'tide'],
+  vault: ['low', 'run', 'voice', 'tide'],
+  ember: ['high', 'run', 'voice', 'pulse'],
+  gate: [],
 };
 
 export const ROOT = 38;
-export const SCALE = [0, 3, 5, 7, 10] as const;
+
+/** The five semitones above the root that a key's melody picks from. */
+export type Mode = readonly [0, number, number, number, number];
+
+/** Biome 1's minor pentatonic, which its cues share. */
+export const SCALE = [0, 3, 5, 7, 10] as const satisfies Mode;
+
+/** The ember's mode. The gate keeps it, so the ember's streams stay in it while they fade out. */
+const AMBER = [0, 1, 4, 5, 7] as const satisfies Mode;
+
+/** Biome 2 darkens step by step: the ninth for the fourth at dusk, then the minor sixth, then the flat second, then the major third over it for the amber finale. */
+export const MODES: Readonly<Record<MusicKey, Mode>> = {
+  floor: SCALE,
+  climb: SCALE,
+  gauntlet: SCALE,
+  crown: SCALE,
+  shore: [0, 2, 3, 7, 10],
+  sea: [0, 2, 3, 7, 8],
+  vault: [0, 1, 5, 7, 10],
+  ember: AMBER,
+  gate: AMBER,
+};
+
 const PULSE_SEMITONES = [0, 0, 7, 5] as const;
 export const SLICE_SECONDS = 0.2;
 export const FADE_SECONDS = 4;
@@ -54,7 +82,7 @@ function hash(seed: number, stream: number, n: number): number {
   return ((h ^ (h >>> 15)) >>> 0) / 4294967296;
 }
 
-function noteOf(streamId: StreamId, id: number, n: number, seed: number): Note {
+function noteOf(streamId: StreamId, id: number, n: number, mode: Mode, seed: number): Note {
   const stream: Stream = STREAMS[streamId];
   const at = stream.offset + n * stream.period + (hash(seed, id, 2 * n) * 2 - 1) * stream.jitter;
   if (stream.part === 'bass') {
@@ -62,13 +90,13 @@ function noteOf(streamId: StreamId, id: number, n: number, seed: number): Note {
     return { at, stream: streamId, midi: ROOT + PULSE_SEMITONES[step]!, velocity: step === 0 ? stream.velocity : stream.velocity * 0.7 };
   }
   const [low, high] = stream.octaves;
-  const degrees = (high - low + 1) * SCALE.length;
+  const degrees = (high - low + 1) * mode.length;
   const degree = Math.floor(hash(seed, id, 2 * n + 1) * degrees);
-  const midi = ROOT + 12 * (low + Math.floor(degree / SCALE.length)) + SCALE[degree % SCALE.length]!;
+  const midi = ROOT + 12 * (low + Math.floor(degree / mode.length)) + mode[degree % mode.length]!;
   return { at, stream: streamId, midi, velocity: stream.velocity };
 }
 
-export function notesIn(from: number, streams: readonly StreamId[], seed: number): Note[] {
+export function notesIn(from: number, streams: readonly StreamId[], mode: Mode, seed: number): Note[] {
   const to = from + SLICE_SECONDS;
   const notes: Note[] = [];
   for (const streamId of streams) {
@@ -77,7 +105,7 @@ export function notesIn(from: number, streams: readonly StreamId[], seed: number
     const first = Math.max(0, Math.floor((from - stream.offset - stream.jitter) / stream.period));
     const last = Math.ceil((to - stream.offset + stream.jitter) / stream.period);
     for (let n = first; n <= last; n++) {
-      const note = noteOf(streamId, id, n, seed);
+      const note = noteOf(streamId, id, n, mode, seed);
       if (note.at >= from && note.at < to) notes.push(note);
     }
   }
@@ -108,11 +136,14 @@ export const SECTION_MUSIC: Readonly<Record<string, readonly MusicSpan[]>> = {
     { from: 0, key: 'gauntlet' },
     { from: 247, key: 'crown' },
   ],
-  '2a-shore': [{ from: 0, key: 'climb' }],
-  '2b-sea': [{ from: 0, key: 'climb' }],
-  '2c-vault': [{ from: 0, key: 'climb' }],
-  '2d-gills': [{ from: 0, key: 'climb' }],
-  '2e-ember': [{ from: 0, key: 'gauntlet' }, { from: 155, key: 'crown' }],
+  '2a-shore': [{ from: 0, key: 'shore' }],
+  '2b-sea': [{ from: 0, key: 'sea' }],
+  '2c-vault': [{ from: 0, key: 'vault' }],
+  '2d-gills': [{ from: 0, key: 'vault' }],
+  '2e-ember': [
+    { from: 0, key: 'ember' },
+    { from: 142, key: 'gate' },
+  ],
 };
 
 /** Tiles past a key's edge the player must be before the score leaves the key, so hopping on a seam does not toggle it. */
