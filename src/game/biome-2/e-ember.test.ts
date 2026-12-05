@@ -4,8 +4,11 @@ import { parseReplay } from '../../debug/replay-json';
 import { loadWorld } from '../../level/worlds';
 import { runEvents } from '../../sim/events';
 import { playReplay } from '../../sim/replay';
-import { startRun } from '../../sim/run-types';
+import { stepRun } from '../../sim/run';
+import { startRun, stateAt, type RunState } from '../../sim/run-types';
 import { sparkCount } from '../../sim/sparks';
+import { DEFAULT_TUNING } from '../../sim/tuning';
+import type { InputFrame } from '../../sim/types';
 import { worldNamed } from '../worlds';
 
 const world = loadWorld('biome-2');
@@ -100,4 +103,59 @@ describe('2e-ember, the amber climb', () => {
     expect(potionsTaken(events)).toEqual(KEYS);
   });
 
+  describe('the socket in the pocket at 734', () => {
+    const socket = world.entities.lanterns.find((l) => l.id === '2e-ember:1')!;
+    const { trace } = play('biome-2-e-ember-clear');
+    const input = (move: -1 | 0 | 1, jumpHeld: boolean, jumpPressed: boolean, dash = false): InputFrame => ({ move, jumpHeld, jumpPressed, dashHeld: dash, dashPressed: dash });
+    /** Where the clear replay comes to rest on its `nth` landing at `y`, after 0, 5 or 10 more steps of the stick it landed with, carrying a spark. */
+    const restsAt = (y: number, nth = 0) => {
+      const landings = trace.filter((r, i) => i > 0 && r.player.mode.kind === 'grounded' && r.player.pos.y === y && trace[i - 1]!.player.mode.kind !== 'grounded');
+      const land = landings[nth]!;
+      const push = Math.sign(land.player.vel.x) < 0 ? -1 : 1;
+      return [0, 5, 10].map((steps) => {
+        let run = land;
+        for (let n = 0; n < steps; n++) run = stepRun(run, input(push, false, false), world, DEFAULT_TUNING);
+        for (let n = 0; n < 120 && run.player.vel.x !== 0; n++) run = stepRun(run, input(0, false, false), world, DEFAULT_TUNING);
+        return { ...run, sparks: sparkCount(1) };
+      });
+    };
+    /** Walk-off glides, dash glides and full jumps toward `dir`, starting `at` steps in. */
+    const moves = (dir: -1 | 1) =>
+      Array.from({ length: 24 }, (_, k) => k * 3).flatMap((at) => [
+        (t: number) => input(dir, t >= at, false),
+        (t: number) => input(dir, true, false, t === at),
+        (t: number) => input(dir, t >= at, t === at),
+      ]);
+    /** Whether `frameAt`, played from `start` with the stick held to 60 steps past the first landing, lights the socket. */
+    const lights = (start: RunState, frameAt: (t: number) => InputFrame) => {
+      let run = start;
+      let left = false;
+      let landed = -1;
+      for (let t = 0; t < 900; t++) {
+        run = stepRun(run, frameAt(t), world, DEFAULT_TUNING);
+        if (run.mode === 'normal' && stateAt(run.lit, socket.index)) return true;
+        if (run.phase.kind !== 'playing') return false;
+        if (run.player.mode.kind !== 'grounded') left = true;
+        else if (left && landed < 0) landed = t;
+        if (landed >= 0 && t - landed >= 60) return false;
+      }
+      return false;
+    };
+    const lit = (starts: RunState[], dir: -1 | 1) => starts.flatMap((start) => moves(dir).filter((frameAt) => lights(start, frameAt))).length;
+
+    it('stays dark through every glide, dash and jump toward the crossing from the ledges around it, holding the Feather or not', () => {
+      expect(lit(restsAt(737), -1)).toBe(0);
+      expect(lit(restsAt(740), 1)).toBe(0);
+      expect(lit(restsAt(743, 1), 1)).toBe(0);
+      expect(lit(restsAt(746), 1)).toBe(0);
+    });
+
+    it('stays dark through every glide, dash and jump off the first rungs of the ladder, either way', () => {
+      for (const y of [751, 754]) for (const dir of [-1, 1] as const) expect(lit(restsAt(y), dir)).toBe(0);
+    });
+
+    it('lights on a jump over the post from the spark ledge', () => {
+      expect(lit(restsAt(734), 1)).toBeGreaterThan(0);
+    });
+  });
 });
