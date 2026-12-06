@@ -66,9 +66,34 @@ async function joinNormal({ page }, { outDir, device, port }) {
   return { screenshot: shots[1], shots, crossingSave, fadingOut, fadingIn, lifted, save, query, title, checks, pass: Object.values(checks).every(Boolean) };
 }
 
+const titleOf = async (page) => {
+  await page.waitForFunction(() => window.__climb?.getState().app === 'title', null, { timeout: 15_000 });
+  await page.waitForTimeout(500);
+  return { labels: await labels(page), world: (await getState(page)).world.entities.sections[0].id };
+};
+
+/** Quit from the pause menu, then the title it lands on. */
+async function quit(page) {
+  await press(page, 'Escape');
+  await waitFor(page, () => window.__climb.getState().app === 'paused');
+  const pause = await labels(page);
+  for (let i = 0; i < pause.indexOf('Quit'); i++) await press(page, 'ArrowDown');
+  await press(page, 'Enter');
+  return titleOf(page);
+}
+
+/** New Climb from the title in `mode`, once Biome 1's run steps. */
+async function newClimb(page, mode) {
+  await page.locator('[aria-label="New climb"]').click();
+  await page.locator(`[aria-label="${mode}"]`).click();
+  await page.waitForFunction(() => window.__climb?.getState().app === 'playing' && window.__climb.getState().world.entities.sections[0].id === 'a-floor', null, { timeout: 15_000 });
+  return getState(page);
+}
+
 /**
  * A Gamer crossing into Biome 2 while a Normal climb of Biome 1 is saved: Quit loads Biome 1's title, which offers
- * Continue to that climb, instead of Biome 2's title, which would hide it.
+ * Continue to that climb, instead of Biome 2's title, which would hide it. Then the other way: with Biome 2 saved, a
+ * Gamer or Normal New Climb from Biome 2's title leaves the save alone, and Quit loads Biome 2's title with Continue.
  */
 async function joinQuit({ page }, { outDir, device, port }) {
   await page.goto(`http://localhost:${port}/`);
@@ -82,23 +107,36 @@ async function joinQuit({ page }, { outDir, device, port }) {
   await page.goto(`http://localhost:${port}/?world=biome-2&arrive=gamer`);
   await page.waitForFunction(() => window.__climb?.getState().app === 'playing');
   const arrived = await getState(page);
-  await press(page, 'Escape');
-  await waitFor(page, () => window.__climb.getState().app === 'paused');
-  const pause = await labels(page);
-  for (let i = 0; i < pause.indexOf('Quit'); i++) await press(page, 'ArrowDown');
-  await press(page, 'Enter');
-  await page.waitForFunction(() => window.__climb?.getState().app === 'title', null, { timeout: 15_000 });
-  await page.waitForTimeout(500);
-  const title = await labels(page);
-  const titleWorld = (await getState(page)).world.entities.sections[0].id;
+  const { labels: title, world: titleWorld } = await quit(page);
   const screenshot = await shoot(page, outDir, `join-quit-title-${device}`);
+  const quitUrlClean = params(page).every((key) => key !== 'world' && key !== 'arrive');
+
+  // Biome 2's spawn save, as a Normal crossing leaves it: New Climb from its title begins Biome 1, and Quit comes back to it.
+  await page.evaluate((key) => localStorage.setItem(key, JSON.stringify({ version: 1, world: 'biome-2', lanternId: null, y: 0, powers: { dash: true }, taken: [], steps: 0 })), SAVE_KEY);
+  await page.goto(`http://localhost:${port}/`);
+  const biome2Title = await titleOf(page);
+  const gamer = await newClimb(page, 'Gamer');
+  const afterGamer = await quit(page);
+  const shots = [screenshot, await shoot(page, outDir, `join-quit-new-gamer-${device}`)];
+  await page.goto(`http://localhost:${port}/`);
+  await titleOf(page);
+  const normal = await newClimb(page, 'Normal');
+  const keptAtNormal = JSON.parse((await page.evaluate((key) => localStorage.getItem(key), SAVE_KEY)) ?? 'null');
+  const afterNormal = await quit(page);
+  shots.push(await shoot(page, outDir, `join-quit-new-normal-${device}`));
   const checks = {
     biome1Saved: saved?.world === 'biome-1',
     arrivedGamer: arrived.run.mode === 'gamer' && arrived.world.entities.sections[0].id === '2a-shore',
     quitToSavedWorld: titleWorld === 'a-floor' && title[0] === 'Continue',
-    urlClean: params(page).every((key) => key !== 'world' && key !== 'arrive'),
+    urlClean: quitUrlClean,
+    biome2TitleContinues: biome2Title.world === '2a-shore' && biome2Title.labels[0] === 'Continue',
+    newGamerInBiome1: gamer.run.mode === 'gamer',
+    gamerQuitToBiome2: afterGamer.world === '2a-shore' && afterGamer.labels[0] === 'Continue',
+    newNormalKeepsSave: normal.run.mode === 'normal' && keptAtNormal?.world === 'biome-2',
+    normalQuitToBiome2: afterNormal.world === '2a-shore' && afterNormal.labels[0] === 'Continue',
+    newUrlClean: params(page).every((key) => key !== 'new' && key !== 'world'),
   };
-  return { screenshot, saved, pause, title, titleWorld, checks, pass: Object.values(checks).every(Boolean) };
+  return { screenshot, shots, saved, title, titleWorld, biome2Title, afterGamer, keptAtNormal, afterNormal, checks, pass: Object.values(checks).every(Boolean) };
 }
 
 joinNormal.title = true;
