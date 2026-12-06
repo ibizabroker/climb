@@ -64,6 +64,42 @@ async function joinNormal({ page }, { outDir, device, port }) {
   return { screenshot: shots[1], shots, fadingOut, fadingIn, lifted, save, query, title, checks, pass: Object.values(checks).every(Boolean) };
 }
 
-joinNormal.title = true;
+/**
+ * A Gamer crossing into Biome 2 while a Normal climb of Biome 1 is saved: Quit loads Biome 1's title, which offers
+ * Continue to that climb, instead of Biome 2's title, which would hide it.
+ */
+async function joinQuit({ page }, { outDir, device, port }) {
+  await page.goto(`http://localhost:${port}/`);
+  await page.evaluate(() => localStorage.clear());
+  await page.goto(`http://localhost:${port}/?world=biome-1&start=${UPPER_START}&play`);
+  await page.waitForFunction(() => window.__climb?.getState().player.mode.kind === 'grounded');
+  await press(page, 'Escape');
+  await waitFor(page, () => window.__climb.getState().app === 'paused');
+  await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+  const saved = JSON.parse((await page.evaluate((key) => localStorage.getItem(key), SAVE_KEY)) ?? 'null');
+  await page.goto(`http://localhost:${port}/?world=biome-2&arrive=gamer`);
+  await page.waitForFunction(() => window.__climb?.getState().app === 'playing');
+  const arrived = await getState(page);
+  await press(page, 'Escape');
+  await waitFor(page, () => window.__climb.getState().app === 'paused');
+  const pause = await labels(page);
+  for (let i = 0; i < pause.indexOf('Quit'); i++) await press(page, 'ArrowDown');
+  await press(page, 'Enter');
+  await page.waitForFunction(() => window.__climb?.getState().app === 'title', null, { timeout: 15_000 });
+  await page.waitForTimeout(500);
+  const title = await labels(page);
+  const titleWorld = (await getState(page)).world.entities.sections[0].id;
+  const screenshot = await shoot(page, outDir, `join-quit-title-${device}`);
+  const checks = {
+    biome1Saved: saved?.world === 'biome-1',
+    arrivedGamer: arrived.run.mode === 'gamer' && arrived.world.entities.sections[0].id === '2a-shore',
+    quitToSavedWorld: titleWorld === 'a-floor' && title[0] === 'Continue',
+    urlClean: params(page).every((key) => key !== 'world' && key !== 'arrive'),
+  };
+  return { screenshot, saved, pause, title, titleWorld, checks, pass: Object.values(checks).every(Boolean) };
+}
 
-export const joinScenarios = { 'join-normal': joinNormal };
+joinNormal.title = true;
+joinQuit.title = true;
+
+export const joinScenarios = { 'join-normal': joinNormal, 'join-quit': joinQuit };
