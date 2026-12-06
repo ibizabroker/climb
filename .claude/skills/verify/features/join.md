@@ -7,7 +7,7 @@ Times and seeds count per world. Biome 1's time is kept as its best at the gate,
 ## Driving it with drive.mjs
 
 - **Normal.** Run `node scripts/drive.mjs join-normal --port <port> --device <device> --out <dir>` on `desktop` and `iphone-13`. It plays `biome-1-e-crown-upper` live from `e-crown:1` (about 70 s), so `pass` takes the fade out, the arrival at Biome 2's spawn with the dash, the clean URL, the spawn save, and Continue from a fresh page. Open `join-fade-out-*` (Umbo at Biome 1's gate, half dark), `join-arrive-*` (Biome 2's spawn behind the lifting dark and the title card), `join-title-*` (Biome 2's dusk with Continue first) and `join-continue-*`.
-- **Quit.** `join-quit` saves a Normal climb of Biome 1, crosses into Biome 2 as Gamer through `?world=biome-2&arrive=gamer`, and quits from the pause menu. `pass` means Biome 1's title came back with Continue first. Open `join-quit-title-*`.
+- **Quit.** `join-quit` saves a Normal climb of Biome 1, crosses into Biome 2 as Gamer through `?world=biome-2&arrive=gamer`, and quits from the pause menu. `pass` means Biome 1's title came back with Continue first. Then, with Biome 2's spawn saved, it begins a Gamer and then a Normal New Climb from Biome 2's title and quits each; `pass` also means the save stayed Biome 2's and each Quit came back to Biome 2's title with Continue first. Open `join-quit-title-*`, `join-quit-new-gamer-*` and `join-quit-new-normal-*`.
 - **Gamer.** `biome-gamer-best` plays Biome 1's gamer replay live from the title (about 3.5 minutes), checks Biome 1's best, and follows the crossing into a Gamer run of Biome 2 with its clock started again. Open `biome-1-gamer-crossing-*` and `biome-1-gamer-arrived-*`.
 
 ## Gotchas
