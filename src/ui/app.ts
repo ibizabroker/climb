@@ -1,4 +1,4 @@
-import { DEFAULT_WORLD, worldIdOf, type WorldId } from '../level/worlds';
+import { DEFAULT_WORLD, WORLD_ABOVE, worldIdOf, type WorldId } from '../level/worlds';
 import type { RunMode } from '../sim/run-types';
 
 /** Which screen the app shows. The world draws behind every one of them, and the sim steps only in `playing`. */
@@ -103,17 +103,30 @@ export interface Boot {
   readonly world: WorldId;
   /** New Climb's world. A page booted by a save or a crossing begins a new climb at the bottom of the climb. */
   readonly home: WorldId;
-  /** A crossing's run, which starts at the world's spawn as the page loads, with no title screen. */
+  /** Whether `?world=` named the world for development, so Quit keeps it whatever world the save names. */
+  readonly named: boolean;
+  /** A run that starts at the world's spawn as the page loads, with no title screen: a crossing's, or New Climb's. */
   readonly arrive: RunMode | null;
 }
 
 const isMode = (mode: string | null): mode is RunMode => mode === 'normal' || mode === 'gamer';
 
-/** `?world=` names a world for development; with `&arrive=<mode>` it is a crossing. Otherwise the saved climb's world boots. */
+/** The worlds a gate leads into, the only ones a crossing may arrive in. */
+const ABOVE: readonly WorldId[] = Object.values(WORLD_ABOVE);
+
+/**
+ * `?world=` names a world for development; with `&arrive=<mode>` and a world over a gate it is a crossing. `?new=<mode>`
+ * is New Climb from another world's title. Otherwise the saved climb's world boots.
+ */
 export function bootOf(query: URLSearchParams, saved: WorldId | null): Boot {
   const named = worldIdOf(query.get('world'));
   const arrive = query.get('arrive');
-  if (named && isMode(arrive)) return { world: named, home: DEFAULT_WORLD, arrive };
-  if (named) return { world: named, home: named, arrive: null };
-  return { world: saved ?? DEFAULT_WORLD, home: DEFAULT_WORLD, arrive: null };
+  const fresh = query.get('new');
+  if (named && ABOVE.includes(named) && isMode(arrive)) return { world: named, home: DEFAULT_WORLD, named: false, arrive };
+  if (named) return { world: named, home: named, named: true, arrive: null };
+  if (isMode(fresh)) return { world: DEFAULT_WORLD, home: DEFAULT_WORLD, named: false, arrive: fresh };
+  return { world: saved ?? DEFAULT_WORLD, home: DEFAULT_WORLD, named: false, arrive: null };
 }
+
+/** The world whose title Quit shows: a named world's own, or else the one a page with no query boots, so a save's Continue shows. */
+export const quitWorld = (boot: Boot, saved: WorldId | null): WorldId => (boot.named ? boot.world : (saved ?? DEFAULT_WORLD));

@@ -14,10 +14,10 @@ import { createIntents, KEPT_INTO_A_NEW_RUN, KEPT_THROUGH_MENUS } from './input/
 import { bindKeyboard } from './input/keyboard';
 import { createInputScript } from './input/script';
 import { createTouchControls } from './input/touch';
-import { loadWorld, WORLD_ABOVE, worldIdOf, type WorldId } from './level/worlds';
+import { loadWorld, WORLD_ABOVE, worldIdOf } from './level/worlds';
 import { arrivalSave, bestSteps, changesSave, clearSave, loadBests, loadSave, savedWorld, saveOf, withFinish, writeBests, writeSave, type Resume } from './store/save';
 import { loadSettings, saveSettings } from './store/settings';
-import { bootOf, PLAYING, savesOnLeave, scorePlays, simSteps, TITLE, transition, type AppAction, type AppState } from './ui/app';
+import { bootOf, PLAYING, quitWorld, savesOnLeave, scorePlays, simSteps, TITLE, transition, type AppAction, type AppState } from './ui/app';
 import { createCards } from './ui/cards';
 import { createMenu } from './ui/menu';
 import { createHiddenLedges } from './render/hidden';
@@ -59,7 +59,7 @@ import { PLAYER_BODY } from './sim/player';
 import { recordReplay, type Replay, type ReplayRecorder } from './sim/replay';
 import { respawned, stepRun } from './sim/run';
 import { startAtLantern } from './sim/lanterns';
-import { GAMER_START, NEW_CLIMB, startRun, type RunMode, type RunStart, type RunState } from './sim/run-types';
+import { GAMER_START, NEW_CLIMB, startRun, type RunStart, type RunState } from './sim/run-types';
 import type { Tuning } from './sim/tuning';
 import { meterHeight } from './sim/world';
 
@@ -157,19 +157,15 @@ let crossedAt: number | null = null;
 let arrivedAt: number | null = null;
 if (boot.arrive) {
   const url = new URL(location.href);
-  url.searchParams.delete('world');
-  url.searchParams.delete('arrive');
+  for (const key of ['world', 'arrive', 'new']) url.searchParams.delete(key);
   history.replaceState(history.state, '', url);
 }
 
-/** Loads the page again into `next`'s spawn, or with no world named, which boots the saved climb's world to its title. */
-function reboot(next: { readonly world: WorldId; readonly arrive: RunMode } | null): void {
+/** Loads the page again with `params`, or with none, which boots the saved climb's world to its title. */
+function reboot(params: Readonly<Record<string, string>> = {}): void {
   const url = new URL(location.href);
-  for (const key of ['world', 'arrive', 'start', 'play']) url.searchParams.delete(key);
-  if (next) {
-    url.searchParams.set('world', next.world);
-    url.searchParams.set('arrive', next.arrive);
-  }
+  for (const key of ['world', 'arrive', 'new', 'start', 'play']) url.searchParams.delete(key);
+  for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
   location.replace(url);
 }
 let bests = loadBests();
@@ -245,13 +241,13 @@ let app: AppState = query.has('play') || boot.arrive ? PLAYING : TITLE;
 function dispatch(action: AppAction): void {
   const { state, effect } = transition(app, action);
   if (state === app) return;
-  if (effect?.kind === 'start' && boot.home !== worldId) return reboot({ world: boot.home, arrive: effect.mode });
+  if (effect?.kind === 'start' && boot.home !== worldId) return reboot({ new: effect.mode });
   const at = performance.now();
   if (effect) {
     if (effect.kind === 'quit') {
       persistIfClimbing();
       // A title of another world than the save's would hide its Continue.
-      if (boot.home !== worldId && (worldIdOf(savedWorld()) ?? boot.home) !== worldId) return reboot(null);
+      if (quitWorld(boot, worldIdOf(savedWorld())) !== worldId) return reboot();
     }
     if (effect.kind === 'restart') place(respawned(current, world));
     else {
