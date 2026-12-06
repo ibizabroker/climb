@@ -28,6 +28,7 @@ async function joinNormal({ page }, { outDir, device, port }) {
   await page.waitForFunction(() => window.__climb?.getState().player.mode.kind === 'grounded');
   await scriptInput(page, scriptOf(upper.frames));
   await page.waitForFunction(() => window.__climb.getState().app === 'crossing', null, { polling: 'raf', timeout: 120_000 });
+  const crossingSave = JSON.parse((await page.evaluate((key) => localStorage.getItem(key), SAVE_KEY)) ?? 'null');
   await page.waitForTimeout(450);
   const fadingOut = await curtain(page);
   const shots = [await shoot(page, outDir, `join-fade-out-${device}`)];
@@ -57,11 +58,12 @@ async function joinNormal({ page }, { outDir, device, port }) {
     arrivesWithDash: arrived.run.powers.dash === true && arrived.run.powers.glide === false,
     fadesIn: fadingIn > 0 && lifted === 0,
     urlClean: !query.includes('world') && !query.includes('arrive') && !query.includes('start'),
+    savedBeforeFade: crossingSave?.world === 'biome-2' && crossingSave?.lanternId === null,
     savedAtSpawn: save?.world === 'biome-2' && save?.lanternId === null && save?.steps === 0,
     titleBootsBiome2: titleWorld === '2a-shore' && title[0] === 'Continue',
     continuesInBiome2: resumed.world.entities.sections[0].id === '2a-shore' && resumed.player.pos.x === spawn.x && resumed.player.pos.y === spawn.y,
   };
-  return { screenshot: shots[1], shots, fadingOut, fadingIn, lifted, save, query, title, checks, pass: Object.values(checks).every(Boolean) };
+  return { screenshot: shots[1], shots, crossingSave, fadingOut, fadingIn, lifted, save, query, title, checks, pass: Object.values(checks).every(Boolean) };
 }
 
 /**
