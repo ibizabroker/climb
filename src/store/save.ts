@@ -1,5 +1,5 @@
 import { POWERS, type EntityIndex, type EntityKind, type Lantern } from '../level/entities';
-import { NO_POWERS, type Powers, type RunMode, type RunStart, type RunState } from '../sim/run-types';
+import { NEW_CLIMB, NO_POWERS, type Powers, type RunMode, type RunStart, type RunState } from '../sim/run-types';
 import type { RunEvent } from '../sim/events';
 import { SPARK_SLOTS, sparkCount } from '../sim/sparks';
 import type { Vec2 } from '../sim/types';
@@ -12,8 +12,9 @@ export const BEST_STORAGE_KEY = 'climb.best.v1';
 export interface Save {
   readonly version: 1;
   readonly world: string;
-  readonly lanternId: string;
-  /** The lantern's base height, for the fallback when an edit renames it. */
+  /** Null for the world's spawn: a climb that came through the gate below has a place to continue before it lights a lantern. */
+  readonly lanternId: string | null;
+  /** The lantern's base height, for the fallback when an edit renames it, or the spawn's. */
   readonly y: number;
   readonly powers: Powers;
   readonly taken: readonly string[];
@@ -81,6 +82,17 @@ export function saveOf(run: RunState, world: World, worldId: string, offset: num
   };
 }
 
+/** The save of a normal climb that has just come through a gate into `worldId`: its spawn, with nothing taken. */
+export const arrivalSave = (world: World, worldId: string): Save => ({
+  version: 1,
+  world: worldId,
+  lanternId: null,
+  y: world.spawn.y,
+  powers: world.entry,
+  taken: [],
+  steps: 0,
+});
+
 /** The world's sockets, each standing at its base. */
 const socketsOf = (world: World) =>
   world.entities.lanterns.filter((lantern) => lantern.dormant).map(({ id, index, base }) => ({ id, index, pos: base }));
@@ -116,7 +128,7 @@ function takenOf<K extends EntityKind>(
 
 /**
  * Reads a stored save. Null when nothing usable is stored, the save is for another world, or no lantern
- * of this world stands where it did, so the title offers no Continue. A lantern whose id now names another
+ * of this world stands where it did, so the title offers no Continue. A spawn save continues as a new climb of its world. A lantern whose id now names another
  * height falls back to the highest one at or below its saved height, and a seed, spark or kindled socket that is gone
  * or moved is dropped. Each kindled socket and each spark carried is a spark taken, as is the checkpoint when it is a socket:
  * the kindled are kept first, then the sparks carried are clamped to the slots and to what is left, so a bad count never stops
@@ -125,9 +137,11 @@ function takenOf<K extends EntityKind>(
 export function parseSave(raw: string | null, world: World, worldId: string): Resume | null {
   const stored = parseJson(raw);
   if (!isRecord(stored) || stored['version'] !== 1 || stored['world'] !== worldId) return null;
-  const lantern = lanternFor(world.entities.lanterns, stored['lanternId'], stored['y']);
   const steps = stored['steps'];
-  if (!lantern || typeof steps !== 'number' || !Number.isSafeInteger(steps) || steps < 0) return null;
+  if (typeof steps !== 'number' || !Number.isSafeInteger(steps) || steps < 0) return null;
+  if (stored['lanternId'] === null) return { start: NEW_CLIMB, steps };
+  const lantern = lanternFor(world.entities.lanterns, stored['lanternId'], stored['y']);
+  if (!lantern) return null;
   const saved = isRecord(stored['powers']) ? stored['powers'] : {};
   const powers: Powers = { ...NO_POWERS, ...Object.fromEntries(POWERS.map((power) => [power, saved[power] === true])) };
   const taken = takenOf(world.entities.seeds, stored['taken'], stored['takenAt']);
@@ -169,6 +183,16 @@ export function writeSave(save: Save): boolean {
     return true;
   } catch {
     return false;
+  }
+}
+
+/** The world a stored save is for, unchecked: the page boots it, and `loadSave` then reads the save against it. */
+export function savedWorld(): string | null {
+  try {
+    const stored = parseJson(localStorage.getItem(SAVE_STORAGE_KEY));
+    return isRecord(stored) && typeof stored['world'] === 'string' ? stored['world'] : null;
+  } catch {
+    return null;
   }
 }
 

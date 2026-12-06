@@ -4,7 +4,7 @@ import { stepLanterns } from '../sim/lanterns';
 import { startRun, withStateAt, GAMER_START, NEW_CLIMB, type RunState } from '../sim/run-types';
 import { sparkCount } from '../sim/sparks';
 import type { World } from '../sim/world';
-import { SAVE_STORAGE_KEY, bestSteps, changesSave, clearSave, completion, loadSave, parseBests, parseSave, saveOf, withFinish, writeSave, type Save } from './save';
+import { SAVE_STORAGE_KEY, arrivalSave, bestSteps, changesSave, clearSave, completion, loadSave, parseBests, parseSave, savedWorld, saveOf, withFinish, writeSave, type Save } from './save';
 
 const room = (id: string, spawn: boolean) => ({
   id,
@@ -123,6 +123,35 @@ describe('progress after the lantern', () => {
   it.each(['lanternLit', 'seedTaken', 'sparkTaken', 'powerUnlocked'])('saves on %s and not on other events', (kind) => {
     expect(changesSave([{ kind } as never])).toBe(true);
     expect(changesSave([{ kind: 'respawned' } as never])).toBe(false);
+  });
+});
+
+describe('a climb through a gate', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("continues from the next world's spawn as a new climb there, before any lantern is lit", () => {
+    expect(parse(arrivalSave(world, 'w'))).toEqual({ start: NEW_CLIMB, steps: 0 });
+    expect(startRun(world, NEW_CLIMB).player.pos).toEqual(world.spawn);
+  });
+
+  it('is for its own world only', () => {
+    expect(parseSave(JSON.stringify(arrivalSave(world, 'w')), world, 'v')).toBeNull();
+  });
+
+  it('names the world the page boots, and none for a missing, corrupt or blocked store', () => {
+    const items = new Map<string, string>();
+    vi.stubGlobal('localStorage', { getItem: (key: string) => items.get(key) ?? null, setItem: (key: string, value: string) => void items.set(key, value) });
+    expect(savedWorld()).toBeNull();
+    items.set(SAVE_STORAGE_KEY, '{');
+    expect(savedWorld()).toBeNull();
+    expect(writeSave(arrivalSave(world, 'biome-2'))).toBe(true);
+    expect(savedWorld()).toBe('biome-2');
+    vi.stubGlobal('localStorage', {
+      getItem: () => {
+        throw new Error('blocked');
+      },
+    });
+    expect(savedWorld()).toBeNull();
   });
 });
 
