@@ -150,7 +150,6 @@ let start: RunStart = boot.arrive === 'gamer' ? GAMER_START : devStart;
 /** Steps climbed in earlier sessions of this climb, so a best time counts the whole climb and not the time since Continue. */
 let stepOffset = 0;
 let resume: Resume | null = loadSave(world, worldId);
-if (boot.arrive === 'normal' && writeSave(arrivalSave(world, worldId))) resume = loadSave(world, worldId);
 /** How long the gate's fade takes, out of one world and again into the next. */
 const CROSS_MS = 900;
 /** When the fade out of this world began, and when the fade into it began, for a page a crossing booted. */
@@ -375,8 +374,11 @@ function keepProgress(events: readonly RunEvent[]): void {
       const next = withFinish(bests, worldId, current.mode, steps);
       if (next !== bests && writeBests(next)) bests = next;
     }
-    if (current.mode === 'normal' && session.kind !== 'playing' && clearSave()) resume = null;
     const above = WORLD_ABOVE[worldId];
+    // A Normal crossing saves the next world's spawn before the fade, so a tab closed during it keeps the climb.
+    if (current.mode === 'normal' && session.kind !== 'playing') {
+      if (above ? writeSave(arrivalSave(loadWorld(above), above)) : clearSave()) resume = null;
+    }
     if (above && session.kind !== 'playing') {
       crossedAt = performance.now();
       dispatch({ kind: 'cross' });
