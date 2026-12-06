@@ -16,6 +16,7 @@ import { DEVICE_NAMES, HIDDEN_TAB_EMULATION, openPage, parseArgs } from './lib/b
 import { hudScenarios } from './lib/hud.mjs';
 import { lanternScenarios } from './lib/lanterns.mjs';
 import { hollowScenarios } from './lib/hollow.mjs';
+import { joinScenarios } from './lib/join.mjs';
 import { controlsScenarios } from './lib/controls.mjs';
 import { menuScenarios } from './lib/menus.mjs';
 import { movementScenarios } from './lib/movement.mjs';
@@ -311,6 +312,7 @@ Object.assign(scenarios, audioScenarios, biome1Scenarios, biome1AScenarios, colo
 Object.assign(scenarios, sparkScenarios);
 Object.assign(scenarios, biome2Scenarios, windScenarios);
 Object.assign(scenarios, glideScenarios);
+Object.assign(scenarios, joinScenarios);
 
 const PHONES = ['iphone-13', 'pixel-7'];
 const only = (devices, reason) => (device) => (devices.includes(device) ? null : `${reason}, so run it on ${devices.join(' or ')}`);
