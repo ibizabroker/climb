@@ -247,14 +247,13 @@ function dispatch(action: AppAction): void {
   const { state, effect } = transition(app, action);
   if (state === app) return;
   if (effect?.kind === 'start' && boot.home !== worldId) return reboot({ world: boot.home, arrive: effect.mode });
-  if (effect?.kind === 'quit' && boot.home !== worldId) {
-    persistIfClimbing();
-    // A title of another world than the save's would hide its Continue.
-    if ((worldIdOf(savedWorld()) ?? boot.home) !== worldId) return reboot(null);
-  }
   const at = performance.now();
   if (effect) {
-    if (effect.kind === 'quit') persistIfClimbing();
+    if (effect.kind === 'quit') {
+      persistIfClimbing();
+      // A title of another world than the save's would hide its Continue.
+      if (boot.home !== worldId && (worldIdOf(savedWorld()) ?? boot.home) !== worldId) return reboot(null);
+    }
     if (effect.kind === 'restart') place(respawned(current, world));
     else {
       if (effect.kind === 'start') {
