@@ -27,7 +27,7 @@ function floatBits(value) {
 const endBits = (player) => ({ x: floatBits(player.pos.x), y: floatBits(player.pos.y), vx: floatBits(player.vel.x), vy: floatBits(player.vel.y), mode: player.mode.kind });
 
 /** The replay's frames and the sim's run on the step it reaches the crown, where the page stops stepping for the end card. */
-async function simFinish(name) {
+export async function simFinish(name) {
   const [{ parseReplay }, { playReplay }, { worldNamed }] = await Promise.all([
     load('src/debug/replay-json.ts'),
     load('src/sim/replay.ts'),
@@ -104,7 +104,7 @@ async function biomeClear({ page }, { outDir, device, port }) {
  * Replay frames as scripted button changes. A press needs the button up the step before, which every frame the route
  * tool writes keeps, and a frame that breaks it throws rather than playing a different run.
  */
-function scriptOf(frames) {
+export function scriptOf(frames) {
   const held = { left: false, right: false, jump: false, dash: false };
   const events = [];
   frames.forEach((f, step) => {
@@ -131,7 +131,7 @@ async function freshTitle(page, port) {
 /**
  * Gamer from the title, with the gamer replay's inputs scheduled before the last Enter, so step 0 of the
  * script is step 0 of the run. A replay played through the debug panel keeps no best time, so this plays the same
- * inputs live: the end card must show the replay's time, and that time is the stored best.
+ * inputs live: Biome 1's time is stored as its best, and the gate fades into a Gamer run of Biome 2 with its own clock.
  */
 async function biomeGamerBest({ page }, { outDir, device, port }) {
   const expected = await simFinish('biome-1-gamer');
@@ -142,25 +142,27 @@ async function biomeGamerBest({ page }, { outDir, device, port }) {
   const base = await scriptInput(page, scriptOf(expected.frames));
   await press(page, 'Enter');
   await waitFor(page, () => window.__climb.getState().app === 'playing');
-  const { player } = await page.evaluate(() => new Promise((resolve) => {
-    const poll = () => (window.__climb.getState().app === 'finished' ? resolve(window.__climb.getState()) : requestAnimationFrame(poll));
+  const { player, run } = await page.evaluate(() => new Promise((resolve) => {
+    const poll = () => (window.__climb.getState().app === 'crossing' ? resolve(window.__climb.getState()) : requestAnimationFrame(poll));
     requestAnimationFrame(poll);
   }));
-  await page.waitForTimeout(700);
-  const state = await getState(page);
-  const card = await endCard(page);
-  const screenshot = await shoot(page, outDir, `biome-1-gamer-end-card-${device}`);
   const bests = JSON.parse((await page.evaluate(() => localStorage.getItem('climb.best.v1'))) ?? '{}');
+  const crossing = await shoot(page, outDir, `biome-1-gamer-crossing-${device}`);
+  await page.waitForURL((url) => url.searchParams.get('arrive') === 'gamer', { timeout: 15_000 });
+  await page.waitForFunction(() => window.__climb?.getState().app === 'playing', null, { timeout: 15_000 });
+  await page.waitForTimeout(1200);
+  const arrived = await getState(page);
+  const screenshot = await shoot(page, outDir, `biome-1-gamer-arrived-${device}`);
   const end = endBits(player);
   const checks = {
     defaultWorldIsBiome1: world === 5,
-    gamer: state.run.mode === 'gamer',
-    sameRunAsReplay: state.run.finishedAt === expected.steps && Object.keys(end).every((key) => end[key] === expected.bits[key]),
-    endCardTime: card.shown && card.time === timerText(expected.steps),
-    bestMarked: card.best,
+    gamer: run.mode === 'gamer',
+    sameRunAsReplay: run.finishedAt === expected.steps && Object.keys(end).every((key) => end[key] === expected.bits[key]),
     bestStored: bests.times?.['biome-1/gamer'] === expected.steps,
+    crossesIntoBiome2: arrived.world.entities.sections[0].id === '2a-shore' && arrived.run.mode === 'gamer',
+    clockPerWorld: arrived.run.step < STEP_HZ * 3,
   };
-  return { screenshot, base, steps: expected.steps, time: card.time, bests, end, checks, pass: Object.values(checks).every(Boolean) };
+  return { screenshot, shots: [crossing, screenshot], base, steps: expected.steps, time: timerText(expected.steps), bests, end, checks, pass: Object.values(checks).every(Boolean) };
 }
 
 /** a fresh profile starts Normal, lights the first lantern, reloads, and continues there. */
