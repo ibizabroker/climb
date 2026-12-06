@@ -50,6 +50,9 @@ export type WorldId = keyof typeof WORLDS;
 /** The test tower stays reachable at `?world=test-tower` as the movement baseline. */
 export const DEFAULT_WORLD: WorldId = 'biome-1';
 
+/** The world a biome's gate leads into. A world with none above ends the climb on its end card. */
+export const WORLD_ABOVE: Partial<Record<WorldId, WorldId>> = { 'biome-1': 'biome-2' };
+
 export function worldIdOf(id: string | null): WorldId | null {
   return id !== null && Object.hasOwn(WORLDS, id) ? (id as WorldId) : null;
 }

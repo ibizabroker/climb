@@ -14,10 +14,10 @@ import { createIntents, KEPT_INTO_A_NEW_RUN, KEPT_THROUGH_MENUS } from './input/
 import { bindKeyboard } from './input/keyboard';
 import { createInputScript } from './input/script';
 import { createTouchControls } from './input/touch';
-import { DEFAULT_WORLD, loadWorld, worldIdOf } from './level/worlds';
-import { bestSteps, changesSave, clearSave, loadBests, loadSave, saveOf, withFinish, writeBests, writeSave, type Resume } from './store/save';
+import { loadWorld, WORLD_ABOVE, worldIdOf, type WorldId } from './level/worlds';
+import { arrivalSave, bestSteps, changesSave, clearSave, loadBests, loadSave, savedWorld, saveOf, withFinish, writeBests, writeSave, type Resume } from './store/save';
 import { loadSettings, saveSettings } from './store/settings';
-import { PLAYING, savesOnLeave, scorePlays, simSteps, TITLE, transition, type AppAction, type AppState } from './ui/app';
+import { bootOf, PLAYING, savesOnLeave, scorePlays, simSteps, TITLE, transition, type AppAction, type AppState } from './ui/app';
 import { createCards } from './ui/cards';
 import { createMenu } from './ui/menu';
 import { createHiddenLedges } from './render/hidden';
@@ -59,7 +59,7 @@ import { PLAYER_BODY } from './sim/player';
 import { recordReplay, type Replay, type ReplayRecorder } from './sim/replay';
 import { respawned, stepRun } from './sim/run';
 import { startAtLantern } from './sim/lanterns';
-import { GAMER_START, NEW_CLIMB, startRun, type RunStart, type RunState } from './sim/run-types';
+import { GAMER_START, NEW_CLIMB, startRun, type RunMode, type RunStart, type RunState } from './sim/run-types';
 import type { Tuning } from './sim/tuning';
 import { meterHeight } from './sim/world';
 
@@ -70,7 +70,8 @@ container.addEventListener('contextmenu', (event) => event.preventDefault());
 
 const query = new URLSearchParams(location.search);
 const parseStarted = performance.now();
-const worldId = worldIdOf(query.get('world')) ?? DEFAULT_WORLD;
+const boot = bootOf(query, worldIdOf(savedWorld()));
+const worldId = boot.world;
 const world = loadWorld(worldId);
 const parseMs = performance.now() - parseStarted;
 const tuning: { -readonly [K in keyof Tuning]: Tuning[K] } = { ...loadTuning() };
@@ -145,10 +146,33 @@ audio.setVolumes(settings);
 /** Where a Normal climb begins. In development `?start=<lantern id>` begins at that lantern, lit. */
 const devStart: RunStart = (import.meta.env.DEV ? startAtLantern(world, query.get('start')) : null) ?? NEW_CLIMB;
 /** How the current run began: a Restart and a recording both begin it again, so a Gamer run stays Gamer. */
-let start: RunStart = devStart;
+let start: RunStart = boot.arrive === 'gamer' ? GAMER_START : devStart;
 /** Steps climbed in earlier sessions of this climb, so a best time counts the whole climb and not the time since Continue. */
 let stepOffset = 0;
 let resume: Resume | null = loadSave(world, worldId);
+if (boot.arrive === 'normal' && writeSave(arrivalSave(world, worldId))) resume = loadSave(world, worldId);
+/** How long the gate's fade takes, out of one world and again into the next. */
+const CROSS_MS = 900;
+/** When the fade out of this world began, and when the fade into it began, for a page a crossing booted. */
+let crossedAt: number | null = null;
+let arrivedAt: number | null = null;
+if (boot.arrive) {
+  const url = new URL(location.href);
+  url.searchParams.delete('world');
+  url.searchParams.delete('arrive');
+  history.replaceState(history.state, '', url);
+}
+
+/** Loads the page again into `next`'s spawn, or with no world named, which boots the saved climb's world to its title. */
+function reboot(next: { readonly world: WorldId; readonly arrive: RunMode } | null): void {
+  const url = new URL(location.href);
+  for (const key of ['world', 'arrive', 'start', 'play']) url.searchParams.delete(key);
+  if (next) {
+    url.searchParams.set('world', next.world);
+    url.searchParams.set('arrive', next.arrive);
+  }
+  location.replace(url);
+}
 let bests = loadBests();
 
 let tick = 0;
@@ -217,11 +241,17 @@ const panel = createPanel({
   startCollapsed: window.matchMedia('(pointer: coarse)').matches,
 });
 
-let app: AppState = query.has('play') ? PLAYING : TITLE;
+let app: AppState = query.has('play') || boot.arrive ? PLAYING : TITLE;
 
 function dispatch(action: AppAction): void {
   const { state, effect } = transition(app, action);
   if (state === app) return;
+  if (effect?.kind === 'start' && boot.home !== worldId) return reboot({ world: boot.home, arrive: effect.mode });
+  if (effect?.kind === 'quit' && boot.home !== worldId) {
+    persistIfClimbing();
+    // A title of another world than the save's would hide its Continue.
+    if ((worldIdOf(savedWorld()) ?? boot.home) !== worldId) return reboot(null);
+  }
   const at = performance.now();
   if (effect) {
     if (effect.kind === 'quit') persistIfClimbing();
@@ -250,6 +280,7 @@ function dispatch(action: AppAction): void {
 }
 
 const cards = createCards(container, () => dispatch({ kind: 'quit' }));
+if (boot.arrive) cards.showTitleCard();
 
 const menu = createMenu({
   root: container,
@@ -346,6 +377,14 @@ function keepProgress(events: readonly RunEvent[]): void {
       if (next !== bests && writeBests(next)) bests = next;
     }
     if (current.mode === 'normal' && session.kind !== 'playing' && clearSave()) resume = null;
+    const above = WORLD_ABOVE[worldId];
+    if (above && session.kind !== 'playing') {
+      crossedAt = performance.now();
+      dispatch({ kind: 'cross' });
+      const mode = current.mode;
+      window.setTimeout(() => reboot({ world: above, arrive: mode }), CROSS_MS);
+      continue;
+    }
     const best = timesCount() && bestSteps(bests, worldId, current.mode) === steps;
     cards.showEndCard({ steps, seeds: [...current.taken], best });
     dispatch({ kind: 'finish' });
@@ -426,6 +465,10 @@ const loop = createLoop({
     hiddenLedges.frame(current, performance.now() / 1000);
     potions.frame(current);
     sparks.frame(current);
+    const now = performance.now();
+    if (boot.arrive) arrivedAt ??= now;
+    const crossing = crossedAt === null ? 0 : Math.min(1, (now - crossedAt) / CROSS_MS);
+    const arriving = arrivedAt === null ? 0 : Math.max(0, 1 - (now - arrivedAt) / CROSS_MS);
     stage.setCameraY(camera.y);
     musicKey = scorePlays(app) ? musicKeyAt(world.entities.sections, current.player.pos.y, musicKey) : null;
     audio.setScene({ music: musicKey, height: current.player.pos.y / world.height });
@@ -434,7 +477,7 @@ const loop = createLoop({
       best,
       timerSteps: current.mode === 'gamer' ? current.step : null,
       sparks: world.entities.sparks.length > 0 ? carried : null,
-      fade: fadeOpacity(current.phase),
+      fade: Math.max(fadeOpacity(current.phase), crossing, arriving),
       viewport: stage.getViewport(),
     });
     stage.render();
