@@ -17,7 +17,9 @@ export const IDLE = { move: 0, jumpHeld: false, jumpPressed: false, dashHeld: fa
 const { solve } = createSearch({ world, tuning, stepRun });
 const DEEP = process.env.BIOME_2_GATES_DEEP === '1';
 const SEARCH = { dash: true, depth: DEEP ? 12 : 8, beam: DEEP ? 80 : 60, potions: false };
-export const GATE_TIMEOUT = DEEP ? 7_200_000 : 300_000;
+// A hang guard, not a speed budget: a search that takes about 110 s alone runs 250 to 330 s beside the other files of a
+// loaded CI shard, so 300 s failed searches that were only slow.
+export const GATE_TIMEOUT = DEEP ? 7_200_000 : 600_000;
 
 /** Where the replay `scripts/replays/<replay>.json` first stands at height `y`, stopped, with what it holds there. */
 export function arrivalAt(replay, y) {
