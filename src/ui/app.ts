@@ -1,3 +1,4 @@
+import { DEFAULT_WORLD, worldIdOf, type WorldId } from '../level/worlds';
 import type { RunMode } from '../sim/run-types';
 
 /** Which screen the app shows. The world draws behind every one of them, and the sim steps only in `playing`. */
@@ -9,6 +10,8 @@ export type AppState =
   | { readonly kind: 'paused' }
   /** The biome's end card over the frozen crown. */
   | { readonly kind: 'finished' }
+  /** Through a gate with a world above it: the screen fades out, and the next world boots behind the dark. */
+  | { readonly kind: 'crossing' }
   | { readonly kind: 'settings'; readonly from: 'title' | 'paused' }
   /** The keyboard's key caps, opened from settings on screens that have a keyboard. */
   | { readonly kind: 'controls'; readonly from: 'title' | 'paused' };
@@ -19,6 +22,7 @@ export type AppAction =
   | { readonly kind: 'start'; readonly mode: RunMode }
   | { readonly kind: 'pause' }
   | { readonly kind: 'finish' }
+  | { readonly kind: 'cross' }
   | { readonly kind: 'resume' }
   | { readonly kind: 'restart' }
   | { readonly kind: 'quit' }
@@ -43,8 +47,8 @@ export const PLAYING: AppState = { kind: 'playing' };
 
 export const simSteps = (state: AppState): boolean => state.kind === 'playing';
 
-/** The climb's menus and its end card keep the score playing, so the crown's ending chord rings out. */
-export const scorePlays = (state: AppState): boolean => savesOnLeave(state) || state.kind === 'finished';
+/** The climb's menus, its end card and a crossing keep the score playing, so the gate's ending chord rings out. */
+export const scorePlays = (state: AppState): boolean => savesOnLeave(state) || state.kind === 'finished' || state.kind === 'crossing';
 
 /** A live climb is worth saving when the player leaves it; the end card is past saving, and quitting there must not rewrite the save. */
 export const savesOnLeave = (state: AppState): boolean =>
@@ -66,6 +70,9 @@ export function transition(state: AppState, action: AppAction): Transition {
     case 'playing':
       if (action.kind === 'pause') return { state: { kind: 'paused' } };
       if (action.kind === 'finish') return { state: { kind: 'finished' } };
+      if (action.kind === 'cross') return { state: { kind: 'crossing' } };
+      return stay;
+    case 'crossing':
       return stay;
     case 'finished':
       return action.kind === 'quit' ? { state: TITLE, effect: { kind: 'quit' } } : stay;
@@ -89,4 +96,24 @@ export function transition(state: AppState, action: AppAction): Transition {
     case 'controls':
       return action.kind === 'back' ? { state: { kind: 'settings', from: state.from } } : stay;
   }
+}
+
+/** Which world the page shows, and which world New Climb begins in. */
+export interface Boot {
+  readonly world: WorldId;
+  /** New Climb's world. A page booted by a save or a crossing begins a new climb at the bottom of the climb. */
+  readonly home: WorldId;
+  /** A crossing's run, which starts at the world's spawn as the page loads, with no title screen. */
+  readonly arrive: RunMode | null;
+}
+
+const isMode = (mode: string | null): mode is RunMode => mode === 'normal' || mode === 'gamer';
+
+/** `?world=` names a world for development; with `&arrive=<mode>` it is a crossing. Otherwise the saved climb's world boots. */
+export function bootOf(query: URLSearchParams, saved: WorldId | null): Boot {
+  const named = worldIdOf(query.get('world'));
+  const arrive = query.get('arrive');
+  if (named && isMode(arrive)) return { world: named, home: DEFAULT_WORLD, arrive };
+  if (named) return { world: named, home: named, arrive: null };
+  return { world: saved ?? DEFAULT_WORLD, home: DEFAULT_WORLD, arrive: null };
 }
