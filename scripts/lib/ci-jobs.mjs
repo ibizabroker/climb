@@ -1,5 +1,5 @@
 // The CI jobs that run tests a change can skip, and the paths that start each. CI's `jobs` step asks `jobsFor` which
-// to run; ci-jobs.test.mjs keeps every file a job's tests import inside that job's paths.
+// to run. A push to main runs every job, so a path missing here shows up there.
 import { execFileSync } from 'node:child_process';
 import { matchesGlob } from 'node:path';
 
@@ -30,9 +30,6 @@ export const JOBS = {
 };
 
 const matches = (file, globs) => globs.some((glob) => matchesGlob(file, glob));
-
-/** The job whose tests include the test at `file`. */
-export const jobOfTest = (file) => (matches(file, BIOME_2) ? 'biome-2' : 'slow');
 
 /** The jobs a change to `files` (repo-relative paths) needs to run. */
 export function jobsFor(files) {
