@@ -17,20 +17,23 @@ const MOMENTS = [
   { y: 371, name: 'glide-shrine' },
   { y: 390, name: 'first-glide' },
   { y: 397, name: 'glide-socket' },
-  { y: 412, name: 'long-glide' },
-  { y: 421, name: 'climb-to-lantern' },
-  { y: 432, name: 'wisp-lantern' },
-  { y: 437, name: 'wisp-crossing' },
-  { y: 449, name: 'last-socket' },
-  { y: 454, name: 'thorn-ceiling-crossing' },
-  { y: 460, name: 'walled-shaft' },
-  { y: 471, name: 'still-air' },
+  { y: 408, name: 'long-glide' },
+  { y: 421, name: 'two-halves' },
+  { y: 426, name: 'twelve-gap' },
+  { y: 432, name: 'launch-lantern' },
+  { y: 437, name: 'launch' },
+  { y: 449, name: 'curtain' },
+  { y: 457, name: 'curtain-crumbler' },
+  { y: 471, name: 'two-launches' },
+  { y: 484, name: 'left-nub' },
+  { y: 495, name: 'bars' },
+  { y: 507, name: 'last-launch' },
   { y: 519, name: 'top-ledge' },
 ];
 /** Thorns this far above the feet must already be on screen. */
 const LOOK_TILES = 6;
-/** Each fuzz starts at one of the section's two fixed lanterns and mashes input this long, 60 s in all. */
-const FUZZ_STARTS = ['2c-vault:0', '2c-vault:2'];
+/** Each fuzz starts at one of the section's four fixed lanterns and mashes input this long, 120 s in all. */
+const FUZZ_STARTS = ['2c-vault:0', '2c-vault:2', '2c-vault:3', '2c-vault:5'];
 const FUZZ_STEPS = 30 * 120;
 
 async function openSection(page, port) {
@@ -151,10 +154,10 @@ async function fuzz({ page, consoleErrors }, { outDir, device, port }) {
   return { screenshot, runs, pass: consoleErrors.length === 0 && runs.every((r) => r.frames > 0 && r.firstInside === null) };
 }
 
-/** The drive scenarios of section 2c-vault: the clear replay drinks Lumen and two Wisps, the secrets replay also takes the spark and both seeds. */
+/** The drive scenarios of section 2c-vault: the clear replay drinks Lumen, the secrets replay also takes both sparks and both seeds. */
 export const cVaultScenarios = {
-  'c-vault-clear': playReplay('biome-2-c-vault-clear', { seeds: 0, potions: 3, sparks: 0 }),
-  'c-vault-secrets': playReplay('biome-2-c-vault-secrets', { seeds: 2, potions: 3, sparks: 1 }),
+  'c-vault-clear': playReplay('biome-2-c-vault-clear', { seeds: 0, potions: 1, sparks: 0 }),
+  'c-vault-secrets': playReplay('biome-2-c-vault-secrets', { seeds: 2, potions: 1, sparks: 2 }),
   'c-vault-moments': moments,
   'c-vault-fuzz': fuzz,
 };
