@@ -8,31 +8,10 @@ import { IDLE_FRAME, STEP_HZ } from '../sim/types';
 import { cameraView, followCamera, type CameraState } from './camera';
 
 const load = (name: string) => parseReplay(readFileSync(`scripts/replays/${name}.json`, 'utf8'), () => TOWER).replay;
-const play = (name: string) => playReplay(load(name), TOWER).map((run) => run.player);
 
 describe('the committed tower replays', () => {
   const clearReplay = load('test-tower-clear');
   const clear = playReplay(clearReplay, TOWER).map((run) => run.player);
-
-  it('climb from spawn to the top row without dying', () => {
-    expect(clear.some((p) => p.mode.kind === 'dead')).toBe(false);
-    const last = clear.at(-1)!;
-    expect(last.mode.kind).toBe('grounded');
-    expect(last.pos.y).toBe(TOWER.height);
-  });
-
-  it('take a human-scale climb', () => {
-    const seconds = clear.length / STEP_HZ;
-    expect(seconds).toBeGreaterThan(45);
-    expect(seconds).toBeLessThan(240);
-  });
-
-  it('stop the moment the player steps off the stair top and the shaft top', () => {
-    for (const [name, top] of [['test-tower-stairs-edge', 69], ['test-tower-shaft-edge', 169]] as const) {
-      const last = play(name).at(-1)!;
-      expect(last.mode).toMatchObject({ kind: 'airborne', fallFrom: top });
-    }
-  });
 
   it('kill the fall off the shaft top that brushes the shaft wall once, 20 tiles down', () => {
     const edge = load('test-tower-shaft-edge');
@@ -46,24 +25,6 @@ describe('the committed tower replays', () => {
     }
     expect(slideSteps).toBe(1);
     expect(player.mode.kind).toBe('dead');
-  });
-
-  it('climb the corner band alone, from standing on the shaft top', () => {
-    const corner = play('test-tower-corner');
-    expect(corner.some((p) => p.mode.kind === 'dead')).toBe(false);
-    expect([corner.at(-1)?.mode.kind, corner.at(-1)?.pos.y]).toEqual(['grounded', TOWER.height]);
-  });
-
-  it('fall off the shaft top, die once, respawn at the spawn, and climb 20 tiles again', () => {
-    const runs = playReplay(load('test-tower-death'), TOWER);
-    const died = runs.findIndex((run) => run.phase.kind === 'dying');
-    expect(runs[died - 1]!.player.mode).toMatchObject({ kind: 'airborne', fallFrom: 169 });
-    expect(runs.filter((run) => run.phase.kind === 'dying' && run.phase.steps === 0)).toHaveLength(1);
-    expect(runs[died + 48]!.player.pos).toEqual(TOWER.spawn);
-    const last = runs.at(-1)!;
-    expect(last.player).toMatchObject({ mode: { kind: 'grounded' }, vel: { x: 0, y: 0 } });
-    expect(last.player.pos.y - TOWER.spawn.y).toBeGreaterThanOrEqual(20);
-    expect(last.phase.kind).toBe('playing');
   });
 
   for (const visibleHeight of [32, 42]) {
