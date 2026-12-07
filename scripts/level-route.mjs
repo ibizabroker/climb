@@ -17,7 +17,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { runnerImport } from 'vite';
 import { createFairness, SURVIVE } from './lib/fairness.mjs';
-import { createSearch, dead, frame, kind } from './lib/route-search.mjs';
+import { createSearch, dead, frame, kind, nearWorlds } from './lib/route-search.mjs';
 
 const root = new URL('..', import.meta.url).pathname;
 const load = async (path) => (await runnerImport(`${root}${path}`, { root, logLevel: 'error' })).module;
@@ -46,7 +46,8 @@ const tuning = DEFAULT_TUNING;
 const DIRS = { L: -1, N: 0, R: 1 };
 const { play, solve } = createSearch({ world, tuning, stepRun });
 const fair = process.argv.includes('--fair');
-const { measure, rhythm, BAR } = createFairness({ world, tuning, stepRun, activeWorldCopy, PLAYER_BODY, STEP_HZ, bar: Math.round((50 * STEP_HZ) / 1000) });
+const worldNear = nearWorlds(world, tuning);
+const { measure, rhythm, BAR } = createFairness({ world, tuning, stepRun: (run, input) => stepRun(run, input, worldNear(run), tuning), activeWorldCopy: (run) => activeWorldCopy(run, worldNear(run)), PLAYER_BODY, STEP_HZ, bar: Math.round((50 * STEP_HZ) / 1000) });
 const idleFrames = (n) => Array.from({ length: n }, () => frame(0, false, false));
 
 const ms = (steps) => Math.round((steps * 1000) / STEP_HZ);
