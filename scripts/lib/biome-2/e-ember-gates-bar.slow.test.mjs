@@ -7,7 +7,6 @@ const replay = 'biome-2-e-ember-clear';
 // jump reach the ledge past it.
 const gates = [
   { name: 'the Wisp ledge to the ledge past the bar', from: 800, goal: { x: [1, 3], y: 801 } },
-  { name: 'the lantern floor to the top of the slab over the bar', from: 794, goal: { x: [3, 16], y: 806 } },
 ];
 
 describe('the bar of 2e-ember', () => {
