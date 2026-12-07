@@ -98,8 +98,10 @@ describe('Biome 2 bands', () => {
     expect(bandsFor('biome-2', loadWorld('biome-2').height)).toBe(bands);
   });
 
-  it('hand over between the biome-2 world\'s lanterns, so no lantern rests in a blend', () => {
+  // The lantern at 121 keeps a death in the shore's last rooms short. A rest needs 42 tiles clear of a blend, and no gap
+  // between the lanterns near it is wider, so its view rests in the dusk to rose handover.
+  it('hand over between the biome-2 world\'s lanterns, so only the lantern at 121 rests in a blend', () => {
     const blended = loadWorld('biome-2').entities.lanterns.filter(({ base }) => !restsClear(bands, base.y));
-    expect(blended.map(({ base }) => base.y)).toEqual([]);
+    expect(blended.map(({ base }) => base.y)).toEqual([121]);
   });
 });
