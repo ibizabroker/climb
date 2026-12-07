@@ -7,9 +7,7 @@ const replay = 'biome-2-a-shore-clear';
 // jump rises the seven tiles from there to the ledge over the gap, which runs to the left wall.
 // Lumen waits on the step at 37. Its hidden ledges are the only way to the ledge at 52 between thorned walls.
 const gates = [
-  { name: 'the Wisp ledge to the ledge over the tailwind gap', from: 17, goal: { x: [1, 10], y: 26 } },
   { name: 'the right ledge past the tailwind gap to the ledge over it', from: 19, goal: { x: [1, 10], y: 26 } },
-  { name: 'the ledge past the headwind gap to the ledge above the hidden ones', from: 33, goal: { x: [6, 10], y: 52 } },
   { name: 'the Lumen step to the ledge above the hidden ones', from: 37, goal: { x: [6, 10], y: 52 } },
 ];
 

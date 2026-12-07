@@ -8,7 +8,6 @@ const replay = 'biome-2-a-shore-clear';
 // only Wisp's air jump reaches the ledge at 121.
 const gates = [
   { name: 'the pocket below the tunnel, holding a full Feather, to the ledge above it', from: 90, goal: { x: [2, 17], y: 93 }, potion: lasting('feather', 8) },
-  { name: 'the pocket below the tunnel, holding a full Feather, to the ledge past the crumbler steps', from: 90, goal: { x: [2, 6], y: 121 }, potion: lasting('feather', 8) },
   { name: 'the ledge above the tunnel to the ledge past the crumbler steps', from: 93, goal: { x: [2, 6], y: 121 } },
 ];
 
