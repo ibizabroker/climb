@@ -15,12 +15,103 @@ export const decision = (run) => kind(run) === 'grounded' || kind(run) === 'wall
 /** Whether the step from `prev` to `run` picked up a potion: a new one, or a fresh one in place of the active one. */
 export const pickedPotion = (prev, run) => run.potion !== null && (prev.potion === null || run.potion.kind !== prev.potion.kind || run.potion.stepsLeft >= prev.potion.stepsLeft);
 
+/** Near worlds are cut per band of this many tiles of height. */
+const BAND = 4;
+
+/**
+ * A step reads the whole world's solids and entities, though it can touch only those beside the body. This returns the
+ * world to step a run in: `world` without what is too far above or below the run to change its step, so the step's
+ * result is the same to the bit. Every list keeps its order. These stay however far they are:
+ * - A crumbler, potion spot or hidden platform that is not at rest, since it changes with the player away.
+ * - A lit lantern, since lighting one looks for the highest lit.
+ * - The shrines, which are few.
+ */
+export function nearWorlds(world, tuning) {
+  const { solids, entities } = world;
+  // The farthest a step looks is Wisp's fall through the jump buffer, after the step's own move.
+  const topSpeed = Math.max(tuning.maxFallSpeed, tuning.jumpVelocity, tuning.wallJumpVelocityY);
+  const reach = topSpeed * (tuning.jumpBufferMs / 1000 + 3 / 120);
+  const bands = new Map();
+  let crumblers;
+  let potionSpots;
+  let held;
+  let lit;
+  let awake = '';
+
+  /** What `run` keeps however far it is, as a kind and an index each. */
+  function awakeIn(run) {
+    if (run.crumblers === crumblers && run.potionSpots === potionSpots && run.held === held && run.lit === lit) return awake;
+    ({ crumblers, potionSpots, held, lit } = run);
+    awake = '';
+    for (let i = 0; i < crumblers.length; i++) if (crumblers[i].kind !== 'standing') awake += `c${i},`;
+    for (let i = 0; i < potionSpots.length; i++) if (potionSpots[i].kind !== 'ready') awake += `p${i},`;
+    for (let i = 0; i < held.length; i++) if (held[i]) awake += `h${i},`;
+    // A gamer run has no lanterns to light.
+    if (lit) for (let i = 0; i < lit.length; i++) if (lit[i]) awake += `l${i},`;
+    return awake;
+  }
+
+  function bandAt(index) {
+    const low = index * BAND - reach;
+    // The body is under a tile tall.
+    const high = (index + 1) * BAND + reach + 1;
+    const spans = (bottom, top) => top >= low && bottom <= high;
+    const near = {
+      rect: ({ rect }) => spans(rect.bottom, rect.top),
+      tile: ({ pos }) => spans(pos.y - 1, pos.y + 1),
+      // A lantern's reach is four tiles up from its base.
+      lantern: ({ base }) => spans(base.y - 1, base.y + 5),
+    };
+    const cut = {
+      ...world,
+      solids: solids.filter((s) => spans(s.bottom, s.top)),
+      entities: {
+        ...entities,
+        hazards: entities.hazards.filter(near.rect),
+        winds: entities.winds.filter(near.rect),
+        seeds: entities.seeds.filter(near.tile),
+        sparks: entities.sparks.filter(near.tile),
+      },
+    };
+    return { cut, near, worlds: new Map() };
+  }
+
+  function withAwake({ cut, near }, key) {
+    const ids = new Set(key.split(','));
+    return {
+      ...cut,
+      entities: {
+        ...cut.entities,
+        crumblers: entities.crumblers.filter((c) => near.rect(c) || ids.has(`c${c.index}`)),
+        potions: entities.potions.filter((p) => near.tile(p) || ids.has(`p${p.index}`)),
+        hidden: entities.hidden.filter((h) => near.rect(h) || ids.has(`h${h.index}`)),
+        lanterns: entities.lanterns.filter((l) => near.lantern(l) || ids.has(`l${l.index}`)),
+      },
+    };
+  }
+
+  return (run) => {
+    // A respawn builds the run anew from the whole world, and `reach` holds only up to the top speed.
+    if (run.phase.kind === 'dying' || Math.abs(run.player.vel.y) > topSpeed) return world;
+    const index = Math.floor(run.player.pos.y / BAND);
+    let band = bands.get(index);
+    if (!band) bands.set(index, (band = bandAt(index)));
+    const key = awakeIn(run);
+    let near = band.worlds.get(key);
+    if (!near) band.worlds.set(key, (near = withAwake(band, key)));
+    return near;
+  };
+}
+
 export function createSearch({ world, tuning, stepRun }) {
+  const worldNear = nearWorlds(world, tuning);
+  const step = (run, input) => stepRun(run, input, worldNear(run), tuning);
+
   function play(run, frames, stopAtDecision) {
     let r = run;
     const used = [];
     for (let i = 0; i < frames.length; i++) {
-      r = stepRun(r, frames[i], world, tuning);
+      r = step(r, frames[i]);
       used.push(frames[i]);
       if (dead(r)) return { run: r, frames: used, dead: true };
       if (stopAtDecision && i > 2 && decision(r)) break;
@@ -154,7 +245,7 @@ export function createSearch({ world, tuning, stepRun }) {
       else {
         path.runs.length = j + 1;
         path.keys = keys;
-        path.runs.push((r = stepRun(r, FRAMES[keys[j]], world, tuning)));
+        path.runs.push((r = step(r, FRAMES[keys[j]])));
       }
       frames.push(FRAMES[keys[j]]);
       if (dead(r) || (!potions && pickedPotion(before, r))) return null;
