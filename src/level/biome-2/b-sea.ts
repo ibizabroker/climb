@@ -27,7 +27,17 @@ import type { Chunk } from '../chunk';
  * - 269 to 293: crumbler bands in both winds.
  * - 293 to 304: Feather with the wind onto R, then with the other wind onto S. The ledge at 307 caps the float, and a
  *   stick still held after landing on S walks off it into the other thorn wall.
- * - 304 to 339: a calm stair to the seam, where what is left of the Feather runs out, with a seed out by the right wall.
+ * - 304 to 339: the finale, from a fixed lantern at 307. Dash past each thorn shelf against the wind, ride the wind back.
+ *   - 307 to 316: with the wind onto a crumbler that ends in thorns, then with the other wind over a thorn shelf onto the
+ *     next, then up and left against it, with a dash over a thorn shelf and under a thorn roof. The shelves overlap, so
+ *     a Feather held from 293 cannot float from the lantern to 316 in one jump.
+ *   - 319 to 327: a second fixed lantern in a shaft whose wind blows off the bare wall into thorns. Jump off the wall,
+ *     dash back to it, then jump off again and let the wind carry Umbo out over the thorns. A dash too soon after the
+ *     wall jump goes the way the jump went, into the thorns. A Feather rushed up here from 293 can still float past this
+ *     climb.
+ *   - 327 to 339: rise beside a thorn shelf and dash over it against the wind, ride back to a crumbler that ends in
+ *     thorns, dash over the next shelf, then a jump and a dash left to the seam. Each shelf roofs the jump before it, so
+ *     no Feather float skips a step. A seed hangs over the first crumbler: taking it costs the easy ride back.
  *
  * The plan asks for at most one main-route pod per 30 tiles. The section breaks that on purpose at the bottom, where
  * Feather, Wisp, Feather and Lumen are taught and tested in four short rooms from 178 to 215. The upper half spaces its
@@ -44,35 +54,35 @@ export const B_SEA: Chunk = {
     '########.........#',
     '#................#',
     '#................#',
-    '#........####....#',
-    '#................#',
-    '#...........####.#',
-    '#................#',
-    '#................#',
-    '#......####......#',
-    '#................#',
-    '#................#',
-    '#.####...........#',
-    '#................#',
-    '#................#',
-    '#......####......#',
-    '#................#',
-    '#................#',
-    '#...........####.#',
-    '#...............*#',
-    '#................#',
-    '#......####......#',
-    '#................#',
-    '#................#',
-    '#.####...........#',
-    '#................#',
-    '#................#',
-    '#......####......#',
-    '#................#',
-    '#................#',
-    '#...........####.#',
-    '#................#',
-    '#...............^#',
+    '#^<<<<<<<<^^^^==^#',
+    '#^^^^^<<<<<<<<<<^#',
+    '#^^^^^<<<<<<<<<<^#',
+    '#^^^^^^==<<<<<<<^#',
+    '#^<<<<<<<<<<<<*<^#',
+    '#^<<<<<<<<<<<<<<^#',
+    '##<<<<<<<^^^^==<^#',
+    '#..>>>>>........^#',
+    '#..>>>>>........^#',
+    '#..>>>>###......^#',
+    '#..>>>^^^^^^^^^^^#',
+    '#..>>>^###########',
+    '#..>>>^###########',
+    '#..>>>^###########',
+    '#..>>>^###########',
+    '#..>>>^###########',
+    '#.L>>>^^^^^^^^^^^#',
+    '###>>>>>>>>>>>>>^#',
+    '###>>>>>>>>>>>>>^#',
+    '###>>>>>>>>>>>>>^#',
+    '#####^^^^>>>>>>^^#',
+    '#####>>>>>>>>^^^^#',
+    '#^^^>>>>>>>>>^^^^#',
+    '#^^^>>>^^^==>^^^^#',
+    '#^^^<<<<<<<<<<<<^#',
+    '#^^^<<<<<<<<<<<<^#',
+    '#^^^==<<<<<<<<<<^#',
+    '#^^<<<<<<<<<<<<<^#',
+    '#^........L.....^#',
     '#........####...^#',
     '#...............^#',
     '#^<<<<<<<<<<<<<<^#',
