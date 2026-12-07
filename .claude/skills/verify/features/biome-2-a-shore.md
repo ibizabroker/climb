@@ -30,4 +30,4 @@ Preconditions: `dev.sh doctor <port>` prints `ok`. Each scenario opens `?world=b
 
 ## Replay
 
-Both replays start at the spawn of a new climb with the dash and end standing on the top ledge at 149. Their goldens sit beside them. `src/game/biome-2/a-shore.test.ts` plays both, and `scripts/lib/biome-2/a-shore-gates*.slow.test.mjs` show each pod is needed.
+Both replays start at the spawn of a new climb with the dash and end standing on the top ledge at 149. Their goldens sit beside them. `src/game/biome-2/replays.test.ts` plays both, and `scripts/lib/biome-2/a-shore-gates*.slow.test.mjs` show each pod is needed.

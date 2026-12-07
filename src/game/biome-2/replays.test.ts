@@ -2,6 +2,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { unpressableStep } from '../../debug/replay-frames';
 import { parseReplay } from '../../debug/replay-json';
+import { loadWorld } from '../../level/worlds';
+import { playReplay } from '../../sim/replay';
 import { DEFAULT_TUNING, TUNING_RANGES } from '../../sim/tuning';
 import { goldenDrift } from '../replay-golden';
 import { worldNamed } from '../worlds';
@@ -30,6 +32,16 @@ describe("Biome 2's committed replays", { timeout: 60_000 }, () => {
       delete ranges['futureKey'];
       delete defaults['futureKey'];
     }
+  });
+
+  it('take both of their section\'s seeds on each secrets run', () => {
+    const world = loadWorld('biome-2');
+    const short = world.entities.sections.flatMap(({ id, bottom, top }) => {
+      const end = playReplay(parseReplay(replays[`biome-2-${id.slice(1)}-secrets`]!, worldNamed).replay, world).at(-1)!;
+      const taken = world.entities.seeds.filter((seed) => seed.pos.y >= bottom && seed.pos.y < top && end.taken[seed.index]);
+      return taken.length === 2 ? [] : [`${id}: ${taken.length} seeds`];
+    });
+    expect(short).toEqual([]);
   });
 
   it('each play in Biome 2', () => {
