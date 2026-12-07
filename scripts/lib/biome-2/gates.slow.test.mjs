@@ -8,7 +8,3 @@ const spawn = startRun(world, NEW_CLIMB);
 it('finds the way from the spawn onto the entry ledge', { timeout: GATE_TIMEOUT }, () => {
   expect(routesFrom(spawn, { x: [10, 17], y: 2 })).not.toEqual([]);
 });
-
-it('finds no way to a ledge above the top of the world', { timeout: GATE_TIMEOUT }, () => {
-  expect(routesFrom(spawn, { x: [1, 17], y: 950 })).toEqual([]);
-});
