@@ -119,9 +119,12 @@ export function createSearch({ world, tuning, stepRun }) {
     return { run: r, frames: used, dead: false };
   }
 
+  /** Whether the run can dash in its next jump. The step after one that ends on a floor or a wall refills the charge. */
+  const canDash = (run) => run.powers.dash && (run.dash.charges > 0 || decision(run));
+
   /** Jumps with a dash `dash` steps into the air toward the second stick direction, when the run has a dash to spend. */
   function* dashes(run) {
-    if (!run.powers.dash || run.dash.charges === 0) return;
+    if (!canDash(run)) return;
     if (kind(run) === 'grounded') {
       for (const d of [-1, 1]) for (const runUp of [0, 14]) for (const h of [16, 60]) for (const at of [6, 14, 24, 34, 44]) {
         yield { pre: Array(runUp).fill(frame(d, false, false)), hold: h, air: [d, at, d], dash: at };
@@ -158,7 +161,7 @@ export function createSearch({ world, tuning, stepRun }) {
         for (const h of [1, 8]) for (const glide of [12, 24]) yield { pre, hold: h, air: [a], glide };
       }
       if (run.potion?.kind === 'wisp') for (const a of dirs) for (const again of [50, 80, 110, 140]) yield { pre: [], hold: again - 10, air: [a], again, float: true };
-      if (useDash && run.powers.dash && run.dash.charges > 0) for (const d of [-1, 1]) for (const at of [14, 34]) yield { pre: [], hold: 260, air: [d, at, d], dash: at };
+      if (useDash && canDash(run)) for (const d of [-1, 1]) for (const at of [14, 34]) yield { pre: [], hold: 260, air: [d, at, d], dash: at };
     } else {
       for (const h of holds) for (const a of dirs) yield { pre: [], hold: h, air: [a] };
     }

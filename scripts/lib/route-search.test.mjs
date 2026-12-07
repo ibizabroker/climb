@@ -58,6 +58,21 @@ function shaft() {
   return worldOf({ id: 'shaft', width: 12, rows });
 }
 
+/** A ledge beside a sheer wall whose top is at 20, with no wall across from it. */
+function cliff() {
+  const rows = [];
+  for (let y = 26; y >= 0; y--) {
+    const row = ['#', ...'.'.repeat(18), '#'];
+    if (y === 0) row.fill('#');
+    if (y === 1) row.fill('^', 1, 12);
+    if (y === 2) row.fill('#', 8, 12);
+    if (y <= 20) row.fill('#', 12, 20);
+    if (y === 3) row[10] = 'S';
+    rows.push(row.join(''));
+  }
+  return worldOf({ id: 'cliff', width: 20, rows });
+}
+
 describe('route search', { timeout: 60_000 }, () => {
   it('lets go of a jump still held from the step before, so every press is one keys can make', () => {
     const world = stairs();
@@ -84,6 +99,15 @@ describe('route search', { timeout: 60_000 }, () => {
     let run = startRun(world, { mode: 'normal', checkpoint: null, powers: { dash: true }, taken: [] });
     for (let i = 0; i < 30; i++) run = stepRun(run, frame(0, false, false), world, tuning);
     const routes = createSearch({ world, tuning, stepRun }).solve(run, { x: [5, 10], y: 15 }, { depth: 8, keep: 12, dash: true }).map((h) => h.frames);
+    expect(routes.length).toBeGreaterThan(0);
+    expect(routes.map(unpressableStep).filter((s) => s !== null)).toEqual([]);
+  });
+
+  it('climbs a sheer wall by dashing back to it after each wall jump', () => {
+    const world = cliff();
+    let run = startRun(world, { mode: 'normal', checkpoint: null, powers: { dash: true }, taken: [] });
+    for (let i = 0; i < 30; i++) run = stepRun(run, frame(0, false, false), world, tuning);
+    const routes = createSearch({ world, tuning, stepRun }).solve(run, { x: [12, 18], y: 21 }, { depth: 10, beam: 20, dash: true, keep: 12 }).map((h) => h.frames);
     expect(routes.length).toBeGreaterThan(0);
     expect(routes.map(unpressableStep).filter((s) => s !== null)).toEqual([]);
   });
