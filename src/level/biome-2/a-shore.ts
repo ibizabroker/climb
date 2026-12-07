@@ -18,9 +18,10 @@ import type { Chunk } from '../chunk';
  *   where a late press spends Wisp, and Wisp's air jump reaches the fixed lantern at 121.
  * - 121 to 149: the exam, with no pod and thorns on every careless line. Dash against the wind onto a crumbler and again
  *   to the ledge at 127. Ride the wind back over a thorn bed to a crumbler at 130, then hop low under a thorn ceiling
- *   to the one at 131. The left wall is next, in a wind that blows off it toward thorns, so a dash back to it has to
- *   follow the first wall jump, and the second rides the wind to the ledge at 139. Last, the wind carries a jump onto a
- *   crumbler by the thorn wall at 142, and the wind above it blows back over one at 145 to the top ledge.
+ *   to the one at 131. The thorn on the first one's right end stops wall jumps between ledge ends from 124. The left
+ *   wall is next, in a wind that blows off it toward thorns, so a dash back to it has to follow the first wall jump,
+ *   and the second rides the wind to the ledge at 139. Last, the wind carries a jump onto a crumbler by the thorn wall
+ *   at 142, and the wind above it blows back over one at 145 to the top ledge.
  *
  * The bottom 4 rows and the top 4 rows are the seam, and the section keeps them and its 150 rows: the entry lantern on
  * a right ledge at 1, open on the left, and the last ledge on the left at 148.
@@ -49,7 +50,7 @@ export const A_SHORE: Chunk = {
     '#<<<<<<<<<<<<<<<^#',
     '#^<<<<<<<<<<<<<<^#',
     '#^===<<<<<<<<<<<^#',
-    '#^<<<<==<<<<<<<<^#',
+    '#^<<<<==^<<<<<<<^#',
     '#^<<<<<<<<<<<<<<^#',
     '#^^^^^^^^<<<<<<<^#',
     '#^<<<<<<<<<<<<##^#',
