@@ -30,6 +30,12 @@ describe('2c-vault, the Gill Vault', () => {
     expect(kindled(play('biome-2-c-vault-clear', 1).events)).toEqual([449]);
   });
 
+  it('has no Feather, since its float crosses either Wisp crossing without the Wisp', () => {
+    const { bottom, top } = world.entities.sections.find((section) => section.id === '2c-vault')!;
+    const inside = world.entities.potions.filter(({ pos }) => pos.y >= bottom && pos.y < top);
+    expect(inside.filter((potion) => potion.kind === 'feather')).toEqual([]);
+  });
+
   it('keeps a miss off the block at 460 in the pocket at 457 with the stick and any glide still held, short of the last crossing', () => {
     const { replay, trace } = play('biome-2-c-vault-clear');
     const frame = (move: InputFrame['move'], jumpHeld: boolean, jumpPressed: boolean): InputFrame => ({ move, jumpHeld, jumpPressed, dashHeld: false, dashPressed: false });

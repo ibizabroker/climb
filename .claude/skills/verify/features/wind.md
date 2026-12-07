@@ -32,5 +32,4 @@ Preconditions: `dev.sh doctor <port>` prints `ok`. Each scenario opens `?world=p
 ## Proofs outside the page
 
 - `src/sim/wind.test.ts` holds the drift, the modes it skips, the crumbler it stops at, that a jump through a zone lands exactly the drift times its airborne steps ahead or behind, that a wind blowing a body off either wall keeps the coyote grace of a wall-jump even when the body leaves the zone mid-grace, and that a Wisp press looks ahead with the drift.
-- `src/level/proving/wind.test.ts` tries every jump script in each room, with the wind and without it, and with and without the pod.
 - `npm run level:fairness -- proving-wind-<tailwind|feather|headwind>` passes each replay's window and rhythm bars. `npm run level:route -- scripts/routes/proving-wind-<name>.json --fair` writes each replay byte for byte.

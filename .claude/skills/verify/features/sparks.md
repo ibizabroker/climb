@@ -36,4 +36,4 @@ Preconditions:
 
 ## Replay
 
-`scripts/replays/proving-sparks.json` has its golden in `scripts/replays/goldens.json`. `src/game/proving-sparks.test.ts` checks that the body touches both sockets on the step the left socket lights, that the spark was carried on the step before, and that only the left socket lights.
+`scripts/replays/proving-sparks.json` has its golden in `scripts/replays/goldens.json`. The golden pins its path.

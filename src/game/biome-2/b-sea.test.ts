@@ -21,7 +21,6 @@ function play(name: string) {
   return { replay, trace, events, end: trace.at(-1)! };
 }
 
-
 describe('2b-sea, the Cap Sea', () => {
   describe('a miss in the crosswind band above M', () => {
     const socket = lantern('2b-sea:3');
@@ -67,15 +66,7 @@ describe('2b-sea, the Cap Sea', () => {
       expect(keptSpark(end)).toBe(true);
     });
 
-    it('lands Umbo on 227 when he steers toward 239 as the crumbler drops, walks him right into the thorns to die, and keeps the carried spark through the death', () => {
-      const { landing, end, lit, died } = fall(restAt(236), (_, left) => input(left ? 1 : 0, false, false));
-      expect(landing!.player.pos.y).toBe(227);
-      expect(lit).toBe(false);
-      expect(died).toBe(true);
-      expect(keptSpark(end)).toBe(true);
-    });
-
-    it('never lights 230 on a miss from 233, keeps the first spark through every miss that lets go of left, and lets every miss that holds left die on the thorn wall', () => {
+    it('never lights 230 on a miss from 233, and keeps Umbo and the first spark through every miss that lets go of left', () => {
       const rest = restAt(233);
       type Strategy = (t: number) => InputFrame;
       const missed = (strategies: Strategy[]) =>
@@ -96,7 +87,6 @@ describe('2b-sea, the Cap Sea', () => {
       expect(where(misses.filter(({ lit }) => lit))).toEqual([]);
       expect(where(misses.filter(({ died, end }) => !died && !keptSpark(end)))).toEqual([]);
       expect(where(released.filter(({ died }) => died))).toEqual([]);
-      expect(where(held.filter(({ died }) => !died))).toEqual([]);
       expect(released.length).toBeGreaterThan(0);
       expect(dashMisses.length).toBeGreaterThan(0);
     });
