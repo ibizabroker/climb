@@ -7,7 +7,8 @@ The bottom of Biome 2, tiles 0 to 150 of `?world=biome-2`, at dusk. Umbo spawns 
 - **Lumen and both winds, 37 to 52.** Lumen lights three hidden ledges: a tailwind and the dash reach the first, a short hop against the wind the second, and the wind turned the other way the third. Two seeds sit on hidden ledges off the line.
 - **Crumblers in a crosswind, 52 to 68**, to the lantern `2a-shore:2` at 68. Each step into the wind rises three, and the middle one takes the dash.
 - **Feather in wind, 68 to 86.** The float rises past thorned ledge ends, and the tailwind carries it toward the walls, thorned from 70.
-- **Wisp on the crumblers, 86 to 121.** A second spark and a socket (`2a-shore:3`, 86). The only way on from the pocket above is a tunnel one tile high through the Wisp pod, so a Feather still held becomes Wisp. Then crumbler steps in a crosswind where a press after the step falls spends Wisp, then Wisp's air jump to the last ledge. Calm steps lead to the top ledge at 149.
+- **Wisp on the crumblers, 86 to 121.** A second spark and a socket (`2a-shore:3`, 86). The only way on from the pocket above is a tunnel one tile high through the Wisp pod, so a Feather still held becomes Wisp. Then crumbler steps in a crosswind where a press after the step falls spends Wisp, then Wisp's air jump to the fixed lantern `2a-shore:4` at 121.
+- **The exam, 121 to 149.** No pod. Two dashes against the wind by way of a crumbler, a ride back over a thorn bed and a low hop under a thorn ceiling, a wall climb in a wind that blows off the wall, so a dash back has to follow the first wall jump, and two crumblers with the wind before the top ledge at 149.
 
 ## Sub-features
 
