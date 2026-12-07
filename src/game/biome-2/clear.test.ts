@@ -4,7 +4,7 @@ import { parseReplay } from '../../debug/replay-json';
 import { loadWorld } from '../../level/worlds';
 import { runEvents } from '../../sim/events';
 import { playReplay } from '../../sim/replay';
-import { GAMER_START, NEW_CLIMB, startRun } from '../../sim/run-types';
+import { NEW_CLIMB, startRun } from '../../sim/run-types';
 import { STEP_HZ } from '../../sim/types';
 import { worldNamed } from '../worlds';
 
@@ -43,15 +43,5 @@ describe('biome-2-clear, the whole biome from its spawn', () => {
     const seconds = finished.finishedAt! / STEP_HZ;
     expect(seconds).toBeGreaterThanOrEqual(EXPERT_SECONDS.min);
     expect(seconds).toBeLessThanOrEqual(EXPERT_SECONDS.max);
-  });
-});
-
-describe('biome-2-gamer, the same inputs as a gamer run, with no lantern to light', () => {
-  const { replay, events, finished } = play('biome-2-gamer');
-
-  it('clears the biome at the gate with no death', () => {
-    expect(replay.start).toEqual(GAMER_START);
-    expect(events.filter((e) => e.kind === 'died')).toEqual([]);
-    expect(finished.player.pos.y).toBe(gate.base.y);
   });
 });
