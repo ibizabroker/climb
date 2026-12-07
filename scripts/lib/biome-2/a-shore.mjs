@@ -22,6 +22,10 @@ const MOMENTS = [
   { y: 86, name: 'socket-and-wisp-tunnel' },
   { y: 93, name: 'wisp-stair' },
   { y: 114, name: 'last-wisp-rise' },
+  { y: 121, name: 'exam-headwind' },
+  { y: 127, name: 'exam-thorn-bed' },
+  { y: 131, name: 'exam-wall' },
+  { y: 139, name: 'exam-ride-out' },
   { y: 149, name: 'top' },
 ];
 /** Thorns this far above the feet must already be on screen. */
