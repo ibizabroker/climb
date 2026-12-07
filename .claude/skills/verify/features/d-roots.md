@@ -33,4 +33,4 @@ Preconditions:
 
 ## Replays
 
-Both replays start at `d-roots:0` with `powers.dash` true. `src/game/biome-1-d-roots.test.ts` plays them and asserts a grounded finish at 559, no deaths, no potion on the clear route, and each seed taken after its potion. No test checks that other potions miss the seeds; Wisp at the Ember door is a known leak.
+Both replays start at `d-roots:0` with `powers.dash` true. Their goldens pin where they end, with no deaths. No test checks that other potions miss the seeds; Wisp at the Ember door is a known leak.
