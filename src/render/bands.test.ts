@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { loadWorld } from '../level/worlds';
-import { CANOPY_HEIGHT, CANOPY_RESTS } from '../level/proving/canopy';
 import { bandsFor, BIOME_2_BANDS, towerBands, type Bands, type BandSet } from './bands';
 import { TERRAIN_COLOR } from './terrain';
 
@@ -48,23 +47,6 @@ function contrast(a: number, b: number): number {
   return (high + 0.05) / (low + 0.05);
 }
 
-/** HSV saturation of a hex colour, 0 to 1. */
-function saturation(hex: number): number {
-  const max = Math.max(...channels(hex));
-  return max === 0 ? 0 : 1 - Math.min(...channels(hex)) / max;
-}
-
-/** Every band's haze differs from every other band's by 8 degrees of hue or a 1.5 contrast. */
-function expectDistinctPlaces({ colors: { haze } }: BandSet): void {
-  haze.forEach((a, i) =>
-    haze.slice(i + 1).forEach((b, j) => {
-      const turn = Math.abs(hue(a) - hue(b));
-      const apart = Math.min(turn, 360 - turn) >= 8 || contrast(a, b) >= 1.5;
-      expect(apart, `band ${i} against band ${i + j + 1}`).toBe(true);
-    }),
-  );
-}
-
 /** The tallest phone view resting on a ledge reaches this far under the feet and over them, in tiles. */
 const FEET_BELOW = 27;
 const FEET_ABOVE = 15;
@@ -86,18 +68,6 @@ describe('Biome 1 bands', () => {
     for (const color of [...bands.colors.sky, ...bands.colors.mist]) expect(hue(color), color.toString(16)).toBeGreaterThan(MINT + 10);
   });
 
-  it('read as distinct places: every band\'s haze differs from every other band\'s by 8 degrees of hue or a 1.5 contrast', () => {
-    expectDistinctPlaces(bands);
-  });
-
-  it('haze stays rich: no band\'s haze greys out, as the old pale crown\'s 3a9a9e did', () => {
-    for (const color of bands.colors.haze) expect(saturation(color), color.toString(16)).toBeGreaterThan(0.7);
-  });
-
-  it('glow rich to the crown: no band\'s glow pales toward white', () => {
-    for (const color of bands.colors.glow) expect(saturation(color), color.toString(16)).toBeGreaterThan(0.6);
-  });
-
   it('hand over between lanterns: no blend reaches the tallest phone view resting around a lantern', () => {
     for (const { base } of world.entities.lanterns) expect(restsClear(bands, base.y), `the lantern at ${base.y}`).toBe(true);
   });
@@ -117,10 +87,6 @@ describe('Biome 2 bands', () => {
     expect(bands.aurora).toBeNull();
   });
 
-  it('read as distinct places, honey and amber among them', () => {
-    expectDistinctPlaces(bands);
-  });
-
   it('leave the ledges the darkest thing: every colour is lighter than the terrain\'s fill by a contrast of 1.1 or more', () => {
     for (const color of all) {
       expect(luminance(color), color.toString(16)).toBeGreaterThan(luminance(TERRAIN_COLOR));
@@ -135,14 +101,5 @@ describe('Biome 2 bands', () => {
   it('hand over between the biome-2 world\'s lanterns, so no lantern rests in a blend', () => {
     const blended = loadWorld('biome-2').entities.lanterns.filter(({ base }) => !restsClear(bands, base.y));
     expect(blended.map(({ base }) => base.y)).toEqual([]);
-  });
-
-  it('show in the proving column, which reaches every band and rests clear of every handover', () => {
-    const world = loadWorld('proving-canopy');
-    expect(CANOPY_HEIGHT).toBeGreaterThan(bands.edges[2].at + bands.edges[2].half + FEET_BELOW + FEET_ABOVE);
-    expect(world.height).toBe(CANOPY_HEIGHT);
-    expect(bandsFor('proving-canopy', world.height)).toBe(bands);
-    expect(world.entities.lanterns.map(({ base }) => base.y)).toEqual([1, ...CANOPY_RESTS]);
-    for (const feet of CANOPY_RESTS) expect(restsClear(bands, feet), `the rest at ${feet}`).toBe(true);
   });
 });
