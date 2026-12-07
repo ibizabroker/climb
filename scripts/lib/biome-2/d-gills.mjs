@@ -12,27 +12,26 @@ const replayText = (name) => readFileSync(new URL(`${name}.json`, REPLAYS), 'utf
 /** Feet heights in the clear replay where the next obstacle is in view: each lantern and each room. */
 const MOMENTS = [
   { y: 522, name: 'entry-lantern' },
-  { y: 537, name: 'below-the-far-ledge' },
-  { y: 540, name: 'wisp-fetch' },
-  { y: 547, name: 'first-socket' },
-  { y: 553, name: 'feather-floor' },
-  { y: 560, name: 'feather-second-rise' },
-  { y: 567, name: 'first-lid' },
-  { y: 588, name: 'lumen-lantern' },
-  { y: 597, name: 'lit-rungs' },
-  { y: 600, name: 'held-rung' },
-  { y: 607, name: 'second-socket' },
-  { y: 639, name: 'last-lantern' },
-  { y: 651, name: 'feather-under-the-lid' },
-  { y: 659, name: 'past-the-lid' },
-  { y: 667, name: 'under-the-top-lid' },
-  { y: 674, name: 'last-socket' },
+  { y: 531, name: 'against-the-wind' },
+  { y: 548, name: 'wind-ladder' },
+  { y: 566, name: 'ladder-rest' },
+  { y: 581, name: 'first-socket' },
+  { y: 595, name: 'slalom-perch' },
+  { y: 605, name: 'low-road' },
+  { y: 612, name: 'low-road-back' },
+  { y: 621, name: 'lumen-lantern' },
+  { y: 630, name: 'lit-pads' },
+  { y: 642, name: 'thorn-curtain' },
+  { y: 654, name: 'split-lantern' },
+  { y: 669, name: 'second-socket' },
+  { y: 686, name: 'last-lantern' },
+  { y: 701, name: 'last-rest' },
   { y: 719, name: 'top-ledge' },
 ];
 /** Thorns this far above the feet must already be on screen. */
 const LOOK_TILES = 6;
-/** Each fuzz starts at one of the section's three fixed lanterns and mashes input this long, 60 s in all. */
-const FUZZ_STARTS = ['2d-gills:0', '2d-gills:2', '2d-gills:4'];
+/** Each fuzz starts at one of three of the section's fixed lanterns and mashes input this long, 60 s in all. */
+const FUZZ_STARTS = ['2d-gills:0', '2d-gills:3', '2d-gills:5'];
 const FUZZ_STEPS = 20 * 120;
 
 async function openSection(page, port) {
@@ -153,10 +152,10 @@ async function fuzz({ page, consoleErrors }, { outDir, device, port }) {
   return { screenshot, runs, pass: consoleErrors.length === 0 && runs.every((r) => r.frames > 0 && r.firstInside === null) };
 }
 
-/** The drive scenarios of section 2d-gills: the clear replay drinks six keys and carries its one spark past every socket, the secrets replay also takes the second spark and both seeds and kindles two sockets. */
+/** The drive scenarios of section 2d-gills: the clear replay drinks only the Lumen, the secrets replay drinks it twice, since the seed above it costs the first light, and takes both sparks and both seeds and kindles both sockets. */
 export const dGillsScenarios = {
-  'd-gills-clear': playReplay('biome-2-d-gills-clear', { seeds: 0, potions: 6, sparks: 1, kindled: 0 }),
-  'd-gills-secrets': playReplay('biome-2-d-gills-secrets', { seeds: 2, potions: 6, sparks: 2, kindled: 2 }),
+  'd-gills-clear': playReplay('biome-2-d-gills-clear', { seeds: 0, potions: 1, sparks: 0, kindled: 0 }),
+  'd-gills-secrets': playReplay('biome-2-d-gills-secrets', { seeds: 2, potions: 2, sparks: 2, kindled: 2 }),
   'd-gills-moments': moments,
   'd-gills-fuzz': fuzz,
 };
