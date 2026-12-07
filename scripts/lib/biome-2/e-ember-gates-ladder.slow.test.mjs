@@ -16,8 +16,8 @@ const SEARCH = { dash: true, depth: DEEP ? 12 : 8, beam: DEEP ? 80 : 60, potions
 describe('the Lumen ladder of 2e-ember', () => {
   it('the decoy rung holding a full Feather to anywhere at or above the top of the ladder needs its pod', { timeout: GATE_TIMEOUT }, () => {
     const above = [];
-    const watch = (run, frame) => {
-      const next = stepRun(run, frame, world, tuning);
+    const watch = (run, frame, near) => {
+      const next = stepRun(run, frame, near, tuning);
       if (kind(next) === 'grounded' && next.player.pos.y >= TOP && !dead(next) && !pickedPotion(run, next)) above.push(next.player.pos);
       return next;
     };
