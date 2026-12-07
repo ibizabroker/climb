@@ -1,10 +1,15 @@
+import { readFileSync } from 'node:fs';
+import { isDeepStrictEqual } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import { unpressableStep } from '../../src/debug/replay-frames.ts';
+import { parseReplay } from '../../src/debug/replay-json.ts';
+import { worldNamed } from '../../src/game/worlds.ts';
+import { loadWorld } from '../../src/level/worlds.ts';
 import { startRun } from '../../src/sim/run-types.ts';
 import { stepRun } from '../../src/sim/run.ts';
 import { DEFAULT_TUNING } from '../../src/sim/tuning.ts';
 import { worldOf } from '../../src/sim/world.ts';
-import { createSearch, frame } from './route-search.mjs';
+import { createSearch, frame, nearWorlds } from './route-search.mjs';
 
 const tuning = DEFAULT_TUNING;
 
@@ -81,5 +86,31 @@ describe('route search', { timeout: 60_000 }, () => {
     const routes = createSearch({ world, tuning, stepRun }).solve(run, { x: [5, 10], y: 15 }, { depth: 8, keep: 12, dash: true }).map((h) => h.frames);
     expect(routes.length).toBeGreaterThan(0);
     expect(routes.map(unpressableStep).filter((s) => s !== null)).toEqual([]);
+  });
+});
+
+describe('near worlds', { timeout: 60_000 }, () => {
+  const replays = ['b-hollow-clear', 'e-crown-upper'].map((name) => ['biome-1', `biome-1-${name}`]).concat(['b-sea-clear', 'd-gills-clear', 'e-ember-clear'].map((name) => ['biome-2', `biome-2-${name}`]));
+  it.each(replays)('steps every state of %s, %s as the whole world does', (id, name) => {
+    const world = loadWorld(id);
+    const near = nearWorlds(world, tuning);
+    const { replay } = parseReplay(readFileSync(`scripts/replays/${name}.json`, 'utf8'), worldNamed);
+    // Every half second it also strays from the replay, stick turned and jumping, to cover falls, deaths and stray jumps.
+    const turned = (f) => ({ ...f, move: f.move === 0 ? 1 : -f.move, jumpPressed: true, jumpHeld: true });
+    let run = startRun(world, replay.start);
+    for (const [i, f] of replay.frames.entries()) {
+      const next = stepRun(run, f, world, tuning);
+      if (!isDeepStrictEqual(stepRun(run, f, near(run), tuning), next)) expect.fail(`step ${i} differs`);
+      if (i % 60 === 0) {
+        let stray = run;
+        for (let n = 0; n < 90; n++) {
+          const g = n % 30 === 0 ? turned(f) : { ...turned(f), jumpPressed: false };
+          const whole = stepRun(stray, g, world, tuning);
+          if (!isDeepStrictEqual(stepRun(stray, g, near(stray), tuning), whole)) expect.fail(`step ${n} of the stray at ${i} differs`);
+          stray = whole;
+        }
+      }
+      run = next;
+    }
   });
 });
