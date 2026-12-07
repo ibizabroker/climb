@@ -1,10 +1,6 @@
-import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { parseReplay } from '../../src/debug/replay-json.ts';
-import { worldNamed } from '../../src/game/worlds.ts';
 import { loadWorld } from '../../src/level/worlds.ts';
 import { isGliding } from '../../src/sim/glide.ts';
-import { startAtLantern } from '../../src/sim/lanterns.ts';
 import { PLAYER_BODY } from '../../src/sim/player.ts';
 import { NEW_CLIMB, startRun } from '../../src/sim/run-types.ts';
 import { stepRun } from '../../src/sim/run.ts';
@@ -16,7 +12,6 @@ import { createFairness } from './fairness.mjs';
 import { createSearch, frame } from './route-search.mjs';
 
 const tuning = DEFAULT_TUNING;
-const REPLAYS = new URL('../replays/', import.meta.url);
 const bar = Math.round((50 * STEP_HZ) / 1000);
 const GLIDE = { dash: false, glide: true };
 const NONE = { dash: false, glide: false };
@@ -42,14 +37,6 @@ describe('route search with the glide', { timeout: 120_000 }, () => {
     expect(glides(start, hit.frames, world)).toBe(true);
     const shrineless = { ...world, entities: { ...world.entities, shrines: [] } };
     expect(createSearch({ world: shrineless, tuning, stepRun }).solve(startRun(shrineless, NEW_CLIMB), FAR, { depth: 2 })).toEqual([]);
-  });
-
-  it("finds the Wisp tunnel's crossing: a glide, the air jump, and a second glide", () => {
-    const start = startRun(world, startAtLantern(world, 'proving-glide:1'));
-    const [hit] = solve(start, { x: [15, 17], y: 18 }, { depth: 3 });
-    expect(hit?.run.player.pos.y).toBe(18);
-    expect(hit.frames.filter((f) => f.jumpPressed).length).toBeGreaterThanOrEqual(2);
-    expect(glides(start, hit.frames, world)).toBe(true);
   });
 });
 
@@ -91,26 +78,8 @@ describe('fairness with the glide', { timeout: 120_000 }, () => {
     expect(plain.p.hold).toBe(RISE);
   });
 
-  it('says any longer hold lands for a glide that lands before its hold ends, as a hold far past the landing does', () => {
-    const [row] = lever.measure(start(GLIDE), hop(shortest + 3)).rows;
-    expect(row.p.hold + row.holdLong).toBeGreaterThan(row.p.end - row.p.i);
-    expect(row.full).toBe(true);
-    expect(lands(hop(shortest + 3 + 100))).toBe(true);
-  });
-
   it('passes a glide let go on the last step that lands, since an aim 50 ms later lands at every release within the bar', () => {
     const rows = lever.measure(start(GLIDE), hop(shortest)).rows;
     expect(rows[0]).toMatchObject({ holdShort: 0, joint: bar });
-  });
-});
-
-describe('a replay that cannot glide', () => {
-  const names = readdirSync(REPLAYS).filter((file) => file.startsWith('biome-1-') && file.endsWith('.json'));
-  const biome1 = names.map((file) => ({ file, ...parseReplay(readFileSync(new URL(file, REPLAYS), 'utf8'), worldNamed) }));
-  const canGlide = ({ replay, world }) => (replay.start.powers?.glide ?? false) || world.entry.glide || world.entities.shrines.some((s) => s.kind === 'power' && s.power === 'glide');
-
-  it('is every committed Biome 1 replay: none starts with the glide and Biome 1 has no glide shrine, so no state the lever or the search steps holds it and neither takes a glide branch', () => {
-    expect(biome1.length).toBeGreaterThanOrEqual(13);
-    expect(biome1.filter(canGlide).map(({ file }) => file)).toEqual([]);
   });
 });

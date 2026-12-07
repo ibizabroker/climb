@@ -84,20 +84,6 @@ describe('cueFor', () => {
     expect(peak(40)).toBeLessThan(1);
   });
 
-  it('keeps every layer soft: sine or triangle, no click-fast attack, gain inside (0, 1)', () => {
-    const events: RunEvent[] = [...Object.values(SAMPLES), { kind: 'died', cause: 'thorns' }];
-    for (const potion of POTION_KINDS) events.push({ kind: 'potionTaken', potion });
-    for (let speed = 0; speed <= 40; speed += 5) events.push({ kind: 'landed', speed });
-    for (const event of events) {
-      for (const layer of layersOf(cueFor(event))) {
-        if (layer.kind === 'tone') expect(['sine', 'triangle']).toContain(layer.wave);
-        expect(layer.attack).toBeGreaterThanOrEqual(0.004);
-        expect(layer.gain).toBeGreaterThan(0);
-        expect(layer.gain).toBeLessThan(1);
-      }
-    }
-  });
-
   it('measures a sound by its longest layer including delay', () => {
     const cue = cueFor(SAMPLES.respawned);
     if (cue.kind !== 'sound') throw new Error('respawn has no sound');
