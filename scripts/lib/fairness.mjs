@@ -179,7 +179,7 @@ export function createFairness({ world, tuning, stepRun, activeWorldCopy, PLAYER
       const q = node.fired ? script[node.k] : null;
       const anchor = node.fired ? node.fireIdx + (t - node.fireT) : p.i + (t - node.at);
       const replayMove = (i) => frames[Math.max(0, Math.min(i, frames.length - 1))].move;
-      let move = stick ?? replayMove(q ? Math.min(anchor, q.i - 1) : anchor);
+      let move = stick ?? replayMove(q && (!q.again || node.zigzag) ? Math.min(anchor, q.i - 1) : anchor);
       if (node.away && node.run.player.pos.y < p.goal.y) move = node.away;
       let jumpPressed = false;
       let dash = false;

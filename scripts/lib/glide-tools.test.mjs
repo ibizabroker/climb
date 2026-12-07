@@ -83,3 +83,22 @@ describe('fairness with the glide', { timeout: 120_000 }, () => {
     expect(rows[0]).toMatchObject({ holdShort: 0, joint: bar });
   });
 });
+
+describe('fairness of a ride off a wall', { timeout: 120_000 }, () => {
+  /** Wind into the left wall up to height 9, wind to the right past it, thorns on the floor between, and a ledge at 6 on the right. */
+  const row = (y) => {
+    if (y === 0) return '#'.repeat(18);
+    if (y === 1) return '#...S^^^^^^^^^^^^#';
+    if (y === 5) return '#<<<>>>>>>>>>>###'.padEnd(18, '#');
+    return y <= 9 ? '#<<<>>>>>>>>>>>>>#' : '#>>>>>>>>>>>>>>>>#';
+  };
+  const world = worldOf({ id: 'ride', width: 18, rows: Array.from({ length: 18 }, (_, i) => row(17 - i)) });
+
+  it('follows the stick of the last wall jump, which turns away from the wall to a ledge lower than the climb', () => {
+    const press = (move, hold) => [frame(move, true, true), ...span(hold - 1, move, true)];
+    const frames = [...span(14, -1), ...press(-1, 52), ...span(3, -1), ...press(-1, 40), ...span(12, -1), ...press(1, 160), ...span(STEP_HZ, 0)];
+    const start = startRun(world, { ...NEW_CLIMB, powers: GLIDE });
+    const { rows } = createFairness({ world, tuning, stepRun, activeWorldCopy, PLAYER_BODY, STEP_HZ, bar }).measure(start, frames);
+    expect(rows.map((r) => [r.p.kind, r.below])).toEqual([['jump', false], ['wall jump', false], ['wall jump', false]]);
+  });
+});
