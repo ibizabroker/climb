@@ -16,8 +16,9 @@ import type { Chunk } from '../chunk';
  * - 773 to 794: two crossings. Hop the bed, climb the left wall and ride right; climb the right wall and ride back with
  *   the dash. The thorn past the left crumbler stops a climb around it. A seed waits one dash climb past the second launch.
  * - 794 to 825: ride without the dash to a crumbler short of the thorns, then with it. A head hop, then a long ride out to
- *   the left wall and back: the thorned jut at 812 stops a shortcut from the crumbler at 810, and the nub at 819 is too
- *   high to reach from the one at 813. A spark waits one dash climb past the last launch.
+ *   the left wall and back, with the dash both ways: the thorns on that wall up to 816 catch a ride without it, and a dash
+ *   over the jut at 812 from the crumbler at 810. The crumbler at 819 is too high to reach from the one at 813. A spark
+ *   waits one dash climb past the last launch.
  * - 825 to 849: refuse the wind. It blows into thorns. Jump, dash against it to the far wall, kick off and let go of the
  *   stick, so the wind sets Umbo down on the next crumbler. Holding the stick overshoots.
  * - 849 to 899: the last climb, every move again with the bands turning between them. A crossing, a kick, a head hop, the
@@ -116,8 +117,8 @@ export const E_EMBER: Chunk = {
     '#<<<>>>>>>>>>>===#',
     '#<<<<<<<<<<>>>>>^#',
     '#<<<<<<<<<<>>>>>^#',
-    '#<<<<<<<<<<<<<<<^#',
-    '#<<<<<<<<<<<<<<<^#',
+    '#^<<<<<<<<<<<<<<^#',
+    '#^<<<<<<<<<<<<<<^#',
     '#^^^<<<<<<<<<<<<^#',
     '###^<<<<<<===<<<^#',
     '#^<<<<<<<<<<<<<<^#',
