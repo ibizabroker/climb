@@ -11,7 +11,8 @@ const ROOF = { x: [2, 16], y: 203 };
 const gates = [
   { name: 'the first fixed lantern\'s ledge to the roof\'s top needs Wisp', from: 194, goal: ROOF },
   { name: 'that ledge to the roof\'s top on the Feather beside the Wisp finds no way', from: 194, potion: lasting('feather', 8), goal: ROOF },
-  { name: 'the last of those ledges to Q, against the wind, needs Wisp', from: 263, goal: { x: [1.6, 9.4], y: 269 } },
+  { name: 'the last Feather ledge to the floor above the roof with the Feather carried from 178 finds no way', from: 191, potion: lasting('feather', 8), goal: { x: [2, 16], y: 205 } },
+  { name: 'the last ledge below Q to Q, against the wind, needs Wisp', from: 263, goal: { x: [1.6, 9.4], y: 269 } },
 ];
 
 describe('the Wisp rooms of 2b-sea', () => {
