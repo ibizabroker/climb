@@ -11,6 +11,7 @@
     "build": "npm run typecheck && vite build",
     "preview": "vite preview",
     "test": "vitest run --project fast",
+    "test:quiet": "node scripts/test-quiet.mjs",
     "test:slow": "vitest run --project slow --maxWorkers=100%",
     "test:biome-2": "vitest run --project biome-2",
     "test:biome-2:slow": "vitest run --project biome-2-slow --maxWorkers=100%",
