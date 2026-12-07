@@ -10,23 +10,28 @@ const replayText = (name) => readFileSync(new URL(`../../replays/${name}.json`, 
 /** Feet heights in the clear replay, the top of a ledge, where the next obstacle is in view: the lanterns, the sockets and each new room. */
 const MOMENTS = [
   { y: 722, name: 'entry-lantern' },
-  { y: 725, name: 'swap-hole' },
-  { y: 728, name: 'wisp-headwind' },
+  { y: 725, name: 'vane' },
   { y: 734, name: 'spark-and-socket' },
   { y: 746, name: 'feather-headwind' },
   { y: 748, name: 'lumen-ladder' },
   { y: 760, name: 'ladder-crosswind' },
   { y: 766, name: 'wisp-lid' },
-  { y: 773, name: 'crumblers-two-winds' },
-  { y: 794, name: 'bar-lantern' },
-  { y: 800, name: 'wisp-bar' },
-  { y: 806, name: 'steps-to-socket' },
-  { y: 830, name: 'second-socket' },
-  { y: 840, name: 'finale-feather' },
-  { y: 848, name: 'finale-launch' },
-  { y: 850, name: 'finale-rise' },
-  { y: 858, name: 'last-lantern' },
-  { y: 896, name: 'gate' },
+  { y: 773, name: 'two-crossings' },
+  { y: 779, name: 'second-crossing' },
+  { y: 794, name: 'ride-lantern' },
+  { y: 801, name: 'crumbler-in-the-wind' },
+  { y: 813, name: 'ride-out-and-back' },
+  { y: 825, name: 'kick-lantern' },
+  { y: 834, name: 'kick-off' },
+  { y: 843, name: 'last-kick' },
+  { y: 849, name: 'last-lantern' },
+  { y: 858, name: 'finale-kick' },
+  { y: 867, name: 'finale-ride' },
+  { y: 873, name: 'last-socket' },
+  { y: 880, name: 'finale-landing' },
+  { y: 892, name: 'finale-hover' },
+  { y: 894, name: 'gate-kick' },
+  { y: 899, name: 'gate' },
 ];
 /** Thorns this far above the feet must already be on screen. */
 const LOOK_TILES = 6;
@@ -116,7 +121,7 @@ async function moments({ page }, { outDir, device, port }) {
   return { screenshot: shots.at(-1), shots, missed, hiddenThorns: hidden.length, firstHidden: hidden[0] ?? null, pass: missed.length === 0 && hidden.length === 0 };
 }
 
-/** Random keys for 20 s each from the three fixed lanterns, at 722 under the slab, 794 under the bar and 858 on the finale's exit, counting frames with the body inside a solid. */
+/** Random keys for 20 s each from three of the four fixed lanterns, at 722, 794 and 849, counting frames with the body inside a solid. */
 async function fuzz({ page }, { outDir, device, port }) {
   const KEYS = ['Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'KeyA', 'KeyD', 'KeyX', 'ShiftLeft'];
   const random = mulberry32(5);
@@ -145,13 +150,13 @@ async function fuzz({ page }, { outDir, device, port }) {
   return { screenshot, runs, pass: runs.every((r) => r.frames > 0 && r.framesInsideSolid === 0) };
 }
 
-/** The main route's pods, each a room's key: Wisp, Feather, Lumen, Wisp, Wisp, Feather. The one spark is on it, and lights one of the two sockets. */
-const CLEAR = { seeds: 0, potions: 6, sparks: 1, kindled: 1 };
+/** The main route's pods, each a room's key: Feather, Lumen, Wisp. It carries the spark at 734 to the socket at 873. */
+const CLEAR = { seeds: 0, potions: 3, sparks: 1, kindled: 1 };
 
 /** The scenarios of section 2e-ember, which scripts/lib/biome-2/index.mjs gathers. */
 export const eEmberScenarios = {
   'e-ember-clear': playReplay('biome-2-e-ember-clear', CLEAR),
-  'e-ember-secrets': playReplay('biome-2-e-ember-secrets', { ...CLEAR, seeds: 2 }),
+  'e-ember-secrets': playReplay('biome-2-e-ember-secrets', { ...CLEAR, seeds: 2, sparks: 2, kindled: 2 }),
   'e-ember-moments': moments,
   'e-ember-fuzz': fuzz,
 };

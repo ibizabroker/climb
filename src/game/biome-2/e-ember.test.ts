@@ -27,10 +27,10 @@ type Events = ReturnType<typeof play>['events'];
 const kindled = (events: Events) => events.flatMap((e) => (e.kind === 'lanternKindled' ? [world.entities.lanterns[e.lantern]!.base.y] : []));
 
 describe('2e-ember, the amber climb', () => {
-  it('lets a spark carried in from 2d-gills pass the socket at 734 on the main route and light the one at 830', () => {
+  it('lets a spark carried in from 2d-gills pass the socket at 734 on the main route and light the one at 873', () => {
     const { events } = play('biome-2-e-ember-clear', 1);
     expect(events.filter((e) => e.kind === 'sparkTaken')).toEqual([]);
-    expect(kindled(events)).toEqual([830]);
+    expect(kindled(events)).toEqual([873]);
   });
 
   describe('the socket in the pocket at 734', () => {
