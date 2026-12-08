@@ -25,6 +25,7 @@
     "level:check": "node scripts/level-check.mjs",
     "level:map": "node scripts/level-map.mjs",
     "level:route": "node scripts/level-route.mjs",
+    "level:meter": "node scripts/level-meter.mjs",
     "level:fairness": "node scripts/route-fairness.mjs"
   },
   "dependencies": {
