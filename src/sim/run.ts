@@ -1,6 +1,6 @@
 import { stepCrown } from './crown';
 import { stepCrumblers } from './crumble';
-import { stepDash } from './dash';
+import { refillOnLaunch, stepDash } from './dash';
 import { glideTuning } from './glide';
 import { stepHazards } from './hazards';
 import { stepLanterns } from './lanterns';
@@ -24,7 +24,8 @@ const PLAYING: RunPhase = { kind: 'playing' };
 
 /**
  * Each sees what the ones before it did in the same step, and none runs for a dead player.
- * Wind is first, so every other system reads where the wind left the player.
+ * The dash refill is first, so it sees a jump where the move launched it, and never Wisp's jump.
+ * Wind is next, so every other system reads where the wind left the player.
  * Lanterns come before hazards, so a lantern touched on a step that a hazard kills is the respawn point.
  * A fall kills inside stepPlayer, before any of these run, so a lantern touched on that step is not.
  * Hazards come before the rest, so a player they kill shakes no crumbler and takes nothing.
@@ -35,6 +36,7 @@ const PLAYING: RunPhase = { kind: 'playing' };
  * The crown is last, so the finish holds everything taken on its step.
  */
 const SYSTEMS: readonly SystemStep[] = [
+  refillOnLaunch,
   stepWind,
   stepLanterns,
   stepHazards,

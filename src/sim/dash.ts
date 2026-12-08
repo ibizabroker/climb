@@ -63,7 +63,8 @@ function startDash(player: Player, side: Side, tuning: Tuning): Player {
 
 /**
  * Runs before the player moves, so a dash press moves the player on its own step. It reads the player as the
- * last step left it: the floor or a wall slide refills the charge, and the dash shrine grants the dash. A dash
+ * last step left it: the floor or a wall slide refills the charge, as does a jump that skips them, in
+ * `refillOnLaunch`, and the dash shrine grants the dash. A dash
  * into a wall the body already touches would not move, so it does not start.
  */
 export const stepDash: SystemStep = (run, { input, world, tuning }) => {
@@ -84,4 +85,18 @@ export const stepDash: SystemStep = (run, { input, world, tuning }) => {
   }
   if (facing === run.facing && powers === run.powers && charges === run.dash.charges && cooldown === run.dash.cooldown) return run;
   return { ...run, facing, powers, dash: { charges, cooldown } };
+};
+
+/**
+ * A jump that fires on the step Umbo reaches a wall or a floor skips the slide or the landing that `stepDash` refills
+ * on, so the launch refills instead. A jump in coyote time has no floor under it. A dash with a `sinceGround` was
+ * already on a floor, so a floor jump out of it does not refill.
+ */
+export const refillOnLaunch: SystemStep = (run, { before, world }) => {
+  const { mode, pos } = run.player;
+  if (run.dash.charges === DASH_CHARGES || mode.kind !== 'airborne' || mode.steps !== 0) return run;
+  const was = before.player.mode;
+  const offFloor = () => !(was.kind === 'dash' && was.sinceGround !== null) && contactsAt(pos, PLAYER_BODY, activeWorld(run, world).solids).below;
+  const refills = mode.origin.via === 'wallJump' || (mode.origin.via === 'jump' && offFloor());
+  return refills ? { ...run, dash: { ...run.dash, charges: DASH_CHARGES } } : run;
 };
