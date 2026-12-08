@@ -1,4 +1,4 @@
-import { DEFAULT_WORLD, WORLD_ABOVE, worldIdOf, type WorldId } from '../level/worlds';
+import { DEFAULT_WORLD, WORLD_ABOVE, type WorldId } from '../level/worlds';
 import type { RunMode } from '../sim/run-types';
 
 /** Which screen the app shows. The world draws behind every one of them, and the sim steps only in `playing`. */
@@ -101,30 +101,34 @@ export function transition(state: AppState, action: AppAction): Transition {
 /** Which world the page shows, and which world New Climb begins in. */
 export interface Boot {
   readonly world: WorldId;
-  /** New Climb's world. A page booted by a save or a crossing begins a new climb at the bottom of the climb. */
+  /** New Climb's world. A page booted by a save or a handoff begins a new climb at the bottom of the climb. */
   readonly home: WorldId;
-  /** Whether `?world=` named the world for development, so Quit keeps it whatever world the save names. */
+  /** Whether the dev server's `?world=` named the world, so Quit keeps it whatever world the save names. */
   readonly named: boolean;
   /** A run that starts at the world's spawn as the page loads, with no title screen: a crossing's, or New Climb's. */
   readonly arrive: RunMode | null;
 }
 
-const isMode = (mode: string | null): mode is RunMode => mode === 'normal' || mode === 'gamer';
+/** The run one page load leaves the next: a gate's crossing, or New Climb from another world's title. */
+export interface Handoff {
+  readonly world: WorldId;
+  readonly arrive: RunMode;
+}
 
-/** The worlds a gate leads into, the only ones a crossing may arrive in. */
-const ABOVE: readonly WorldId[] = Object.values(WORLD_ABOVE);
+/** The worlds a handoff may name: the bottom of the climb, and those a gate leads into. */
+const CLIMB: readonly unknown[] = [DEFAULT_WORLD, ...Object.values(WORLD_ABOVE)];
 
-/**
- * `?world=` names a world for development; with `&arrive=<mode>` and a world over a gate it is a crossing. `?new=<mode>`
- * is New Climb from another world's title. Otherwise the saved climb's world boots.
- */
-export function bootOf(query: URLSearchParams, saved: WorldId | null): Boot {
-  const named = worldIdOf(query.get('world'));
-  const arrive = query.get('arrive');
-  const fresh = query.get('new');
-  if (named && ABOVE.includes(named) && isMode(arrive)) return { world: named, home: DEFAULT_WORLD, named: false, arrive };
+/** The handoff in `history.state`, which lasts through a reload and which no link can set. */
+export function handoffOf(state: unknown): Handoff | null {
+  if (typeof state !== 'object' || state === null) return null;
+  const { world, arrive } = state as Partial<Record<keyof Handoff, unknown>>;
+  return CLIMB.includes(world) && (arrive === 'normal' || arrive === 'gamer') ? { world: world as WorldId, arrive } : null;
+}
+
+/** A handoff boots its run. Otherwise the world `?world=` named on the dev server boots, and then the saved climb's. */
+export function bootOf(handoff: Handoff | null, named: WorldId | null, saved: WorldId | null): Boot {
+  if (handoff) return { ...handoff, home: DEFAULT_WORLD, named: false };
   if (named) return { world: named, home: named, named: true, arrive: null };
-  if (isMode(fresh)) return { world: DEFAULT_WORLD, home: DEFAULT_WORLD, named: false, arrive: fresh };
   return { world: saved ?? DEFAULT_WORLD, home: DEFAULT_WORLD, named: false, arrive: null };
 }
 
