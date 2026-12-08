@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bootOf, quitWorld, savesOnLeave, scorePlays, simSteps, transition, type AppAction, type AppState } from './app';
+import { bootOf, handoffOf, quitWorld, savesOnLeave, scorePlays, simSteps, transition, type AppAction, type AppState } from './app';
 
 const STATES: readonly AppState[] = [
   { kind: 'title' },
@@ -83,47 +83,40 @@ describe('savesOnLeave', () => {
 });
 
 describe('bootOf', () => {
-  const boot = (query: string, saved: Parameters<typeof bootOf>[1] = null) => bootOf(new URLSearchParams(query), saved);
-
   it("boots the saved climb's world, and New Climb begins in Biome 1", () => {
-    expect(boot('', 'biome-2')).toEqual({ world: 'biome-2', home: 'biome-1', named: false, arrive: null });
-    expect(boot('')).toEqual({ world: 'biome-1', home: 'biome-1', named: false, arrive: null });
+    expect(bootOf(null, null, 'biome-2')).toEqual({ world: 'biome-2', home: 'biome-1', named: false, arrive: null });
+    expect(bootOf(null, null, null)).toEqual({ world: 'biome-1', home: 'biome-1', named: false, arrive: null });
   });
 
-  it('boots a world named in the query over the save, and New Climb begins there', () => {
-    expect(boot('?world=proving-wind', 'biome-2')).toEqual({ world: 'proving-wind', home: 'proving-wind', named: true, arrive: null });
+  it('boots a named world over the save, and New Climb begins there', () => {
+    expect(bootOf(null, 'proving-wind', 'biome-2')).toEqual({ world: 'proving-wind', home: 'proving-wind', named: true, arrive: null });
   });
 
-  it('boots a crossing straight into its run, and New Climb afterwards begins in Biome 1', () => {
-    expect(boot('?world=biome-2&arrive=gamer', 'biome-1')).toEqual({ world: 'biome-2', home: 'biome-1', named: false, arrive: 'gamer' });
-    expect(boot('?world=biome-2&arrive=sideways').arrive).toBeNull();
+  it('boots a handoff straight into its run, and New Climb afterwards begins in Biome 1', () => {
+    expect(bootOf({ world: 'biome-2', arrive: 'gamer' }, null, 'biome-1')).toEqual({ world: 'biome-2', home: 'biome-1', named: false, arrive: 'gamer' });
+    expect(bootOf({ world: 'biome-1', arrive: 'normal' }, null, 'biome-2')).toEqual({ world: 'biome-1', home: 'biome-1', named: false, arrive: 'normal' });
   });
+});
 
-  it('arrives only in a world over a gate, so a link to any other is a plain named world', () => {
-    expect(boot('?world=test-tower&arrive=normal', 'biome-2')).toEqual({ world: 'test-tower', home: 'test-tower', named: true, arrive: null });
-    expect(boot('?world=biome-1&arrive=gamer').arrive).toBeNull();
-  });
-
-  it("boots New Climb from another world's title straight into a run of Biome 1, whatever the save names", () => {
-    expect(boot('?new=gamer', 'biome-2')).toEqual({ world: 'biome-1', home: 'biome-1', named: false, arrive: 'gamer' });
-    expect(boot('?new=normal', 'biome-2').arrive).toBe('normal');
-    expect(boot('?new=sideways', 'biome-2')).toEqual(boot('', 'biome-2'));
+describe('handoffOf', () => {
+  it('takes a run in a world of the climb, and nothing else', () => {
+    expect(handoffOf({ world: 'biome-2', arrive: 'gamer' })).toEqual({ world: 'biome-2', arrive: 'gamer' });
+    expect(handoffOf({ world: 'biome-1', arrive: 'normal' })).toEqual({ world: 'biome-1', arrive: 'normal' });
+    for (const state of [null, 'biome-2', {}, { world: 'biome-2' }, { world: 'biome-2', arrive: 'sideways' }, { world: 'test-tower', arrive: 'normal' }]) {
+      expect(handoffOf(state)).toBeNull();
+    }
   });
 });
 
 describe('quitWorld', () => {
-  const quit = (query: string, saved: Parameters<typeof bootOf>[1]) => quitWorld(bootOf(new URLSearchParams(query), saved), saved);
-
-  it("shows the saved climb's title, so its Continue shows, from New Climb, a crossing or the title", () => {
-    expect(quit('?new=gamer', 'biome-2')).toBe('biome-2');
-    expect(quit('?new=normal', 'biome-2')).toBe('biome-2');
-    expect(quit('?world=biome-2&arrive=gamer', 'biome-1')).toBe('biome-1');
-    expect(quit('', 'biome-2')).toBe('biome-2');
+  it("shows the saved climb's title, so its Continue shows, after a handoff or from the title", () => {
+    expect(quitWorld(bootOf({ world: 'biome-1', arrive: 'gamer' }, null, 'biome-2'), 'biome-2')).toBe('biome-2');
+    expect(quitWorld(bootOf({ world: 'biome-2', arrive: 'gamer' }, null, 'biome-1'), 'biome-1')).toBe('biome-1');
+    expect(quitWorld(bootOf(null, null, 'biome-2'), 'biome-2')).toBe('biome-2');
   });
 
   it("shows Biome 1's title with no save, and a named world's own title whatever the save names", () => {
-    expect(quit('?world=biome-2&arrive=gamer', null)).toBe('biome-1');
-    expect(quit('?world=test-tower', 'biome-2')).toBe('test-tower');
-    expect(quit('?world=biome-1', 'biome-2')).toBe('biome-1');
+    expect(quitWorld(bootOf({ world: 'biome-2', arrive: 'gamer' }, null, null), null)).toBe('biome-1');
+    expect(quitWorld(bootOf(null, 'test-tower', 'biome-2'), 'biome-2')).toBe('test-tower');
   });
 });

@@ -17,7 +17,7 @@ import { createTouchControls } from './input/touch';
 import { loadWorld, WORLD_ABOVE, worldIdOf } from './level/worlds';
 import { arrivalSave, bestSteps, changesSave, clearSave, loadBests, loadSave, savedWorld, saveOf, withFinish, writeBests, writeSave, type Resume } from './store/save';
 import { loadSettings, saveSettings } from './store/settings';
-import { bootOf, PLAYING, quitWorld, savesOnLeave, scorePlays, simSteps, TITLE, transition, type AppAction, type AppState } from './ui/app';
+import { bootOf, handoffOf, PLAYING, quitWorld, savesOnLeave, scorePlays, simSteps, TITLE, transition, type AppAction, type AppState, type Handoff } from './ui/app';
 import { createCards } from './ui/cards';
 import { createMenu } from './ui/menu';
 import { createHiddenLedges } from './render/hidden';
@@ -70,7 +70,9 @@ container.addEventListener('contextmenu', (event) => event.preventDefault());
 
 const query = new URLSearchParams(location.search);
 const parseStarted = performance.now();
-const boot = bootOf(query, worldIdOf(savedWorld()));
+const boot = bootOf(handoffOf(history.state), worldIdOf(query.get('world')), worldIdOf(savedWorld()));
+// A handoff is for one load: a refresh after it boots the save.
+if (boot.arrive) history.replaceState(null, '');
 const worldId = boot.world;
 const world = loadWorld(worldId);
 const parseMs = performance.now() - parseStarted;
@@ -155,18 +157,12 @@ const CROSS_MS = 900;
 /** When the fade out of this world began, and when the fade into it began, for a page a crossing booted. */
 let crossedAt: number | null = null;
 let arrivedAt: number | null = null;
-if (boot.arrive) {
-  const url = new URL(location.href);
-  for (const key of ['world', 'arrive', 'new']) url.searchParams.delete(key);
-  history.replaceState(history.state, '', url);
-}
 
-/** Loads the page again with `params`, or with none, which boots the saved climb's world to its title. */
-function reboot(params: Readonly<Record<string, string>> = {}): void {
-  const url = new URL(location.href);
-  for (const key of ['world', 'arrive', 'new', 'start', 'play']) url.searchParams.delete(key);
-  for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
-  location.replace(url);
+/** Loads the page again into `handoff`'s run, or with none, which boots the saved climb's world to its title. */
+function reboot(handoff: Handoff | null = null): void {
+  for (const key of ['world', 'start', 'play']) query.delete(key);
+  history.replaceState(handoff, '', `${location.pathname}${query.size > 0 ? `?${query}` : ''}`);
+  location.reload();
 }
 let bests = loadBests();
 
@@ -241,7 +237,7 @@ let app: AppState = query.has('play') || boot.arrive ? PLAYING : TITLE;
 function dispatch(action: AppAction): void {
   const { state, effect } = transition(app, action);
   if (state === app) return;
-  if (effect?.kind === 'start' && boot.home !== worldId) return reboot({ new: effect.mode });
+  if (effect?.kind === 'start' && boot.home !== worldId) return reboot({ world: boot.home, arrive: effect.mode });
   const at = performance.now();
   if (effect) {
     if (effect.kind === 'quit') {

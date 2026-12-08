@@ -9,10 +9,9 @@ const labels = (page) => page.evaluate(() => [...document.querySelectorAll('#men
 const curtain = (page) => page.evaluate(() => Number(getComputedStyle(document.getElementById('fade')).opacity));
 const params = (page) => [...new URL(page.url()).searchParams.keys()];
 
-/** The arriving page, once it steps: the URL the crossing loaded, then Biome 2 in play. */
-export async function arrival(page, mode) {
-  await page.waitForURL((url) => url.searchParams.get('arrive') === mode && url.searchParams.get('world') === 'biome-2', { timeout: 15_000 });
-  await page.waitForFunction(() => window.__climb?.getState().app === 'playing', null, { timeout: 15_000 });
+/** The arriving page, once it steps: Biome 2 in play. */
+export async function arrival(page) {
+  await page.waitForFunction(() => window.__climb?.getState().app === 'playing' && window.__climb.getState().world.entities.sections[0].id === '2a-shore', null, { polling: 'raf', timeout: 15_000 });
   return getState(page);
 }
 
@@ -32,7 +31,7 @@ async function joinNormal({ page }, { outDir, device, port }) {
   await page.waitForTimeout(450);
   const fadingOut = await curtain(page);
   const shots = [await shoot(page, outDir, `join-fade-out-${device}`)];
-  const arrived = await arrival(page, 'normal');
+  const arrived = await arrival(page);
   const fadingIn = await curtain(page);
   shots.push(await shoot(page, outDir, `join-arrive-${device}`));
   await page.waitForTimeout(1200);
@@ -57,7 +56,7 @@ async function joinNormal({ page }, { outDir, device, port }) {
     arrivesAtSpawn: arrived.player.pos.x === spawn.x && arrived.player.pos.y === spawn.y && arrived.run.mode === 'normal',
     arrivesWithDash: arrived.run.powers.dash === true && arrived.run.powers.glide === false,
     fadesIn: fadingIn > 0 && lifted === 0,
-    urlClean: !query.includes('world') && !query.includes('arrive') && !query.includes('start'),
+    urlClean: !query.includes('world') && !query.includes('start'),
     savedBeforeFade: crossingSave?.world === 'biome-2' && crossingSave?.lanternId === null,
     savedAtSpawn: save?.world === 'biome-2' && save?.lanternId === null && save?.steps === 0,
     titleBootsBiome2: titleWorld === '2a-shore' && title[0] === 'Continue',
@@ -104,12 +103,13 @@ async function joinQuit({ page }, { outDir, device, port }) {
   await waitFor(page, () => window.__climb.getState().app === 'paused');
   await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
   const saved = JSON.parse((await page.evaluate((key) => localStorage.getItem(key), SAVE_KEY)) ?? 'null');
-  await page.goto(`http://localhost:${port}/?world=biome-2&arrive=gamer`);
-  await page.waitForFunction(() => window.__climb?.getState().app === 'playing');
-  const arrived = await getState(page);
+  await page.goto(`http://localhost:${port}/`);
+  await page.evaluate(() => history.replaceState({ world: 'biome-2', arrive: 'gamer' }, ''));
+  await page.reload();
+  const arrived = await arrival(page);
   const { labels: title, world: titleWorld } = await quit(page);
   const screenshot = await shoot(page, outDir, `join-quit-title-${device}`);
-  const quitUrlClean = params(page).every((key) => key !== 'world' && key !== 'arrive');
+  const quitUrlClean = params(page).every((key) => key !== 'world');
 
   // Biome 2's spawn save, as a Normal crossing leaves it: New Climb from its title begins Biome 1, and Quit comes back to it.
   await page.evaluate((key) => localStorage.setItem(key, JSON.stringify({ version: 1, world: 'biome-2', lanternId: null, y: 0, powers: { dash: true }, taken: [], steps: 0 })), SAVE_KEY);
@@ -134,7 +134,7 @@ async function joinQuit({ page }, { outDir, device, port }) {
     gamerQuitToBiome2: afterGamer.world === '2a-shore' && afterGamer.labels[0] === 'Continue',
     newNormalKeepsSave: normal.run.mode === 'normal' && keptAtNormal?.world === 'biome-2',
     normalQuitToBiome2: afterNormal.world === '2a-shore' && afterNormal.labels[0] === 'Continue',
-    newUrlClean: params(page).every((key) => key !== 'new' && key !== 'world'),
+    newUrlClean: params(page).every((key) => key !== 'world'),
   };
   return { screenshot, shots, saved, title, titleWorld, biome2Title, afterGamer, keptAtNormal, afterNormal, checks, pass: Object.values(checks).every(Boolean) };
 }

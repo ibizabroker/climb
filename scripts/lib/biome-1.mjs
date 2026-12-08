@@ -148,8 +148,7 @@ async function biomeGamerBest({ page }, { outDir, device, port }) {
   }));
   const bests = JSON.parse((await page.evaluate(() => localStorage.getItem('climb.best.v1'))) ?? '{}');
   const crossing = await shoot(page, outDir, `biome-1-gamer-crossing-${device}`);
-  await page.waitForURL((url) => url.searchParams.get('arrive') === 'gamer', { timeout: 15_000 });
-  await page.waitForFunction(() => window.__climb?.getState().app === 'playing', null, { timeout: 15_000 });
+  await page.waitForFunction(() => window.__climb?.getState().app === 'playing' && window.__climb.getState().world.entities.sections[0].id === '2a-shore', null, { timeout: 15_000 });
   await page.waitForTimeout(1200);
   const arrived = await getState(page);
   const screenshot = await shoot(page, outDir, `biome-1-gamer-arrived-${device}`);
