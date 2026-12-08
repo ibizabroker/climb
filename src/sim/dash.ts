@@ -1,10 +1,11 @@
 import { contactsAt } from './collide';
 import { fallStart, isInLedgeGrace, isInputLocked, PLAYER_BODY } from './player';
 import { DASH_CHARGES, type Powers, type RunState, type SystemStep } from './run-types';
+import { slingAim, slingStar } from './sling';
 import { activeWorld } from './solids';
 import { touchesReach } from './triggers';
 import { msToSteps, type Tuning } from './tuning';
-import type { InputFrame, Player, Rect, Side } from './types';
+import type { InputFrame, Player, Rect, Side, Vec2 } from './types';
 import type { World } from './world';
 
 /**
@@ -35,6 +36,11 @@ function dashSide(player: Player, facing: Side): Side {
   return mode.kind === 'wallSlide' ? (mode.side === 1 ? -1 : 1) : facing;
 }
 
+/** A sling faces the way it flies, and one aimed straight up or down keeps the facing, so every dash has a real side to draw. */
+function slingSide(aim: Vec2, facing: Side): Side {
+  return aim.x > 0 ? 1 : aim.x < 0 ? -1 : facing;
+}
+
 /** A press that launches a jump this step wins over a dash on the same step, so it keeps the charge. */
 function jumpsNow(player: Player, input: InputFrame, tuning: Tuning): boolean {
   const { mode } = player;
@@ -43,16 +49,18 @@ function jumpsNow(player: Player, input: InputFrame, tuning: Tuning): boolean {
 
 /**
  * A jump buffered in the air rides through the dash, as does one pressed in it, and fires as the dash ends if it still
- * can. With the glide, such a press still held then may spend Wisp, as `stepPotions` decides.
+ * can. With the glide, such a press still held then may spend Wisp, as `stepPotions` decides. A sling is the same dash
+ * along `aim`.
  */
-function startDash(player: Player, side: Side, tuning: Tuning): Player {
+function startDash(player: Player, side: Side, aim: Vec2 | null, tuning: Tuning): Player {
   const { mode, pos } = player;
   return {
     pos,
-    vel: { x: side * tuning.dashSpeed, y: 0 },
+    vel: aim ? { x: aim.x * tuning.dashSpeed, y: aim.y * tuning.dashSpeed } : { x: side * tuning.dashSpeed, y: 0 },
     mode: {
       kind: 'dash',
       side,
+      ...(aim && { aim }),
       steps: 0,
       sinceGround: mode.kind === 'grounded' ? 0 : null,
       bufferedJump: mode.kind === 'airborne' ? mode.bufferedJump : null,
@@ -75,11 +83,13 @@ export const stepDash: SystemStep = (run, { input, world, tuning }) => {
   const cooldown = Math.max(0, run.dash.cooldown - 1);
   const free = player.mode.kind !== 'dash' && player.mode.kind !== 'dead';
   if (input.dashPressed && powers.dash && charges > 0 && cooldown === 0 && free && !jumpsNow(player, input, tuning)) {
-    const side = dashSide(player, facing);
+    const star = slingStar(run, world);
+    const aim = star && slingAim(player.pos, star);
+    const side = aim ? slingSide(aim, facing) : dashSide(player, facing);
     const contacts = contactsAt(player.pos, PLAYER_BODY, activeWorld(run, world).solids);
-    if (!(side === 1 ? contacts.right : contacts.left)) {
+    if (aim || !(side === 1 ? contacts.right : contacts.left)) {
       const dash = { charges: charges - 1, cooldown: msToSteps(tuning.dashCooldownMs) };
-      return { ...run, facing: side, powers, dash, player: startDash(player, side, tuning) };
+      return { ...run, facing: side, powers, dash, player: startDash(player, side, aim, tuning) };
     }
   }
   if (facing === run.facing && powers === run.powers && charges === run.dash.charges && cooldown === run.dash.cooldown) return run;

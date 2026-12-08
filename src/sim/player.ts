@@ -1,4 +1,4 @@
-import { contactsAt, isBesideWall, moveAndCollide } from './collide';
+import { contactsAt, isBesideWall, isStopped, moveAndCollide } from './collide';
 import { msToSteps, type Tuning } from './tuning';
 import {
   STEP_HZ,
@@ -229,26 +229,37 @@ function jumpFrom(mode: PlayerMode, from: Vec2, pos: Vec2, contacts: Contacts, m
   };
 }
 
+const DASH_LEFT: Vec2 = { x: -1, y: 0 };
+const DASH_RIGHT: Vec2 = { x: 1, y: 0 };
+
 /**
  * One step of a dash. A jump, pressed now or buffered, fires on the floor or in coyote time and turns the dash
  * into a jump. A wall or the end of `dashMs` ends it, and a jump still buffered then fires as it would after any
  * move. The dash leaves at no more than run speed, so steering works again at once.
+ *
+ * A sling is the same dash along its aim, so it ends where its thread says, or at the first solid in the way: a wall,
+ * a floor or a ceiling, where it stops dead. A rising one slips past a ledge corner as a jump does. Once it leaves the
+ * floor it has no coyote time, so no jump fires in mid air. It counts as a fall: the height it loses can kill, in
+ * flight as in a fall, and it never resets the height fallen.
  */
 function stepDashing(player: Player, mode: Extract<PlayerMode, { kind: 'dash' }>, input: InputFrame, world: World, tuning: Tuning): Player {
   const seconds = Math.min(STEP_SECONDS, tuning.dashMs / 1000 - mode.steps * STEP_SECONDS);
-  const { pos, contacts } = moveAndCollide(player.pos, PLAYER_BODY, { x: mode.side * tuning.dashSpeed * seconds, y: 0 }, world.solids, 0);
-  const sinceGround = contacts.below ? 0 : mode.sinceGround === null ? null : mode.sinceGround + 1;
+  const aim = mode.aim ?? (mode.side === 1 ? DASH_RIGHT : DASH_LEFT);
+  const delta = { x: aim.x * tuning.dashSpeed * seconds, y: aim.y * tuning.dashSpeed * seconds };
+  const { pos, contacts } = moveAndCollide(player.pos, PLAYER_BODY, delta, world.solids, tuning.cornerCorrection);
+  const sinceGround = contacts.below ? 0 : mode.sinceGround === null || mode.aim ? null : mode.sinceGround + 1;
   const coyoteSteps = msToSteps(tuning.coyoteMs);
   const highest = Math.max(mode.fallFrom, pos.y);
-  const leaving = mode.side * Math.min(tuning.dashSpeed, tuning.runSpeed);
+  if (mode.aim && !contacts.below && highest - pos.y > world.fallLimit) return { pos, vel: { x: 0, y: 0 }, mode: { kind: 'dead', cause: 'fall' } };
+  const leaving = aim.x * Math.min(tuning.dashSpeed, tuning.runSpeed);
   const { wantsJump, jumpBuffer } = jumpWanted(mode, input, tuning);
   if (wantsJump && sinceGround !== null && sinceGround <= coyoteSteps) return launchJump(pos, leaving, highest, tuning);
 
-  const hitWall = mode.side === 1 ? contacts.right : contacts.left;
+  const stopped = isStopped(contacts, aim);
   const moved: PlayerMode = { ...mode, steps: mode.steps + 1, sinceGround, bufferedJump: jumpBuffer };
-  if (!hitWall && moved.steps < dashSteps(tuning)) return { pos, vel: { x: mode.side * tuning.dashSpeed, y: 0 }, mode: moved };
+  if (!stopped && moved.steps < dashSteps(tuning)) return { pos, vel: { x: aim.x * tuning.dashSpeed, y: aim.y * tuning.dashSpeed }, mode: moved };
   const next = classify(moved, contacts, input.move, 0, jumpBuffer, coyoteSteps, highest);
-  const vx = hitWall ? 0 : leaving;
+  const vx = stopped ? 0 : leaving;
   const jumped = wantsJump ? jumpFrom(next, player.pos, pos, contacts, input.move, vx, highest, world, tuning) : null;
   return jumped ?? { pos, vel: { x: vx, y: 0 }, mode: next };
 }

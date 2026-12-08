@@ -135,6 +135,11 @@ export function contactsAt(pos: Vec2, body: Body, solids: readonly Rect[]): Cont
   return { below, above, left, right };
 }
 
+/** Whether a face the body rests against stops a move along `aim`. A move along a face is not stopped. */
+export function isStopped(contacts: Contacts, aim: Vec2): boolean {
+  return (aim.x > 0 && contacts.right) || (aim.x < 0 && contacts.left) || (aim.y > 0 && contacts.above) || (aim.y < 0 && contacts.below);
+}
+
 /** Whether a wall face on `side` is level with the body and at most `reach` away from it. */
 export function isBesideWall(
   pos: Vec2,
