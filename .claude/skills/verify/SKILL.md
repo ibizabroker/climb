@@ -135,6 +135,8 @@ On a real phone, open the page with `?perf` for an on-screen readout over the la
 
 Bundle size: `npm run build` prints the gzipped JavaScript size.
 
+URL parameters (`?world=`, `?start=`, `?play`, `?debug`, `?perf`, `?quality=`), the tuning panel and `window.__climb` work only on the dev server. A build ignores them, and `vite build` fails if `src/debug/` code would ship.
+
 ## Evidence
 
 - Save screenshots to `/tmp/swarm-<pr-id>/worker-<n>/<slug>.png` or the `--out` directory you were given, and report each path.
