@@ -113,8 +113,8 @@ describe('parseChunk', () => {
     ]);
   });
 
-  it('floats each potion, seed and spark at the centre of its tile', () => {
-    const { drafts } = parse(['fewu*k', '######']);
+  it('floats each potion, seed, spark and star at the centre of its tile', () => {
+    const { drafts } = parse(['fewu*k+', '#######']);
     expect(drafts.potions.map((p) => [p.kind, p.pos])).toEqual([
       ['feather', { x: 0.5, y: 1.5 }],
       ['ember', { x: 1.5, y: 1.5 }],
@@ -123,6 +123,7 @@ describe('parseChunk', () => {
     ]);
     expect(drafts.seeds).toEqual([{ id: 't:0', pos: { x: 4.5, y: 1.5 } }]);
     expect(drafts.sparks).toEqual([{ id: 't:0', pos: { x: 5.5, y: 1.5 } }]);
+    expect(drafts.stars).toEqual([{ at: { x: 6.5, y: 1.5 } }]);
   });
 
   it('numbers lanterns bottom up, so editing a row above them keeps their ids', () => {

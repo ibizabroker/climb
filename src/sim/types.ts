@@ -75,9 +75,11 @@ export type PlayerMode =
       readonly fallFrom: number;
     }
   | {
-      /** Straight sideways at the dash speed, with no gravity. */
+      /** Straight at the dash speed, with no gravity: sideways, or along `aim`. */
       readonly kind: 'dash';
       readonly side: Side;
+      /** The unit vector a sling flies along. A plain dash never has the key, not even as undefined, because goldens hash every key of the mode. */
+      readonly aim?: Vec2;
       /** Whole steps the dash has moved, 0 before its first. */
       readonly steps: number;
       /** Whole steps since the feet last stood on a floor during the dash, or null for a dash begun off the floor. */

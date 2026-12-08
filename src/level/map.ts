@@ -24,6 +24,7 @@ const COLORS = {
   lantern: [0x52, 0xff, 0xc6],
   dormant: [0x2a, 0x80, 0x63],
   spark: [0xc8, 0xff, 0xec],
+  star: [0xe4, 0xd8, 0xff],
   headwind: [0x1c, 0x24, 0x34],
   tailwind: [0x34, 0x24, 0x1c],
   dash: [0xb0, 0x7c, 0xff],
@@ -101,6 +102,7 @@ export function mapOf(world: World): MapImage {
   for (const p of e.potions) tile(p.pos, COLORS[p.kind]);
   for (const s of e.seeds) tile(s.pos, COLORS.seed);
   for (const s of e.sparks) tile(s.pos, COLORS.spark);
+  for (const s of e.stars) tile(s.at, COLORS.star);
   for (const s of e.shrines) tile(s.base, s.kind === 'crown' ? COLORS.crown : COLORS[s.power], 2);
   tile(world.spawn, COLORS.spawn);
   for (const section of e.sections) {

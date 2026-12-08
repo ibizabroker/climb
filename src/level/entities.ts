@@ -80,6 +80,11 @@ export interface Spark {
   readonly pos: Vec2;
 }
 
+/** What a sling aims at. It has no state. `at` is the centre of the tile. */
+export interface Star {
+  readonly at: Vec2;
+}
+
 /** One per chunk of a biome. `top` is the next section's `bottom`. */
 export interface Section {
   /** The chunk's id. */
@@ -98,6 +103,7 @@ export interface Entities {
   readonly seeds: readonly Seed[];
   readonly winds: readonly Wind[];
   readonly sparks: readonly Spark[];
+  readonly stars: readonly Star[];
   /** Bottom to top. */
   readonly sections: readonly Section[];
 }
@@ -116,6 +122,7 @@ export interface EntityDrafts {
   readonly seeds: readonly NamedDraft<Seed>[];
   readonly winds: readonly Wind[];
   readonly sparks: readonly NamedDraft<Spark>[];
+  readonly stars: readonly Star[];
   readonly sections: readonly Section[];
 }
 
@@ -144,6 +151,7 @@ export function entitiesOf(drafts: Partial<EntityDrafts>): Entities {
     seeds: numbered(named<SeedId, NamedDraft<Seed>>('seed', drafts.seeds)),
     winds: drafts.winds ?? [],
     sparks: numbered(named<SparkId, NamedDraft<Spark>>('spark', drafts.sparks)),
+    stars: drafts.stars ?? [],
     sections: drafts.sections ?? [],
   };
 }

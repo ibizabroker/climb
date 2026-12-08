@@ -27,12 +27,13 @@ export type Tile =
   | { readonly kind: 'potion'; readonly potion: PotionKind }
   | { readonly kind: 'seed' }
   | { readonly kind: 'wind'; readonly side: Side }
-  | { readonly kind: 'spark' };
+  | { readonly kind: 'spark' }
+  | { readonly kind: 'star' };
 
 /**
  * The tile alphabet. Thorns and each side of wind merge into rectangles like solids. Each horizontal run of crumbler or
- * hidden tiles is one platform. Lanterns and shrines stand on the bottom of their tile, and potions, seeds and sparks
- * float at its centre.
+ * hidden tiles is one platform. Lanterns and shrines stand on the bottom of their tile, and potions, seeds, sparks
+ * and stars float at its centre.
  */
 export const TILES = {
   '#': { kind: 'solid' },
@@ -55,6 +56,7 @@ export const TILES = {
   '<': { kind: 'wind', side: -1 },
   '>': { kind: 'wind', side: 1 },
   k: { kind: 'spark' },
+  '+': { kind: 'star' },
 } as const satisfies Readonly<Record<string, Tile>>;
 
 export type TileChar = keyof typeof TILES;
@@ -151,6 +153,7 @@ export function parseChunk(chunk: Chunk): ChunkLevel {
   const potions: EntityDrafts['potions'][number][] = [];
   const seeds: EntityDrafts['seeds'][number][] = [];
   const sparks: EntityDrafts['sparks'][number][] = [];
+  const stars: EntityDrafts['stars'][number][] = [];
   for (let y = 0; y < height; y++) {
     const row = chunk.rows[height - 1 - y]!;
     for (let x = 0; x < row.length; x++) {
@@ -166,6 +169,7 @@ export function parseChunk(chunk: Chunk): ChunkLevel {
       else if (tile.kind === 'potion') potions.push({ kind: tile.potion, pos: centre });
       else if (tile.kind === 'seed') seeds.push({ id: `${chunk.id}:${seeds.length}`, pos: centre });
       else if (tile.kind === 'spark') sparks.push({ id: `${chunk.id}:${sparks.length}`, pos: centre });
+      else if (tile.kind === 'star') stars.push({ at: centre });
     }
   }
   return {
@@ -183,6 +187,7 @@ export function parseChunk(chunk: Chunk): ChunkLevel {
       seeds,
       winds: windsOf(chunk),
       sparks,
+      stars,
     },
   };
 }

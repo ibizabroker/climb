@@ -25,6 +25,7 @@ const BAND = 4;
  * - A crumbler, potion spot or hidden platform that is not at rest, since it changes with the player away.
  * - A lit lantern, since lighting one looks for the highest lit.
  * - The shrines, which are few.
+ * - The stars, since a sling looks farther than `reach`.
  */
 export function nearWorlds(world, tuning) {
   const { solids, entities } = world;

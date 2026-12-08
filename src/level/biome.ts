@@ -36,6 +36,7 @@ export function parseBiome(chunks: ChunkStack): Level {
     seeds: [] as EntityDrafts['seeds'][number][],
     winds: [] as EntityDrafts['winds'][number][],
     sparks: [] as EntityDrafts['sparks'][number][],
+    stars: [] as EntityDrafts['stars'][number][],
   };
   let spawn: Vec2 | null = null;
   let bottom = 0;
@@ -63,6 +64,7 @@ export function parseBiome(chunks: ChunkStack): Level {
     drafts.seeds.push(...d.seeds.map((s) => ({ ...s, pos: at(s.pos) })));
     drafts.winds.push(...d.winds.map((w) => ({ ...w, rect: rect(w.rect) })));
     drafts.sparks.push(...d.sparks.map((s) => ({ ...s, pos: at(s.pos) })));
+    drafts.stars.push(...d.stars.map((s) => ({ at: at(s.at) })));
     sections.push({ id: chunk.id, bottom, top: bottom + level.height });
     bottom += level.height;
   });
