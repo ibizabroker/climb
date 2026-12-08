@@ -127,6 +127,23 @@ describe('stepDash', () => {
     expect(jump.pos.x + 0.375).toBeGreaterThan(6.5);
   });
 
+  it('refills at a wall jump fired on the step the dash reaches the wall', () => {
+    const frames = script({ steps: 11, jump: true }, { steps: 1, move: 1, dash: true }, { steps: 4, move: 1 }, { steps: 30, move: 1, jump: true }, { steps: 1, dash: true });
+    const trace = simulateRun(placed(powered(PROVING), 15, 6), frames, PROVING);
+    expect(trace.some((run) => run.player.mode.kind === 'wallSlide')).toBe(false);
+    expect(starts(trace)).toEqual([11, 46]);
+  });
+
+  it('refills at a jump buffered before the landing', () => {
+    const start = placed(powered(TEST_ROOM), 11, 1);
+    const hop = [{ steps: 11, jump: true }, { steps: 1, dash: true }];
+    const landing = simulateRun(start, script(...hop, { steps: 200 }), TEST_ROOM).findIndex((run) => run.player.mode.kind === 'grounded');
+    const press = landing - 8;
+    const trace = simulateRun(start, script(...hop, { steps: press - 12 }, { steps: 20, jump: true }, { steps: 1, jump: true, dash: true }), TEST_ROOM);
+    expect(trace.some((run) => run.player.mode.kind === 'grounded')).toBe(false);
+    expect(starts(trace)).toEqual([11, press + 20]);
+  });
+
   it('faces the way it dashed off a wall, so a neutral dash after goes that way too', () => {
     const slide = simulateRun(powered(TEST_ROOM), script({ steps: 40, move: -1 }, { steps: 1, move: -1, jump: true }, { steps: 40, move: -1 }), TEST_ROOM).at(-1)!;
     const trace = simulateRun(slide, script({ steps: 1, move: -1, dash: true }, { steps: 200 }, { steps: 1, dash: true }), TEST_ROOM);
