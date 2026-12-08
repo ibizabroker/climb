@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { unpressableStep } from '../../src/debug/replay-frames.ts';
 import { parseReplay } from '../../src/debug/replay-json.ts';
 import { worldNamed } from '../../src/game/worlds.ts';
+import { entitiesOf } from '../../src/level/entities.ts';
 import { loadWorld } from '../../src/level/worlds.ts';
 import { startRun } from '../../src/sim/run-types.ts';
 import { stepRun } from '../../src/sim/run.ts';
@@ -114,6 +115,22 @@ describe('route search', { timeout: 60_000 }, () => {
 });
 
 describe('near worlds', { timeout: 60_000 }, () => {
+  it("keeps a floor at the end of Wisp's look ahead from the bottom of a band at the top fall speed, the farthest a step reads", () => {
+    const powers = { dash: false, glide: false, sling: false };
+    const pressed = (top) => {
+      const world = { solids: [{ left: 0, bottom: top - 1, right: 20, top }], spawn: { x: 10, y: 8 }, fallLimit: 32, height: 20, entities: entitiesOf({}), entry: powers };
+      const start = startRun(world, { mode: 'normal', checkpoint: null, powers, taken: [] });
+      const mode = { kind: 'airborne', origin: { via: 'drop' }, steps: 50, bufferedJump: null, fallFrom: 12 };
+      const run = { ...start, potion: { kind: 'wisp', stepsLeft: 100 }, player: { pos: world.spawn, vel: { x: 0, y: -tuning.maxFallSpeed }, mode } };
+      const whole = stepRun(run, frame(0, true, true), world, tuning);
+      expect(stepRun(run, frame(0, true, true), nearWorlds(world, tuning)(run), tuning)).toEqual(whole);
+      return whole;
+    };
+    // The press step falls a sixth of a tile and the look ahead 2.5 more, to 5.33.
+    expect(pressed(5.4).potion).not.toBeNull();
+    expect(pressed(5.3).potion).toBeNull();
+  });
+
   const replays = ['b-hollow-clear', 'e-crown-upper'].map((name) => ['biome-1', `biome-1-${name}`]).concat(['b-sea-clear', 'd-gills-clear', 'e-ember-clear'].map((name) => ['biome-2', `biome-2-${name}`]));
   it.each(replays)('steps every state of %s, %s as the whole world does', (id, name) => {
     const world = loadWorld(id);

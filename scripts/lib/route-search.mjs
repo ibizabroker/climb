@@ -30,6 +30,7 @@ const BAND = 4;
 export function nearWorlds(world, tuning) {
   const { solids, entities } = world;
   // The farthest a step looks is Wisp's fall through the jump buffer, after the step's own move.
+  // A dash or a sling moves one step at the dash speed and looks no farther, which is less at any tuning in range.
   const topSpeed = Math.max(tuning.maxFallSpeed, tuning.jumpVelocity, tuning.wallJumpVelocityY);
   const reach = topSpeed * (tuning.jumpBufferMs / 1000 + 3 / 120);
   const bands = new Map();
