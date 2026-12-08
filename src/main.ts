@@ -1,6 +1,7 @@
 import { createAudio } from './audio/engine';
 import { musicKeyAt, type MusicKey } from './audio/music';
 import { copyText } from './debug/clipboard';
+import { createGod } from './debug/god';
 import { installDebugHook, runSummary } from './debug/hook';
 import { createPanel } from './debug/panel';
 import { parseReplay, stringifyReplay } from './debug/replay-json';
@@ -68,7 +69,7 @@ if (!container) throw new Error('missing #app');
 // A native menu over the game takes the keyup of a key held under it, as a two-finger tap on a trackpad does.
 container.addEventListener('contextmenu', (event) => event.preventDefault());
 
-/** The debug parameters: `?world=`, `?start=`, `?play` and the rest. A build reads none, whatever the link says. */
+/** The debug parameters: `?world=`, `?start=`, `?play`, `?god` and the rest. A build reads none, whatever the link says. */
 const query = new URLSearchParams(__DEV_SERVER__ ? location.search : '');
 const parseStarted = performance.now();
 const boot = bootOf(handoffOf(history.state), worldIdOf(query.get('world')), worldIdOf(savedWorld()));
@@ -168,6 +169,8 @@ function reboot(handoff: Handoff | null = null): void {
 let bests = loadBests();
 
 let tick = 0;
+/** On the dev server only, `?god` stops deaths, turns on every power, and lets `F` toggle flight. */
+const god = __DEV_SERVER__ && query.has('god') ? createGod(window) : null;
 let previous: RunState = startRun(world, start);
 let current: RunState = previous;
 let animator = createAnimator(BLINK_SEED, current.player, tuning);
@@ -354,8 +357,8 @@ function persistIfClimbing(): void {
   if (savesOnLeave(app)) persist();
 }
 
-/** A run begun by `?start=` skips the climb up to its lantern, so its time says nothing about the climb. */
-const timesCount = (): boolean => session.kind !== 'playing' && (start !== devStart || devStart === NEW_CLIMB);
+/** A run begun by `?start=` skips the climb up to its lantern, so its time says nothing about the climb. Nor does one in god mode. */
+const timesCount = (): boolean => !god && session.kind !== 'playing' && (start !== devStart || devStart === NEW_CLIMB);
 
 /** Progress saves the climb, and a finish keeps its time if it is the best. */
 function keepProgress(events: readonly RunEvent[]): void {
@@ -420,6 +423,7 @@ const loop = createLoop({
     }
     // The step that finds the replay over leaves the run where the replay's last frame put it.
     if (!ended) current = stepRun(current, input, world, stepTuning);
+    if (god && session.kind === 'live') current = god.after(previous, current);
     const events = runEvents(previous, current, world);
     recorder?.recordEvents(tick, events);
     audio.play(events, current.player.pos.y / world.height);
