@@ -42,6 +42,7 @@ jobs:
     outputs:
       slow: ${{ steps.jobs.outputs.slow }}
       biome-2: ${{ steps.jobs.outputs.biome-2 }}
+      biome-3: ${{ steps.jobs.outputs.biome-3 }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -106,11 +107,26 @@ jobs:
       - run: npm ci
       - run: npm run test:biome-2:slow -- --shard=${{ matrix.shard }}/2
 
+  # Biome 3's fast and slow tests share one runner.
+  biome-3:
+    needs: changes
+    if: needs.changes.outputs.biome-3 == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run test:biome-3
+
   # The one check to require: it fails when a job above failed or was cancelled, and passes when each passed or skipped.
   # A title or body edit skips them all, so its run reports under another name and cannot turn a red ci green.
   ci:
     name: ${{ github.event.action == 'edited' && !github.event.changes.base && 'title or body edit' || 'ci' }}
-    needs: [check, changes, slow, biome-2, biome-2-slow]
+    needs: [check, changes, slow, biome-2, biome-2-slow, biome-3]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

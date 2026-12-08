@@ -15,6 +15,7 @@
     "test:slow": "vitest run --project slow --maxWorkers=100%",
     "test:biome-2": "vitest run --project biome-2",
     "test:biome-2:slow": "vitest run --project biome-2-slow --maxWorkers=100%",
+    "test:biome-3": "vitest run --project biome-3 --maxWorkers=100% --passWithNoTests",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.sim.json --noEmit",
     "lint": "eslint .",
     "drive": "node scripts/drive.mjs",

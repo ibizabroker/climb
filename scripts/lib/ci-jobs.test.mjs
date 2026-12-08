@@ -6,13 +6,14 @@ const jobs = (...files) => [...jobsFor(files)].sort();
 
 it('runs every slow job for a change to the sim, the shared level code, the search, or CI', () => {
   for (const file of ['src/sim/tuning.ts', 'src/level/worlds.ts', 'scripts/lib/route-search.mjs', 'package.json', '.github/workflows/ci.yml']) {
-    expect(jobs(file), file).toEqual(['biome-2', 'slow']);
+    expect(jobs(file), file).toEqual(['biome-2', 'biome-3', 'slow']);
   }
 });
 
 it("runs only a biome's own job for a change to it, and none for a change no slow test reads", () => {
   expect(jobs('src/level/biome-1/e-crown.ts', 'scripts/replays/biome-1-clear.json', 'scripts/lib/e-crown-carried.slow.test.mjs')).toEqual(['slow']);
   expect(jobs('src/level/biome-2/a-shore.ts', 'scripts/lib/biome-2/a-shore-gates.slow.test.mjs')).toEqual(['biome-2']);
+  expect(jobs('src/level/biome-3/a.ts', 'src/game/biome-3/b.slow.test.ts', 'scripts/replays/biome-3-clear.json')).toEqual(['biome-3']);
   expect(jobs('src/render/terrain.ts', 'scripts/lib/menus.mjs', 'index.html')).toEqual([]);
 });
 

@@ -13,5 +13,5 @@ it('runs every committed test file in exactly one vitest project', () => {
 });
 
 it('runs a Biome 2 test in the biome-2 project wherever it sits', () => {
-  expect(['src/render/biome-2/sky.test.ts', 'src/level/biome-2/x.slow.test.ts', 'src/game/replays.test.ts'].map(projectsOf)).toEqual([['biome-2'], ['biome-2-slow'], ['fast']]);
+  expect(['src/render/biome-2/sky.test.ts', 'src/level/biome-2/x.slow.test.ts', 'src/game/replays.test.ts', 'src/game/biome-3/x.test.ts', 'scripts/lib/biome-3/y.slow.test.mjs'].map(projectsOf)).toEqual([['biome-2'], ['biome-2-slow'], ['fast'], ['biome-3'], ['biome-3']]);
 });
