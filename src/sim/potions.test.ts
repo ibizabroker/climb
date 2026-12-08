@@ -196,12 +196,13 @@ describe('Wisp', () => {
       const glider = { ...run, powers: { dash: true, glide: true } };
       const trace = play(glider, { steps: 1, dash: true, move: 1 }, { steps: 9, move: 1 }, { steps: hold, jump: true, move: 1 }, { steps: 40, move: 1 });
       const end = trace.findIndex((step, i) => i > 0 && step.player.mode.kind !== 'dash');
-      return { end, wisp: trace.findIndex((step) => step.player.vel.y === DEFAULT_TUNING.jumpVelocity) };
+      return { end, wisp: trace.findIndex((step) => step.player.vel.y === DEFAULT_TUNING.jumpVelocity), trace };
     };
 
-    it('and held to its end spends Wisp as the dash ends', () => {
-      const { end, wisp } = dashing(40);
+    it('and held to its end spends Wisp as the dash ends, and does not refill the dash', () => {
+      const { end, wisp, trace } = dashing(40);
       expect(wisp).toBe(end);
+      expect(trace[end + 1]!.dash.charges).toBe(0);
     });
 
     it('and let go before its end spends nothing', () => {

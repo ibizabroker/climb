@@ -24,6 +24,8 @@ const HOP_THROUGH_CAP = script({ steps: 2, move: -1 }, { steps: 40, move: -1, ju
 const powered = (world: World): RunState => startRun(world, POWERED);
 const placed = (run: RunState, x: number, y: number): RunState => ({ ...run, player: { ...run.player, pos: { x, y } } });
 const onFarLedge = () => placed(powered(PROVING), 14.5, 6);
+/** A floor that ends at 5 with nothing past it. */
+const PLATEAU: World = { ...TEST_ROOM, solids: [{ left: 0, bottom: 0, right: 5, top: 1 }] };
 const dashing = (run: RunState) => run.player.mode.kind === 'dash';
 /** The steps on which a dash began. */
 const starts = (trace: readonly RunState[]) =>
@@ -108,6 +110,16 @@ describe('stepDash', () => {
     const ground = simulateRun(powered(TEST_ROOM), script({ steps: 1, dash: true }, { steps: 3 }, { steps: 1, jump: true }), TEST_ROOM).at(-1)!.player;
     expect(ground.mode).toMatchObject({ kind: 'airborne', origin: { via: 'jump' } });
     expect(ground.vel.x).toBe(DEFAULT_TUNING.runSpeed);
+  });
+
+  it.each([
+    ['on the floor it began on', 3, 3],
+    ['in coyote time during it', 3.9, 8],
+    ['in coyote time after it', 2.5, 22],
+  ])('does not refill at a jump out of a floor dash, %s', (_, x, wait) => {
+    const trace = simulateRun(placed(powered(PLATEAU), x, 1), script({ steps: 1, move: 1, dash: true }, { steps: wait }, { steps: 10, jump: true }), PLATEAU);
+    expect(trace[wait + 1]!.player.mode).toMatchObject({ kind: 'airborne', origin: { via: 'jump' }, steps: 0 });
+    expect(trace.at(-1)!.dash.charges).toBe(0);
   });
 
   it.each([1, 0] as const)('wall-jumps where an air dash meets the wall when jump was pressed during it, stick %i', (move) => {
