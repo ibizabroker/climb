@@ -25,6 +25,9 @@ export interface RigFacts {
   readonly events: readonly RigEvent[];
 }
 
+/** The upright part of a sling's aim past which it is steep: 30 degrees off level. */
+const STEEP_AIM = 0.5;
+
 function facingAfter(last: Side, previous: Player, current: Player, input: InputFrame, tuning: Tuning): Side {
   const { mode } = current;
   if (mode.kind === 'wallSlide' || mode.kind === 'dash') return mode.side;
@@ -90,6 +93,10 @@ export function readFacts(
     case 'wallSlide':
       return { facing, forward: 0, rise: vel.y, motion: { kind: 'wall' }, events };
     case 'dash':
+      // A steep sling takes the pose of a rise or a fall, because the dash pose leans into a level line.
+      if (mode.aim && Math.abs(mode.aim.y) > STEEP_AIM) {
+        return { facing, forward: vel.x * facing, rise: vel.y, motion: { kind: 'air', fallTiles: 0 }, events };
+      }
       return { facing, forward: vel.x * facing, rise: 0, motion: { kind: 'dash' }, events };
     case 'dead':
       return {

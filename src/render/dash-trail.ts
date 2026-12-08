@@ -1,6 +1,6 @@
 import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Group, Mesh, ShaderMaterial } from 'three';
 import { UMBO } from '../art/umbo/spec';
-import { STEP_HZ, STEP_SECONDS, type Player } from '../sim/types';
+import { STEP_HZ, STEP_SECONDS, type Player, type Vec2 } from '../sim/types';
 import { rgb } from './glsl';
 import type { Umbo } from './umbo';
 
@@ -102,14 +102,20 @@ export function createDashTrail(umbo: Umbo, lightHex: string): DashTrail {
   object.add(ribbon);
 
   const history: TrailPoint[] = [];
-  let facing = 1;
+  /** The way the dash goes, and the ribbon's width across it. */
+  let ahead: Vec2 = { x: 1, y: 0 };
+  let across: Vec2 = { x: 0, y: 1 };
 
   return {
     object,
     step(player) {
       const newest = history[0];
-      const dashing = player.mode.kind === 'dash';
-      if (dashing) facing = player.mode.side;
+      const { mode } = player;
+      const dashing = mode.kind === 'dash';
+      if (dashing) {
+        ahead = mode.aim ?? { x: mode.side, y: 0 };
+        across = mode.aim ? { x: -mode.aim.y, y: mode.aim.x } : { x: 0, y: 1 };
+      }
       const glow = dashing ? 1 : Math.max(0, (newest?.glow ?? 0) - GLOW_FADE_PER_STEP);
       history.unshift({ x: player.pos.x, y: player.pos.y, glow });
       if (history.length > HISTORY) history.length = HISTORY;
@@ -124,9 +130,10 @@ export function createDashTrail(umbo: Umbo, lightHex: string): DashTrail {
         ghosts[i]?.setOpacity(opacity);
       });
       const last = images.at(-1)!;
-      const head = 3 * TILE * facing;
-      // The sheet's ribbon, from the chest to the last afterimage, in tiles with y up.
-      corners.array.set([head, 30 * TILE, 0, last.dx, last.dy + 26 * TILE, 0, last.dx, last.dy + 20 * TILE, 0, head, 10 * TILE, 0]);
+      // The sheet's ribbon, from 10 units either side of the chest to 3 either side of the last afterimage, in tiles with y up.
+      const head = (side: number) => [(3 * ahead.x + side * across.x) * TILE, (20 + 3 * ahead.y + side * across.y) * TILE, 0];
+      const tail = (side: number) => [last.dx + side * across.x * TILE, last.dy + (23 + side * across.y) * TILE, 0];
+      corners.array.set([...head(10), ...tail(3), ...tail(-3), ...head(-10)]);
       corners.needsUpdate = true;
       const uniform = ribbonMaterial.uniforms.opacity;
       if (uniform) uniform.value = 0.28 * glow;
