@@ -30,16 +30,16 @@ describe('startRun', () => {
   it('starts a new climb at the spawn with nothing lit, taken, or unlocked', () => {
     const run = startRun(GARDEN, NEW_CLIMB);
     expect(run).toMatchObject({ step: 0, mode: 'normal', checkpoint: null, lit: [false, false], taken: [false, false] });
-    expect(run).toMatchObject({ phase: { kind: 'playing' }, powers: { dash: false, glide: false }, potion: null, finishedAt: null });
+    expect(run).toMatchObject({ phase: { kind: 'playing' }, powers: { dash: false, glide: false, sling: false }, potion: null, finishedAt: null });
     expect(run.player).toEqual(spawnPlayer(GARDEN));
     expect(run.crumblers).toEqual([{ kind: 'standing' }]);
     expect(run.potionSpots).toEqual([{ kind: 'ready' }]);
   });
 
   it('starts at a lantern, standing on its base with that lantern lit, and keeps the powers and seeds given', () => {
-    const run = startRun(GARDEN, { mode: 'normal', checkpoint: high!, powers: { dash: true, glide: false }, taken: [farSeed!] });
+    const run = startRun(GARDEN, { mode: 'normal', checkpoint: high!, powers: { dash: true, glide: false, sling: false }, taken: [farSeed!] });
     expect(run.player).toMatchObject({ pos: { x: 9, y: 15 }, mode: { kind: 'grounded' } });
-    expect(run).toMatchObject({ checkpoint: high, lit: [false, true], taken: [false, true], powers: { dash: true, glide: false } });
+    expect(run).toMatchObject({ checkpoint: high, lit: [false, true], taken: [false, true], powers: { dash: true, glide: false, sling: false } });
   });
 
   it('starts where a start names a spawn, and at the lantern when it names both', () => {
@@ -65,10 +65,10 @@ describe('startRun', () => {
   });
 
   it("adds the world's entry powers to every start, gamer runs too", () => {
-    const arrived = { ...GARDEN, entry: { dash: true, glide: false } };
-    expect(startRun(arrived, NEW_CLIMB).powers).toEqual({ dash: true, glide: false });
-    expect(startRun(arrived, { ...NEW_CLIMB, powers: { dash: false, glide: true } }).powers).toEqual({ dash: true, glide: true });
-    expect(startRun(arrived, GAMER_START).powers).toEqual({ dash: true, glide: false });
+    const arrived = { ...GARDEN, entry: { dash: true, glide: false, sling: false } };
+    expect(startRun(arrived, NEW_CLIMB).powers).toEqual({ dash: true, glide: false, sling: false });
+    expect(startRun(arrived, { ...NEW_CLIMB, powers: { dash: false, glide: true, sling: false } }).powers).toEqual({ dash: true, glide: true, sling: false });
+    expect(startRun(arrived, GAMER_START).powers).toEqual({ dash: true, glide: false, sling: false });
     expect(startRun(GARDEN, NEW_CLIMB).powers).toBe(NEW_CLIMB.powers);
   });
 

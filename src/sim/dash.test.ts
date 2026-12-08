@@ -11,7 +11,7 @@ import { TEST_ROOM, type World } from './world';
 
 const PROVING = loadWorld('proving-dash');
 const DASH_TILES = (DEFAULT_TUNING.dashSpeed * DEFAULT_TUNING.dashMs) / 1000;
-const POWERED = { ...NEW_CLIMB, powers: { dash: true, glide: false } };
+const POWERED = { ...NEW_CLIMB, powers: { dash: true, glide: false, sling: false } };
 /** The left face of proving-dash's right wall, less the body's half width. */
 const AGAINST_RIGHT_WALL = 17 - 0.375;
 
@@ -155,6 +155,6 @@ describe('stepDash', () => {
     const trace = simulateRun(powered(PIT), script({ steps: 60, move: 1 }, { steps: 1, dash: true }, { steps: 600 }), PIT);
     expect(trace.some((run) => run.dash.charges === 0)).toBe(true);
     expect(trace.some((run) => run.phase.kind === 'arriving')).toBe(true);
-    expect(trace.at(-1)).toMatchObject({ powers: { dash: true, glide: false }, dash: { charges: 1 } });
+    expect(trace.at(-1)).toMatchObject({ powers: { dash: true, glide: false, sling: false }, dash: { charges: 1 } });
   });
 });

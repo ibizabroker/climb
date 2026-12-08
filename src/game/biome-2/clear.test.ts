@@ -27,7 +27,7 @@ describe('biome-2-clear, the whole biome from its spawn', () => {
 
   it('starts where Biome 1 hands over, with the dash, and finishes once, at the gate, with no death', () => {
     expect(replay.start).toEqual(NEW_CLIMB);
-    expect(startRun(world, replay.start).powers).toEqual({ dash: true, glide: false });
+    expect(startRun(world, replay.start).powers).toEqual({ dash: true, glide: false, sling: false });
     expect(events.filter((e) => e.kind === 'died')).toEqual([]);
     expect(events.filter((e) => e.kind === 'biomeFinished')).toHaveLength(1);
     expect(finished.player.pos.y).toBe(gate.base.y);

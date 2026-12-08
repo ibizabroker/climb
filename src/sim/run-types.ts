@@ -40,7 +40,7 @@ export function withStateAt<K extends EntityKind, T>(
 export type RunMode = 'normal' | 'gamer';
 
 export type Powers = Readonly<Record<Power, boolean>>;
-export const NO_POWERS: Powers = { dash: false, glide: false };
+export const NO_POWERS: Powers = { dash: false, glide: false, sling: false };
 
 /** Every power that either holds. Returns `powers` itself when `more` adds none. */
 export function withPowers(powers: Powers, more: Powers): Powers {

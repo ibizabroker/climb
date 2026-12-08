@@ -13,7 +13,7 @@ const shrine = world.entities.shrines.find((s) => s.kind === 'power')!;
 describe('the seed under the shrine', () => {
   const seed = sectionSeeds.find((s) => s.pos.y < shrine.base.y)!;
 
-  const start = startRun(world, { mode: 'normal', checkpoint: lantern('c-shrine:1').index, powers: { dash: false, glide: false }, taken: [] });
+  const start = startRun(world, { mode: 'normal', checkpoint: lantern('c-shrine:1').index, powers: { dash: false, glide: false, sling: false }, taken: [] });
   const tryJumps = (from: RunState, dir: 1 | -1) => {
     let tried = 0;
     for (const runUp of [0, 6, 12, 18, 24, 30]) {

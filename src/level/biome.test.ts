@@ -44,9 +44,9 @@ describe('parseBiome', () => {
   });
 
   it('takes entry powers from the first chunk only, and none when it names none', () => {
-    const entry = { dash: true, glide: false };
+    const entry = { dash: true, glide: false, sling: false };
     expect(parseBiome([{ ...TEN('a', '#..#', true), entry }, TEN('b', '#..#', false)]).entry).toBe(entry);
-    expect(parseBiome([TEN('a', '#..#', true)]).entry).toEqual({ dash: false, glide: false });
+    expect(parseBiome([TEN('a', '#..#', true)]).entry).toEqual({ dash: false, glide: false, sling: false });
     expect(() => parseBiome([TEN('a', '#..#', true), { ...TEN('b', '#..#', false), entry }])).toThrow(/chunk b: entry powers outside the first chunk, a/);
   });
 

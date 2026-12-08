@@ -54,7 +54,7 @@ describe('the world registry', () => {
   });
 
   it('starts Biome 1 with no power', () => {
-    expect(loadWorld('biome-1').entry).toEqual({ dash: false, glide: false });
+    expect(loadWorld('biome-1').entry).toEqual({ dash: false, glide: false, sling: false });
   });
 });
 

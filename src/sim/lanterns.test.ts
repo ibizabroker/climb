@@ -121,17 +121,17 @@ describe('startAtLantern', () => {
   it('unlocks the power of every shrine below the lantern and none above it', () => {
     const shrine = { kind: 'power', power: 'dash', base: { x: 5.5, y: 20 } } as const;
     const withShrine: World = { ...world, entities: { ...world.entities, shrines: [shrine] } };
-    expect(startAtLantern(withShrine, upper.id)!.powers).toEqual({ dash: true, glide: false });
-    expect(startAtLantern(withShrine, lower.id)!.powers).toEqual({ dash: true, glide: false });
+    expect(startAtLantern(withShrine, upper.id)!.powers).toEqual({ dash: true, glide: false, sling: false });
+    expect(startAtLantern(withShrine, lower.id)!.powers).toEqual({ dash: true, glide: false, sling: false });
     const above: World = { ...world, entities: { ...world.entities, shrines: [{ ...shrine, base: { x: 5.5, y: 42 } }] } };
-    expect(startAtLantern(above, lower.id)!.powers).toEqual({ dash: false, glide: false });
-    expect(startAtLantern(above, upper.id)!.powers).toEqual({ dash: true, glide: false });
+    expect(startAtLantern(above, lower.id)!.powers).toEqual({ dash: false, glide: false, sling: false });
+    expect(startAtLantern(above, upper.id)!.powers).toEqual({ dash: true, glide: false, sling: false });
   });
 
   it("starts with the world's entry powers below every shrine", () => {
     const glideShrine = { kind: 'power', power: 'glide', base: { x: 5.5, y: 42 } } as const;
-    const arrived: World = { ...world, entry: { dash: true, glide: false }, entities: { ...world.entities, shrines: [glideShrine] } };
-    expect(startAtLantern(arrived, lower.id)!.powers).toEqual({ dash: true, glide: false });
-    expect(startAtLantern(arrived, upper.id)!.powers).toEqual({ dash: true, glide: true });
+    const arrived: World = { ...world, entry: { dash: true, glide: false, sling: false }, entities: { ...world.entities, shrines: [glideShrine] } };
+    expect(startAtLantern(arrived, lower.id)!.powers).toEqual({ dash: true, glide: false, sling: false });
+    expect(startAtLantern(arrived, upper.id)!.powers).toEqual({ dash: true, glide: true, sling: false });
   });
 });

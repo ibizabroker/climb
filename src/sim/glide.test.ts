@@ -10,7 +10,7 @@ import { WIND_DRIFT } from './wind';
 import { FALL_LIMIT_TILES, TEST_ROOM, type World } from './world';
 
 const HELD: InputFrame = { ...IDLE_FRAME, jumpHeld: true };
-const GLIDER = { ...NEW_CLIMB, powers: { dash: false, glide: true } };
+const GLIDER = { ...NEW_CLIMB, powers: { dash: false, glide: true, sling: false } };
 const glider = (): RunState => startRun(TEST_ROOM, GLIDER);
 const plain = (): RunState => startRun(TEST_ROOM, NEW_CLIMB);
 /** A full jump from the floor, held for `hold` steps, then 200 steps with the jump let go. */

@@ -29,7 +29,7 @@ describe('parseReplay, version 2', () => {
     expect(parse(v2)).toEqual({
       world: 'garden',
       tuning: DEFAULT_TUNING,
-      start: { mode: 'normal', checkpoint: high!.index, powers: { dash: true, glide: false }, taken: [farSeed!.index] },
+      start: { mode: 'normal', checkpoint: high!.index, powers: { dash: true, glide: false, sling: false }, taken: [farSeed!.index] },
       frames,
     });
     expect(parseReplay(JSON.stringify(v2), worldNamed).world).toBe(GARDEN);

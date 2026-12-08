@@ -45,6 +45,7 @@ export const TILES = {
   h: { kind: 'hidden' },
   D: { kind: 'power', power: 'dash' },
   G: { kind: 'power', power: 'glide' },
+  T: { kind: 'power', power: 'sling' },
   C: { kind: 'crown' },
   f: { kind: 'potion', potion: 'feather' },
   e: { kind: 'potion', potion: 'ember' },

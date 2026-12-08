@@ -21,7 +21,7 @@ const SEAMS: Readonly<Record<string, { top: readonly string[]; bottom: readonly 
 
 describe('Biome 2', () => {
   it('starts every run with the dash, however the world is built from its sections', () => {
-    expect(world.entry).toEqual({ dash: true, glide: false });
+    expect(world.entry).toEqual({ dash: true, glide: false, sling: false });
     expect(worldOf(...BIOME_2).entry).toEqual(world.entry);
   });
 

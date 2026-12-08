@@ -1,3 +1,4 @@
+import { POWERS, type Power } from '../level/entities';
 import type { RunState } from '../sim/run-types';
 import type { Player } from '../sim/types';
 
@@ -6,7 +7,7 @@ import type { Player } from '../sim/types';
  * sim itself never changes and replays stay bit-exact.
  *
  * - Umbo cannot die: a step that kills him is undone, and he stops where he stood.
- * - Every power is on: the dash and the glide.
+ * - Every power is on.
  * - `F` toggles flight. While flying, the arrow keys or WASD move Umbo through rock in any direction; hold Shift to go
  *   faster.
  */
@@ -20,6 +21,7 @@ const FAST = 4;
 
 export function createGod(target: Window): God {
   const held = new Set<string>();
+  const everyPower = Object.fromEntries(POWERS.map((power) => [power, true])) as Record<Power, boolean>;
   let flying = false;
   target.addEventListener('keydown', (event) => {
     if (event.code === 'KeyF' && !event.repeat) {
@@ -37,7 +39,7 @@ export function createGod(target: Window): God {
 
   return {
     after(previous, current) {
-      let run: RunState = { ...current, powers: { ...current.powers, dash: true, glide: true } };
+      let run: RunState = { ...current, powers: everyPower };
       if (run.player.mode.kind === 'dead') {
         // Undo the whole step, respawn timer included. Thorns hold Umbo up like a floor, so a jump leaves them, and a long
         // fall starts over from here.

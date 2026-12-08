@@ -51,7 +51,7 @@ export interface PotionSpot {
   readonly pos: Vec2;
 }
 
-export const POWERS = ['dash', 'glide'] as const;
+export const POWERS = ['dash', 'glide', 'sling'] as const;
 export type Power = (typeof POWERS)[number];
 
 /** `base` is the bottom-centre of the shrine tile. The crown shrine ends the biome. */

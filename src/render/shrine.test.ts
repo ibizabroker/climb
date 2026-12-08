@@ -4,8 +4,8 @@ import { POWER_SHRINE_REACH } from '../sim/dash';
 import { createShrines, drawnShrine } from './shrine';
 
 const SHRINE = { kind: 'power', power: 'dash', base: { x: 2, y: 1 } } as const;
-const TAKEN = { dash: true, glide: false };
-const WAITING = { dash: false, glide: false };
+const TAKEN = { dash: true, glide: false, sling: false };
+const WAITING = { dash: false, glide: false, sling: false };
 
 function charge(shrines: ReturnType<typeof createShrines>): number {
   const mesh = shrines.object.getObjectByName('shrine-0');

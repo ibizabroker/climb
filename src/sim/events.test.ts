@@ -124,7 +124,7 @@ describe('runEvents, from the run', () => {
     ['a shaking crumbler reset by a respawn', { ...dying, ...crumbling({ kind: 'shaking', steps: 9 }) }, { ...arriving, ...crumbling({ kind: 'standing' }) }, [{ kind: 'respawned' }]],
     ['a fallen crumbler reset by a respawn', { ...dying, ...crumbling({ kind: 'gone', steps: 9 }) }, { ...arriving, ...crumbling({ kind: 'standing' }) }, [{ kind: 'respawned' }]],
     ['a potion cleared by a respawn', { ...dying, ...wisp(9) }, { ...arriving, potion: null }, [{ kind: 'respawned' }]],
-    ['the dash unlocking', {}, { powers: { dash: true, glide: false } }, [{ kind: 'powerUnlocked', power: 'dash' }]],
+    ['the dash unlocking', {}, { powers: { dash: true, glide: false, sling: false } }, [{ kind: 'powerUnlocked', power: 'dash' }]],
     ['a seed taken', {}, { taken: withStateAt(start.taken, seed, true) }, [{ kind: 'seedTaken', seed }]],
     ['a dash spending its charge', {}, { dash: { charges: 0, cooldown: 30 } }, [{ kind: 'dashed' }]],
     ['a dash charge refilling', { dash: { charges: 0, cooldown: 0 } }, {}, []],
@@ -142,7 +142,7 @@ describe('runEvents, from the run', () => {
 
   it('reports a gamer restart after a death as a respawn and no more', () => {
     const fresh = startRun(GARDEN, GAMER_START);
-    const dead: RunState = { ...fresh, ...dying, ...above, powers: { dash: true, glide: false }, finishedAt: 9 };
+    const dead: RunState = { ...fresh, ...dying, ...above, powers: { dash: true, glide: false, sling: false }, finishedAt: 9 };
     expect(runEvents(dead, fresh, GARDEN)).toEqual([{ kind: 'respawned' }, { kind: 'sectionEntered', section: 'low' }]);
   });
 });
