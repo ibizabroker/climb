@@ -4,7 +4,7 @@ export const TUNING_STORAGE_KEY = 'climb.tuning.v1';
 
 type TuningKey = keyof Tuning;
 
-const TUNING_KEYS = Object.keys(DEFAULT_TUNING) as TuningKey[];
+const TUNING_KEYS = /* @__PURE__ */ Object.keys(DEFAULT_TUNING) as TuningKey[];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);

@@ -60,7 +60,7 @@ import { recordReplay, type Replay, type ReplayRecorder } from './sim/replay';
 import { respawned, stepRun } from './sim/run';
 import { startAtLantern } from './sim/lanterns';
 import { GAMER_START, NEW_CLIMB, startRun, type RunStart, type RunState } from './sim/run-types';
-import type { Tuning } from './sim/tuning';
+import { DEFAULT_TUNING, type Tuning } from './sim/tuning';
 import { meterHeight } from './sim/world';
 
 const container = document.getElementById('app');
@@ -68,7 +68,8 @@ if (!container) throw new Error('missing #app');
 // A native menu over the game takes the keyup of a key held under it, as a two-finger tap on a trackpad does.
 container.addEventListener('contextmenu', (event) => event.preventDefault());
 
-const query = new URLSearchParams(location.search);
+/** The debug parameters: `?world=`, `?start=`, `?play` and the rest. A build reads none, whatever the link says. */
+const query = new URLSearchParams(__DEV_SERVER__ ? location.search : '');
 const parseStarted = performance.now();
 const boot = bootOf(handoffOf(history.state), worldIdOf(query.get('world')), worldIdOf(savedWorld()));
 // A handoff is for one load: a refresh after it boots the save.
@@ -76,7 +77,7 @@ if (boot.arrive) history.replaceState(null, '');
 const worldId = boot.world;
 const world = loadWorld(worldId);
 const parseMs = performance.now() - parseStarted;
-const tuning: { -readonly [K in keyof Tuning]: Tuning[K] } = { ...loadTuning() };
+const tuning: { -readonly [K in keyof Tuning]: Tuning[K] } = { ...(__DEV_SERVER__ ? loadTuning() : DEFAULT_TUNING) };
 
 let settings = loadSettings();
 const qualityChoice = chooseQuality(query.get('quality'), settings.quality, loadQuality(), readDevice());
@@ -145,8 +146,8 @@ const BLINK_SEED = 1;
 const audio = createAudio(window);
 audio.setVolumes(settings);
 
-/** Where a Normal climb begins. In development `?start=<lantern id>` begins at that lantern, lit. */
-const devStart: RunStart = (import.meta.env.DEV ? startAtLantern(world, query.get('start')) : null) ?? NEW_CLIMB;
+/** Where a Normal climb begins. On the dev server `?start=<lantern id>` begins at that lantern, lit. */
+const devStart: RunStart = startAtLantern(world, query.get('start')) ?? NEW_CLIMB;
 /** How the current run began: a Restart and a recording both begin it again, so a Gamer run stays Gamer. */
 let start: RunStart = boot.arrive === 'gamer' ? GAMER_START : devStart;
 /** Steps climbed in earlier sessions of this climb, so a best time counts the whole climb and not the time since Continue. */
@@ -192,30 +193,30 @@ const place = (run: RunState): void => {
 function startRecording(): void {
   place(startRun(world, start));
   session = { kind: 'recording', recorder: recordReplay(worldId, start, tuning) };
-  panel.setStatus('recording');
+  panel?.setStatus('recording');
 }
 
 function stopRecording(): void {
   if (session.kind !== 'recording') return;
   lastReplay = session.recorder.finish();
   session = { kind: 'live' };
-  panel.setStatus(`recorded ${lastReplay.frames.length} steps`);
+  panel?.setStatus(`recorded ${lastReplay.frames.length} steps`);
 }
 
 function play(replay: Replay): void {
   stepOffset = 0;
   place(startRun(world, replay.start));
   session = { kind: 'playing', replay, index: 0 };
-  panel.setStatus('replaying');
+  panel?.setStatus('replaying');
 }
 
-const panel = createPanel({
+const panel = __DEV_SERVER__ ? createPanel({
   live: tuning,
   onTuningChange: () => {
     saveTuning(tuning);
     if (session.kind === 'recording') {
       session = { kind: 'live' };
-      panel.setStatus('tuning edited, recording discarded');
+      panel?.setStatus('tuning edited, recording discarded');
     }
   },
   replay: {
@@ -223,14 +224,14 @@ const panel = createPanel({
     stop: stopRecording,
     playLast: () => {
       if (lastReplay) play(lastReplay);
-      else panel.setStatus('nothing recorded');
+      else panel?.setStatus('nothing recorded');
     },
   },
   onCollisionBoxToggle: playerView.showCollisionBox,
   copyText: (text) => void copyText(text),
-  startOpen: new URLSearchParams(location.search).has('debug'),
+  startOpen: query.has('debug'),
   startCollapsed: window.matchMedia('(pointer: coarse)').matches,
-});
+}) : null;
 
 let app: AppState = query.has('play') || boot.arrive ? PLAYING : TITLE;
 
@@ -294,10 +295,10 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('pagehide', persistIfClimbing);
 
 window.addEventListener('keydown', (event) => {
-  if (event.code === 'Backquote') panel.toggle();
+  if (event.code === 'Backquote') panel?.toggle();
 });
 
-const recorder = installDebugHook({
+const recorder = __DEV_SERVER__ ? installDebugHook({
   getState: () => ({
     tick,
     viewport: stage.getViewport(),
@@ -339,7 +340,7 @@ const recorder = installDebugHook({
   },
   lastReplay: () => (lastReplay ? stringifyReplay(lastReplay, world) : null),
   audio: audio.debug,
-});
+}) : null;
 
 /** Writes the climb as it stands: the checkpoint lantern stays, the steps and what was gathered move on. A replay leaves no save. */
 function persist(): void {
@@ -397,7 +398,7 @@ const loop = createLoop({
     inputScript.feed(tick, stepTime);
     const frame = intents.sampleFrame(stepTime);
     for (const latency of pressLatency.stepped(stepTime, performance.now())) {
-      recorder.recordPressLatency(latency);
+      recorder?.recordPressLatency(latency);
     }
     previous = current;
     let input = frame;
@@ -411,7 +412,7 @@ const loop = createLoop({
         session.index++;
       } else {
         session = { kind: 'live' };
-        panel.setStatus('replay finished');
+        panel?.setStatus('replay finished');
         ended = true;
       }
     } else if (session.kind === 'recording') {
@@ -420,7 +421,7 @@ const loop = createLoop({
     // The step that finds the replay over leaves the run where the replay's last frame put it.
     if (!ended) current = stepRun(current, input, world, stepTuning);
     const events = runEvents(previous, current, world);
-    recorder.recordEvents(tick, events);
+    recorder?.recordEvents(tick, events);
     audio.play(events, current.player.pos.y / world.height);
     keepProgress(events);
     if (events.some((event) => event.kind === 'respawned')) place(current);
@@ -487,7 +488,7 @@ function onFrame(): void {
   loop.frame();
   const finished = performance.now();
   const stepMs = batchSteps > 0 ? (batchEnd - batchStart) / batchSteps : 0;
-  recorder.recordFrame(started - lastFrameAt, finished - started, batchSteps, stepMs);
+  recorder?.recordFrame(started - lastFrameAt, finished - started, batchSteps, stepMs);
   if (probeGaps && probeGaps.push(started - lastFrameAt) === PROBE_WARMUP_FRAMES + PROBE_FRAMES) {
     probedNext = probedQuality(probeGaps.slice(PROBE_WARMUP_FRAMES));
     saveQuality(probedNext, 'probe');
@@ -497,7 +498,7 @@ function onFrame(): void {
   requestAnimationFrame(onFrame);
 }
 
-if (new URLSearchParams(location.search).has('perf')) {
+if (__DEV_SERVER__ && query.has('perf')) {
   void import('./debug/readout').then(({ mountReadout }) =>
     mountReadout(() => ({
       quality: quality.quality,

@@ -4,7 +4,7 @@ import { DEFAULT_TUNING, TUNING_RANGES, type Tuning } from '../sim/tuning';
 
 type MutableTuning = { -readonly [K in keyof Tuning]: Tuning[K] };
 
-const TUNING_KEYS = Object.keys(DEFAULT_TUNING) as (keyof Tuning)[];
+const TUNING_KEYS = /* @__PURE__ */ Object.keys(DEFAULT_TUNING) as (keyof Tuning)[];
 
 export interface ReplayControls {
   readonly start: () => void;
