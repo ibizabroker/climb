@@ -25,6 +25,8 @@ export interface BandSet {
   readonly edges: readonly [Handover, Handover, Handover];
   /** The camera height in tiles the aurora's hem hangs from, or null for a biome whose second band has no aurora. */
   readonly aurora: number | null;
+  /** The climb runs inside the last giant's veil (veil.ts) instead of among the giants. */
+  readonly veil?: true;
 }
 
 /** Deep teal, violet, a muted dusk, then warm amber. The dusk's glow has already turned warm, so violet turns to amber without a loud rose between them. */
@@ -104,8 +106,33 @@ export const BIOME_2_BANDS: BandSet = {
   aurora: null,
 };
 
+/** Biome 3, inside the last giant's veil: rose skin, violet folds, the storm's blue, then the thin place, silver under the moon. `at` is each handover in tiles. */
+const veilBands = (at: readonly [number, number, number], half: number): BandSet => ({
+  colors: {
+    sky: [0x4a2c50, 0x352f66, 0x2a3566, 0x34364c],
+    haze: [0x9c6499, 0x7b6fcb, 0x5c70ba, 0x74768a],
+    glow: [0xf0a0ee, 0xb9a6ff, 0xa9c0ff, 0xfff0d6],
+    mist: [0x7a4f80, 0x5a52a0, 0x434f94, 0x5c5e70],
+  },
+  edges: [
+    { at: at[0], half },
+    { at: at[1], half },
+    { at: at[2], half },
+  ],
+  aurora: null,
+  veil: true,
+});
+
+/** The veil's band, 0 to 3, that a room of it shows: a section alone keeps the colour it has in the whole climb. */
+const VEIL_ROOMS: Partial<Record<WorldId, number>> = { 'biome-3-a': 0, 'biome-3-b': 1, 'biome-3-c': 1, 'biome-3-d': 2, 'biome-3-e': 2, 'biome-3-f': 3, 'proving-crown': 3 };
+
 /** `proving-canopy` shows Biome 2's bands at rests clear of every handover, while `biome-2`'s scaffold lanterns still sit on them. */
 const WORLD_BANDS: Partial<Record<WorldId, BandSet>> = { 'biome-1': BIOME_1_BANDS, 'biome-2': BIOME_2_BANDS, 'proving-canopy': BIOME_2_BANDS };
 
 /** The bands a world shows: its biome's own, the bands a proving column stands in for, or else the test tower's. */
-export const bandsFor = (id: WorldId, levelHeight: number): BandSet => WORLD_BANDS[id] ?? towerBands(levelHeight);
+export function bandsFor(id: WorldId, levelHeight: number): BandSet {
+  const only = VEIL_ROOMS[id];
+  if (only !== undefined) return veilBands([0, 1, 2].map((edge) => (edge < only ? -900 : 9000)) as [number, number, number], 4);
+  if (id === 'biome-3') return veilBands([levelHeight * 0.22, levelHeight * 0.53, levelHeight * 0.88], 8);
+  return WORLD_BANDS[id] ?? towerBands(levelHeight);
+}
