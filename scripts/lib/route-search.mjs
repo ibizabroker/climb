@@ -15,6 +15,28 @@ export const decision = (run) => kind(run) === 'grounded' || kind(run) === 'wall
 /** Whether the step from `prev` to `run` picked up a potion: a new one, or a fresh one in place of the active one. */
 export const pickedPotion = (prev, run) => run.potion !== null && (prev.potion === null || run.potion.kind !== prev.potion.kind || run.potion.stepsLeft >= prev.potion.stepsLeft);
 
+/**
+ * What tells two sick runs in one place apart: the ledges awake, and where the shadow is and will walk, to the tile
+ * `every` so many steps of its path. Empty for a healthy run. Two paths that differ by less merge.
+ */
+export function shadowKey({ sick }, every = 24) {
+  if (!sick) return '';
+  let key = ':';
+  for (let i = 0; i < sick.woken.length; i++) if (sick.woken[i]) key += `${i},`;
+  for (let i = 0; i < sick.path.length; i += every) key += `;${Math.round(sick.path[i].x)},${Math.round(sick.path[i].y)}`;
+  return key;
+}
+
+/** What a ledge woken, or about to be, is worth to the beam in tiles, so it keeps a loop that leads away from the goal to wake one. */
+const STIRRED = 15;
+
+/** How many of the hidden ledges the shadow has woken or will where it walks next, judged by its middle every few steps. */
+function stirred({ sick }, hidden) {
+  if (!sick) return 0;
+  const passes = ({ left, right, bottom, top }) => sick.path.some(({ x, y }, i) => i % 4 === 0 && x > left - 0.3 && x < right + 0.3 && y > bottom - 0.75 && y < top - 0.1);
+  return hidden.filter(({ index, rect }) => sick.woken[index] || passes(rect)).length;
+}
+
 /** Near worlds are cut per band of this many tiles of height. */
 const BAND = 4;
 
@@ -25,6 +47,7 @@ const BAND = 4;
  * - A crumbler, potion spot or hidden platform that is not at rest, since it changes with the player away.
  * - A lit lantern, since lighting one looks for the highest lit.
  * - The shrines, which are few.
+ * - Every hidden platform while a shadow is loose, since the shadow wakes them away from the player.
  */
 export function nearWorlds(world, tuning) {
   const { solids, entities } = world;
@@ -36,13 +59,16 @@ export function nearWorlds(world, tuning) {
   let potionSpots;
   let held;
   let lit;
+  let loose;
   let awake = '';
 
   /** What `run` keeps however far it is, as a kind and an index each. */
   function awakeIn(run) {
-    if (run.crumblers === crumblers && run.potionSpots === potionSpots && run.held === held && run.lit === lit) return awake;
+    const shadowed = run.sick !== undefined && run.sick.path.length > 0;
+    if (run.crumblers === crumblers && run.potionSpots === potionSpots && run.held === held && run.lit === lit && shadowed === loose) return awake;
     ({ crumblers, potionSpots, held, lit } = run);
-    awake = '';
+    loose = shadowed;
+    awake = loose ? 'shadow,' : '';
     for (let i = 0; i < crumblers.length; i++) if (crumblers[i].kind !== 'standing') awake += `c${i},`;
     for (let i = 0; i < potionSpots.length; i++) if (potionSpots[i].kind !== 'ready') awake += `p${i},`;
     for (let i = 0; i < held.length; i++) if (held[i]) awake += `h${i},`;
@@ -84,7 +110,7 @@ export function nearWorlds(world, tuning) {
         ...cut.entities,
         crumblers: entities.crumblers.filter((c) => near.rect(c) || ids.has(`c${c.index}`)),
         potions: entities.potions.filter((p) => near.tile(p) || ids.has(`p${p.index}`)),
-        hidden: entities.hidden.filter((h) => near.rect(h) || ids.has(`h${h.index}`)),
+        hidden: ids.has('shadow') ? entities.hidden : entities.hidden.filter((h) => near.rect(h) || ids.has(`h${h.index}`)),
         lanterns: entities.lanterns.filter((l) => near.lantern(l) || ids.has(`l${l.index}`)),
       },
     };
@@ -162,6 +188,8 @@ export function createSearch({ world, tuning, stepRun }) {
       }
       if (run.potion?.kind === 'wisp') for (const a of dirs) for (const again of [50, 80, 110, 140]) yield { pre: [], hold: again - 10, air: [a], again, float: true };
       if (useDash && canDash(run)) for (const d of [-1, 1]) for (const at of [14, 34]) yield { pre: [], hold: 260, air: [d, at, d], dash: at };
+      // Out through a sleeping ledge and back, for the shadow to wake it.
+      if (run.sick && useDash && canDash(run)) for (const d of [-1, 1]) for (const runUp of [0, 6]) for (const at of [40, 55, 70, 90]) for (const h of [at, 260]) yield { pre: Array(runUp).fill(frame(d, false, false)), hold: h, air: [d, at, -d], dash: at };
     } else {
       for (const h of holds) for (const a of dirs) yield { pre: [], hold: h, air: [a] };
     }
@@ -260,7 +288,7 @@ export function createSearch({ world, tuning, stepRun }) {
     return { run: r, frames };
   }
 
-  const keyOf = (run) => `${kind(run)}:${Math.round(run.player.pos.x * 8)}:${Math.round(run.player.pos.y * 8)}:${run.player.mode.side ?? ''}`;
+  const keyOf = (run) => `${kind(run)}:${Math.round(run.player.pos.x * 8)}:${Math.round(run.player.pos.y * 8)}:${run.player.mode.side ?? ''}${shadowKey(run)}`;
   const atGoal = (run, goal) => goal.seeds !== undefined ? run.taken.filter(Boolean).length >= goal.seeds && decision(run) : kind(run) === 'grounded' && run.player.pos.y === goal.y && run.player.pos.x >= goal.x[0] && run.player.pos.x <= goal.x[1];
 
   /**
@@ -269,7 +297,8 @@ export function createSearch({ world, tuning, stepRun }) {
    * pruning can drop it. `prev` is the frame played the step before `run`.
    */
   function solve(run, goal, { depth = 10, beam = 80, dash = false, keep = 1, potions = true, prev = IDLE } = {}) {
-    const score = (r) => goal.seeds !== undefined
+    const score = (r) => away(r) - STIRRED * stirred(r, world.entities.hidden);
+    const away = (r) => goal.seeds !== undefined
       ? Math.abs(goal.at[1] - r.player.pos.y) * 3 + Math.abs(goal.at[0] - r.player.pos.x)
       : Math.abs(goal.y - r.player.pos.y) * 3 + Math.max(0, goal.x[0] - r.player.pos.x, r.player.pos.x - goal.x[1]);
     let layer = [{ run, frames: [] }];
@@ -291,10 +320,10 @@ export function createSearch({ world, tuning, stepRun }) {
           const key = keyOf(got.run);
           if ((seen.get(key) ?? Infinity) <= frames.length) continue;
           seen.set(key, frames.length);
-          next.push({ run: got.run, frames });
+          next.push({ run: got.run, frames, score: score(got.run) });
         }
       }
-      next.sort((p, q) => score(p.run) - score(q.run) || p.frames.length - q.frames.length);
+      next.sort((p, q) => p.score - q.score || p.frames.length - q.frames.length);
       layer = next.slice(0, beam);
       if (hits.length && d >= 1) break;
     }
