@@ -4,7 +4,7 @@ The crown shrine, the `C` tile, is drawn as a gate: two stalks that lean into a 
 
 ## Scenarios
 
-- `gate-touch` walks Umbo from the spawn of `?world=proving-crown` to the gate on a clock the harness owns. The run finishes on the gate's near stalk, before the body reaches the tiles at the gate's base.
+- `gate-touch` walks Umbo from the spawn of `?world=proving-gate` to the gate on a clock the harness owns. The run finishes on the gate's near stalk, before the body reaches the tiles at the gate's base.
 
 ## How to verify
 

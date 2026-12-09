@@ -1,21 +1,36 @@
 import type { Chunk } from '../chunk';
 
-/** The crown shrine on the floor, a short walk from the spawn. */
+/**
+ * The top of the last giant: up two ledges, and through an opening onto one calm flat ledge with the
+ * crown at its middle.
+ */
 export const PROVING_CROWN: Chunk = {
   id: 'proving-crown',
   width: 18,
+  entry: { dash: true, glide: true },
+  sick: true,
   rows: [
     '#................#',
     '#................#',
     '#................#',
     '#................#',
+    '#........O.......#',
+    '#....#############',
+    '#....#############',
+    '#....#############',
+    '#................#',
+    '#................#',
+    '#####............#',
     '#................#',
     '#................#',
     '#................#',
+    '#.......####.....#',
     '#................#',
     '#................#',
+    '#..............###',
     '#................#',
-    '#..S........C....#',
+    '#................#',
+    '#.LS.............#',
     '##################',
   ],
 };

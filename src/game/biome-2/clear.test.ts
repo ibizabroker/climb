@@ -12,7 +12,7 @@ import { worldNamed } from '../worlds';
 const EXPERT_SECONDS = { min: 180, max: 300 };
 
 const world = loadWorld('biome-2');
-const gate = world.entities.shrines.find((s) => s.kind === 'crown')!;
+const gate = world.entities.shrines.find((s) => s.kind === 'gate')!;
 
 function play(name: string) {
   const { replay } = parseReplay(readFileSync(`scripts/replays/${name}.json`, 'utf8'), worldNamed);

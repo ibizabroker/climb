@@ -7,7 +7,7 @@ import { sharedUniforms } from './glsl';
 
 const SHRINES = [
   { kind: 'power', power: 'dash', base: { x: 2, y: 1 } },
-  { kind: 'crown', base: { x: 12.5, y: 697 } },
+  { kind: 'gate', base: { x: 12.5, y: 697 } },
 ] as const;
 
 const gatesOf = () => createGates(SHRINES, sharedUniforms(BIOME_1_BANDS));
@@ -20,7 +20,7 @@ function woken(gates: ReturnType<typeof createGates>): number {
 }
 
 describe('createGates', () => {
-  it('stands one gate at each crown shrine, and none at a power shrine', () => {
+  it('stands one gate at each gate, and none at a power shrine', () => {
     const { object } = gatesOf();
     expect(object.children.map((gate) => [gate.position.x, gate.position.y])).toEqual([[12.5, 697]]);
   });

@@ -4,7 +4,7 @@ import { rectOf } from './touch.mjs';
 import { checkWordless } from './wordless.mjs';
 
 const WORLD = 'proving-lanterns';
-const CROWN = 'proving-crown';
+const CROWN = 'proving-gate';
 const STEP_HZ = 120;
 const HUD_SELECTOR = '#menu, .menu-pause, #meter, .card';
 /** The step count the timer lane waits for: 65 seconds of the run. */
