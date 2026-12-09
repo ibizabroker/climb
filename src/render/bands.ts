@@ -124,7 +124,10 @@ const veilBands = (at: readonly [number, number, number], half: number): BandSet
 });
 
 /** The veil's band, 0 to 3, that a room of it shows: a section alone keeps the colour it has in the whole climb. */
-const VEIL_ROOMS: Partial<Record<WorldId, number>> = { 'biome-3-a': 0, 'biome-3-b': 1, 'biome-3-c': 1, 'biome-3-d': 2, 'biome-3-e': 2, 'biome-3-f': 3, 'proving-crown': 3 };
+const VEIL_ROOMS: Partial<Record<WorldId, number>> = {
+  'biome-3-a': 0, 'biome-3-b': 1, 'biome-3-c': 1, 'biome-3-d': 1, 'biome-3-e': 1, 'biome-3-f': 2, 'biome-3-g': 2, 'biome-3-h': 2, 'biome-3-i': 2, 'biome-3-j': 2, 'biome-3-k': 3, 'biome-3-l': 3,
+  'proving-crown': 3,
+};
 
 /** `proving-canopy` shows Biome 2's bands at rests clear of every handover, while `biome-2`'s scaffold lanterns still sit on them. */
 const WORLD_BANDS: Partial<Record<WorldId, BandSet>> = { 'biome-1': BIOME_1_BANDS, 'biome-2': BIOME_2_BANDS, 'proving-canopy': BIOME_2_BANDS };

@@ -15,7 +15,7 @@ const server = await createServer({ root, server: { port, strictPort: true }, lo
 await server.listen();
 let failed = 0;
 try {
-  for (const scenario of ['shaders', 'materials', 'shaders-tower', 'materials-tower', 'shaders-thorns', 'materials-thorns', 'shaders-lanterns', 'materials-lanterns', 'rock', 'shaders-warm']) {
+  for (const scenario of ['shaders', 'materials', 'shaders-tower', 'materials-tower', 'shaders-thorns', 'materials-thorns', 'shaders-lanterns', 'materials-lanterns', 'shaders-cracks', 'rock', 'shaders-warm']) {
     // The laptop run gates the half-resolution scenery and its upscale, which a DPR 1 screen never takes.
     const device = scenario === 'shaders-warm' ? 'laptop' : 'desktop';
     const run = spawn(
