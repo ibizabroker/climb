@@ -44,6 +44,7 @@ export function effectiveTuning(tuning: Tuning, potion: ActivePotion | null): Tu
 }
 
 export function isHiddenSolid(run: RunState, platform: HiddenPlatform): boolean {
+  if (platform.cracked) return !run.sick || !stateAt(run.sick.woken, platform.index);
   return run.potion?.kind === 'lumen' || stateAt(run.held, platform.index) || (run.sick !== undefined && stateAt(run.sick.woken, platform.index));
 }
 

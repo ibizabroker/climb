@@ -88,7 +88,7 @@ export const POTION_ENDING_STEPS = msToSteps(1500);
 export interface Sickness {
   /** Where Umbo was, oldest first. The shadow stands at the first. Empty until his first move. */
   readonly path: readonly Vec2[];
-  /** Each hidden platform the shadow has touched. It stays solid until a death. */
+  /** Each hidden platform the shadow has touched: a dashed ledge is then solid, and cracked rock gone, until a death. */
   readonly woken: PerEntity<'hidden', boolean>;
 }
 

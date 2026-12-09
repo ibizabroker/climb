@@ -59,7 +59,7 @@ export function parseBiome(chunks: ChunkStack): Level {
     drafts.lanterns.push(...d.lanterns.map((l) => ({ ...l, base: at(l.base) })));
     drafts.hazards.push(...d.hazards.map((h) => ({ ...h, rect: rect(h.rect) })));
     drafts.crumblers.push(...d.crumblers.map((c) => ({ rect: rect(c.rect) })));
-    drafts.hidden.push(...d.hidden.map((h) => ({ rect: rect(h.rect) })));
+    drafts.hidden.push(...d.hidden.map((h) => ({ ...h, rect: rect(h.rect) })));
     drafts.potions.push(...d.potions.map((p) => ({ ...p, pos: at(p.pos) })));
     drafts.shrines.push(...d.shrines.map((s) => ({ ...s, base: at(s.base) })));
     drafts.seeds.push(...d.seeds.map((s) => ({ ...s, pos: at(s.pos) })));

@@ -21,7 +21,7 @@ describe('checkWorld', () => {
   });
 
   it('names an unknown tile', () => {
-    expect(fixture(room('a', ['#..x....#.']))).toEqual(["chunk a, row 0, column 3: unknown tile 'x'"]);
+    expect(fixture(room('a', ['#..?....#.']))).toEqual(["chunk a, row 0, column 3: unknown tile '?'"]);
   });
 
   it('names a second spawn and a spawn outside the first chunk', () => {

@@ -118,6 +118,14 @@ const RESTORED = sound(
   { kind: 'tone', wave: 'sine', freq: { from: 495, to: 495 }, gain: 0.05, attack: 0.06, release: 0.55, delay: 0.09 },
 );
 
+/** A dry snap over a low knock on the score's root. Short and quiet, because a chase breaks many in a row. */
+const ROCK_BROKE = sound(
+  0.3,
+  { kind: 'noise', filter: 'bandpass', freq: { from: 2100, to: 700 }, q: 1.2, gain: 0.08, attack: 0.003, release: 0.06 },
+  { kind: 'tone', wave: 'triangle', freq: { from: A3, to: D3 }, gain: 0.07, attack: 0.004, release: 0.13 },
+  { kind: 'noise', filter: 'lowpass', freq: { from: 900, to: 250 }, q: 0.7, gain: 0.06, attack: 0.01, release: 0.2, delay: 0.03 },
+);
+
 /** A short rush of air that rises with the dash. */
 const DASH = sound(
   0.3,
@@ -241,6 +249,8 @@ export function cueFor(event: RunEvent): Cue {
       return CRUMBLED;
     case 'restored':
       return RESTORED;
+    case 'rockBroke':
+      return ROCK_BROKE;
     case 'potionTaken':
       return POTION_TAKEN[event.potion];
     case 'potionEnding':
