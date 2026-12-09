@@ -281,4 +281,8 @@ const inThorns = (scenario) => Object.assign((session, options) => scenario(sess
 /** A world with a lantern, so the lantern shader compiles and draws too: the tower has none. */
 const LANTERN_WORLD = 'proving-lanterns';
 const inLanterns = (scenario) => Object.assign((session, options) => scenario(session, options, LANTERN_WORLD), { initScript: SHADER_PROBE });
-export const shaderScenarios = { 'shaders-warm': warm, shaders, materials, 'shaders-tower': inTower(shaders), 'materials-tower': inTower(materials), 'shaders-thorns': inThorns(shaders), 'materials-thorns': inThorns(materials), 'shaders-lanterns': inLanterns(shaders), 'materials-lanterns': inLanterns(materials) };
+
+/** Biome 3's section of cracked rock, so that rock's shader and the shadow's compile too. */
+const CRACKED_WORLD = 'biome-3-g';
+const inCracks = (scenario) => Object.assign((session, options) => scenario(session, options, CRACKED_WORLD), { initScript: SHADER_PROBE });
+export const shaderScenarios = { 'shaders-warm': warm, shaders, materials, 'shaders-tower': inTower(shaders), 'materials-tower': inTower(materials), 'shaders-thorns': inThorns(shaders), 'materials-thorns': inThorns(materials), 'shaders-lanterns': inLanterns(shaders), 'materials-lanterns': inLanterns(materials), 'shaders-cracks': inCracks(shaders) };
