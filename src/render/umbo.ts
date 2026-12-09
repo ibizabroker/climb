@@ -39,6 +39,9 @@ export interface Umbo {
   readonly setRimColor: (color: Vector3) => void;
   /** Brightens the emissive parts only, 0 for none, so a cap spot can flash without Umbo glowing. */
   readonly setSpark: (amount: number) => void;
+  /** How far the emissive parts have turned from mint to the sick red, 0 to 1. */
+  readonly setSick: (sick: number) => void;
+  readonly setOpacity: (opacity: number) => void;
   readonly look: UmboLook;
   /** A mesh of Umbo's shape in one flat colour, raw sRGB, sharing its pose: wherever it is placed, it holds the pose Umbo holds now. */
   readonly silhouette: (color: Vector3) => { readonly mesh: Mesh; readonly setOpacity: (opacity: number) => void };
@@ -97,6 +100,14 @@ export function createUmbo(palette: UmboPalette, look: UmboLook): Umbo {
     setSpark(amount) {
       const uniform = material.uniforms.spark;
       if (uniform) uniform.value = amount;
+    },
+    setSick(sick) {
+      const uniform = material.uniforms.sick;
+      if (uniform) uniform.value = sick;
+    },
+    setOpacity(opacity) {
+      const uniform = material.uniforms.opacity;
+      if (uniform) uniform.value = opacity;
     },
     setEmissiveOnly(on) {
       const uniform = material.uniforms.emissiveOnly;

@@ -16,6 +16,8 @@ export interface TouchControls {
   setSettings: (settings: TouchSettings) => void;
   /** Shows Dash once the dash is unlocked, fading in with one pulse, and hides it again when the run loses it. */
   showDash: (shown: boolean) => void;
+  /** Turns Dash the sick red while Umbo is sick. */
+  setSick: (sick: boolean) => void;
   /** One brief ring of light on Dash, as its charge comes back. */
   glintDash: () => void;
   /** Forgets any held stick direction, for when something else has already released every intent. */
@@ -273,6 +275,7 @@ export function createTouchControls(
   return {
     setSettings,
     showDash,
+    setSick: (sick) => dashButton.classList.toggle('sick', sick),
     glintDash,
     releaseDirections,
     destroy() {

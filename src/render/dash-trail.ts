@@ -69,6 +69,7 @@ export interface DashTrail {
   readonly step: (player: Player) => void;
   /** Places the afterimages and the light ribbon behind Umbo, drawn at `x`, `y`, for a frame `alpha` past the last step. */
   readonly draw: (x: number, y: number, alpha: number) => void;
+  readonly setColor: (hex: number) => void;
 }
 
 /** Five fading afterimages of Umbo in its light colour and a ribbon of light from its chest back to the last of them. */
@@ -106,6 +107,9 @@ export function createDashTrail(umbo: Umbo, lightHex: string): DashTrail {
 
   return {
     object,
+    setColor(hex) {
+      light.copy(rgb(hex));
+    },
     step(player) {
       const newest = history[0];
       const dashing = player.mode.kind === 'dash';

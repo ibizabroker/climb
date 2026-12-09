@@ -76,8 +76,14 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  border-color: #52ffc6;
+  --dash-light: 82 255 198;
+  border-color: rgb(var(--dash-light));
   animation: touch-dash-arrive 900ms ease-out backwards;
+}
+
+/* The sick red of Umbo's spots (SICK_RED in src/render/shadow.ts). */
+.touch-dash.sick {
+  --dash-light: 255 77 109;
 }
 
 .touch-dash[hidden] {
@@ -88,31 +94,31 @@
   width: 58%;
   height: 58%;
   fill: none;
-  stroke: #52ffc6;
+  stroke: rgb(var(--dash-light));
   stroke-width: 2;
   stroke-linecap: round;
   pointer-events: none;
 }
 
 .touch-dash circle {
-  fill: #52ffc6;
+  fill: rgb(var(--dash-light));
   stroke: none;
 }
 
-/* The charge is back: one ring of mint spreads off the button and fades. */
+/* The charge is back: one ring of its light spreads off the button and fades. */
 .touch-dash.glint::after {
   content: '';
   position: absolute;
   inset: 0;
   border-radius: 50%;
-  box-shadow: 0 0 0 0 rgb(82 255 198 / 0.7);
+  box-shadow: 0 0 0 0 rgb(var(--dash-light) / 0.7);
   animation: touch-dash-glint 500ms ease-out forwards;
   pointer-events: none;
 }
 
 @keyframes touch-dash-glint {
   to {
-    box-shadow: 0 0 0 12px rgb(82 255 198 / 0);
+    box-shadow: 0 0 0 12px rgb(var(--dash-light) / 0);
   }
 }
 
