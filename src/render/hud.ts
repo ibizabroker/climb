@@ -9,6 +9,8 @@ export interface HudFrame {
   /** Sparks carried, or null when the run can carry none: a gamer run, or a world without sparks. */
   readonly sparks: number | null;
   readonly fade: number;
+  /** How far the cinema bars are in, 0 to 1. */
+  readonly bars: number;
   readonly viewport: ColumnViewport;
 }
 
@@ -73,10 +75,15 @@ export function createHud(container: HTMLElement): Hud {
   curtain.id = 'fade';
   curtain.style.cssText =
     'position:absolute;inset:0;background:#000;opacity:0;pointer-events:none';
+  const bars = ['top', 'bottom'].map((edge) => {
+    const bar = document.createElement('div');
+    bar.style.cssText = `position:absolute;left:0;right:0;${edge}:0;height:max(12%,50% - 60vw);background:#000;pointer-events:none;transform-origin:${edge};transform:scaleY(0)`;
+    return bar;
+  });
   const insetProbe = document.createElement('div');
   insetProbe.style.cssText =
     'position:absolute;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) 0 0';
-  container.append(meter, curtain, insetProbe);
+  container.append(meter, ...bars, curtain, insetProbe);
   const insets = (): MeterInsets => {
     const style = getComputedStyle(insetProbe);
     return { top: Number.parseFloat(style.paddingTop) || 0, right: Number.parseFloat(style.paddingRight) || 0 };
@@ -88,9 +95,10 @@ export function createHud(container: HTMLElement): Hud {
   let sparksShown: number | null = null;
   let placedFor: ColumnViewport | null = null;
   let opacity = 0;
+  let barsShown = 0;
 
   return {
-    update({ height, best, timerSteps, sparks, fade, viewport }) {
+    update({ height, best, timerSteps, sparks, fade, bars: barsIn, viewport }) {
       if (viewport !== placedFor) {
         placedFor = viewport;
         const box = meterBox({ width: container.clientWidth, height: container.clientHeight }, viewport, insets());
@@ -119,6 +127,10 @@ export function createHud(container: HTMLElement): Hud {
         svg.style.color = sparks ? SPARK_MINT : '';
         svg.setAttribute('fill', sparks ? 'currentColor' : 'none');
         pip.row.style.opacity = sparks ? '1' : '0.6';
+      }
+      if (barsIn !== barsShown) {
+        barsShown = barsIn;
+        for (const bar of bars) bar.style.transform = `scaleY(${barsIn})`;
       }
       if (fade !== opacity) {
         opacity = fade;
