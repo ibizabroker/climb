@@ -8,7 +8,9 @@ export type AppState =
   | { readonly kind: 'newClimb' }
   | { readonly kind: 'playing' }
   | { readonly kind: 'paused' }
-  /** The biome's end card over the frozen crown. */
+  /** A scene plays with no control: the crown's leads to the end card, and the shadow's to the crossing. */
+  | { readonly kind: 'scene' }
+  /** The end card, over the gate or the ending's last picture. */
   | { readonly kind: 'finished' }
   /** Through a gate with a world above it: the screen fades out, and the next world boots behind the dark. */
   | { readonly kind: 'crossing' }
@@ -23,6 +25,7 @@ export type AppAction =
   | { readonly kind: 'pause' }
   | { readonly kind: 'finish' }
   | { readonly kind: 'cross' }
+  | { readonly kind: 'scene' }
   | { readonly kind: 'resume' }
   | { readonly kind: 'restart' }
   | { readonly kind: 'quit' }
@@ -47,8 +50,8 @@ export const PLAYING: AppState = { kind: 'playing' };
 
 export const simSteps = (state: AppState): boolean => state.kind === 'playing';
 
-/** The climb's menus, its end card and a crossing keep the score playing, so the gate's ending chord rings out. */
-export const scorePlays = (state: AppState): boolean => savesOnLeave(state) || state.kind === 'finished' || state.kind === 'crossing';
+/** The climb's menus, its scenes, its end card and a crossing keep the score playing, so the gate's ending chord rings out. */
+export const scorePlays = (state: AppState): boolean => savesOnLeave(state) || state.kind === 'scene' || state.kind === 'finished' || state.kind === 'crossing';
 
 /** A live climb is worth saving when the player leaves it; the end card is past saving, and quitting there must not rewrite the save. */
 export const savesOnLeave = (state: AppState): boolean =>
@@ -71,7 +74,11 @@ export function transition(state: AppState, action: AppAction): Transition {
       if (action.kind === 'pause') return { state: { kind: 'paused' } };
       if (action.kind === 'finish') return { state: { kind: 'finished' } };
       if (action.kind === 'cross') return { state: { kind: 'crossing' } };
+      if (action.kind === 'scene') return { state: { kind: 'scene' } };
       return stay;
+    case 'scene':
+      if (action.kind === 'finish') return { state: { kind: 'finished' } };
+      return action.kind === 'cross' ? { state: { kind: 'crossing' } } : stay;
     case 'crossing':
       return stay;
     case 'finished':
