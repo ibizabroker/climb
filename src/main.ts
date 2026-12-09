@@ -170,7 +170,7 @@ let bests = loadBests();
 
 let tick = 0;
 /** On the dev server only, `?god` stops deaths, turns on every power, and lets `F` toggle flight. */
-const god = __DEV_SERVER__ && query.has('god') ? createGod(window) : null;
+const god = __DEV_SERVER__ && query.has('god') ? createGod(window, world) : null;
 let previous: RunState = startRun(world, start);
 let current: RunState = previous;
 let animator = createAnimator(BLINK_SEED, current.player, tuning);
@@ -423,7 +423,7 @@ const loop = createLoop({
     }
     // The step that finds the replay over leaves the run where the replay's last frame put it.
     if (!ended) current = stepRun(current, input, world, stepTuning);
-    if (god && session.kind === 'live') current = god.after(previous, current);
+    if (god && session.kind === 'live') current = god.after(previous, current, input, stepTuning);
     const events = runEvents(previous, current, world);
     recorder?.recordEvents(tick, events);
     audio.play(events, current.player.pos.y / world.height);
