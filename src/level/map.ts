@@ -100,7 +100,7 @@ export function mapOf(world: World): MapImage {
   for (const p of e.potions) tile(p.pos, COLORS[p.kind]);
   for (const s of e.seeds) tile(s.pos, COLORS.seed);
   for (const s of e.sparks) tile(s.pos, COLORS.spark);
-  for (const s of e.shrines) tile(s.base, s.kind === 'crown' ? COLORS.crown : COLORS[s.power], 2);
+  for (const s of e.shrines) tile(s.base, s.kind === 'power' ? COLORS[s.power] : COLORS.crown, 2);
   tile(world.spawn, COLORS.spawn);
   for (const section of e.sections) {
     const y = (world.height - section.bottom) * MAP_SCALE - 1;

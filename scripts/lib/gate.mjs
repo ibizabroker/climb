@@ -39,18 +39,18 @@ async function shootGate(page, outDir, name, base) {
 }
 
 /**
- * On a clock the harness owns, Umbo walks from the spawn toward the gate of `proving-crown`. The run finishes on the
+ * On a clock the harness owns, Umbo walks from the spawn toward the gate of `proving-gate`. The run finishes on the
  * drawn gate's near stalk, before the body reaches the tiles at the gate's base, and the page stops stepping there.
  * Screenshots the gate at rest and open, each whole and close.
  */
 async function gateTouch({ page }, { outDir, device }) {
   const url = new URL(page.url());
-  url.searchParams.set('world', 'proving-crown');
+  url.searchParams.set('world', 'proving-gate');
   await page.goto(url.href);
   await page.waitForFunction(() => window.__climb !== undefined && window.__climb.getState().player.mode.kind === 'grounded');
   await freezeClock(page);
   const { world, body } = await getState(page);
-  const gate = world.entities.shrines.find((s) => s.kind === 'crown');
+  const gate = world.entities.shrines.find((s) => s.kind === 'gate');
   const { gate: reach, baseTiles } = await loadReaches();
   await watchOverlap(page, gate.base, { reach, baseTiles });
   const rest = [await shoot(page, outDir, `gate-rest-${device}`), await shootGate(page, outDir, `gate-rest-close-${device}`, gate.base)];

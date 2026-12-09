@@ -60,7 +60,7 @@ class Grid {
 }
 
 /** Kinds two tiles tall, so the tile above must be open. */
-const STANDING = new Set<Tile['kind']>(['lantern', 'power', 'crown']);
+const STANDING = new Set<Tile['kind']>(['lantern', 'power', 'gate', 'crown']);
 const ON_FLOOR = new Set<Tile['kind']>([...STANDING, 'potion']);
 
 function placement(grid: Grid): string[] {

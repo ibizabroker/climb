@@ -54,9 +54,10 @@ export interface PotionSpot {
 export const POWERS = ['dash', 'glide'] as const;
 export type Power = (typeof POWERS)[number];
 
-/** `base` is the bottom-centre of the shrine tile. The crown shrine ends the biome. */
+/** `base` is the bottom-centre of the shrine tile. A gate ends its biome, and the crown ends the climb. */
 export type Shrine =
   | { readonly kind: 'power'; readonly base: Vec2; readonly power: Power }
+  | { readonly kind: 'gate'; readonly base: Vec2 }
   | { readonly kind: 'crown'; readonly base: Vec2 };
 
 export interface Seed {

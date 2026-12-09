@@ -25,6 +25,7 @@ export type Tile =
   | { readonly kind: 'crumbler' }
   | { readonly kind: 'hidden' }
   | { readonly kind: 'power'; readonly power: Power }
+  | { readonly kind: 'gate' }
   | { readonly kind: 'crown' }
   | { readonly kind: 'potion'; readonly potion: PotionKind }
   | { readonly kind: 'seed' }
@@ -47,7 +48,8 @@ export const TILES = {
   h: { kind: 'hidden' },
   D: { kind: 'power', power: 'dash' },
   G: { kind: 'power', power: 'glide' },
-  C: { kind: 'crown' },
+  C: { kind: 'gate' },
+  O: { kind: 'crown' },
   f: { kind: 'potion', potion: 'feather' },
   e: { kind: 'potion', potion: 'ember' },
   w: { kind: 'potion', potion: 'wisp' },
@@ -163,7 +165,7 @@ export function parseChunk(chunk: Chunk): ChunkLevel {
         spawn = base;
       } else if (tile.kind === 'lantern') lanterns.push({ id: `${chunk.id}:${lanterns.length}`, base, dormant: tile.dormant });
       else if (tile.kind === 'power') shrines.push({ kind: 'power', base, power: tile.power });
-      else if (tile.kind === 'crown') shrines.push({ kind: 'crown', base });
+      else if (tile.kind === 'gate' || tile.kind === 'crown') shrines.push({ kind: tile.kind, base });
       else if (tile.kind === 'potion') potions.push({ kind: tile.potion, pos: centre });
       else if (tile.kind === 'seed') seeds.push({ id: `${chunk.id}:${seeds.length}`, pos: centre });
       else if (tile.kind === 'spark') sparks.push({ id: `${chunk.id}:${sparks.length}`, pos: centre });

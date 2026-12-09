@@ -8,6 +8,7 @@ import { PROVING_CRUMBLE } from './proving/crumble';
 import { PROVING_CANOPY } from './proving/canopy';
 import { PROVING_CROWN } from './proving/crown';
 import { PROVING_DASH } from './proving/dash';
+import { PROVING_GATE } from './proving/gate';
 import { PROVING_GLIDE } from './proving/glide';
 import { PROVING_LANTERNS } from './proving/lanterns';
 import { PROVING_POTIONS } from './proving/potions';
@@ -39,6 +40,7 @@ export const WORLDS = {
   'proving-dash': fixture(PROVING_DASH),
   'proving-glide': fixture(PROVING_GLIDE),
   'proving-potions': fixture(PROVING_POTIONS),
+  'proving-gate': fixture(PROVING_GATE),
   'proving-crown': fixture(PROVING_CROWN),
   'proving-wind': fixture(PROVING_WIND),
   'proving-sparks': fixture(PROVING_SPARKS),

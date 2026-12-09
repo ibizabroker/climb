@@ -134,7 +134,7 @@ export interface Gates {
   readonly frame: (finished: boolean, now: number) => void;
 }
 
-/** Each crown shrine of the level as a gate that wakes and opens upward when the run reaches it. */
+/** Each gate of the level, which wakes and opens upward when the run reaches it. */
 export function createGates(shrines: readonly Shrine[], uniforms: SharedUniforms): Gates {
   const object = new Group();
   object.name = 'gates';
@@ -148,7 +148,7 @@ export function createGates(shrines: readonly Shrine[], uniforms: SharedUniforms
   });
   const geometry = new PlaneGeometry(WIDTH, HEIGHT).translate(0, HEIGHT / 2, 0);
   shrines.forEach((shrine, i) => {
-    if (shrine.kind !== 'crown') return;
+    if (shrine.kind !== 'gate') return;
     const mesh = new Mesh(geometry, material);
     mesh.name = `gate-${i}`;
     mesh.position.set(shrine.base.x, shrine.base.y, GATE_Z);

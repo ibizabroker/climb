@@ -100,7 +100,7 @@ export const PIT: World = {
     hidden: [{ rect: { left: 18, bottom: 3, right: 21, top: 4 } }],
     potions: [{ kind: 'lumen', pos: { x: 12.5, y: 1.5 } }],
     seeds: [{ id: 'pit:0', pos: { x: 13.5, y: 1.5 } }],
-    shrines: [{ kind: 'crown', base: { x: 26.5, y: 1 } }],
+    shrines: [{ kind: 'gate', base: { x: 26.5, y: 1 } }],
   }),
   entry: NO_POWERS,
 };

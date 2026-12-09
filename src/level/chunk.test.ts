@@ -92,7 +92,7 @@ describe('parseChunk', () => {
     expect(drafts.lanterns).toEqual([{ id: 't:0', base: { x: 0.5, y: 1 }, dormant: false }]);
     expect(drafts.shrines).toEqual([
       { kind: 'power', power: 'dash', base: { x: 2.5, y: 1 } },
-      { kind: 'crown', base: { x: 2.5, y: 2 } },
+      { kind: 'gate', base: { x: 2.5, y: 2 } },
     ]);
   });
 

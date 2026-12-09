@@ -23,7 +23,7 @@ describe('biome-1-clear, the whole biome from a new climb', () => {
     expect(replay.start).toEqual(NEW_CLIMB);
     expect(events.filter((e) => e.kind === 'died')).toEqual([]);
     expect(events.filter((e) => e.kind === 'biomeFinished')).toHaveLength(1);
-    expect(finished.player.pos.y).toBe(world.entities.shrines.find((s) => s.kind === 'crown')!.base.y);
+    expect(finished.player.pos.y).toBe(world.entities.shrines.find((s) => s.kind === 'gate')!.base.y);
   });
 
   it('earns the dash at the shrine and enters every section in order', () => {
