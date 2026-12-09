@@ -9,6 +9,7 @@ import { stepPlayer } from './player';
 import { effectiveTuning, stepPotions } from './potions';
 import { GAMER_START, startRun, type RunPhase, type RunState, type StepContext, type SystemStep } from './run-types';
 import { activeWorld } from './solids';
+import { stepShadow } from './shadow';
 import { stepSparks } from './sparks';
 import { msToSteps, type Tuning } from './tuning';
 import type { InputFrame } from './types';
@@ -40,6 +41,7 @@ const SYSTEMS: readonly SystemStep[] = [
   stepWind,
   stepLanterns,
   stepHazards,
+  stepShadow,
   stepCrumblers,
   stepPickups,
   stepSparks,

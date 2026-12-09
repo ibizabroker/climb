@@ -85,6 +85,13 @@ export interface ActivePotion {
 /** A potion with this many steps left, or fewer, is ending: 1.5 seconds. */
 export const POTION_ENDING_STEPS = msToSteps(1500);
 
+export interface Sickness {
+  /** Where Umbo was, oldest first. The shadow stands at the first. Empty until his first move. */
+  readonly path: readonly Vec2[];
+  /** Each hidden platform the shadow has touched. It stays solid until a death. */
+  readonly woken: PerEntity<'hidden', boolean>;
+}
+
 interface RunCommon {
   /** Steps since the run started. The gamer timer and the best times read it. */
   readonly step: number;
@@ -100,8 +107,10 @@ interface RunCommon {
   readonly powers: Powers;
   readonly dash: DashState;
   readonly potion: ActivePotion | null;
-  /** The value of `step` when the player reached the crown shrine, or null. */
+  /** The value of `step` when the player reached the gate or the crown, or null. */
   readonly finishedAt: number | null;
+  /** Present in a sick world, from every start. */
+  readonly sick?: Sickness;
 }
 
 /** A gamer run has no lit lanterns and no checkpoint, so only a normal run has the fields. */
@@ -159,6 +168,7 @@ export function startRun(world: World, start: RunStart): RunState {
   const checkpoint = normal?.checkpoint ?? null;
   const at = checkpoint === null ? null : lanterns[checkpoint];
   if (at === undefined) throw new RangeError('the checkpoint is from another world');
+  const held: PerEntity<'hidden', boolean> = perEntity(hidden, () => false);
   const common: RunCommon = {
     step: 0,
     player: spawnPlayer({ ...world, spawn: at?.base ?? normal?.spawn ?? world.spawn }),
@@ -167,11 +177,12 @@ export function startRun(world: World, start: RunStart): RunState {
     taken: perEntity(seeds, (seed) => normal?.taken.includes(seed.index) ?? false),
     potionSpots: perEntity(potions, () => READY),
     crumblers: perEntity(crumblers, () => STANDING),
-    held: perEntity(hidden, () => false),
+    held,
     powers: withPowers(normal?.powers ?? NO_POWERS, world.entry),
     dash: { charges: DASH_CHARGES, cooldown: 0 },
     potion: null,
     finishedAt: null,
+    ...(world.sick && { sick: { path: [], woken: held } }),
   };
   if (!normal) return { ...common, mode: 'gamer' };
   return {

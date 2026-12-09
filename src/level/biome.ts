@@ -13,6 +13,8 @@ export interface Level {
   readonly entities: Entities;
   /** The bottom chunk's `entry`. */
   readonly entry: Powers;
+  /** The bottom chunk's `sick`. */
+  readonly sick?: true;
 }
 
 /** At least one chunk, bottom first. */
@@ -67,5 +69,5 @@ export function parseBiome(chunks: ChunkStack): Level {
     bottom += level.height;
   });
   if (!spawn) throw new Error(`chunk ${chunks[0].id}: no spawn`);
-  return { width, height: bottom, solids, spawn, entities: entitiesOf({ ...drafts, sections }), entry: chunks[0].entry ?? NO_POWERS };
+  return { width, height: bottom, solids, spawn, entities: entitiesOf({ ...drafts, sections }), entry: chunks[0].entry ?? NO_POWERS, ...(chunks[0].sick && { sick: true }) };
 }
