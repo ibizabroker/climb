@@ -2,16 +2,22 @@ import type { ChunkStack } from '../biome';
 import type { Chunk } from '../chunk';
 import { A_SKIN } from './a-skin';
 import { B_FOLDS } from './b-folds';
-import { C_THREADS } from './c-threads';
-import { D_STORM } from './d-storm';
-import { E_VEINS } from './e-veins';
-import { F_CAP } from './f-cap';
+import { C_ECHOES } from './c-echoes';
+import { D_THREADS } from './d-threads';
+import { E_EMBERS } from './e-embers';
+import { F_STORM } from './f-storm';
+import { G_CRACKS } from './g-cracks';
+import { H_VEINS } from './h-veins';
+import { I_HOLLOWS } from './i-hollows';
+import { J_GALE } from './j-gale';
+import { K_RUIN } from './k-ruin';
+import { L_CAP } from './l-cap';
 
 /** Umbo arrives through Biome 2's gate with both powers. */
 const ENTRY = { dash: true, glide: true };
 
 /** Biome 3's sections, bottom first. A section may be any height, and keeps the seam rows src/game/biome-3/world.test.ts holds. */
-export const BIOME_3: ChunkStack = [{ ...A_SKIN, entry: ENTRY }, B_FOLDS, C_THREADS, D_STORM, E_VEINS, F_CAP];
+export const BIOME_3: ChunkStack = [{ ...A_SKIN, entry: ENTRY }, B_FOLDS, C_ECHOES, D_THREADS, E_EMBERS, F_STORM, G_CRACKS, H_VEINS, I_HOLLOWS, J_GALE, K_RUIN, L_CAP];
 
 /** A section above the first as a world of its own: Umbo starts beside its entry lantern. */
 const alone = (section: Chunk): ChunkStack => [
@@ -22,8 +28,14 @@ const alone = (section: Chunk): ChunkStack => [
 export const BIOME_3_SECTIONS = {
   a: [BIOME_3[0]],
   b: alone(B_FOLDS),
-  c: alone(C_THREADS),
-  d: alone(D_STORM),
-  e: alone(E_VEINS),
-  f: alone(F_CAP),
+  c: alone(C_ECHOES),
+  d: alone(D_THREADS),
+  e: alone(E_EMBERS),
+  f: alone(F_STORM),
+  g: alone(G_CRACKS),
+  h: alone(H_VEINS),
+  i: alone(I_HOLLOWS),
+  j: alone(J_GALE),
+  k: alone(K_RUIN),
+  l: alone(L_CAP),
 } as const satisfies Record<string, ChunkStack>;

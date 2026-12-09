@@ -11,14 +11,14 @@ import type { Chunk } from '../chunk';
  *   under it, climb what it woke, and dash out over the thorns.
  * - 28 to 34, no floor to go back to: up through the ledge, down the wall, and back onto it, over a crumbler.
  * - 34 to 40, small steps: the lower ledge is a step and the upper one a lid. Hop through the lower one only. A full jump
- *   wakes both and shuts the way up.
+ *   wakes both, and then the way up is round the lid's right end, from the end of the step.
  * - 40 to 46, close behind: one dash climb and a short ride to a rock two tiles wide.
  * - 46 to 55, the ring: drop through the ledge, go round again, and land where the shadow has just been.
  * - 55 to 69, the last door: a lantern, then one dashed ledge over a plain floor. Jump at it, fall softly, come round, and
  *   the shadow behind him has made it a step. The opening over it is too far from either wall to reach any other way.
  */
-export const F_CAP: Chunk = {
-  id: '3f-cap',
+export const L_CAP: Chunk = {
+  id: '3l-cap',
   width: 18,
   rows: [
     '#................#',
@@ -58,11 +58,11 @@ export const F_CAP: Chunk = {
     '#...............^#',
     '#...............^#',
     '#...............^#',
-    '#^^......^^^^^^^^#',
-    '######...#########',
-    '#.....hhh>>>>>>>^#',
-    '#........>>>>>>>^#',
-    '#.....hhh>>>>>>>^#',
+    '#^^........^^^^^^#',
+    '######.....#######',
+    '#.....hhh..>>>>>^#',
+    '#..........>>>>>^#',
+    '#.....hhhh.>>>>>^#',
     '#........>>>>>>>^#',
     '#........>>>>>>>>#',
     '#########>>>>>>>>#',
