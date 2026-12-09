@@ -1,4 +1,4 @@
-import { BufferGeometry, DoubleSide, Float32BufferAttribute, Group, Mesh, RepeatWrapping, ShaderMaterial, TextureLoader, type Texture } from 'three';
+import { BufferGeometry, DoubleSide, Float32BufferAttribute, Group, Mesh, RepeatWrapping, ShaderMaterial, type Texture } from 'three';
 import cardsHalfUrl from '../art/fungi/stalk-cards-half.webp';
 import cardsUrl from '../art/fungi/stalk-cards.webp';
 import stipeHalfUrl from '../art/fungi/stalk-stipe-half.webp';
@@ -7,6 +7,7 @@ import atlasLayout from '../art/fungi/stalks.json';
 import { seeded } from './fungi';
 import { BANDS_GLSL, bandUniforms, type BandUniforms } from './glsl';
 import { COLUMN_WIDTH } from './layout';
+import { textureAt } from './texture';
 import type { QualityProfile } from './quality';
 import { windowQuads } from './window';
 
@@ -168,9 +169,9 @@ const byHeight = (sides: readonly (readonly Quad[])[]): Quad[] => sides.flat().s
  */
 export function stalks(layer: StalkLayer, size: QualityProfile['stalkAtlas'], bottom: number, top: number, bands: BandUniforms, time: { value: number }): Group {
   const random = seeded(layer.seed);
-  const stipe = new TextureLoader().load(ATLASES[size].stipe);
+  const stipe = textureAt(ATLASES[size].stipe);
   stipe.wrapT = RepeatWrapping;
-  const cards = new TextureLoader().load(ATLASES[size].cards);
+  const cards = textureAt(ATLASES[size].cards);
   const strips: Quad[][] = [];
   const ornaments: Quad[][] = [];
   const period = layer.width * STIPE_ASPECT;

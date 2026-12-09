@@ -12,6 +12,7 @@ import {
   Vector4,
   WebGLRenderer,
   WebGLRenderTarget,
+  type Object3D,
   type Texture,
 } from 'three';
 import { createGlow, type Glow } from './glow';
@@ -71,6 +72,7 @@ export interface Stage {
   readonly over: Scene;
   /** Half the canvas, in tiles at the column, with the camera as in play. */
   readonly halfCanvas: Vector2;
+  createPlace: (columnHeight: number, bands: BandSet, marks: readonly Vector4[]) => Place;
   setShow: (show: Show | null) => void;
   getViewport: () => ColumnViewport;
   /** Draw calls of the last render. */
@@ -319,6 +321,23 @@ export function createStage(
     renderer.setScissorTest(false);
   }
 
+  /** Draws everything in `root`, hidden or out of view, into one pixel. A GPU finishes building a program at its first draw, which would stall the ending at each new sight. */
+  function drawOnce(root: Scene, target: WebGLRenderTarget | null): void {
+    const before: { object: Object3D; visible: boolean; frustumCulled: boolean }[] = [];
+    root.traverse((object) => {
+      before.push({ object, visible: object.visible, frustumCulled: object.frustumCulled });
+      object.visible = true;
+      object.frustumCulled = false;
+    });
+    renderer.setRenderTarget(target);
+    renderer.setScissorTest(true);
+    renderer.setScissor(0, 0, 1, 1);
+    renderer.render(root, camera);
+    renderer.setScissorTest(false);
+    renderer.setRenderTarget(null);
+    for (const { object, visible, frustumCulled } of before) Object.assign(object, { visible, frustumCulled });
+  }
+
   resize();
   window.addEventListener('resize', resize);
 
@@ -327,6 +346,18 @@ export function createStage(
     behind,
     over,
     halfCanvas,
+    createPlace(height, bands, marks) {
+      const there = sharedUniforms(bands);
+      there.columnFill.value = uniforms.columnFill.value;
+      const back = new Scene();
+      back.name = `back-${places.length}`;
+      back.add(createScenery(height, there, quality, sceneryRatio, screen, false), vignette(columnPx, 0.22, there));
+      const play = new Scene();
+      play.name = `play-${places.length}`;
+      const place = { back, play, uniforms: there, marks };
+      places.push(place);
+      return place;
+    },
     setShow(next) {
       show = next;
       camera.position.x = next?.x ?? COLUMN_CENTER_X;
@@ -379,6 +410,9 @@ export function createStage(
       const roots = [...(sceneryScaled ? [upscaled] : []), scene, frame, behind, over, ...places.map((place) => place.play)];
       for (const root of roots) renderer.compile(root, camera);
       glow?.compile(renderer, scene);
+      if (places.length === 0) return;
+      for (const { back } of places) drawOnce(back, sceneryScaled ? sceneryTarget : null);
+      for (const root of [scene, behind, over, ...places.map((place) => place.play)]) drawOnce(root, null);
     },
     getViewport: () => viewport,
     drawCalls: () => renderer.info.render.calls,
