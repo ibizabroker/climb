@@ -1,7 +1,10 @@
 import { Group, Vector3, type Object3D } from 'three';
+import { ease } from '../game/scene';
 import type { Pose } from '../rig/pose';
+import type { RunState } from '../sim/run-types';
 import type { Side, Vec2 } from '../sim/types';
 import { rgb } from './glsl';
+import { COLUMN_WIDTH } from './layout';
 import { HALO, quad, SHADOW_PALETTE, SICK_RED } from './shadow';
 import { createUmbo } from './umbo';
 import type { UmboLook } from './umbo-look';
@@ -60,6 +63,39 @@ export function createShade(look: UmboLook): Shade {
       umbo.setOpacity(opacity);
       halo.position.set(at.x - Math.sin(turn) * 0.6 * long, at.y + Math.cos(turn) * 0.6 * long, 0.008);
       color.value.copy(RED).multiplyScalar(opacity * glow);
+    },
+  };
+}
+
+const EYE_OPENS = 1.1;
+const RISE_SECONDS = 0.25;
+const ARRIVED_LENGTH = 1.9;
+
+/**
+ * At the bottom of a sick world the shadow lies at Umbo's feet, where his first move will leave it, and then gets up
+ * into `hunter`, the one the sim has put there. Call `frame` after the hunter's own.
+ */
+export function createArrival(shade: Shade, spawn: Vec2, hunter?: Object3D) {
+  const side: Side = spawn.x < COLUMN_WIDTH / 2 ? -1 : 1;
+  let lay: { readonly at: Vec2; readonly pose: Pose; readonly since: number } | null = null;
+  let leftAt = 0;
+  return {
+    frame({ sick, player }: RunState, pose: Pose, now: number) {
+      const waits = sick?.path.length === 0 && player.mode.kind === 'grounded' && player.pos.x === spawn.x && player.pos.y === spawn.y;
+      if (waits) {
+        lay = { at: player.pos, pose, since: lay && leftAt === 0 ? lay.since : now };
+        leftAt = 0;
+      } else if (lay && leftAt === 0) leftAt = now;
+      if (!lay || (!waits && (now - leftAt > RISE_SECONDS || !sick?.path.length))) {
+        lay = null;
+        leftAt = 0;
+        return shade.draw(null);
+      }
+      if (!waits && hunter) hunter.visible = false;
+      const awake = ease(lay.since + EYE_OPENS, lay.since + EYE_OPENS + 0.2, now);
+      const down = waits ? 1 : 1 - ease(leftAt, leftAt + RISE_SECONDS, now);
+      const open = lay.pose.eye.open * (waits ? awake : 1);
+      shade.draw({ at: lay.at, pose: { ...lay.pose, eye: { ...lay.pose.eye, open } }, opacity: 1, glow: 0.5 * awake, lying: { down, side, length: ARRIVED_LENGTH } });
     },
   };
 }
