@@ -109,3 +109,70 @@ void main() {
     },
   };
 }
+
+/** How near the shadow is, 0 with none in earshot to 1 at Umbo. */
+export function shadowNearness({ player, sick }: RunState): number {
+  const at = sick?.path[0];
+  return at && player.mode.kind !== 'dead' ? Math.max(0, 1 - Math.hypot(at.x - player.pos.x, at.y - player.pos.y) / EARSHOT) : 0;
+}
+
+/** The black Umbo, the path it has yet to walk, and the ledges it can wake. It glows red only where its touch kills. */
+export function createShadow(world: World, look: UmboLook) {
+  const red = rgb(SICK_RED);
+  const color = { value: HARMLESS.clone() };
+  const umbo = createUmbo(SHADOW_PALETTE, { ...look, rim: 0.0 });
+  umbo.object.name = 'shadow-umbo';
+  umbo.ready.catch((error: unknown) => console.error('climb: the shadow could not be drawn', error));
+  const halo = quad('halo', 3.2, 3.2, HALO, { color });
+  const age = { value: 1 };
+  const burst = quad('burst', 3.6, 3.6, BURST, { color: { value: red }, age });
+  const dots = createDots(color);
+  const asleep = createAsleep(world.entities.hidden);
+  const object = new Group();
+  object.name = 'shadow';
+  const loose = new Group();
+  loose.name = 'loose';
+  loose.add(dots.mesh, halo, umbo.object);
+  object.add(...asleep.meshes, burst, loose);
+
+  let poses: Pose[] = [];
+  let burstAt = -1;
+  let deadly = 0;
+  let drawnAt = 0;
+  return {
+    object,
+    loose,
+    /** Reads one simulation step, after Umbo took `pose` for it. */
+    step(before: RunState, run: RunState, pose: Pose, now: number) {
+      const path = run.sick?.path ?? [];
+      const torn = path.length > 0 && (before.sick?.path.length ?? 0) === 0;
+      if (torn) {
+        burstAt = now;
+        deadly = 0;
+        burst.position.set(before.player.pos.x, before.player.pos.y + 0.5, 0.006);
+      }
+      if (path === before.sick?.path) return;
+      poses = path.length === 0 ? [] : torn ? path.map(() => pose) : [...poses, pose].slice(-path.length);
+    },
+    frame(before: RunState, run: RunState, alpha: number, now: number) {
+      age.value = burstAt < 0 ? 1 : Math.min(1, (now - burstAt) / BURST_SECONDS);
+      burst.visible = age.value < 1;
+      asleep.frame(run);
+      const to = run.sick?.path[0];
+      const pose = poses[0];
+      loose.visible = to !== undefined && pose !== undefined;
+      if (!to || !pose || !run.sick) return;
+      const from = before.sick?.path[0] ?? to;
+      const x = from.x + (to.x - from.x) * alpha;
+      const y = from.y + (to.y - from.y) * alpha;
+      umbo.object.position.set(x, y, 0.009);
+      halo.position.set(x, y + 0.6, 0.008);
+      umbo.setPose(pose);
+      dots.place(run.sick.path);
+      const change = (now - drawnAt) / FADE_SECONDS;
+      drawnAt = now;
+      deadly = run.sick.path.length > SHADOW_DELAY && !inLight(run, world) ? Math.min(1, deadly + change) : Math.max(0, deadly - change);
+      color.value.lerpVectors(HARMLESS, red, deadly).multiplyScalar(age.value);
+    },
+  };
+}

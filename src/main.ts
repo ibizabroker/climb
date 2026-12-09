@@ -28,6 +28,7 @@ import { createCrumblers } from './render/crumblers';
 import { createLife } from './render/life';
 import { createPlayerView } from './render/player-view';
 import { createPotions } from './render/potions';
+import { createShadow, SICK_RED } from './render/shadow';
 import { createSparks } from './render/sparks';
 import { paletteNamed } from './render/umbo-atlas';
 import { lookNamed } from './render/umbo-look';
@@ -114,6 +115,8 @@ const playerView = createPlayerView(stage.scene, PLAYER_BODY, palette, look);
 stage.setUmbo(playerView.umbo, look.emissive.size > 0);
 const dashTrail = createDashTrail(playerView.umbo, palette.light);
 stage.scene.add(dashTrail.object);
+const shadow = world.sick ? createShadow(world, look) : null;
+if (shadow) stage.scene.add(shadow.object);
 const shrines = createShrines(world.entities.shrines);
 stage.scene.add(shrines.object);
 const gates = createGates(world.entities.shrines, stage.uniforms);
@@ -430,8 +433,10 @@ const loop = createLoop({
     keepProgress(events);
     if (events.some((event) => event.kind === 'respawned')) place(current);
     else animator.step(previous.player, current.player, input, stepTuning, isGliding(previous, input));
+    shadow?.step(previous, current, animator.pose(), performance.now() / 1000);
     dashTrail.step(current.player);
     touchControls.showDash(current.powers.dash);
+    touchControls.setSick(current.sick !== undefined);
     if (current.dash.charges > previous.dash.charges) touchControls.glintDash();
     wake.step(previous.player, current.player, performance.now() / 1000);
     life.step(previous.player, current.player, performance.now() / 1000);
@@ -449,6 +454,11 @@ const loop = createLoop({
     }
     playerView.draw(previous.player, current.player, alpha, animator.pose());
     dashTrail.draw(playerView.umbo.object.position.x, playerView.umbo.object.position.y, alpha);
+    if (shadow) {
+      shadow.frame(previous, current, alpha, performance.now() / 1000);
+      playerView.umbo.setSick(current.sick ? 1 : 0);
+      dashTrail.setColor(current.sick ? SICK_RED : Number.parseInt(palette.light.slice(1), 16));
+    }
     shrines.frame(current.powers, playerView.umbo.object.position.x, playerView.umbo.object.position.y, performance.now() / 1000);
     gates.frame(current.finishedAt !== null, performance.now() / 1000);
     if (spores) {
