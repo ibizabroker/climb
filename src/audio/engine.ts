@@ -1,7 +1,7 @@
 import type { RunEvent } from '../sim/events';
 import { createAmbience, type Ambience } from './ambience';
 import { createAscent } from './ascent';
-import { cueFor, DUCKS, SLIDE } from './cues';
+import { cueFor, DUCKS, SLIDE, type Sound } from './cues';
 import { FADE_SECONDS, MUFFLE, type MusicKey, type StreamId } from './music';
 import { createReverb } from './reverb';
 import { createScore, type Score, type StreamDebug } from './score';
@@ -36,6 +36,8 @@ export interface Scene {
 export interface AudioEngine {
   /** `height` is the player's after the step, as a fraction of the world's. */
   play(events: readonly RunEvent[], height: number): void;
+  /** Plays one sound of a scene, in tune with the score. */
+  playInTune(sound: Sound): void;
   /** Ends the wall-slide hiss, for a player placed somewhere new between steps. */
   endSlide(): void;
   setVolumes(volumes: Readonly<Record<'music' | 'sfx', number>>): void;
@@ -200,6 +202,9 @@ export function createAudio(target: Window): AudioEngine {
 
   return {
     endSlide: stopSlide,
+    playInTune(sound) {
+      if (graph?.ctx.state === 'running') pool.start(playSound(graph.stage, sound, 0), graph.ctx.currentTime);
+    },
     play(events, height) {
       const entered = events.find((event) => event.kind === 'sectionEntered');
       const chimes = ascent.reach(height, entered?.section ?? null);

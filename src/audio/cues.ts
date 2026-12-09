@@ -176,7 +176,7 @@ const SEED_TAKEN = sound(
   { kind: 'tone', wave: 'sine', freq: { from: 1568, to: 1568 }, gain: 0.07, attack: 0.005, release: 0.4, delay: 0.06 },
 );
 
-const bell = (freq: number, gain: number, delay: number, release: number): Layer => ({
+export const bell = (freq: number, gain: number, delay: number, release: number): Layer => ({
   kind: 'tone',
   wave: 'sine',
   freq: { from: freq, to: freq },

@@ -63,10 +63,10 @@ function playLayer(stage: Stage, layer: Layer, out: AudioNode, start: number, pi
   return source;
 }
 
-export function playSound(stage: Stage, sound: Sound): Voice {
+export function playSound(stage: Stage, sound: Sound, detune = DETUNE): Voice {
   const { ctx } = stage;
   const start = ctx.currentTime;
-  const pitch = 1 + (Math.random() * 2 - 1) * DETUNE;
+  const pitch = 1 + (Math.random() * 2 - 1) * detune;
   const out = ctx.createGain();
   const send = ctx.createGain();
   send.gain.value = sound.reverb;
