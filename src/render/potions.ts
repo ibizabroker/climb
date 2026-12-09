@@ -59,6 +59,7 @@ void main() {
 
 const FRAGMENT = `
 uniform vec3 mint;
+uniform float veiled;
 uniform float pulse;
 varying vec2 vAt;
 varying float vShape;
@@ -99,7 +100,10 @@ void main() {
   float spot = (1.0 - smoothstep(0.07, 0.1, r)) * pod;
   // Darker toward its edge, so the pod reads as a round thing lit from inside and not a flat sticker.
   vec3 fill = mix(vTint * (0.7 + 0.5 * clamp(-grown / 0.12, 0.0, 1.0)), mint, spot);
-  gl_FragColor = vec4(fill * body + vTint * (halo + husk) * (1.0 - body), body);
+  // The veil's skin is too light for a glow to mark a pod, so there each pod sits in a near-black husk.
+  float shell = (1.0 - smoothstep(0.09, 0.13, grown)) * step(0.001, vState) * pod * veiled;
+  float dark = max(shell, husk * 2.0 * veiled);
+  gl_FragColor = vec4(fill * body + vTint * (halo * (1.0 - shell) + husk * (1.0 - veiled)) * (1.0 - body), max(body, dark * 0.92));
 }`;
 
 /** How much of a spot's pod is there, from 0 to 1: whole when ready, gone while its potion lasts, regrowing at the end of its wait. */
@@ -152,7 +156,7 @@ export function createPotions({ potions, seeds }: Pick<Entities, 'potions' | 'se
   const material = new ShaderMaterial({
     vertexShader: VERTEX,
     fragmentShader: FRAGMENT,
-    uniforms: { light: uniforms.light, time: uniforms.time, potion: active, pulse, mint: { value: mint } },
+    uniforms: { light: uniforms.light, time: uniforms.time, potion: active, pulse, veiled: uniforms.veiled, mint: { value: mint } },
     transparent: true,
     premultipliedAlpha: true,
     depthTest: false,

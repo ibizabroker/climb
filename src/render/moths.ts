@@ -14,6 +14,7 @@ const VERTEX = `
 attribute vec4 moth;
 attribute vec2 pose;
 uniform float pointScale;
+uniform float veiled;
 varying float vOpen;
 varying float vAlarm;
 varying float vHue;
@@ -29,12 +30,13 @@ void main() {
   vOpen = mix(0.9, 0.12 + 0.88 * (0.5 + 0.5 * cos(moth.x)), moth.w);
   vTurn = vec2(cos(pose.x), sin(pose.x));
   vec4 view = modelViewMatrix * vec4(position, 1.0);
-  vPx = (pose.y > 0.0 ? 0.3 : ${SIZE.toFixed(2)}) * pointScale / -view.z;
+  vPx = (pose.y > 0.0 ? 0.3 : ${SIZE.toFixed(2)} - 0.4 * veiled) * pointScale / -view.z;
   gl_PointSize = vPx;
   gl_Position = projectionMatrix * view;
 }`;
 
 const FRAGMENT = `
+uniform float veiled;
 varying float vOpen;
 varying float vAlarm;
 varying float vHue;
@@ -52,6 +54,7 @@ void main() {
     gl_FragColor = vec4(color * g * g * vTrail, 1.0);
     return;
   }
+  // In the veil a moth is small and dim: a pale one on the light skin looks like Umbo.
   q = mat2(vTurn.x, -vTurn.y, vTurn.y, vTurn.x) * q;
   float px = 1.0 / vPx;
   // Seen from behind: the wings fold toward the body as they beat, so x past the body shrinks with the opening.
@@ -71,7 +74,7 @@ void main() {
   float antenna = step(0.0, a.y) * step(a.y, 0.1) * smoothstep(px, 0.0, abs(a.x - a.y * 0.7)) * 0.5;
   float halo = 0.06 * exp(-dot(q, q) * 24.0);
   float light = wing * (0.22 + 0.45 * rim + 0.7 * eye) * (1.0 + 0.4 * (1.0 - vOpen)) + body * 1.1 + antenna + halo;
-  gl_FragColor = vec4(color * light * (1.0 + 0.6 * vAlarm), 1.0);
+  gl_FragColor = vec4(color * light * (1.0 + 0.6 * vAlarm) * (1.0 - 0.65 * veiled), 1.0);
 }`;
 
 /** Tiles from Umbo inside which a moth takes fright, and how hard it flies off. */
@@ -121,7 +124,7 @@ export function createMoths(count: number, solids: readonly Rect[], height: numb
   const points = new Points(geometry, new ShaderMaterial({
     vertexShader: VERTEX,
     fragmentShader: FRAGMENT,
-    uniforms: { pointScale, ...bandUniforms(uniforms) },
+    uniforms: { pointScale, veiled: uniforms.veiled, ...bandUniforms(uniforms) },
     transparent: true,
     depthTest: false,
     depthWrite: false,
