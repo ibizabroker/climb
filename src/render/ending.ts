@@ -307,6 +307,80 @@ export function createEnding(crownAt: Vec2, world: World, stage: Stage, umbo: Um
     return y;
   }
 
+  function drawSprout(s: Playing, t: number, now: number): void {
+    if (t >= BEAT.land && !s.landed) {
+      s.landed = true;
+      wake.mark(ledge.x, ledge.y, now, 2.4);
+    }
+    const k = Math.min(1, Math.max(0, (t - BEAT.sprout) / 0.5));
+    const grown = 1 - (1 - k) ** 3;
+    sprout.object.visible = k > 0;
+    sprout.object.position.set(ledge.x, ledge.y - 1.1 * SPROUT_SCALE * (1 - grown), 0);
+    sprout.object.scale.setScalar(SPROUT_SCALE);
+    const pose = sproutMoves.pose();
+    const open = ease(BEAT.wake, BEAT.wake + 0.12, t) * (1 - bump(BEAT.wake + 0.3, BEAT.wake + 0.5, t));
+    const up = ease(BEAT.wake + 0.55, BEAT.wake + 0.85, t);
+    sprout.setPose({ ...pose, lean: -5 * up, eye: { ...pose.eye, open: pose.eye.open * open, lookY: -2.4 * up } });
+    place.uniforms.light.value.set(ledge.x, ledge.y + 0.3, k);
+    spores.shown.value = ease(BEAT.fall + 0.3, BEAT.fall + 0.9, t) * (1 - ease(BEAT.land, BEAT.land + 0.45, t));
+    sporeMesh.visible = spores.shown.value > 0;
+  }
+
+  return {
+    length: BEAT.card,
+    sounds: ENDING_SOUNDS,
+    music: (t) => (t < BEAT.split ? null : 'open'),
+    follow: (before, run, pose) => trail.step(before, run.player, pose),
+    begin(run, animator) {
+      const entrance = trail.entrance(run.sick);
+      const start = standing({ x: entrance.stand, y: crownAt.y });
+      const side = sideOf(crownAt, entrance.stand);
+      const shadeMoves = createAnimator(2, start, DEFAULT_TUNING);
+      scene = {
+        steps: 0,
+        entrance,
+        side,
+        sick: run.sick !== undefined,
+        hero: run.player,
+        heroMoves: animator,
+        shade: start,
+        shadeMoves,
+        shadePose: shadeMoves.pose(),
+        landed: false,
+      };
+    },
+    step() {
+      if (!scene) return;
+      const t = ++scene.steps * STEP_SECONDS;
+      if (t < BEAT.fall + 1) {
+        stepHero(scene, t);
+        stepShade(scene, t);
+      }
+      if (t > BEAT.sprout) sproutMoves.step(standing(ledge), standing(ledge), IDLE_FRAME, DEFAULT_TUNING);
+    },
+    skip() {
+      if (scene) scene.steps = Math.max(scene.steps, Math.ceil(BEAT.card / STEP_SECONDS));
+    },
+    reset() {
+      scene = null;
+      trail.reset();
+      hide();
+      umbo.setSpark(0);
+    },
+    frame(cameraY, now) {
+      giant.time.value = now;
+      if (!scene) {
+        crown.draw(crownAt, 1, 0, 1, false);
+        return cameraY;
+      }
+      const t = scene.steps * STEP_SECONDS;
+      drawMeeting(scene, t);
+      const y = drawGiant(t, cameraY);
+      drawSprout(scene, t, now);
+      return y;
+    },
+    time: () => (scene ? scene.steps * STEP_SECONDS : null),
+  };
 }
 
 const RED = rgb(SICK_RED);
