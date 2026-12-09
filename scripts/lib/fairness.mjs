@@ -30,6 +30,11 @@
 // through one with the shadow loose, a moved press must land having flown through it too. A press that lands but
 // leaves the shadow nearer for the next flight is not failed for it: each flight starts from the replay's own shadow.
 // Nor is a ledge used only as a wall.
+//
+// Cracked rock is the other way round. Where the replay later passes through its place, a moved press must land having
+// broken it, or sure to, as the replay had. Where the replay later stands on it and had not yet touched it, a moved press
+// must land not having touched it either. Rock broken only to let the wind through is not checked, nor is rock kept
+// only as a wall.
 
 import { shadowKey } from './route-search.mjs';
 
@@ -49,7 +54,7 @@ function random(seed) {
  * `bar` is in steps: each required press lands for every press time and hold within `bar` steps of some aim. Early,
  * late, and the hold's sides are measured up to 3 * bar steps, for the report.
  */
-export function createFairness({ world, tuning, stepRun, activeWorldCopy, shadowTouches, PLAYER_BODY, STEP_HZ, bar, beam = 80 }) {
+export function createFairness({ world, tuning, stepRun, activeWorldCopy, shadowStirs, PLAYER_BODY, STEP_HZ, bar, beam = 80 }) {
   const BAR = bar;
   const CAP = 3 * BAR;
   const REACT = Math.round(STEP_HZ / 20);
@@ -85,8 +90,9 @@ export function createFairness({ world, tuning, stepRun, activeWorldCopy, shadow
   /** Whether the feet stand on `ledge`. */
   const standsOn = (run, ledge) => grounded(run) && run.player.pos.y === ledge.top && run.player.pos.x > ledge.left - PLAYER_BODY.halfWidth && run.player.pos.x < ledge.right + PLAYER_BODY.halfWidth;
 
-  /** Whether the shadow in `run` has woken the hidden `ledge`, or will where it walks next. */
-  const wakes = ({ sick }, { index, rect }) => sick !== undefined && (sick.woken[index] || sick.path.some((at) => shadowTouches(at, rect)));
+  /** Whether the shadow in `run` has woken the hidden `platform`, or broken it if cracked, or will where it walks next. */
+  const stirs = ({ sick }, platform) => sick !== undefined && (sick.woken[platform.index] || sick.path.some((at) => shadowStirs(at, platform)));
+  const inside = ({ player: { pos } }, { left, right, bottom, top }) => pos.x + PLAYER_BODY.halfWidth > left && pos.x - PLAYER_BODY.halfWidth < right && pos.y + PLAYER_BODY.height > bottom && pos.y < top;
 
   /** The replay's presses, each with its flight and how a reacting player would time it after the press before. */
   function read(start, frames) {
@@ -97,9 +103,13 @@ export function createFairness({ world, tuning, stepRun, activeWorldCopy, shadow
     // of a dash, which belongs to the dash's flight.
     const contact = (t) => grounded(trace[t]) || (launched(before(t), trace[t], 'jump') && mode(before(t)).kind !== 'dash' && floorUnder(trace[t]) !== null);
 
-    // The last step the replay stands on each hidden ledge.
-    const stoodOn = new Map();
-    if (trace.some((run) => run.sick)) for (const hidden of world.entities.hidden) stoodOn.set(hidden, trace.findLastIndex((run) => standsOn(run, hidden.rect)));
+    // The last step the replay needs each hidden platform stirred, and the last it needs each cracked one whole.
+    const stirredTill = new Map();
+    const wholeTill = new Map();
+    if (trace.some((run) => run.sick)) for (const hidden of world.entities.hidden) {
+      stirredTill.set(hidden, trace.findLastIndex((run) => (hidden.cracked ? run.sick?.woken[hidden.index] && inside(run, hidden.rect) : standsOn(run, hidden.rect))));
+      if (hidden.cracked) wholeTill.set(hidden, trace.findLastIndex((run) => !run.sick?.woken[hidden.index] && standsOn(run, hidden.rect)));
+    }
 
     const presses = [];
     for (let i = 0; i < frames.length; i++) {
@@ -121,8 +131,8 @@ export function createFairness({ world, tuning, stepRun, activeWorldCopy, shadow
       while (end < trace.length && !contact(end)) end++;
       if (end >= trace.length) continue;
       const ledge = floorUnder(trace[end]);
-      const woken = [...stoodOn].filter(([hidden, last]) => last > end && wakes(trace[end], hidden)).map(([hidden]) => hidden);
-      const goal = { x: trace[end].player.pos.x, y: ledge.top, ledge, woken };
+      const neededAfter = (till, stirred) => [...till].filter(([hidden, last]) => last > end && stirs(trace[end], hidden) === stirred).map(([hidden]) => hidden);
+      const goal = { x: trace[end].player.pos.x, y: ledge.top, ledge, stirred: neededAfter(stirredTill, true), whole: neededAfter(wholeTill, false) };
       const kind = dash ? 'dash' : glide ? 'glide' : launched(before(fire), trace[fire], 'wallJump') ? 'wall jump' : 'jump';
       const cap = holdCap(trace[fire], i, end);
       presses.push({ i, fire, kind, hold: dash ? 0 : Math.min(hold, cap), cap, still: holdStill(trace[fire], i, end), end, goal });
@@ -161,7 +171,7 @@ export function createFairness({ world, tuning, stepRun, activeWorldCopy, shadow
     function judge(p, run, left) {
       if (dead(run)) return -1;
       if (!grounded(run)) return 0;
-      if (standsOn(run, p.goal.ledge)) return p.goal.woken.every((hidden) => wakes(run, hidden)) ? 1 : -1;
+      if (standsOn(run, p.goal.ledge)) return p.goal.stirred.every((hidden) => stirs(run, hidden)) && !p.goal.whole.some((hidden) => stirs(run, hidden)) ? 1 : -1;
       return left ? -1 : 0;
     }
 
@@ -248,9 +258,10 @@ export function createFairness({ world, tuning, stepRun, activeWorldCopy, shadow
 
     /** Steers the flight from `start`, a stick choice every REACT steps, with the script's presses as the player reacts. */
     function steer(p, script, start, stop) {
+      const rocks = [...p.goal.stirred, ...p.goal.whole].filter(({ cracked }) => cracked);
       const key = (n) => {
         const r = n.run;
-        return `${n.fired}:${n.k}:${n.since}:${n.away}:${n.buffered}:${Math.max(0, n.holdEnd - n.t)}:${Math.min(n.t - n.fireT, 60)}:${mode(r).kind}${mode(r).side ?? ''}:${Math.min(mode(r).steps ?? 0, 20)}:${Math.round(r.player.pos.x * 6)}:${Math.round(r.player.pos.y * 6)}:${Math.round(r.player.vel.x)}:${Math.round(r.player.vel.y)}:${r.dash.charges}${shadowKey(r, Infinity)}`;
+        return `${n.fired}:${n.k}:${n.since}:${n.away}:${n.buffered}:${Math.max(0, n.holdEnd - n.t)}:${Math.min(n.t - n.fireT, 60)}:${mode(r).kind}${mode(r).side ?? ''}:${Math.min(mode(r).steps ?? 0, 20)}:${Math.round(r.player.pos.x * 6)}:${Math.round(r.player.pos.y * 6)}:${Math.round(r.player.vel.x)}:${Math.round(r.player.vel.y)}:${r.dash.charges}${shadowKey(r, Infinity)}${rocks.map((rock) => (stirs(r, rock) ? 'x' : '-')).join('')}`;
       };
       // Height first: a node below the ledge is scored by the climb left, so the beam keeps climbers over nodes that
       // hover beside the ledge's lip; above it, by the way across.
