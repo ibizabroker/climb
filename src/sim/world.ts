@@ -18,6 +18,8 @@ export interface World {
   readonly entities: Entities;
   /** The powers every run here starts with, as Umbo arrives from the biome below. */
   readonly entry: Powers;
+  /** Every run here starts sick, so the shadow follows Umbo from his first move. */
+  readonly sick?: true;
 }
 
 function closeColumnAbove(height: number, width: number): Rect[] {
@@ -43,6 +45,7 @@ export function worldOf(...chunks: ChunkStack): World {
     height: level.height,
     entities: level.entities,
     entry: level.entry,
+    ...(level.sick && { sick: true }),
   };
 }
 

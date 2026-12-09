@@ -12,6 +12,8 @@ export interface Chunk {
    * one with the spawn, may name them. None when absent.
    */
   readonly entry?: Powers;
+  /** Every run of the world starts sick, with the shadow loose behind Umbo. Read from the bottom chunk only. */
+  readonly sick?: true;
 }
 
 export type Tile =

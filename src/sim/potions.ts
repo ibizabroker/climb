@@ -44,7 +44,7 @@ export function effectiveTuning(tuning: Tuning, potion: ActivePotion | null): Tu
 }
 
 export function isHiddenSolid(run: RunState, platform: HiddenPlatform): boolean {
-  return run.potion?.kind === 'lumen' || stateAt(run.held, platform.index);
+  return run.potion?.kind === 'lumen' || stateAt(run.held, platform.index) || (run.sick !== undefined && stateAt(run.sick.woken, platform.index));
 }
 
 const READY: PotionSpotState = { kind: 'ready' };

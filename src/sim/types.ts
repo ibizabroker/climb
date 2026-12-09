@@ -55,7 +55,7 @@ export type AirOrigin =
   | { readonly via: 'jump' }
   | { readonly via: 'wallJump'; readonly from: Side };
 
-export type DeathCause = 'fall' | 'thorns';
+export type DeathCause = 'fall' | 'thorns' | 'shadow';
 
 export type PlayerMode =
   | { readonly kind: 'grounded' }
