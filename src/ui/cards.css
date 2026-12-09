@@ -58,6 +58,20 @@
   }
 }
 
+/* After the ending nothing has to open first, and the sprout under the card stays lit. */
+.card-end.crowned {
+  justify-content: flex-start;
+  padding-top: 20vh;
+  background: linear-gradient(rgb(5 6 10 / 0.55), rgb(5 6 10 / 0.35) 60%, transparent 85%);
+  animation: card-end 1200ms ease-out backwards;
+}
+
+.card-end.crowned .card-glyph {
+  width: 128px;
+  height: 128px;
+  filter: drop-shadow(0 0 14px rgb(255 240 214 / 0.35));
+}
+
 .card-end .card-glyph {
   width: 96px;
   height: 96px;

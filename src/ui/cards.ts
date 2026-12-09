@@ -20,6 +20,14 @@ const BIOME_GLYPH =
   `<path d="M17.5 20c0-4 3-6 6.5-6s6.5 2 6.5 6z" fill="${BIOME_GLOW}" fill-opacity="0.25"/>` +
   `<circle cx="24" cy="6" r="2" fill="${BIOME_GLOW}" stroke="none"/></svg>`;
 
+/** The last giant, open and crowned, on a stem in the colours of the three biomes. */
+const CROWN_GLYPH =
+  '<svg class="card-glyph" viewBox="0 0 64 64" aria-hidden="true" stroke-linecap="round" stroke-linejoin="round">' +
+  '<g fill="none" stroke-width="5"><path d="M32 60v-9" stroke="#2ee6ea"/><path d="M32 50v-8" stroke="#ffb46a"/><path d="M32 41v-7" stroke="#b08cff"/></g>' +
+  '<path d="M6 33C8 23 19 17 32 17s24 6 26 16c-7 3-16 4-26 4S13 36 6 33z" fill="#fff0d6"/>' +
+  '<path d="M6 33c7 3 16 4 26 4s19-1 26-4M20 36.2l5-5M32 37v-6M44 36.2l-5-5" fill="none" stroke="#c9a08c" stroke-width="1.4"/>' +
+  '<path d="M24 16l-2.5-9 5.5 4.5L32 4l4 7.5L41.5 7 39 16c-4 1.6-11 1.6-15 0z" fill="#fff0d6" stroke="#52ffc6" stroke-width="1.6"/></svg>';
+
 const BEST_GLYPH =
   '<svg class="card-best" viewBox="0 0 12 12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11V1.5"/><path d="M3 2h6.5L7.5 4.5 9.5 7H3z" fill="currentColor" stroke-width="1"/></svg>';
 
@@ -30,6 +38,8 @@ export interface EndCard {
   readonly seeds: readonly boolean[];
   /** The time is the fastest finish kept for this world and mode. */
   readonly best: boolean;
+  /** The climb ended at the crown, so the card shows the open giant and leaves the sprout under it in sight. */
+  readonly crowned: boolean;
 }
 
 /** One dot per seed in the world, filled when taken. */
@@ -107,10 +117,11 @@ export function createCards(root: HTMLElement, onDismiss: () => void, now: () =>
     hideTitleCard() {
       title.hidden = true;
     },
-    showEndCard({ steps, seeds, best }) {
+    showEndCard({ steps, seeds, best, crowned }) {
+      end.classList.toggle('crowned', crowned);
       const dots = seedDotsHtml(seeds);
       end.innerHTML =
-        `${BIOME_GLYPH}<div class="card-time">${best ? BEST_GLYPH : ''}<span>${timerText(steps)}</span></div>` +
+        `${crowned ? CROWN_GLYPH : BIOME_GLYPH}<div class="card-time">${best ? BEST_GLYPH : ''}<span>${timerText(steps)}</span></div>` +
         (dots ? `<div class="card-dots">${dots}</div>` : '');
       shownAt = now();
       end.hidden = false;

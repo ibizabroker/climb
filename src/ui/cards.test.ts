@@ -13,7 +13,7 @@ beforeEach(() => {
   root = document.createElement('div');
   document.body.append(root);
   cards = createCards(root, () => void (dismissed += 1), () => clock);
-  cards.showEndCard({ steps: 120, seeds: [true], best: false });
+  cards.showEndCard({ steps: 120, seeds: [true], best: false, crowned: false });
   clock = END_CARD_LOCK_MS;
 });
 
