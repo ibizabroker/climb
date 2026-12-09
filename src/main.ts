@@ -15,7 +15,7 @@ import { createIntents, KEPT_INTO_A_NEW_RUN, KEPT_THROUGH_MENUS } from './input/
 import { bindKeyboard } from './input/keyboard';
 import { createInputScript } from './input/script';
 import { createTouchControls } from './input/touch';
-import { loadWorld, WORLD_ABOVE, worldIdOf } from './level/worlds';
+import { loadWorld, WORLD_ABOVE, worldIdOf, type WorldId } from './level/worlds';
 import { arrivalSave, bestSteps, changesSave, clearSave, loadBests, loadSave, savedWorld, saveOf, withFinish, writeBests, writeSave, type Resume } from './store/save';
 import { loadSettings, saveSettings } from './store/settings';
 import { bootOf, handoffOf, PLAYING, quitWorld, savesOnLeave, scorePlays, simSteps, TITLE, transition, type AppAction, type AppState, type Handoff } from './ui/app';
@@ -54,6 +54,9 @@ import { createWake } from './render/wake';
 import { createDashTrail } from './render/dash-trail';
 import { createShrines } from './render/shrine';
 import { createGates } from './render/gate';
+import { createEnding } from './render/ending';
+import { createShade } from './render/shade';
+import { createHoldToSkip } from './ui/skip';
 import { createAnimator } from './rig/animator';
 import { runEvents, type RunEvent } from './sim/events';
 import { isGliding } from './sim/glide';
@@ -121,6 +124,11 @@ const shrines = createShrines(world.entities.shrines);
 stage.scene.add(shrines.object);
 const gates = createGates(world.entities.shrines, stage.uniforms);
 stage.scene.add(gates.object);
+const crown = world.entities.shrines.find((shrine) => shrine.kind === 'crown');
+const shade = crown ? createShade(look) : null;
+if (shade) stage.scene.add(shade.object);
+const ending = shade && crown ? createEnding(crown.base, world, stage, playerView.umbo, quality, palette, look, shade) : null;
+const scene = ending;
 let stuck = 0;
 const spores = look.spores
   ? createSpores(world.solids, stage.uniforms, stage.pixelRatio, (x, y, now) => {
@@ -194,6 +202,7 @@ const place = (run: RunState): void => {
   camera = cameraAt(run);
   crumblers.reset();
   shrines.snap();
+  scene?.reset();
 };
 
 function startRecording(): void {
@@ -278,6 +287,17 @@ function dispatch(action: AppAction): void {
 
 const cards = createCards(container, () => dispatch({ kind: 'quit' }));
 if (boot.arrive) cards.showTitleCard();
+/** When a skip cut to a scene's last picture, which fades in from black. */
+let cutAt = -Infinity;
+createHoldToSkip(
+  container,
+  () => app.kind === 'scene',
+  () => {
+    if (!scene?.skip) return afterScene();
+    scene.skip();
+    cutAt = performance.now();
+  },
+);
 
 const menu = createMenu({
   root: container,
@@ -379,16 +399,51 @@ function keepProgress(events: readonly RunEvent[]): void {
       if (above ? writeSave(arrivalSave(loadWorld(above), above)) : clearSave()) resume = null;
     }
     if (above && session.kind !== 'playing') {
-      crossedAt = performance.now();
-      dispatch({ kind: 'cross' });
-      const mode = current.mode;
-      window.setTimeout(() => reboot({ world: above, arrive: mode }), CROSS_MS);
+      if (scene) playScene(() => cross(above));
+      else cross(above);
       continue;
     }
     const best = timesCount() && bestSteps(bests, worldId, current.mode) === steps;
-    cards.showEndCard({ steps, seeds: [...current.taken], best });
+    const card = { steps, seeds: [...current.taken], best, crowned: ending !== null };
+    if (ending) {
+      playScene(() => {
+        cards.showEndCard(card);
+        dispatch({ kind: 'finish' });
+      });
+      continue;
+    }
+    cards.showEndCard(card);
     dispatch({ kind: 'finish' });
   }
+}
+
+/** Fades out, and loads the world above behind the dark. */
+function cross(above: WorldId): void {
+  crossedAt = performance.now();
+  dispatch({ kind: 'cross' });
+  const mode = current.mode;
+  window.setTimeout(() => reboot({ world: above, arrive: mode }), CROSS_MS);
+}
+
+/** What the scene leads to: the end card, or the crossing. */
+let afterScene = (): void => {};
+
+function playScene(after: () => void): void {
+  scene?.begin(current, animator);
+  afterScene = after;
+  dispatch({ kind: 'scene' });
+}
+
+/** Plays one step of the scene, which goes on under what follows it. The run stays as it was at the touch that began it. */
+function stepScene(): void {
+  const from = scene?.time() ?? null;
+  if (!scene || from === null) return;
+  scene.step();
+  const to = scene.time() ?? from;
+  camera = followCamera(camera, current.player, viewOf());
+  if (app.kind !== 'scene') return;
+  for (const { at, sound } of scene.sounds) if (at >= from && at < to) audio.playInTune(sound);
+  if (to >= scene.length) afterScene();
 }
 
 let placedFor: ColumnViewport | null = null;
@@ -399,7 +454,7 @@ let batchSteps = 0;
 
 const loop = createLoop({
   step: (stepTime) => {
-    if (!simSteps(app)) return;
+    if (!simSteps(app)) return stepScene();
     if (batchSteps === 0) batchStart = performance.now();
     inputScript.feed(tick, stepTime);
     const frame = intents.sampleFrame(stepTime);
@@ -429,11 +484,12 @@ const loop = createLoop({
     if (god && session.kind === 'live') current = god.after(previous, current, input, stepTuning);
     const events = runEvents(previous, current, world);
     recorder?.recordEvents(tick, events);
-    audio.play(events, current.player.pos.y / world.height);
+    audio.play(ending ? events.filter((event) => event.kind !== 'biomeFinished') : events, current.player.pos.y / world.height);
     keepProgress(events);
     if (events.some((event) => event.kind === 'respawned')) place(current);
     else animator.step(previous.player, current.player, input, stepTuning, isGliding(previous, input));
     shadow?.step(previous, current, animator.pose(), performance.now() / 1000);
+    scene?.follow?.(previous.player, current, animator.pose());
     dashTrail.step(current.player);
     touchControls.showDash(current.powers.dash);
     touchControls.setSick(current.sick !== undefined);
@@ -477,15 +533,23 @@ const loop = createLoop({
     if (boot.arrive) arrivedAt ??= now;
     const crossing = crossedAt === null ? 0 : Math.min(1, (now - crossedAt) / CROSS_MS);
     const arriving = arrivedAt === null ? 0 : Math.max(0, 1 - (now - arrivedAt) / CROSS_MS);
-    stage.setCameraY(camera.y);
-    musicKey = scorePlays(app) ? musicKeyAt(world.entities.sections, current.player.pos.y, musicKey) : null;
-    audio.setScene({ music: musicKey, height: current.player.pos.y / world.height, shadow: app.kind === 'playing' ? shadowNearness(current) : 0 });
+    const cut = Math.max(0, 1 - (now - cutAt) / CROSS_MS);
+    const sceneAt = scene?.time() ?? null;
+    if (sceneAt !== null) dashTrail.object.visible = false;
+    if (shadow) shadow.object.visible = sceneAt === null;
+    stage.setCameraY(scene?.frame(camera.y, now / 1000) ?? camera.y);
+    if (!scorePlays(app)) musicKey = null;
+    else {
+      musicKey = musicKeyAt(world.entities.sections, current.player.pos.y, musicKey);
+      if (scene && sceneAt !== null) musicKey = scene.music(sceneAt, musicKey);
+    }
+    audio.setScene({ music: musicKey, height: current.player.pos.y / world.height, shadow: app.kind === 'playing' && sceneAt === null ? shadowNearness(current) : 0 });
     hud.update({
       height: meterHeight(current.player, world),
       best,
       timerSteps: current.mode === 'gamer' ? current.step : null,
       sparks: world.entities.sparks.length > 0 ? carried : null,
-      fade: Math.max(fadeOpacity(current.phase), crossing, arriving),
+      fade: Math.max(fadeOpacity(current.phase), crossing, arriving, cut),
       viewport: stage.getViewport(),
     });
     stage.render();
