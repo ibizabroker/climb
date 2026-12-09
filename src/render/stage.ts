@@ -86,12 +86,13 @@ void main() {
 const VIGNETTE_FRAGMENT = `
 uniform vec4 column;
 uniform float camera;
+uniform float inColumn;
 ${BANDS_GLSL}
 void main() {
   vec3 color = skyAt(camera) * 0.45;
   float outside = max(max(column.x - gl_FragCoord.x, gl_FragCoord.x - column.x - column.z), 0.0);
   float fade = smoothstep(0.0, column.z * 1.1, outside);
-  gl_FragColor = vec4(color, 0.22 + 0.6 * fade);
+  gl_FragColor = vec4(color, inColumn + 0.6 * fade);
 }`;
 
 const UPSCALE_FRAGMENT = `
@@ -130,14 +131,14 @@ function upscale(source: Texture, size: Vector2): Mesh {
   return mesh;
 }
 
-/** Darkens the scenery beside the column towards the sky's own colour, more with distance, so the eye stays on the column. */
-function vignette(column: Vector4, uniforms: SharedUniforms): Mesh {
+/** Darkens the scenery beside the column towards the sky's own colour, more with distance, so the eye stays on the column. `inColumn` is how much it darkens behind the column itself. */
+function vignette(column: Vector4, inColumn: number, uniforms: SharedUniforms): Mesh {
   const mesh = new Mesh(
     new PlaneGeometry(1, 1),
     new ShaderMaterial({
       vertexShader: VIGNETTE_VERTEX,
       fragmentShader: VIGNETTE_FRAGMENT,
-      uniforms: { column: { value: column }, camera: uniforms.camera, ...bandUniforms(uniforms) },
+      uniforms: { column: { value: column }, inColumn: { value: inColumn }, camera: uniforms.camera, ...bandUniforms(uniforms) },
       transparent: true,
       depthTest: false,
       depthWrite: false,
@@ -186,7 +187,7 @@ export function createStage(
   upscaled.name = 'upscaled';
   upscaled.add(upscale(sceneryTarget.texture, canvasPx));
   const screen = { width: container.clientWidth, height: container.clientHeight };
-  scenery.add(createScenery(columnHeight, uniforms, quality, sceneryRatio, screen), vignette(columnPx, uniforms));
+  scenery.add(createScenery(columnHeight, uniforms, quality, sceneryRatio, screen, bands.veil === true), vignette(columnPx, bands.veil ? 0 : 0.22, uniforms));
   const frame = new Scene();
   frame.name = 'frame';
   buildFrame(frame, columnHeight);

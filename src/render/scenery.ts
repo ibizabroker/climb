@@ -7,6 +7,7 @@ import { motes } from './motes';
 import { COLUMN_WIDTH, sceneryPull, type ScreenSize } from './layout';
 import type { QualityProfile } from './quality';
 import { stalks, type StalkLayer } from './stalks';
+import { veil } from './veil';
 
 const MARGIN = 120;
 
@@ -29,28 +30,39 @@ export function createScenery(
   quality: QualityProfile,
   pixelRatio: { value: number },
   screen: ScreenSize,
+  veiled: boolean,
 ): Object3D {
   const bottom = -MARGIN;
   const top = columnHeight + MARGIN;
+  const near: Layers = [
+    ['motes-back', motes({ count: quality.motesBack, near: -6, far: -90, seed: 5 }, uniforms, pixelRatio)],
+    ['stalks', stalks(FOREGROUND, quality.stalkAtlas, bottom, top, uniforms, uniforms.time)],
+  ];
+  if (veiled) return sceneryOf([['veil', veil(columnHeight, uniforms)], ...near]);
   const atlas = heroAtlas();
   const placed = placeHeroes(HEROES, bottom, top).map((heroes, i) => {
     const pull = sceneryPull(screen, HEROES[i]?.z ?? 0);
     return heroes.map((hero) => ({ ...hero, x: COLUMN_WIDTH / 2 + (hero.x - COLUMN_WIDTH / 2) * pull }));
   });
-  const [farthest, far, near] = HEROES.map((layer, i) => heroLayer(layer, placed[i] ?? [], atlas, uniforms, uniforms.time, uniforms.columnFill));
+  const [farthest, far, nearest] = HEROES.map((layer, i) => heroLayer(layer, placed[i] ?? [], atlas, uniforms, uniforms.time, uniforms.columnFill));
   const [mistFar, ...mistNear] = mistSheets(quality.mistDepths, columnHeight, uniforms);
-  // Each layer's name is its label in the render check, so it must stay stable and unique.
-  const layers: [string, Object3D | undefined][] = [
+  return sceneryOf([
     ['sky', sky(columnHeight, uniforms, uniforms.time, uniforms.columnFill)],
     ['heroes-farthest', farthest],
     ['mist-far', mistFar],
     ['heroes-far', far],
     ['god-rays', quality.godRays ? godRays(columnHeight, uniforms, uniforms.time, uniforms.columnFill) : undefined],
-    ['heroes-near', near],
+    ['heroes-near', nearest],
     ...mistNear.map((mist, i): [string, Object3D] => [`mist-near-${i}`, mist]),
-    ['motes-back', motes({ count: quality.motesBack, near: -6, far: -90, seed: 5 }, uniforms, pixelRatio)],
-    ['stalks', stalks(FOREGROUND, quality.stalkAtlas, bottom, top, uniforms, uniforms.time)],
-  ];
+    ...near,
+  ]);
+}
+
+/** Each layer's name is its label in the render check, so it must stay stable and unique. */
+type Layers = [string, Object3D | undefined][];
+
+/** Layers drawn in order, far to near. */
+function sceneryOf(layers: Layers): Object3D {
   const scenery = new Group();
   scenery.name = 'scenery';
   let order = 0;

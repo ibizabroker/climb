@@ -62,6 +62,8 @@ export interface SharedUniforms extends BandUniforms {
   readonly markRings: { value: number };
   /** 0 with scenery beside the column, 1 when the column spans the screen (`columnFill` in layout.ts). */
   readonly columnFill: { value: number };
+  /** 1 inside the last giant's veil, whose skin is lighter than any other backdrop, else 0. */
+  readonly veiled: { value: number };
 }
 
 export function sharedUniforms(bands: BandSet): SharedUniforms {
@@ -83,6 +85,7 @@ export function sharedUniforms(bands: BandSet): SharedUniforms {
     markCount: { value: 0 },
     markRings: { value: 0 },
     columnFill: { value: 0 },
+    veiled: { value: bands.veil ? 1 : 0 },
   };
 }
 

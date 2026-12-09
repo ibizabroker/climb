@@ -95,6 +95,22 @@ void main() {
   color = mix(color, mix(color * 0.8, vec3(0.8, 0.17, 0.3), ill * beat), max(trunk, branch) * (0.4 + 0.45 * ill));
   color = mix(color, vec3(0.66, 0.2, 0.34), ill * 0.4 * exp(-vessel.x * 0.4));
 
+  // Lightning outside blooms through the skin as a slow vein. Each patch lights once in 7 s, and the ones above and
+  // below it half a turn later, so a screen never has two blooms within 3 s.
+  float bolt = 0.0;
+  if (storm > 0.01) {
+    float row = floor(p.y / 26.0);
+    float turn = time / 7.0 + 0.5 * mod(row, 2.0);
+    float age = fract(turn) * 7.0;
+    float bloom = smoothstep(0.0, 0.3, age) * (1.0 - smoothstep(0.3, 0.95, age)) * storm;
+    if (bloom > 0.0) {
+      vec2 at = vec2(p.x - 12.0 * (hash12(vec2(row, floor(turn))) - 0.5), p.y - row * 26.0 - 13.0);
+      float patchy = exp(-dot(at / vec2(6.0, 8.0), at / vec2(6.0, 8.0))) * bloom;
+      vec2 vein = vessels(at + vec2(20.0, 0.0), 40.0, row + floor(turn));
+      bolt = patchy * max(1.0 - smoothstep(0.05, 0.22, vein.x), 0.8 * (1.0 - smoothstep(0.03, 0.18, vein.y)));
+      color = mix(color, glow, 0.4 * patchy);
+    }
+  }
 
   // Near the top the skin wears through. Behind the ledges a tear is a hairline of pale night; beside the column it gapes and is dark.
   float beside = smoothstep(9.0, 11.0, abs(vView.x));
@@ -110,6 +126,7 @@ void main() {
   // Ledges are black and Umbo is pale, so behind them the skin is held between 2.5:1 and 5:1 against the rock.
   float luma = dot(color * color, vec3(0.2126, 0.7152, 0.0722));
   color *= sqrt(clamp(luma, mix(0.092, 0.02, beside * night), 0.2) / luma);
+  color += glow * (0.45 * bolt + 0.6 * stars(vAt) * night + 0.3 * hem);
 
   // Slow gradients this wide band in 8 bits.
   gl_FragColor = vec4(color + (hash12(gl_FragCoord.xy) - 0.5) / 170.0, 1.0);
