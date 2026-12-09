@@ -30,11 +30,11 @@ export function shadowKey({ sick }, every = 24) {
 /** What a ledge woken, or about to be, is worth to the beam in tiles, so it keeps a loop that leads away from the goal to wake one. */
 const STIRRED = 15;
 
-/** How many of the hidden ledges the shadow has woken or will where it walks next, judged by its middle every few steps. */
-function stirred({ sick }, hidden) {
+/** How many of `ledges`, the dashed ones, the shadow has woken or will where it walks next, judged by its middle every few steps. */
+function stirred({ sick }, ledges) {
   if (!sick) return 0;
   const passes = ({ left, right, bottom, top }) => sick.path.some(({ x, y }, i) => i % 4 === 0 && x > left - 0.3 && x < right + 0.3 && y > bottom - 0.75 && y < top - 0.1);
-  return hidden.filter(({ index, rect }) => sick.woken[index] || passes(rect)).length;
+  return ledges.filter(({ index, rect }) => sick.woken[index] || passes(rect)).length;
 }
 
 /** Near worlds are cut per band of this many tiles of height. */
@@ -129,8 +129,13 @@ export function nearWorlds(world, tuning) {
   };
 }
 
-export function createSearch({ world, tuning, stepRun }) {
+/** `shadowStirs` is needed only in a world with cracked rock. */
+export function createSearch({ world, tuning, stepRun, shadowStirs }) {
   const worldNear = nearWorlds(world, tuning);
+  const dashed = world.entities.hidden.filter(({ cracked }) => !cracked);
+  const cracked = world.entities.hidden.filter((platform) => platform.cracked);
+  /** The cracked rock the shadow has broken, or will where it walks next. */
+  const breaks = ({ sick }) => (sick ? cracked.filter((rock) => sick.woken[rock.index] || sick.path.some((at) => shadowStirs(at, rock))) : []);
   const step = (run, input) => stepRun(run, input, worldNear(run), tuning);
 
   function play(run, frames, stopAtDecision) {
@@ -288,21 +293,27 @@ export function createSearch({ world, tuning, stepRun }) {
     return { run: r, frames };
   }
 
-  const keyOf = (run) => `${kind(run)}:${Math.round(run.player.pos.x * 8)}:${Math.round(run.player.pos.y * 8)}:${run.player.mode.side ?? ''}${shadowKey(run)}`;
-  const atGoal = (run, goal) => goal.seeds !== undefined ? run.taken.filter(Boolean).length >= goal.seeds && decision(run) : kind(run) === 'grounded' && run.player.pos.y === goal.y && run.player.pos.x >= goal.x[0] && run.player.pos.x <= goal.x[1];
+  // A path that brushed cracked rock and one that just missed it round to the same tiles.
+  const keyOf = (run, broken) => `${kind(run)}:${Math.round(run.player.pos.x * 8)}:${Math.round(run.player.pos.y * 8)}:${run.player.mode.side ?? ''}${shadowKey(run)}${broken.map(({ index }) => `x${index}`).join('')}`;
+  const holdsTile = ([x, y]) => ({ rect }) => x >= rect.left && x < rect.right && y >= rect.bottom && y < rect.top;
+  const atGoal = (run, goal) => (!goal.gone || breaks(run).some(holdsTile(goal.gone))) && onGoal(run, goal);
+  const onGoal = (run, goal) => goal.seeds !== undefined ? run.taken.filter(Boolean).length >= goal.seeds && decision(run) : kind(run) === 'grounded' && run.player.pos.y === goal.y && run.player.pos.x >= goal.x[0] && run.player.pos.x <= goal.x[1];
 
   /**
    * Beam search over macros, one macro per layer, keeping the `beam` nodes nearest the goal. Returns up to `keep` of the
    * hits in the first layer that has one (or the next), shortest first; the shortest is not the shortest route, since
-   * pruning can drop it. `prev` is the frame played the step before `run`.
+   * pruning can drop it. `prev` is the frame played the step before `run`. A goal with `gone: [x, y]` also needs the
+   * cracked rock at that tile broken, or sure to break where the shadow walks next. Whether breaking rock opens the way
+   * or costs a footing is not known until the goal, so in a world with cracked rock half the beam is for runs that
+   * break it and half is blind to it.
    */
   function solve(run, goal, { depth = 10, beam = 80, dash = false, keep = 1, potions = true, prev = IDLE } = {}) {
-    const score = (r) => away(r) - STIRRED * stirred(r, world.entities.hidden);
+    const score = (r) => away(r) - STIRRED * stirred(r, dashed);
     const away = (r) => goal.seeds !== undefined
       ? Math.abs(goal.at[1] - r.player.pos.y) * 3 + Math.abs(goal.at[0] - r.player.pos.x)
       : Math.abs(goal.y - r.player.pos.y) * 3 + Math.max(0, goal.x[0] - r.player.pos.x, r.player.pos.x - goal.x[1]);
     let layer = [{ run, frames: [] }];
-    const seen = new Map([[keyOf(run), 0]]);
+    const seen = new Map([[keyOf(run, breaks(run)), 0]]);
     const hits = [];
     for (let d = 0; d < depth && layer.length; d++) {
       const next = [];
@@ -317,14 +328,16 @@ export function createSearch({ world, tuning, stepRun }) {
             hits.length = Math.min(hits.length, keep);
             continue;
           }
-          const key = keyOf(got.run);
+          const broken = breaks(got.run);
+          const key = keyOf(got.run, broken);
           if ((seen.get(key) ?? Infinity) <= frames.length) continue;
           seen.set(key, frames.length);
-          next.push({ run: got.run, frames, score: score(got.run) });
+          next.push({ run: got.run, frames, score: score(got.run), broken: broken.length });
         }
       }
       next.sort((p, q) => p.score - q.score || p.frames.length - q.frames.length);
-      layer = next.slice(0, beam);
+      layer = next.slice(0, cracked.length ? Math.ceil(beam / 2) : beam);
+      if (cracked.length) layer.push(...next.slice(layer.length).sort((p, q) => p.score - STIRRED * p.broken - (q.score - STIRRED * q.broken)).slice(0, beam - layer.length));
       if (hits.length && d >= 1) break;
     }
     return hits;

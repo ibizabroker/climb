@@ -5,7 +5,8 @@
 // input, { tokens: 'RP12 R30' }, or a section's replay in the route's world, { replay: <name in scripts/replays> }. `end` idles that many
 // steps. --gamer also writes the same inputs as a gamer run, checked the same way. A ledge or seed hop searches plain
 // moves first and dashes only when they find no route, or from the start when its `opts` say `dash: true`; `opts`
-// also take the beam's `depth` and `beam`.
+// also take the beam's `depth` and `beam`. A ledge or seed hop with `gone: [x, y]` also needs the cracked rock at that
+// tile broken, or sure to break where the shadow walks next.
 // A route with `potions: false` never searches a path that picks up a potion. --fair holds each search and tokens hop
 // to both bars of scripts/lib/fairness.mjs, the window and the rhythm: a search hop takes the first of the shortest few
 // routes its search finds that meets both (plain moves, then dashes), and the tool exits 1, writing nothing, at the
@@ -22,7 +23,7 @@ import { createSearch, dead, frame, kind, nearWorlds } from './lib/route-search.
 const root = new URL('..', import.meta.url).pathname;
 const load = async (path) => (await runnerImport(`${root}${path}`, { root, logLevel: 'error' })).module;
 const { unpressableStep } = await load('src/debug/replay-frames.ts');
-const [{ loadWorld, worldIdOf }, { stepRun }, { startRun, NEW_CLIMB, GAMER_START }, { startAtLantern }, { DEFAULT_TUNING }, { parseReplay, stringifyReplay }, { playReplay }, { worldNamed }, { activeWorldCopy }, { shadowTouches }, { PLAYER_BODY }, { STEP_HZ }] =
+const [{ loadWorld, worldIdOf }, { stepRun }, { startRun, NEW_CLIMB, GAMER_START }, { startAtLantern }, { DEFAULT_TUNING }, { parseReplay, stringifyReplay }, { playReplay }, { worldNamed }, { activeWorldCopy }, { shadowStirs }, { PLAYER_BODY }, { STEP_HZ }] =
   await Promise.all([
     load('src/level/worlds.ts'),
     load('src/sim/run.ts'),
@@ -45,10 +46,10 @@ if (!worldIdOf(WORLD)) throw new Error(`${routePath}: no world ${WORLD}`);
 const world = loadWorld(WORLD);
 const tuning = DEFAULT_TUNING;
 const DIRS = { L: -1, N: 0, R: 1 };
-const { play, solve } = createSearch({ world, tuning, stepRun });
+const { play, solve } = createSearch({ world, tuning, stepRun, shadowStirs });
 const fair = process.argv.includes('--fair');
 const worldNear = nearWorlds(world, tuning);
-const { measure, rhythm, BAR } = createFairness({ world, tuning, stepRun: (run, input) => stepRun(run, input, worldNear(run), tuning), activeWorldCopy: (run) => activeWorldCopy(run, worldNear(run)), shadowTouches, PLAYER_BODY, STEP_HZ, bar: Math.round((50 * STEP_HZ) / 1000) });
+const { measure, rhythm, BAR } = createFairness({ world, tuning, stepRun: (run, input) => stepRun(run, input, worldNear(run), tuning), activeWorldCopy: (run) => activeWorldCopy(run, worldNear(run)), shadowStirs, PLAYER_BODY, STEP_HZ, bar: Math.round((50 * STEP_HZ) / 1000) });
 const idleFrames = (n) => Array.from({ length: n }, () => frame(0, false, false));
 
 const ms = (steps) => Math.round((steps * 1000) / STEP_HZ);
