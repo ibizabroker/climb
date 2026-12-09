@@ -17,12 +17,15 @@ const WIND = {
   gust: { hz: 0.06, depth: 300 },
 } as const;
 const CAVE = { filter: 'lowpass', cutoff: 170, q: 0.5 } as const;
+/** The shadow, heard as a low breath while it is near. */
+const BREATH = { filter: 'bandpass', cutoff: 260, q: 2.5, gain: 0.07, lag: 0.15, minChange: 0.02 } as const;
 const RISE = 3;
 const FOLLOW_TIME_CONSTANT = 1.5;
 const MIN_HEIGHT_CHANGE = 0.002;
 
 export interface Ambience {
-  update(height: number): void;
+  /** `shadow` is how near the shadow is, 0 with none in earshot to 1 at Umbo. */
+  update(height: number, shadow: number): void;
 }
 
 export function createAmbience(stage: Stage, out: AudioNode): Ambience {
@@ -40,6 +43,7 @@ export function createAmbience(stage: Stage, out: AudioNode): Ambience {
   };
   const wind = bed(WIND);
   const cave = bed(CAVE);
+  const breath = bed(BREATH);
   const gust = ctx.createOscillator();
   gust.frequency.value = WIND.gust.hz;
   const depth = ctx.createGain();
@@ -49,8 +53,13 @@ export function createAmbience(stage: Stage, out: AudioNode): Ambience {
   gust.start(now);
 
   let applied: number | null = null;
+  let breathing = 0;
   return {
-    update(height) {
+    update(height, shadow) {
+      if (Math.abs(shadow - breathing) >= BREATH.minChange || (shadow === 0 && breathing !== 0)) {
+        breath.gain.setTargetAtTime(BREATH.gain * shadow * shadow, ctx.currentTime, BREATH.lag);
+        breathing = shadow;
+      }
       if (applied !== null && Math.abs(height - applied) < MIN_HEIGHT_CHANGE) return;
       const at = ctx.currentTime;
       const mix = ambienceAt(height);

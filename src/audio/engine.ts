@@ -2,7 +2,7 @@ import type { RunEvent } from '../sim/events';
 import { createAmbience, type Ambience } from './ambience';
 import { createAscent } from './ascent';
 import { cueFor, DUCKS, SLIDE } from './cues';
-import type { MusicKey, StreamId } from './music';
+import { FADE_SECONDS, MUFFLE, type MusicKey, type StreamId } from './music';
 import { createReverb } from './reverb';
 import { createScore, type Score, type StreamDebug } from './score';
 import { noiseLoop, playSound, SILENCE, TAIL, whiteNoise, type Stage } from './synth';
@@ -20,6 +20,8 @@ export interface AudioDebug {
   streams: Record<StreamId, StreamDebug> | null;
   buses: Record<Bus, number>;
   duck: number;
+  /** The low-pass over the score, in Hz. */
+  muffle: number;
 }
 
 type Bus = 'master' | 'music' | 'sfx';
@@ -27,6 +29,8 @@ type Bus = 'master' | 'music' | 'sfx';
 export interface Scene {
   readonly music: MusicKey | null;
   readonly height: number;
+  /** How near the shadow is, 0 with none in earshot to 1 at Umbo. */
+  readonly shadow: number;
 }
 
 export interface AudioEngine {
@@ -43,6 +47,8 @@ const DEFAULT_VOLUME = 0.8;
 const GESTURES = ['pointerup', 'touchend', 'keydown'] as const;
 const DUCK = { gain: 0.5, hold: 0.5, fall: 0.05, rise: 0.3 } as const;
 const VOLUME_RAMP = 0.03;
+/** How fast the muffle opens all the way, as when the veil splits. */
+const UNMUFFLE_SECONDS = 1;
 
 interface Graph {
   readonly ctx: AudioContext;
@@ -50,6 +56,8 @@ interface Graph {
   readonly music: GainNode;
   readonly sfx: GainNode;
   readonly duck: GainNode;
+  /** The same low-pass on the score and on the ambience. */
+  readonly muffles: readonly [BiquadFilterNode, BiquadFilterNode];
   readonly score: Score;
   readonly ambience: Ambience;
   readonly analyser: AnalyserNode;
@@ -80,7 +88,16 @@ function buildGraph(Context: typeof AudioContext, volumes: Record<Bus, number>):
   const duck = ctx.createGain();
   const musicReverb = createReverb(ctx);
   musicReverb.connect(duck);
-  duck.connect(music);
+  // A low-pass at half the sample rate passes everything, so an open muffle changes no sound.
+  const muffleInto = (out: AudioNode) => {
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = ctx.sampleRate / 2;
+    filter.connect(out);
+    return filter;
+  };
+  const muffles = [muffleInto(music), muffleInto(sfx)] as const;
+  duck.connect(muffles[0]);
   const stage: Stage = { ctx, out: sfx, reverb, noise: whiteNoise(ctx) };
   return {
     ctx,
@@ -88,8 +105,9 @@ function buildGraph(Context: typeof AudioContext, volumes: Record<Bus, number>):
     music,
     sfx,
     duck,
+    muffles,
     score: createScore(ctx, duck, musicReverb),
-    ambience: createAmbience(stage, sfx),
+    ambience: createAmbience(stage, muffles[1]),
     analyser,
     samples: new Float32Array(analyser.fftSize),
     stage,
@@ -105,12 +123,24 @@ function duck({ ctx, duck: { gain } }: Graph): void {
   gain.linearRampToValueAtTime(1, now + DUCK.fall + DUCK.hold + DUCK.rise);
 }
 
+/** Glides the low-pass to `key`'s, and opens it fast. */
+function muffle({ ctx, muffles }: Graph, key: MusicKey): void {
+  const now = ctx.currentTime;
+  const to = MUFFLE[key];
+  for (const { frequency } of muffles) {
+    frequency.cancelScheduledValues(now);
+    frequency.setValueAtTime(frequency.value, now);
+    frequency.exponentialRampToValueAtTime(to ?? ctx.sampleRate / 2, now + (to ? FADE_SECONDS : UNMUFFLE_SECONDS));
+  }
+}
+
 export function createAudio(target: Window): AudioEngine {
   const scope = target as Window & { AudioContext?: typeof AudioContext; webkitAudioContext?: typeof AudioContext };
   const AudioContextCtor = scope.AudioContext ?? scope.webkitAudioContext;
   const volumes = { master: DEFAULT_VOLUME, music: DEFAULT_VOLUME, sfx: DEFAULT_VOLUME };
   let graph: Graph | null = null;
   let slide: SlideLoop | null = null;
+  let muffledFor: MusicKey | null = null;
   const pool = createVoicePool(MAX_VOICES - 1);
   const cuesPlayed: AudioDebug['cuesPlayed'] = {};
   const ascent = createAscent();
@@ -201,11 +231,12 @@ export function createAudio(target: Window): AudioEngine {
     setScene(scene) {
       if (scene.music === null) ascent.reset();
       if (!graph || graph.ctx.state !== 'running') return;
+      if (scene.music !== null && scene.music !== muffledFor) muffle(graph, (muffledFor = scene.music));
       graph.score.update(scene.music);
-      graph.ambience.update(scene.height);
+      graph.ambience.update(scene.height, scene.shadow);
     },
     debug() {
-      if (!graph) return { state: 'none', voices: 0, cuesPlayed: { ...cuesPlayed }, rms: 0, music: null, notes: 0, live: 0, streams: null, buses: { ...volumes }, duck: 1 };
+      if (!graph) return { state: 'none', voices: 0, cuesPlayed: { ...cuesPlayed }, rms: 0, music: null, notes: 0, live: 0, streams: null, buses: { ...volumes }, duck: 1, muffle: 0 };
       graph.analyser.getFloatTimeDomainData(graph.samples);
       let sum = 0;
       for (const sample of graph.samples) sum += sample * sample;
@@ -220,6 +251,7 @@ export function createAudio(target: Window): AudioEngine {
         streams: graph.score.streams(),
         buses: { master: graph.master.gain.value, music: graph.music.gain.value, sfx: graph.sfx.gain.value },
         duck: graph.duck.gain.value,
+        muffle: graph.muffles[0].frequency.value,
       };
     },
   };

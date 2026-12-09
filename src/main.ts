@@ -28,7 +28,7 @@ import { createCrumblers } from './render/crumblers';
 import { createLife } from './render/life';
 import { createPlayerView } from './render/player-view';
 import { createPotions } from './render/potions';
-import { createShadow, SICK_RED } from './render/shadow';
+import { createShadow, shadowNearness, SICK_RED } from './render/shadow';
 import { createSparks } from './render/sparks';
 import { paletteNamed } from './render/umbo-atlas';
 import { lookNamed } from './render/umbo-look';
@@ -479,7 +479,7 @@ const loop = createLoop({
     const arriving = arrivedAt === null ? 0 : Math.max(0, 1 - (now - arrivedAt) / CROSS_MS);
     stage.setCameraY(camera.y);
     musicKey = scorePlays(app) ? musicKeyAt(world.entities.sections, current.player.pos.y, musicKey) : null;
-    audio.setScene({ music: musicKey, height: current.player.pos.y / world.height });
+    audio.setScene({ music: musicKey, height: current.player.pos.y / world.height, shadow: app.kind === 'playing' ? shadowNearness(current) : 0 });
     hud.update({
       height: meterHeight(current.player, world),
       best,
