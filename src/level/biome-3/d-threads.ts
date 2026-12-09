@@ -16,8 +16,8 @@ import type { Chunk } from '../chunk';
  *
  * The bottom 4 rows and the top 4 rows are the seam.
  */
-export const C_THREADS: Chunk = {
-  id: '3c-threads',
+export const D_THREADS: Chunk = {
+  id: '3d-threads',
   width: 18,
   rows: [
     '#................#',
