@@ -38,11 +38,40 @@ const COLUMN_CENTER_X = COLUMN_WIDTH / 2;
  */
 const SCENERY_MAX_PIXEL_RATIO = 1;
 
+/** The actors of the ending draw on this layer as well, so they can draw alone over the giant. */
+export const ACTOR_LAYER = 2;
+
+/** Somewhere else, with its own scenery behind the column and its own column. */
+export interface Place {
+  readonly back: Scene;
+  readonly play: Scene;
+  readonly uniforms: SharedUniforms;
+  readonly marks: readonly Vector4[];
+}
+
+/** What a scene draws of a frame. */
+export interface Show {
+  /** Where the camera is: the level, another place, or nowhere, when the scene over it covers the canvas. */
+  readonly at: Place | 'level' | 'nowhere';
+  /** Draws the actors again over everything. */
+  readonly actors: boolean;
+  /** Where the camera looks across the column, in tiles. */
+  readonly x: number;
+  /** The camera's distance, 1 as in play and less nearer. */
+  readonly zoom: number;
+}
+
 export interface Stage {
   scene: Scene;
   render: () => void;
   /** Height in tiles of the view's centre. */
   setCameraY: (y: number) => void;
+  /** The ending's layers over the whole canvas: behind the level's column, and over everything. Both draw only in a show. */
+  readonly behind: Scene;
+  readonly over: Scene;
+  /** Half the canvas, in tiles at the column, with the camera as in play. */
+  readonly halfCanvas: Vector2;
+  setShow: (show: Show | null) => void;
   getViewport: () => ColumnViewport;
   /** Draw calls of the last render. */
   drawCalls: () => number;
@@ -202,9 +231,14 @@ export function createStage(
   let viewport = columnViewport({ width: 1, height: 1 });
   let cameraY = 0;
   let columnRect = { x: 0, y: 0, width: 1, height: 1 };
-  let halfView = 1;
-  const live: LiveMarks = { value: uniforms.marks.value, count: 0, rings: 0 };
-
+  let distance = 1;
+  let show: Show | null = null;
+  const places: Place[] = [];
+  const behind = new Scene();
+  behind.name = 'ending-behind';
+  const over = new Scene();
+  over.name = 'ending-over';
+  const halfCanvas = new Vector2(1, 1);
   function resize(): void {
     const width = container.clientWidth;
     const height = container.clientHeight;
@@ -222,7 +256,7 @@ export function createStage(
 
     // The camera keeps the column's distance and pixels per tile. Only the field of view grows to
     // show the letterbox bars, so the column stays where columnViewport puts it.
-    const distance = viewport.visibleHeight / 2 / Math.tan((FOV_DEGREES * Math.PI) / 360);
+    distance = viewport.visibleHeight / 2 / Math.tan((FOV_DEGREES * Math.PI) / 360);
     const tilePx = width / viewport.visibleWidth;
     columnRect = {
       x: (width - COLUMN_WIDTH * tilePx) / 2,
@@ -233,12 +267,56 @@ export function createStage(
     const { x, y, width: w, height: h } = columnRect;
     columnPx.set(x, y, w, h).multiplyScalar(sceneryRatio.value);
     const view = canvasView({ width, height }, viewport);
-    halfView = view.visibleHeight / 2;
+    halfCanvas.set(view.visibleWidth, view.visibleHeight).multiplyScalar(0.5);
     camera.fov = (2 * Math.atan(view.visibleHeight / 2 / distance) * 180) / Math.PI;
     camera.aspect = width / height;
-    camera.position.set(COLUMN_CENTER_X, cameraY, distance);
+    camera.position.set(show?.x ?? COLUMN_CENTER_X, cameraY, distance * (show?.zoom ?? 1));
+    for (const place of places) place.uniforms.columnFill.value = uniforms.columnFill.value;
     camera.updateProjectionMatrix();
     pointScale.value = canvasPx.y / 2 / Math.tan((camera.fov * Math.PI) / 360);
+  }
+
+  function update(shown: SharedUniforms, from: readonly Vector4[], time: number): void {
+    shown.time.value = time;
+    shown.camera.value = cameraY;
+    const live: LiveMarks = { value: shown.marks.value, count: 0, rings: 0 };
+    cullMarks(from, time, cameraY - halfCanvas.y, cameraY + halfCanvas.y, live);
+    shown.markCount.value = live.count;
+    shown.markRings.value = live.rings;
+  }
+
+  /** The column on the canvas when the show's camera looks from `x` at `zoom`. */
+  function seenColumn({ x, zoom }: Show): typeof columnRect {
+    const tilePx = columnRect.width / COLUMN_WIDTH / zoom;
+    const middle = columnRect.x + columnRect.width / 2;
+    const left = Math.max(0, middle - x * tilePx);
+    return { ...columnRect, x: left, width: Math.max(0, Math.min(2 * middle, middle + (COLUMN_WIDTH - x) * tilePx) - left) };
+  }
+
+  /** A column over its scenery. The canvas shows more world than the column in the letterbox bars, so gameplay is clipped to the column and the frame line draws after it. */
+  function drawColumn(back: Scene, between: Scene | null, play: Scene): void {
+    renderer.setRenderTarget(sceneryScaled ? sceneryTarget : null);
+    renderer.clear();
+    renderer.render(back, camera);
+    if (sceneryScaled) {
+      renderer.setRenderTarget(null);
+      renderer.clear();
+      renderer.render(upscaled, camera);
+    }
+    if (between) renderer.render(between, camera);
+    renderer.setScissorTest(true);
+    const { x, y, width, height } = show ? seenColumn(show) : columnRect;
+    renderer.setScissor(x, y, width, height);
+    renderer.render(play, camera);
+    renderer.setScissorTest(false);
+    // The frame line is as tall as the level, so another place shows none.
+    if (play !== scene) return;
+    renderer.setScissorTest(true);
+    // The frame draws over its own 1 px halo only, so it cannot show in the bars past the column's edge.
+    const halo = 1 / renderer.getPixelRatio();
+    renderer.setScissor(x - halo, y - halo, width + 2 * halo, height + 2 * halo);
+    renderer.render(frame, camera);
+    renderer.setScissorTest(false);
   }
 
   resize();
@@ -246,6 +324,14 @@ export function createStage(
 
   return {
     scene,
+    behind,
+    over,
+    halfCanvas,
+    setShow(next) {
+      show = next;
+      camera.position.x = next?.x ?? COLUMN_CENTER_X;
+      camera.position.z = distance * (next?.zoom ?? 1);
+    },
     uniforms,
     pixelRatio,
     pointScale,
@@ -260,11 +346,7 @@ export function createStage(
     },
     render() {
       const time = performance.now() / 1000;
-      uniforms.time.value = time;
-      uniforms.camera.value = cameraY;
-      cullMarks(marks.value, time, cameraY - halfView, cameraY + halfView, live);
-      uniforms.markCount.value = live.count;
-      uniforms.markRings.value = live.rings;
+      update(uniforms, marks.value, time);
       if (umbo) {
         const { x, y } = umbo.object.position;
         uniforms.light.value.set(x, y + CHEST, 1);
@@ -272,23 +354,18 @@ export function createStage(
       }
       renderer.info.reset();
       glow?.render(renderer, scene);
-      renderer.setRenderTarget(sceneryScaled ? sceneryTarget : null);
-      renderer.clear();
-      renderer.render(scenery, camera);
-      if (sceneryScaled) {
-        renderer.setRenderTarget(null);
-        renderer.clear();
-        renderer.render(upscaled, camera);
+      const at = show?.at ?? 'level';
+      if (at === 'level') drawColumn(scenery, show && behind, scene);
+      else if (at !== 'nowhere') {
+        update(at.uniforms, at.marks, time);
+        drawColumn(at.back, null, at.play);
       }
-      // The canvas shows more world than the column in the letterbox bars, so gameplay is clipped to the column and the frame line draws after it.
-      renderer.setScissorTest(true);
-      renderer.setScissor(columnRect.x, columnRect.y, columnRect.width, columnRect.height);
+      if (!show) return;
+      renderer.render(over, camera);
+      if (!show.actors) return;
+      camera.layers.set(ACTOR_LAYER);
       renderer.render(scene, camera);
-      // The frame draws over its own 1 px halo only, so it cannot show in the bars past the column's edge.
-      const halo = 1 / renderer.getPixelRatio();
-      renderer.setScissor(columnRect.x - halo, columnRect.y - halo, columnRect.width + 2 * halo, columnRect.height + 2 * halo);
-      renderer.render(frame, camera);
-      renderer.setScissorTest(false);
+      camera.layers.set(0);
     },
     setCameraY(y) {
       cameraY = y;
@@ -297,9 +374,9 @@ export function createStage(
     compileAll() {
       // three.js keys a program on the render target's colour space, so each root compiles into the target it draws to.
       renderer.setRenderTarget(sceneryScaled ? sceneryTarget : null);
-      renderer.compile(scenery, camera);
+      for (const back of [scenery, ...places.map((place) => place.back)]) renderer.compile(back, camera);
       renderer.setRenderTarget(null);
-      const roots = sceneryScaled ? [upscaled, scene, frame] : [scene, frame];
+      const roots = [...(sceneryScaled ? [upscaled] : []), scene, frame, behind, over, ...places.map((place) => place.play)];
       for (const root of roots) renderer.compile(root, camera);
       glow?.compile(renderer, scene);
     },
