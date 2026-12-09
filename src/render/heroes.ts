@@ -1,6 +1,7 @@
-import { BufferGeometry, DoubleSide, Float32BufferAttribute, LinearMipmapLinearFilter, Mesh, ShaderMaterial, TextureLoader, type Texture } from 'three';
+import { BufferGeometry, DoubleSide, Float32BufferAttribute, LinearMipmapLinearFilter, Mesh, ShaderMaterial, type Texture } from 'three';
 import atlasUrl from '../art/fungi/heroes.webp';
 import { AURORA_GLSL, BANDS_GLSL, bandUniforms, NOISE, type BandUniforms } from './glsl';
+import { textureAt } from './texture';
 import { HERO_CARDS, HERO_GRID, type PlacedHero } from './hero-placement';
 import { COLUMN_WIDTH } from './layout';
 import { windowQuads } from './window';
@@ -160,7 +161,7 @@ void main() {
  * at levels fine enough that no cell blends in its neighbours' edges.
  */
 export function heroAtlas(): Texture {
-  const atlas = new TextureLoader().load(atlasUrl);
+  const atlas = textureAt(atlasUrl);
   atlas.minFilter = LinearMipmapLinearFilter;
   return atlas;
 }
