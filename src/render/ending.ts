@@ -110,3 +110,107 @@ void main() {
   gl_FragColor = vec4(color * shown, 0.0);
 }`;
 
+/** The last picture's place: the game's first screen, under scenery tall enough to fall through. */
+function createFirstLedge(stage: Stage, quality: QualityProfile, palette: UmboPalette, look: UmboLook) {
+  const floor = worldOf(A_FLOOR);
+  const wake = createWake(PLAYER_BODY);
+  const place = stage.createPlace(FALL, fallBands(), wake.marks.value);
+  const solids = floor.solids.filter(({ bottom }) => bottom < FIRST_SCREEN);
+  place.play.add(...createTerrain(solids, [], FIRST_SCREEN, FIRST_SCREEN, place.uniforms, quality).strips);
+  const sprout = createUmbo(palette, look);
+  sprout.ready.catch((error: unknown) => console.error('climb: the sprout could not be drawn', error));
+  sprout.object.name = 'sprout';
+  // The rock draws over it, so it comes up out of the ledge.
+  sprout.object.renderOrder = -1;
+  sprout.setRimColor(rgb(BIOME_1_BANDS.colors.glow[0]));
+  place.play.add(sprout.object);
+  return { place, sprout, wake, ledge: floor.spawn };
+}
+
+export function createEnding(crownAt: Vec2, world: World, stage: Stage, umbo: Umbo, quality: QualityProfile, palette: UmboPalette, look: UmboLook, shade: Shade): Scene {
+  const trail = createTrail(crownAt);
+  const crown = createCrown(stage.uniforms.time);
+  const { place, sprout, wake, ledge } = createFirstLedge(stage, quality, palette, look);
+  const rippleColor = { value: rgb(MINT) };
+  const rippleAge = { value: 1 };
+  const ripple = quad('ripple', 9, 9, RIPPLE, { color: rippleColor, age: rippleAge });
+
+  const under = world.solids.find(({ left, right, top }) => top === crownAt.y && left < crownAt.x && right > crownAt.x);
+  const rock = under ? { ...under, left: Math.max(1, under.left), right: Math.min(COLUMN_WIDTH - 1, under.right) } : { left: crownAt.x - 1, right: crownAt.x + 1, top: crownAt.y, bottom: crownAt.y - 1 };
+  const deep = Math.min(9, rock.top - rock.bottom);
+  const run = { value: 0 };
+  const fade = { value: 0 };
+  const middle = (rock.left + rock.right) / 2;
+  const half = (rock.right - rock.left) / 2;
+  const ribs = quad('ribs', 2 * half, deep, ribsGlsl(half, deep), { run, fade, from: { value: crownAt.x - middle } });
+  ribs.position.set(middle, rock.top - deep / 2, 0.002);
+
+  for (const actor of [shade.body, umbo.object]) actor.layers.enable(ACTOR_LAYER);
+  const extras = [ribs, ripple];
+  stage.scene.add(...crown.objects, ...extras);
+
+  const giant = giantUniforms();
+  giant.peak.value.set(crownAt.x, crownAt.y);
+  const split = createSplit(giant);
+  stage.behind.add(split);
+  const giantMesh = createGiant(giant);
+  const spores = { mint: { value: rgb(MINT) }, at: { value: new Vector2() }, look: giant.look, extent: giant.extent, rush: { value: 0 }, shown: { value: 0 }, time: giant.time };
+  const sporeMesh = new Mesh(
+    new PlaneGeometry(1, 1),
+    new ShaderMaterial({
+      vertexShader: 'varying vec2 vAt; void main() { vAt = position.xy * 2.0; gl_Position = vec4(vAt, 0.0, 1.0); }',
+      fragmentShader: SPORES,
+      uniforms: spores,
+      transparent: true,
+      premultipliedAlpha: true,
+      depthTest: false,
+      depthWrite: false,
+    }),
+  );
+  sporeMesh.name = 'spores';
+  sporeMesh.frustumCulled = false;
+  stage.over.add(giantMesh, sporeMesh);
+
+  interface Playing {
+    steps: number;
+    readonly entrance: Entrance;
+    readonly side: Side;
+    readonly sick: boolean;
+    hero: Player;
+    readonly heroMoves: Animator;
+    shade: Player;
+    readonly shadeMoves: Animator;
+    shadePose: Pose;
+    landed: boolean;
+  }
+  let scene: Playing | null = null;
+  const sproutMoves = createAnimator(3, standing(ledge), DEFAULT_TUNING);
+
+  const hide = () => {
+    for (const object of extras) object.visible = false;
+    shade.draw(null);
+    stage.setShow(null);
+  };
+  hide();
+
+}
+
+const RED = rgb(SICK_RED);
+const GREEN = rgb(MINT);
+const IVORY = rgb(0xffeecf);
+
+/** The shadow's walk: four slow steps, with a stop in the middle. */
+const walk = (t: number): number => 0.6 * ease(BEAT.walk, BEAT.walk + 1.1, t) + 0.4 * ease(BEAT.walk + 1.35, BEAT.wait, t);
+
+/** What Umbo feels, over the pose his body has. */
+function heroPose(pose: Pose, t: number): Pose {
+  const afraid = ease(BEAT.climb + 0.1, BEAT.climb + 0.3, t) * (1 - ease(BEAT.wait, BEAT.wait + 0.3, t));
+  const closed = ease(BEAT.wait + 0.25, BEAT.wait + 0.5, t) * (1 - ease(BEAT.heal + 0.45, BEAT.heal + 0.6, t));
+  const down = bump(BEAT.drop, BEAT.turn, t);
+  const up = ease(BEAT.rise, BEAT.rise + 0.4, t) * (1 - bump(BEAT.crowned - 0.15, BEAT.crowned + 0.35, t));
+  return {
+    ...pose,
+    lean: pose.lean - 7 * afraid - 3 * up,
+    eye: { ...pose.eye, open: pose.eye.open * (1 - closed), wide: Math.max(pose.eye.wide, afraid), lookY: pose.eye.lookY + 2 * down - 2.4 * up },
+  };
+}
