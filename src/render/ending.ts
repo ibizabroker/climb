@@ -193,6 +193,120 @@ export function createEnding(crownAt: Vec2, world: World, stage: Stage, umbo: Um
   };
   hide();
 
+  /** Umbo drops to the ledge if he came by air, steps into the middle of the ring, and turns to what follows him. */
+  function stepHero(s: Playing, t: number): void {
+    const next = stepTo(s.hero, crownAt, STEP_IN_SPEED);
+    const move = t >= BEAT.turn ? s.side : (Math.sign(next.vel.x) as -1 | 0 | 1);
+    s.heroMoves.step(s.hero, next, { ...IDLE_FRAME, move }, DEFAULT_TUNING);
+    s.hero = next;
+  }
+
+  /** The shadow climbs up Umbo's own way, stands, walks to arm's length, and steps into him. */
+  function stepShade(s: Playing, t: number): void {
+    const { climb, stand } = s.entrance;
+    const index = Math.max(0, Math.floor((t - BEAT.climb) / STEP_SECONDS));
+    const onWay = climb[index];
+    const near = crownAt.x + s.side * Math.min(ARMS_LENGTH, Math.abs(stand - crownAt.x));
+    const walked = stand + (near - stand) * walk(t);
+    const x = onWay ? onWay.pos.x : walked + (crownAt.x - walked) * ease(BEAT.embrace, BEAT.dark, t);
+    const next = standing({ x, y: crownAt.y }, (x - s.shade.pos.x) / STEP_SECONDS);
+    const moving = onWay || index === climb.length ? standing({ x, y: crownAt.y }) : next;
+    s.shadeMoves.step(s.shade, moving, { ...IDLE_FRAME, move: s.side === 1 ? -1 : 1 }, DEFAULT_TUNING);
+    s.shade = moving;
+    s.shadePose = onWay ? onWay.pose : s.shadeMoves.pose();
+  }
+
+  function drawMeeting(s: Playing, t: number): void {
+    const pose = heroPose(s.heroMoves.pose(), t);
+    umbo.object.position.set(s.hero.pos.x, s.hero.pos.y, umbo.object.position.z);
+    umbo.setPose(pose);
+    const healed = ease(BEAT.heal, BEAT.heal + 0.5, t);
+    umbo.setSick(s.sick ? 1 - healed : 0);
+    umbo.setSpark(1.6 * bump(BEAT.heal, BEAT.heal + 1.1, t) + 0.8 * bump(BEAT.crowned - 0.1, BEAT.crowned + 0.7, t));
+
+    const onWay = s.entrance.climb[Math.max(0, Math.floor((t - BEAT.climb) / STEP_SECONDS))];
+    const at = onWay?.pos ?? s.shade.pos;
+    const opacity = 1 - healed;
+    const shut = ease(BEAT.dark, BEAT.dark + 0.25, t);
+    shade.draw({ at, pose: { ...s.shadePose, eye: { ...s.shadePose.eye, open: s.shadePose.eye.open * (1 - shut) } }, opacity, glow: 1 - 0.8 * shut, front: true });
+
+    const beat = t < BEAT.heal ? BEAT.dark : t < BEAT.crowned ? BEAT.heal : BEAT.crowned;
+    rippleAge.value = Math.min(1, Math.max(0, (t - beat) / 1.3));
+    rippleColor.value.copy(beat === BEAT.dark ? RED : beat === BEAT.heal ? GREEN : IVORY);
+    ripple.visible = t > beat && rippleAge.value < 1;
+    ripple.position.set(crownAt.x, crownAt.y + (beat === BEAT.crowned ? 0.95 : 0.5), 0.006);
+
+    drawCrown(t, s.hero.pos, pose);
+    run.value = ease(BEAT.crowned, BEAT.crowned + 1.7, t);
+    fade.value = 1;
+    ribs.visible = t > BEAT.crowned;
+  }
+
+  function drawCrown(t: number, hero: Vec2, pose: Pose): void {
+    const [cx, cy] = apply(capMap(pose), 0, -65);
+    const head = { x: hero.x + (cx * pose.facing) / UMBO.unitsPerTile, y: hero.y - cy / UMBO.unitsPerTile };
+    const tried = 0.34 * ease(BEAT.lift, BEAT.drop - 0.05, t) * (1 - ease(BEAT.drop, BEAT.drop + 0.16, t));
+    const tremble = tried * 0.22 * Math.sin(t * 46);
+    const up = ease(BEAT.rise, BEAT.rise + 0.75, t);
+    const on = ease(BEAT.rise + 0.8, BEAT.crowned, t);
+    const high = crownAt.y + tried + 1.45 * up;
+    const refused = ease(BEAT.drop, BEAT.drop + 0.4, t) * (1 - ease(BEAT.heal, BEAT.rise, t));
+    crown.draw(
+      { x: crownAt.x + (head.x - crownAt.x) * on, y: high + (head.y - high) * on },
+      1 - 0.5 * ease(BEAT.rise + 0.35, BEAT.crowned, t),
+      tremble + (on * (pose.facing * -(pose.cap.tilt + pose.lean) * Math.PI)) / 180,
+      (1 + 1.2 * tried + 1.1 * up * (1 - 0.6 * on)) * (1 - 0.85 * refused),
+      up === 1,
+    );
+  }
+
+  /** The camera closes in on the meeting, then pulls back, once, until the giant is whole, and drops past it. */
+  function drawGiant(t: number, cameraY: number): number {
+    const near = ease(BEAT.turn, BEAT.wait, t);
+    const back = ease(BEAT.crowned + 0.1, BEAT.pour + 0.9, t);
+    const closest = stage.getViewport().visibleWidth > COLUMN_WIDTH ? ZOOM.nearWide : ZOOM.near;
+    const zoom = closest ** (near * (1 - back)) * ZOOM.far ** back;
+    const drop = Math.max(0, t - BEAT.fall + 0.35);
+    const meeting = cameraY + (crownAt.y + 1.4 - cameraY) * near;
+    const x = COLUMN_WIDTH / 2 + (crownAt.x - COLUMN_WIDTH / 2) * near;
+    const y = meeting + (crownAt.y - 7 - meeting) * ease(BEAT.pullBack - 0.8, BEAT.pour + 0.9, t) - 34 * drop * drop;
+    giant.look.value.set(x, y);
+    giant.extent.value.copy(stage.halfCanvas).multiplyScalar(zoom);
+    giant.split.value = ease(BEAT.split, BEAT.pullBack + 0.7, t) ** 1.2;
+    split.visible = giant.split.value > 0;
+    giant.dawn.value = ease(BEAT.pullBack, BEAT.pour + 0.8, t);
+    giant.open.value = ease(BEAT.pullBack + 0.7, BEAT.pour + 0.3, t);
+    giant.ribs.value = run.value;
+    giant.pour.value = Math.max(0, (t - BEAT.pour) / 2.4);
+    const covers = ease(BEAT.pullBack - 0.35, BEAT.pullBack + 0.45, t);
+    const leaves = ease(BEAT.fall + 0.35, BEAT.fall + 1, t);
+    giant.shown.value = covers * (1 - leaves);
+    giantMesh.visible = giant.shown.value > 0;
+    if (leaves > 0) return drawFall(t);
+    stage.setShow({ at: covers === 1 ? 'nowhere' : 'level', actors: covers > 0, x, zoom });
+    return y;
+  }
+
+  /** Back down the climb with the one mint spore, then in close on the game's first ledge. */
+  function drawFall(t: number): number {
+    const k = Math.min(1, Math.max(0, (t - BEAT.fall - 0.35) / (BEAT.land - BEAT.fall - 0.95)));
+    const floor = stage.getViewport().visibleHeight / 2;
+    const down = FALL - 20 + (floor - FALL + 20) * Math.sin((Math.PI / 2) * k) ** 1.25;
+    const close = ease(BEAT.land - 1.1, BEAT.land + 0.5, t);
+    const zoom = ZOOM.sprout ** close;
+    const x = COLUMN_WIDTH / 2 + (ledge.x + 0.8 - COLUMN_WIDTH / 2) * close;
+    const y = down + (ZOOM.sprout * floor - down) * close;
+    const land = ease(BEAT.fall + 2.4, BEAT.land + 0.1, t);
+    spores.at.value.set(COLUMN_WIDTH / 2 + (ledge.x - COLUMN_WIDTH / 2) * land + 1.3 * (1 - land) * Math.sin(t * 2.3), down + 1 + (ledge.y + 0.12 - down - 1) * land);
+    spores.rush.value = Math.cos((Math.PI / 2) * k) * Math.min(1, 4 * k);
+    if (t >= BEAT.fall + 1) {
+      giant.look.value.set(x, y);
+      giant.extent.value.copy(stage.halfCanvas).multiplyScalar(zoom);
+    }
+    stage.setShow({ at: place, actors: false, x, zoom });
+    return y;
+  }
+
 }
 
 const RED = rgb(SICK_RED);
