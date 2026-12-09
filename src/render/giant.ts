@@ -99,6 +99,82 @@ void main() {
   gl_FragColor = vec4(mix(ivory * lip, sky, inside) + ivory * vec3(0.6, 0.5, 0.75) * spill, alpha);
 }`;
 
+const GIANT = `
+uniform vec2 peak;
+uniform float open;
+uniform float ribs;
+uniform float pour;
+uniform float shown;
+uniform vec2 extent;
+${SKY}
+void main() {
+  vec3 color = openSky(vScreen);
+  vec2 c = vAt - peak;
+  float aa = extent.y * 0.0022;
+  float reach = mix(13.0, 18.5, open);
+  float drop = mix(22.0, 7.0, open);
+  float bulge = mix(2.7, 2.05, open);
+  float gape = mix(0.4, 2.7, open);
+  float ax = abs(c.x) / reach;
+  float top = -drop * (1.0 - pow(max(1.0 - pow(min(ax, 1.0), bulge), 0.0), 1.0 / bulge));
+
+  // The stem, with the skirt the veil left on it.
+  float down = -drop - c.y;
+  float thick = 2.0 + 0.5 * exp(-max(down, 0.0) * 0.3) + 0.018 * max(down, 0.0) + 0.12 * sin(down * 0.5);
+  float stem = smoothstep(aa, -aa, abs(c.x) - thick) * step(0.0, down);
+  float side = c.x / thick;
+  vec3 flesh = mix(vec3(0.3, 0.2, 0.42), vec3(0.95, 0.68, 0.58), 0.18 + 0.5 * pow(abs(side), 3.0) + 0.3 * exp(-down * 0.22) * open);
+  flesh *= 0.86 + 0.14 * vnoise(vec2(c.x * 4.0, c.y * 0.3));
+  color = mix(color, mix(flesh, color, smoothstep(14.0, 52.0, down) * 0.85), stem);
+  float skirt = (c.y + drop + 8.0 + 0.5 * cos(c.x * 1.1)) / 2.0;
+  float skirtWide = thick + 1.5 * (1.0 - skirt);
+  float ring = step(0.0, skirt + 0.12 * sin(c.x * 5.0)) * step(skirt, 1.0) * smoothstep(aa, -aa, abs(c.x) - skirtWide);
+  color = mix(color, mix(vec3(0.46, 0.31, 0.5), vec3(1.0, 0.85, 0.72), 0.35 + 0.35 * sin(c.x / skirtWide * 13.0) * (1.0 - skirt) + 0.2 * abs(c.x) / skirtWide), ring * smoothstep(0.35, 0.8, open));
+
+  // The cap's felt, with ribs that run from the peak round to the rim.
+  float dome = smoothstep(aa, -aa, c.y - top) * step(-drop, c.y) * step(ax, 1.0);
+  float depth = clamp(-c.y / drop, 0.001, 1.0);
+  float span = reach * pow(max(1.0 - pow(1.0 - depth, bulge), 0.0), 1.0 / bulge);
+  float turn = asin(clamp(c.x / max(span, 0.01), -1.0, 1.0));
+  float strand = turn * 5.4 + 0.12 * sin(depth * 7.0 + floor(turn * 5.4) * 2.0);
+  float length_ = hash12(vec2(floor(strand), 8.0));
+  float rib = exp(-pow(abs(fract(strand) - 0.5) * 14.0, 2.0)) * smoothstep(0.25 + 0.8 * length_, 0.1 + 0.4 * length_, depth);
+  float walked = length(c * vec2(1.0, 0.8));
+  float run = smoothstep(ribs * 34.0, ribs * 34.0 - 5.0, walked) * exp(-walked * 0.045);
+  vec3 felt = mix(vec3(0.02, 0.022, 0.04), mix(vec3(0.34, 0.24, 0.55), vec3(0.2, 0.12, 0.36), depth) * (0.86 + 0.28 * vnoise(c * vec2(1.3, 2.2))), dawn);
+  felt += vec3(0.5, 0.26, 0.34) * dawn * 0.5 * pow(abs(turn) / 1.5708, 3.0);
+  felt += vec3(1.0, 0.8, 0.66) * dawn * 0.6 * exp(-max(top - c.y, 0.0) * 2.6);
+  felt += vec3(1.0, 0.9, 0.74) * (rib * run * mix(0.85, 0.2, dawn) + 0.05 * rib * dawn);
+  color = mix(color, felt, dome);
+
+  // Under it, the gills: lit from within for the first time.
+  vec2 g = vec2(c.x / reach, (c.y + drop) / gape);
+  float r = length(g);
+  float under = smoothstep(1.0 + aa / gape, 1.0 - aa / gape, r) * smoothstep(0.02, 0.2, open);
+  float angle = atan(g.y, g.x);
+  float gills = mix(0.35, 0.5 + 0.5 * cos(angle * 74.0), smoothstep(0.12, 0.5, r));
+  float lit = open * (0.45 + 0.55 * smoothstep(0.1, 0.85, r)) * mix(0.6, 1.0, smoothstep(1.0, -1.0, g.y));
+  vec3 gill = mix(vec3(0.3, 0.14, 0.26), mix(vec3(1.0, 0.63, 0.4), vec3(1.0, 0.93, 0.78), gills), lit * (0.45 + 0.55 * gills));
+  gill = mix(gill, vec3(0.34, 0.2, 0.4), smoothstep(0.955, 0.98, r));
+  // The stem stands in front of the gills nearest the eye.
+  color = mix(color, gill, under * (1.0 - stem * smoothstep(0.0, 1.6, down + 0.5 * (1.0 - side * side))));
+  color += vec3(1.0, 0.75, 0.5) * 0.2 * open * exp(-max(down, 0.0) * 0.14) * smoothstep(reach * 1.15, reach * 0.3, abs(c.x)) * step(0.0, down) * (1.0 - under * (1.0 - stem));
+
+  // Spores pour from the gills.
+  for (int k = 0; k < 3; k++) {
+    float row = float(k);
+    float size = 0.9 + 0.55 * row;
+    vec2 s = vec2(c.x + 0.6 * sin(c.y * 0.2 + time * 0.5 + row), c.y + time * (2.4 + 1.3 * row)) / size;
+    vec2 cell = floor(s);
+    float pick = hash12(cell + row * 17.0);
+    vec2 from = fract(s) - 0.25 - 0.5 * vec2(pick, hash12(cell + 9.0));
+    float dot_ = smoothstep(0.11, 0.03, length(from)) * step(0.5, pick);
+    float fallen = smoothstep(pour * 46.0, pour * 46.0 - 9.0, down + 2.0 * pick);
+    color += vec3(1.0, 0.88, 0.68) * dot_ * fallen * step(-0.5, down) * smoothstep(reach, reach * 0.8, abs(c.x)) * (1.0 - 0.55 * stem) * step(0.001, pour);
+  }
+  gl_FragColor = vec4(color, shown);
+}`;
+
 const layer = (name: string, fragmentShader: string, uniforms: GiantUniforms, premultipliedAlpha: boolean): Mesh => {
   const mesh = new Mesh(
     new PlaneGeometry(1, 1),
@@ -111,3 +187,6 @@ const layer = (name: string, fragmentShader: string, uniforms: GiantUniforms, pr
 
 /** The tear in the veil, with the open sky in it, for behind the column. */
 export const createSplit = (uniforms: GiantUniforms): Mesh => layer('split', SPLIT, uniforms, true);
+
+/** The last giant under the same sky: a closed button whose cap opens, with Umbo at its peak. */
+export const createGiant = (uniforms: GiantUniforms): Mesh => layer('giant', GIANT, uniforms, false);
