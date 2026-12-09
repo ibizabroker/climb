@@ -56,7 +56,7 @@ import { createShrines } from './render/shrine';
 import { createGates } from './render/gate';
 import { createEnding } from './render/ending';
 import { createParting } from './render/parting';
-import { createShade } from './render/shade';
+import { createArrival, createShade } from './render/shade';
 import { createHoldToSkip } from './ui/skip';
 import { createAnimator } from './rig/animator';
 import { runEvents, type RunEvent } from './sim/events';
@@ -128,8 +128,9 @@ stage.scene.add(gates.object);
 const crown = world.entities.shrines.find((shrine) => shrine.kind === 'crown');
 /** The gate where the shadow tears loose, into the world that starts sick. */
 const sickGate = worldId === 'biome-2' ? world.entities.shrines.find((shrine) => shrine.kind === 'gate') : undefined;
-const shade = crown || sickGate ? createShade(look) : null;
+const shade = crown || sickGate || world.sick ? createShade(look) : null;
 if (shade) stage.scene.add(shade.object);
+const arrival = shade && world.sick ? createArrival(shade, world.spawn, shadow?.loose) : null;
 const ending = shade && crown ? createEnding(crown.base, world, stage, playerView.umbo, quality, palette, look, shade) : null;
 const scene = ending ?? (shade && sickGate ? createParting(sickGate.base, world, stage, playerView.umbo, shade) : null);
 let stuck = 0;
@@ -540,6 +541,7 @@ const loop = createLoop({
     const sceneAt = scene?.time() ?? null;
     if (sceneAt !== null) dashTrail.object.visible = false;
     if (shadow) shadow.object.visible = sceneAt === null;
+    arrival?.frame(current, animator.pose(), now / 1000);
     stage.setCameraY(scene?.frame(camera.y, now / 1000) ?? camera.y);
     if (!scorePlays(app)) musicKey = null;
     else {
