@@ -127,7 +127,7 @@ export function createShadow(world: World, look: UmboLook) {
   const age = { value: 1 };
   const burst = quad('burst', 3.6, 3.6, BURST, { color: { value: red }, age });
   const dots = createDots(color);
-  const asleep = createAsleep(world.entities.hidden);
+  const asleep = createAsleep(world.entities.hidden.filter(({ cracked }) => !cracked));
   const object = new Group();
   object.name = 'shadow';
   const loose = new Group();
