@@ -1,6 +1,6 @@
 import { sectionAt, type Section } from '../level/entities';
 
-export type MusicKey = 'floor' | 'climb' | 'gauntlet' | 'crown' | 'shore' | 'sea' | 'vault' | 'ember' | 'gate';
+export type MusicKey = 'floor' | 'climb' | 'gauntlet' | 'crown' | 'shore' | 'sea' | 'vault' | 'ember' | 'gate' | 'skin' | 'folds' | 'storm' | 'thin' | 'cap' | 'open';
 
 export type Part = 'pluck' | 'voice' | 'bass';
 
@@ -43,6 +43,12 @@ export const KEYS: Readonly<Record<MusicKey, readonly StreamId[]>> = {
   vault: ['low', 'run', 'voice', 'tide'],
   ember: ['high', 'run', 'voice', 'pulse'],
   gate: [],
+  skin: ['low', 'voice'],
+  folds: ['low', 'high', 'voice', 'tide'],
+  storm: ['run', 'voice', 'tide', 'pulse'],
+  thin: ['high', 'run', 'voice', 'pulse'],
+  cap: [],
+  open: ['low', 'high', 'voice'],
 };
 
 export const ROOT = 38;
@@ -56,7 +62,13 @@ export const SCALE = [0, 3, 5, 7, 10] as const satisfies Mode;
 /** The ember's mode. The gate keeps it, so the ember's streams stay in it while they fade out. */
 const AMBER = [0, 1, 4, 5, 7] as const satisfies Mode;
 
-/** Biome 2 darkens step by step: the ninth for the fourth at dusk, then the minor sixth, then the flat second, then the major third over it for the amber finale. */
+/** The thin place's mode, the first major third that is not dark. The cap keeps it, as the gate keeps the ember's. */
+const LYDIAN = [0, 2, 4, 6, 9] as const satisfies Mode;
+
+/**
+ * Biome 2 darkens step by step: the ninth for the fourth at dusk, then the minor sixth, then the flat second, then the major third over it for the amber finale.
+ * Biome 3 earns its third: none in the skin, then minor with a bright sixth, then the storm's sharp fourth, then major.
+ */
 export const MODES: Readonly<Record<MusicKey, Mode>> = {
   floor: SCALE,
   climb: SCALE,
@@ -67,7 +79,16 @@ export const MODES: Readonly<Record<MusicKey, Mode>> = {
   vault: [0, 1, 5, 7, 10],
   ember: AMBER,
   gate: AMBER,
+  skin: [0, 2, 5, 7, 10],
+  folds: [0, 2, 3, 7, 9],
+  storm: [0, 3, 6, 7, 9],
+  thin: LYDIAN,
+  cap: LYDIAN,
+  open: [0, 2, 4, 7, 9],
 };
+
+/** Biome 3 is heard through the giant's skin: the low-pass over its score and wind, in Hz, opening as Umbo climbs. A key with none is open. */
+export const MUFFLE: Readonly<Partial<Record<MusicKey, number>>> = { skin: 1000, folds: 1400, storm: 1900, thin: 2500, cap: 2500 };
 
 const PULSE_SEMITONES = [0, 0, 7, 5] as const;
 export const SLICE_SECONDS = 0.2;
@@ -87,7 +108,8 @@ function noteOf(streamId: StreamId, id: number, n: number, mode: Mode, seed: num
   const at = stream.offset + n * stream.period + (hash(seed, id, 2 * n) * 2 - 1) * stream.jitter;
   if (stream.part === 'bass') {
     const step = n % PULSE_SEMITONES.length;
-    return { at, stream: streamId, midi: ROOT + PULSE_SEMITONES[step]!, velocity: step === 0 ? stream.velocity : stream.velocity * 0.7 };
+    const semitones = PULSE_SEMITONES[step]!;
+    return { at, stream: streamId, midi: ROOT + (mode.includes(semitones) ? semitones : 0), velocity: step === 0 ? stream.velocity : stream.velocity * 0.7 };
   }
   const [low, high] = stream.octaves;
   const degrees = (high - low + 1) * mode.length;
@@ -123,6 +145,7 @@ export function retune(key: MusicKey, ends: StreamEnds | null, t: number): Strea
 export const soundingAt = (ends: StreamEnds, t: number): StreamId[] => STREAM_IDS.filter((id) => ends[id] > t);
 
 export interface MusicSpan {
+  /** Tiles above the section's bottom, or, when negative, below its top. */
   readonly from: number;
   readonly key: MusicKey;
 }
@@ -144,6 +167,15 @@ export const SECTION_MUSIC: Readonly<Record<string, readonly MusicSpan[]>> = {
     { from: 0, key: 'ember' },
     { from: 142, key: 'gate' },
   ],
+  '3a-skin': [{ from: 0, key: 'skin' }],
+  '3b-folds': [{ from: 0, key: 'folds' }],
+  '3c-threads': [{ from: 0, key: 'folds' }],
+  '3d-storm': [{ from: 0, key: 'storm' }],
+  '3e-veins': [{ from: 0, key: 'storm' }],
+  '3f-cap': [
+    { from: 0, key: 'thin' },
+    { from: -18, key: 'cap' },
+  ],
 };
 
 /** Tiles past a key's edge the player must be before the score leaves the key, so hopping on a seam does not toggle it. */
@@ -153,7 +185,7 @@ function keyAt(sections: readonly Section[], y: number): MusicKey {
   const section = sectionAt(sections, y);
   if (!section) return 'climb';
   let key: MusicKey = 'climb';
-  for (const span of SECTION_MUSIC[section.id] ?? []) if (y >= section.bottom + span.from) key = span.key;
+  for (const span of SECTION_MUSIC[section.id] ?? []) if (y >= (span.from < 0 ? section.top : section.bottom) + span.from) key = span.key;
   return key;
 }
 
