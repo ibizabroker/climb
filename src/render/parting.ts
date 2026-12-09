@@ -99,4 +99,59 @@ export function createParting(gate: Vec2, world: World, stage: Stage, umbo: Umbo
     });
   }
 
+  return {
+    length: PART.end,
+    sounds: PARTING_SOUNDS,
+    music: (t, level) => (t < PART.tear ? level : null),
+    begin(run, heroMoves) {
+      const start = standing(cast);
+      playing = { steps: 0, hero: run.player, heroMoves, heroIn: null, shade: start, shadeMoves: createAnimator(2, start, DEFAULT_TUNING), shadeIn: null };
+    },
+    step() {
+      if (!playing) return;
+      const t = ++playing.steps * STEP_SECONDS;
+      const hero = stepHero(playing.hero, t, gate, side);
+      playing.heroMoves.step(playing.hero, hero, { ...IDLE_FRAME, move: heroFacing(t, side) }, DEFAULT_TUNING);
+      playing.hero = hero;
+      if (t > PART.go && hero.pos.x === gate.x) playing.heroIn ??= t;
+      const next = stepShade(playing.shade, t, gate, side);
+      playing.shadeMoves.step(playing.shade, next, { ...IDLE_FRAME, move: side === 1 ? -1 : 1 }, DEFAULT_TUNING);
+      playing.shade = next;
+      if (t > PART.go + LATE && next.pos.x === gate.x) playing.shadeIn ??= t;
+    },
+    reset() {
+      playing = null;
+      hide();
+    },
+    frame(cameraY) {
+      const t = time();
+      if (!playing || t === null) return cameraY;
+      const { hero, heroMoves, heroIn, shadeIn } = playing;
+      const into = gone(heroIn, t);
+      umbo.object.position.set(hero.pos.x, hero.pos.y + 0.12 * into, umbo.object.position.z);
+      umbo.object.scale.setScalar(1 - 0.2 * into);
+      umbo.setPose(heroFeels(heroMoves.pose(), t));
+      umbo.setOpacity(1 - into);
+      umbo.setSick(sickness(t));
+      umbo.setSpark(0.7 * bump(PART.tear, PART.tear + 1, t));
+      drawShade(playing, t);
+
+      const followed = gone(shadeIn, t);
+      light.visible = true;
+      uniforms.open.value = ease(PART.light, PART.light + 0.8, t) * (1 + (shadeIn === null ? 0 : bump(shadeIn, shadeIn + 0.8, t)) - 0.7 * followed);
+      uniforms.red.value = followed;
+      uniforms.shade.value = ease(PART.back, PART.tear - 0.2, t) * (1 - ease(PART.tear, PART.tear + 0.4, t));
+      age.value = Math.min(1, Math.max(0, (t - PART.tear - 0.1) / 0.8));
+      tear.visible = age.value > 0 && age.value < 1;
+
+      const near = ease(0, PART.tear, t);
+      const closer = 1 - 0.1 * ease(PART.tear, PART.end, t);
+      const screen = stage.getViewport().visibleWidth > COLUMN_WIDTH ? 'wide' : 'near';
+      const x = COLUMN_WIDTH / 2 + (gate.x + side * ASIDE[screen] - COLUMN_WIDTH / 2) * near;
+      stage.setShow({ at: 'level', actors: false, x, zoom: ZOOM[screen] ** near * closer });
+      return cameraY + (gate.y + 1.3 - cameraY) * near;
+    },
+    bars: () => ease(0, 0.9, time() ?? 0),
+    time,
+  };
 }

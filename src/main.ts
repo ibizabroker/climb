@@ -55,6 +55,7 @@ import { createDashTrail } from './render/dash-trail';
 import { createShrines } from './render/shrine';
 import { createGates } from './render/gate';
 import { createEnding } from './render/ending';
+import { createParting } from './render/parting';
 import { createShade } from './render/shade';
 import { createHoldToSkip } from './ui/skip';
 import { createAnimator } from './rig/animator';
@@ -125,10 +126,12 @@ stage.scene.add(shrines.object);
 const gates = createGates(world.entities.shrines, stage.uniforms);
 stage.scene.add(gates.object);
 const crown = world.entities.shrines.find((shrine) => shrine.kind === 'crown');
-const shade = crown ? createShade(look) : null;
+/** The gate where the shadow tears loose, into the world that starts sick. */
+const sickGate = worldId === 'biome-2' ? world.entities.shrines.find((shrine) => shrine.kind === 'gate') : undefined;
+const shade = crown || sickGate ? createShade(look) : null;
 if (shade) stage.scene.add(shade.object);
 const ending = shade && crown ? createEnding(crown.base, world, stage, playerView.umbo, quality, palette, look, shade) : null;
-const scene = ending;
+const scene = ending ?? (shade && sickGate ? createParting(sickGate.base, world, stage, playerView.umbo, shade) : null);
 let stuck = 0;
 const spores = look.spores
   ? createSpores(world.solids, stage.uniforms, stage.pixelRatio, (x, y, now) => {
@@ -550,6 +553,7 @@ const loop = createLoop({
       timerSteps: current.mode === 'gamer' ? current.step : null,
       sparks: world.entities.sparks.length > 0 ? carried : null,
       fade: Math.max(fadeOpacity(current.phase), crossing, arriving, cut),
+      bars: scene?.bars?.() ?? 0,
       viewport: stage.getViewport(),
     });
     stage.render();
