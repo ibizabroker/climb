@@ -6,6 +6,7 @@ const STATES: readonly AppState[] = [
   { kind: 'newClimb' },
   { kind: 'playing' },
   { kind: 'paused' },
+  { kind: 'scene' },
   { kind: 'finished' },
   { kind: 'crossing' },
   { kind: 'settings', from: 'title' },
@@ -22,6 +23,7 @@ const ACTIONS: readonly AppAction[] = [
   { kind: 'pause' },
   { kind: 'finish' },
   { kind: 'cross' },
+  { kind: 'scene' },
   { kind: 'resume' },
   { kind: 'restart' },
   { kind: 'quit' },
@@ -36,7 +38,8 @@ const label = (s: AppState) => (s.kind === 'settings' || s.kind === 'controls' ?
 const EXPECTED: Record<string, Partial<Record<string, string>>> = {
   title: { newClimb: 'newClimb', continue: 'playing +continue', settings: 'settings<title' },
   newClimb: { 'start:normal': 'playing +start:normal', 'start:gamer': 'playing +start:gamer', back: 'title' },
-  playing: { pause: 'paused', finish: 'finished', cross: 'crossing' },
+  playing: { pause: 'paused', finish: 'finished', cross: 'crossing', scene: 'scene' },
+  scene: { finish: 'finished', cross: 'crossing' },
   finished: { quit: 'title +quit' },
   paused: {
     resume: 'playing',
@@ -71,8 +74,8 @@ describe('simSteps', () => {
 });
 
 describe('scorePlays', () => {
-  it('plays the score in a climb, its menus, the end card and a crossing, and not on the title screens', () => {
-    expect(STATES.filter(scorePlays).map(label)).toEqual(['playing', 'paused', 'finished', 'crossing', 'settings<paused', 'controls<paused']);
+  it('plays the score in a climb, its menus, a scene, the end card and a crossing, and not on the title screens', () => {
+    expect(STATES.filter(scorePlays).map(label)).toEqual(['playing', 'paused', 'scene', 'finished', 'crossing', 'settings<paused', 'controls<paused']);
   });
 });
 
