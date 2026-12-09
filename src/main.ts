@@ -21,6 +21,7 @@ import { loadSettings, saveSettings } from './store/settings';
 import { bootOf, handoffOf, PLAYING, quitWorld, savesOnLeave, scorePlays, simSteps, TITLE, transition, type AppAction, type AppState, type Handoff } from './ui/app';
 import { createCards } from './ui/cards';
 import { createMenu } from './ui/menu';
+import { createCracked } from './render/cracked';
 import { createHiddenLedges } from './render/hidden';
 import { createHud } from './render/hud';
 import { createLanterns } from './render/lanterns';
@@ -105,12 +106,16 @@ const lanterns = createLanterns(world.entities.lanterns, stage.uniforms);
 if (world.entities.lanterns.length > 0) stage.scene.add(lanterns.mesh);
 const crumblerRects = world.entities.crumblers.map(({ rect }) => rect);
 // Crumblers come first: they find their piece by index, hidden ledges by rect.
-const terrain = createTerrain(world.solids, [...crumblerRects, ...world.entities.hidden.map(({ rect }) => rect)], world.height, columnDrawHeight(world.height), stage.uniforms, quality);
+const ledges = world.entities.hidden.filter(({ cracked }) => !cracked);
+const crackedRock = world.entities.hidden.filter(({ cracked }) => cracked);
+const terrain = createTerrain(world.solids, [...crumblerRects, ...ledges.map(({ rect }) => rect)], world.height, columnDrawHeight(world.height), stage.uniforms, quality);
 const crumblers = createCrumblers(world.entities.crumblers, terrain.pieces);
 stage.scene.add(...terrain.strips, ...terrain.pieces.slice(0, crumblerRects.length).map((piece) => piece.mesh), ...crumblers.objects);
-const hiddenLedges = createHiddenLedges(world.entities.hidden, terrain.pieces);
+const hiddenLedges = createHiddenLedges(ledges, terrain.pieces);
 // A level with no hidden ledge has no mesh, and three.js logs an error for an `add` given nothing.
 for (const mesh of hiddenLedges.meshes) stage.scene.add(mesh);
+const cracked = crackedRock.length > 0 ? createCracked(crackedRock, world.solids, stage.uniforms) : null;
+if (cracked) stage.scene.add(cracked.mesh);
 const potions = createPotions(world.entities, stage.uniforms);
 stage.scene.add(potions.mesh);
 const sparks = createSparks(world.entities.sparks, stage.uniforms);
@@ -531,6 +536,7 @@ const loop = createLoop({
     life.frame(playerView.umbo.object.position.x, playerView.umbo.object.position.y, performance.now() / 1000);
     crumblers.frame(current, performance.now() / 1000);
     hiddenLedges.frame(current, performance.now() / 1000);
+    cracked?.frame(current, performance.now() / 1000);
     potions.frame(current);
     sparks.frame(current);
     const now = performance.now();

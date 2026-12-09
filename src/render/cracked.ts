@@ -1,5 +1,11 @@
+import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Mesh, ShaderMaterial, Vector3 } from 'three';
+import type { HiddenPlatform } from '../level/entities';
+import { PLAYER_BODY } from '../sim/player';
+import type { RunState } from '../sim/run-types';
 import type { Rect } from '../sim/types';
-import { BANDS_GLSL, NOISE } from './glsl';
+import { BANDS_GLSL, bandUniforms, NOISE, rgb, type SharedUniforms } from './glsl';
+import { SICK_RED } from './shadow';
+import { TERRAIN_COLOR } from './terrain';
 
 type Point = readonly [number, number];
 
@@ -115,3 +121,88 @@ void main() {
   color += red * bleed * (0.22 + 0.3 * near);
   gl_FragColor = vec4(mix(color, red * beat, crack), smoothstep(chip - px, chip + px, vEdge.x));
 }`;
+
+/** Every shard of `platforms` as a fan of triangles, one per edge. `firsts` is where each platform's vertices start, and where the last's end. */
+function buildShards(platforms: readonly HiddenPlatform[], solids: readonly Rect[]) {
+  const position: number[] = [];
+  const middle: number[] = [];
+  const rock: number[] = [];
+  const edge: number[] = [];
+  const firsts = [0];
+  for (const { rect } of platforms) {
+    const touching = solids.filter((s) => s.left <= rect.right && s.right >= rect.left && s.bottom <= rect.top && s.top >= rect.bottom);
+    const inRock = (x: number, y: number) =>
+      (x > rect.left && x < rect.right && y > rect.bottom && y < rect.top) || touching.some((s) => x > s.left && x < s.right && y > s.bottom && y < s.top);
+    const lipped = !inRock((rect.left + rect.right) / 2, rect.top + 0.05);
+    for (const shard of shardsOf(rect, (x, y) => !inRock(x, y))) {
+      const cx = shard.reduce((sum, [x]) => sum + x, 0) / shard.length;
+      const cy = shard.reduce((sum, [, y]) => sum + y, 0) / shard.length;
+      shard.forEach(([x0, y0], i) => {
+        const [x1, y1] = shard[(i + 1) % shard.length]!;
+        const length = Math.hypot(x1 - x0, y1 - y0);
+        if (length < 1e-6) return;
+        const [nx, ny] = [(y1 - y0) / length, (x0 - x1) / length];
+        const [mx, my] = [(x0 + x1) / 2, (y0 + y1) / 2];
+        // Both shards of a crack round its middle to the same place, so its two halves match.
+        const width = inRock(mx + nx * CHIP, my + ny * CHIP) ? 0.03 + 0.045 * hash(Math.round(mx * 64), Math.round(my * 64), 3) : 0;
+        const inner = (mx - cx) * nx + (my - cy) * ny;
+        position.push(cx, cy, 0, x0, y0, 0, x1, y1, 0);
+        for (const [depth, y] of [[inner, cy], [0, y0], [0, y1]] as const) {
+          edge.push(depth, width, lipped ? rect.top - y : 9);
+          middle.push(cx, cy);
+          rock.push((rect.left + rect.right) / 2, (rect.bottom + rect.top) / 2);
+        }
+      });
+    }
+    firsts.push(position.length / 3);
+  }
+  const brokenAt = new BufferAttribute(new Float32Array(position.length / 3).fill(WHOLE), 1).setUsage(DynamicDrawUsage);
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new BufferAttribute(new Float32Array(position), 3));
+  geometry.setAttribute('middle', new BufferAttribute(new Float32Array(middle), 2));
+  geometry.setAttribute('rock', new BufferAttribute(new Float32Array(rock), 2));
+  geometry.setAttribute('edge', new BufferAttribute(new Float32Array(edge), 3));
+  geometry.setAttribute('brokenAt', brokenAt);
+  return { geometry, brokenAt, firsts };
+}
+
+/**
+ * Cracked rock: dark shards that fit together, with sick red light in the cracks between them and where they meet plain
+ * rock. The cracks brighten as the shadow comes near, and its touch bursts the rock into those same shards. It is all
+ * one mesh, and it is no part of the terrain, so a break rebakes nothing.
+ */
+export function createCracked(platforms: readonly HiddenPlatform[], solids: readonly Rect[], uniforms: SharedUniforms) {
+  const { geometry, brokenAt, firsts } = buildShards(platforms, solids);
+  const now = { value: 0 };
+  const shadow = { value: new Vector3() };
+  const material = new ShaderMaterial({
+    vertexShader: VERTEX,
+    fragmentShader: FRAGMENT,
+    uniforms: { now, shadow, red: { value: rgb(SICK_RED) }, base: { value: rgb(TERRAIN_COLOR) }, ...bandUniforms(uniforms) },
+    transparent: true,
+    depthTest: false,
+    depthWrite: false,
+  });
+  const mesh = new Mesh(geometry, material);
+  mesh.name = 'cracked-rock';
+  mesh.position.z = 0.002;
+  mesh.frustumCulled = false;
+  const broken = platforms.map(() => false);
+  return {
+    mesh,
+    /** Draws the rock as `run` has it. `seconds` times the burst. */
+    frame({ sick }: RunState, seconds: number) {
+      now.value = seconds;
+      const at = sick?.path[0];
+      if (at) shadow.value.set(at.x, at.y + PLAYER_BODY.height / 2, 1);
+      else shadow.value.z = 0;
+      platforms.forEach(({ index }, k) => {
+        const gone = sick?.woken[index] ?? false;
+        if (gone === broken[k]) return;
+        broken[k] = gone;
+        brokenAt.array.fill(gone ? seconds : WHOLE, firsts[k], firsts[k + 1]);
+        brokenAt.needsUpdate = true;
+      });
+    },
+  };
+}
