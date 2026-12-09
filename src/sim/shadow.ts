@@ -1,3 +1,4 @@
+import type { HiddenPlatform } from '../level/entities';
 import { overlapsSolid } from './collide';
 import { LANTERN_REACH } from './lanterns';
 import { PLAYER_BODY } from './player';
@@ -22,6 +23,16 @@ export function shadowTouches(shadow: Vec2, { left, right, bottom, top }: Rect):
   );
 }
 
+/** How near a side of cracked rock the shadow's body must come to break it, in tiles. Umbo can only stand, slide or bump against rock, never be in it. */
+const CRACK_REACH = 0.06;
+
+/** Whether the shadow at `shadow` wakes the dashed ledge, or breaks the cracked rock. */
+export function shadowStirs(shadow: Vec2, { rect, cracked }: Pick<HiddenPlatform, 'rect' | 'cracked'>): boolean {
+  if (!cracked) return shadowTouches(shadow, rect);
+  const by = SHADOW_INSET + CRACK_REACH;
+  return shadowTouches(shadow, { left: rect.left - by, right: rect.right + by, bottom: rect.bottom - by, top: rect.top + by });
+}
+
 const bodyAt = ({ x, y }: Vec2): Rect => ({ left: x - PLAYER_BODY.halfWidth, right: x + PLAYER_BODY.halfWidth, bottom: y, top: y + PLAYER_BODY.height });
 
 /** Whether Umbo stands in a lantern's light, where the shadow's touch is harmless. */
@@ -30,7 +41,7 @@ export const inLight = ({ player }: RunState, world: World): boolean => world.en
 /**
  * From a sick Umbo's first move the shadow is always there: it walks his own path
  * `SHADOW_DELAY` behind, and nothing puts it out. The path grows only while Umbo moves or is off the floor, so it stands
- * while he stands. It wakes the ledges it touches for good, and kills on touch unless he is in a lantern's light.
+ * while he stands. It wakes the dashed ledges and breaks the cracked rock it touches, until a death, and kills on touch unless he is in a lantern's light.
  */
 export const stepShadow: SystemStep = (run, { before, world }) => {
   const { player } = run;
@@ -44,8 +55,9 @@ export const stepShadow: SystemStep = (run, { before, world }) => {
   next.push(player.pos);
   const shadow = next[0]!;
   let wakes = woken;
-  for (const { index, rect } of world.entities.hidden) {
-    if (!wakes[index] && shadowTouches(shadow, rect) && !overlapsSolid(player.pos, PLAYER_BODY, [rect])) wakes = withStateAt(wakes, index, true);
+  for (const platform of world.entities.hidden) {
+    const { index, rect } = platform;
+    if (!wakes[index] && shadowStirs(shadow, platform) && !overlapsSolid(player.pos, PLAYER_BODY, [rect])) wakes = withStateAt(wakes, index, true);
   }
   const after: RunState = { ...run, sick: { path: next, woken: wakes } };
   if (!walking || !shadowTouches(shadow, bodyAt(player.pos)) || inLight(run, world)) return after;

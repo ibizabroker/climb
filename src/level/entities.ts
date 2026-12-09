@@ -35,10 +35,12 @@ export interface Crumbler {
   readonly rect: Rect;
 }
 
-/** Solid only while Lumen is active. */
+/** Solid only while Lumen is active, or once the shadow has touched it. */
 export interface HiddenPlatform {
   readonly index: EntityIndex<'hidden'>;
   readonly rect: Rect;
+  /** The other way round: rock until the shadow touches it, then gone. Lumen does nothing to it. */
+  readonly cracked?: true;
 }
 
 export const POTION_KINDS = ['feather', 'ember', 'wisp', 'lumen'] as const;

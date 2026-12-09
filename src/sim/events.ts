@@ -25,6 +25,8 @@ export type RunEvent =
   | { readonly kind: 'crumbleStarted'; readonly crumbler: EntityIndex<'crumbler'> }
   | { readonly kind: 'crumbled'; readonly crumbler: EntityIndex<'crumbler'> }
   | { readonly kind: 'restored'; readonly crumbler: EntityIndex<'crumbler'> }
+  /** The shadow broke a piece of cracked rock. */
+  | { readonly kind: 'rockBroke'; readonly rock: EntityIndex<'hidden'> }
   | { readonly kind: 'powerUnlocked'; readonly power: Power }
   | { readonly kind: 'seedTaken'; readonly seed: EntityIndex<'seed'> }
   | { readonly kind: 'sectionEntered'; /** The section's id. */ readonly section: string }
@@ -99,6 +101,11 @@ function worldEvents(prev: RunState, next: RunState, world: World, respawned: bo
     });
   }
   if (!respawned) potionAndCrumblerEvents(prev, next, world, events);
+  if (prev.sick && next.sick) {
+    eachChange(world.entities.hidden, prev.sick.woken, next.sick.woken, ({ index, cracked }, _, woken) => {
+      if (cracked && woken) events.push({ kind: 'rockBroke', rock: index });
+    });
+  }
   for (const power of POWERS) {
     if (!prev.powers[power] && next.powers[power]) events.push({ kind: 'powerUnlocked', power });
   }

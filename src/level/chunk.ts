@@ -24,6 +24,7 @@ export type Tile =
   | { readonly kind: 'thorns' }
   | { readonly kind: 'crumbler' }
   | { readonly kind: 'hidden' }
+  | { readonly kind: 'cracked' }
   | { readonly kind: 'power'; readonly power: Power }
   | { readonly kind: 'gate' }
   | { readonly kind: 'crown' }
@@ -34,7 +35,7 @@ export type Tile =
 
 /**
  * The tile alphabet. Thorns and each side of wind merge into rectangles like solids. Each horizontal run of crumbler or
- * hidden tiles is one platform. Lanterns and shrines stand on the bottom of their tile, and potions, seeds and sparks
+ * hidden tiles is one platform, and each block of cracked tiles is one. Lanterns and shrines stand on the bottom of their tile, and potions, seeds and sparks
  * float at its centre.
  */
 export const TILES = {
@@ -46,6 +47,7 @@ export const TILES = {
   '^': { kind: 'thorns' },
   '=': { kind: 'crumbler' },
   h: { kind: 'hidden' },
+  x: { kind: 'cracked' },
   D: { kind: 'power', power: 'dash' },
   G: { kind: 'power', power: 'glide' },
   C: { kind: 'gate' },
@@ -180,7 +182,7 @@ export function parseChunk(chunk: Chunk): ChunkLevel {
       lanterns,
       hazards: bottomFirst(rectsOf(chunk, '^', 'block')).map((rect) => ({ kind: 'thorns', rect })),
       crumblers: bottomFirst(rectsOf(chunk, '=', 'row')).map((rect) => ({ rect })),
-      hidden: bottomFirst(rectsOf(chunk, 'h', 'row')).map((rect) => ({ rect })),
+      hidden: [...bottomFirst(rectsOf(chunk, 'h', 'row')).map((rect) => ({ rect })), ...bottomFirst(rectsOf(chunk, 'x', 'block')).map((rect) => ({ rect, cracked: true as const }))],
       potions,
       shrines,
       seeds,

@@ -4,7 +4,7 @@ import type { RunEvent } from '../sim/events';
 import { cueFor, soundLength, type Cue, type Layer } from './cues';
 import { ROOT, SCALE } from './music';
 
-const index = <K extends 'lantern' | 'crumbler' | 'seed' | 'spark'>(n: number) => n as EntityIndex<K>;
+const index = <K extends 'lantern' | 'crumbler' | 'hidden' | 'seed' | 'spark'>(n: number) => n as EntityIndex<K>;
 
 const SAMPLES: Record<RunEvent['kind'], RunEvent> = {
   jumped: { kind: 'jumped' },
@@ -23,6 +23,7 @@ const SAMPLES: Record<RunEvent['kind'], RunEvent> = {
   crumbleStarted: { kind: 'crumbleStarted', crumbler: index(0) },
   crumbled: { kind: 'crumbled', crumbler: index(0) },
   restored: { kind: 'restored', crumbler: index(0) },
+  rockBroke: { kind: 'rockBroke', rock: index(0) },
   powerUnlocked: { kind: 'powerUnlocked', power: 'dash' },
   seedTaken: { kind: 'seedTaken', seed: index(0) },
   sparkTaken: { kind: 'sparkTaken', spark: index(0) },
