@@ -22,7 +22,7 @@ import { createSearch, dead, frame, kind, nearWorlds } from './lib/route-search.
 const root = new URL('..', import.meta.url).pathname;
 const load = async (path) => (await runnerImport(`${root}${path}`, { root, logLevel: 'error' })).module;
 const { unpressableStep } = await load('src/debug/replay-frames.ts');
-const [{ loadWorld, worldIdOf }, { stepRun }, { startRun, NEW_CLIMB, GAMER_START }, { startAtLantern }, { DEFAULT_TUNING }, { parseReplay, stringifyReplay }, { playReplay }, { worldNamed }, { activeWorldCopy }, { PLAYER_BODY }, { STEP_HZ }] =
+const [{ loadWorld, worldIdOf }, { stepRun }, { startRun, NEW_CLIMB, GAMER_START }, { startAtLantern }, { DEFAULT_TUNING }, { parseReplay, stringifyReplay }, { playReplay }, { worldNamed }, { activeWorldCopy }, { shadowTouches }, { PLAYER_BODY }, { STEP_HZ }] =
   await Promise.all([
     load('src/level/worlds.ts'),
     load('src/sim/run.ts'),
@@ -33,6 +33,7 @@ const [{ loadWorld, worldIdOf }, { stepRun }, { startRun, NEW_CLIMB, GAMER_START
     load('src/sim/replay.ts'),
     load('src/game/worlds.ts'),
     load('src/sim/solids.ts'),
+    load('src/sim/shadow.ts'),
     load('src/sim/player.ts'),
     load('src/sim/types.ts'),
   ]);
@@ -47,7 +48,7 @@ const DIRS = { L: -1, N: 0, R: 1 };
 const { play, solve } = createSearch({ world, tuning, stepRun });
 const fair = process.argv.includes('--fair');
 const worldNear = nearWorlds(world, tuning);
-const { measure, rhythm, BAR } = createFairness({ world, tuning, stepRun: (run, input) => stepRun(run, input, worldNear(run), tuning), activeWorldCopy: (run) => activeWorldCopy(run, worldNear(run)), PLAYER_BODY, STEP_HZ, bar: Math.round((50 * STEP_HZ) / 1000) });
+const { measure, rhythm, BAR } = createFairness({ world, tuning, stepRun: (run, input) => stepRun(run, input, worldNear(run), tuning), activeWorldCopy: (run) => activeWorldCopy(run, worldNear(run)), shadowTouches, PLAYER_BODY, STEP_HZ, bar: Math.round((50 * STEP_HZ) / 1000) });
 const idleFrames = (n) => Array.from({ length: n }, () => frame(0, false, false));
 
 const ms = (steps) => Math.round((steps * 1000) / STEP_HZ);

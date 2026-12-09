@@ -9,10 +9,11 @@ import { readFileSync } from 'node:fs';
 import { runnerImport } from 'vite';
 import { parseArgs } from './lib/browser.mjs';
 import { createFairness, SURVIVE } from './lib/fairness.mjs';
+import { nearWorlds } from './lib/route-search.mjs';
 
 const root = new URL('..', import.meta.url).pathname;
 const load = async (path) => (await runnerImport(`${root}${path}`, { root, logLevel: 'error' })).module;
-const [{ stepRun }, { startRun }, { parseReplay }, { worldNamed }, { STEP_HZ }, { sectionAt }, { activeWorldCopy }, { PLAYER_BODY }] = await Promise.all([
+const [{ stepRun }, { startRun }, { parseReplay }, { worldNamed }, { STEP_HZ }, { sectionAt }, { activeWorldCopy }, { shadowTouches }, { PLAYER_BODY }] = await Promise.all([
   load('src/sim/run.ts'),
   load('src/sim/run-types.ts'),
   load('src/debug/replay-json.ts'),
@@ -20,6 +21,7 @@ const [{ stepRun }, { startRun }, { parseReplay }, { worldNamed }, { STEP_HZ }, 
   load('src/sim/types.ts'),
   load('src/level/entities.ts'),
   load('src/sim/solids.ts'),
+  load('src/sim/shadow.ts'),
   load('src/sim/player.ts'),
 ]);
 
@@ -27,7 +29,8 @@ const { positional, flags } = parseArgs(process.argv.slice(2), { valueFlags: ['b
 const name = positional[0] ?? 'biome-1-clear';
 const { replay, world } = parseReplay(readFileSync(name.endsWith('.json') ? name : `${root}scripts/replays/${name}.json`, 'utf8'), worldNamed);
 const steps = (ms) => Math.round((Number(ms) * STEP_HZ) / 1000);
-const { measure, rhythm, BAR, CAP, MS } = createFairness({ world, tuning: replay.tuning, stepRun, activeWorldCopy, PLAYER_BODY, STEP_HZ, bar: steps(flags.bar ?? 50) });
+const worldNear = nearWorlds(world, replay.tuning);
+const { measure, rhythm, BAR, CAP, MS } = createFairness({ world, tuning: replay.tuning, stepRun: (run, input) => stepRun(run, input, worldNear(run), replay.tuning), activeWorldCopy: (run) => activeWorldCopy(run, worldNear(run)), shadowTouches, PLAYER_BODY, STEP_HZ, bar: steps(flags.bar ?? 50) });
 const late = steps(flags.late ?? 50);
 const span = { from: Number(flags.from ?? -Infinity), to: Number(flags.to ?? Infinity) };
 const start = startRun(world, replay.start);

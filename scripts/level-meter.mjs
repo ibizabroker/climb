@@ -1,5 +1,5 @@
 // How hard a stretch of a level is: the share of ordinary attempts that die, one line for the stretch.
-// usage: npm run level:meter -- <world> <from> <to> [replay name, default <world>-clear]   V=1 adds a line per move
+// usage: npm run level:meter -- <world> <from> <to> [replay name or .json path, default <world>-clear]   V=1 adds a line per move
 // The stretch is the moves of the replay in scripts/replays whose take-off stands from y `from` up to `to`. A move is
 // one stretch of the replay between two stands on the ground. From each take-off the meter plays the 56 attempts of
 // ATTEMPTS (both ways; jump early or late; tap, full jump, held into a glide, jump-dash-glide, plain wall climb, dash
@@ -7,6 +7,8 @@
 // for a level or falling move), die (thorns or the fall limit), back (settled lower than the take-off) or stay.
 // "die here" is the number to read: the deaths of those attempts, leaving out those more than 6 tiles below the move.
 // Biome 2 on main reads 35% for 0-121, 62% for 121-151, 71% for 304-341, 6% for 342-408 and 60% for 773-899.
+// With a shadow loose, each attempt starts with the replay's shadow and can die on it. An attempt that lands alive but
+// wakes no ledge the next move needs still counts as ok, and so does one that lands in the shadow's way.
 // It is unreliable under 6 moves, and says so. Re-stitch the clear replay before measuring.
 import { readFileSync } from 'node:fs';
 import { runnerImport } from 'vite';
@@ -30,7 +32,7 @@ if (!worldIdOf(id) || !Number.isFinite(from) || !Number.isFinite(to)) {
 }
 const name = rest[2] ?? `${id}-clear`;
 const world = loadWorld(id);
-const { replay } = parseReplay(readFileSync(`${root}scripts/replays/${name}.json`, 'utf8'), worldNamed);
+const { replay } = parseReplay(readFileSync(name.endsWith('.json') ? name : `${root}scripts/replays/${name}.json`, 'utf8'), worldNamed);
 const step = (run, f) => stepRun(run, f, world, replay.tuning);
 const gone = (run) => dead(run) || run.phase.kind !== 'playing';
 const grounded = (run) => run.player.mode.kind === 'grounded' && run.phase.kind === 'playing';
