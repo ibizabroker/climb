@@ -1,5 +1,5 @@
 /** The menus and the touch pause button: the UI overlay that must carry no words. */
-export const UI_SELECTOR = '#menu, .menu-pause';
+export const UI_SELECTOR = '#menu, .menu-pause, .power-card';
 
 /**
  * Walks every visible element under the UI overlay, through open shadow roots, and lists each place a letter in any
