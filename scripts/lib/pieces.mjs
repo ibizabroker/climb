@@ -17,7 +17,7 @@ async function setUp(page) {
   await page.evaluate(async () => {
     const { createTerrain } = await import('/src/render/terrain.ts');
     const { createStage } = await import('/src/render/stage.ts');
-    const { bandHeights } = await import('/src/render/glsl.ts');
+    const { bandsFor } = await import('/src/render/bands.ts');
     const { QUALITY } = await import('/src/render/quality.ts');
     const { parseChunk } = await import('/src/level/chunk.ts');
     const { TEST_TOWER } = await import('/src/level/chunks/test-tower.ts');
@@ -27,7 +27,7 @@ async function setUp(page) {
     const container = document.createElement('div');
     container.style.cssText = 'position:fixed;inset:0;z-index:10;background:#000';
     document.body.appendChild(container);
-    const stage = createStage(container, columnDrawHeight(tower.height), bandHeights(tower.height), quality, { value: [] });
+    const stage = createStage(container, columnDrawHeight(tower.height), bandsFor('test-tower', tower.height), quality, { value: [] });
     let terrain = null;
     window.__pieces = {
       stage,
