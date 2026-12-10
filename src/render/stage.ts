@@ -1,5 +1,6 @@
 import {
   BufferGeometry,
+  type Color,
   Line,
   LineBasicMaterial,
   Mesh,
@@ -12,6 +13,7 @@ import {
   Vector4,
   WebGLRenderer,
   WebGLRenderTarget,
+  type Camera,
   type Object3D,
   type Texture,
 } from 'three';
@@ -86,8 +88,21 @@ export interface Stage {
   readonly pointScale: { value: number };
   /** Tracks Umbo, whose presence wakes the world around it. With `bloom`, its emissive parts glow softly. */
   setUmbo: (umbo: Umbo, bloom: boolean) => void;
+  /**
+   * Draws `root` from `camera` into `rect` of the canvas only, in CSS pixels from its top-left, over a fill of
+   * `backdrop`. The ability card's demo plays this way, on its own little stage under a window in the card.
+   */
+  drawInset: (root: Object3D, camera: Camera, rect: Inset, backdrop: Color) => void;
   /** Compiles every shader now, each into the render target it draws to, so the first frame and a thing first seen mid-climb compile nothing. Call once the scene is built. */
   compileAll: () => void;
+}
+
+/** A rectangle of the canvas, in CSS pixels from its top-left corner. */
+export interface Inset {
+  readonly left: number;
+  readonly top: number;
+  readonly width: number;
+  readonly height: number;
 }
 
 /** Umbo's chest, where its presence is centred, this far above the feet in tiles. */
@@ -397,6 +412,18 @@ export function createStage(
       camera.layers.set(ACTOR_LAYER);
       renderer.render(scene, camera);
       camera.layers.set(0);
+    },
+    drawInset(root, insetCamera, { left, top, width, height }, backdrop) {
+      const bottom = container.clientHeight - top - height;
+      renderer.setScissorTest(true);
+      renderer.setScissor(left, bottom, width, height);
+      renderer.setViewport(left, bottom, width, height);
+      renderer.setClearColor(backdrop);
+      renderer.clear();
+      renderer.render(root, insetCamera);
+      renderer.setClearColor(0x000000);
+      renderer.setViewport(0, 0, container.clientWidth, container.clientHeight);
+      renderer.setScissorTest(false);
     },
     setCameraY(y) {
       cameraY = y;

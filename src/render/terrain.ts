@@ -396,6 +396,17 @@ function rebakeAround(field: Field, rect: Rect, solids: readonly Rect[]): boolea
 /** How far past a solid the shader can draw, in tiles: lumps and fungi stop 0.45 tiles out. */
 const PIECE_MARGIN = 0.5;
 
+/** One solid drawn alone, with no column wall in its field: a loose piece, or the ability card's little stage. */
+export function looseLedge(rect: Rect, uniforms: SharedUniforms, quality: QualityProfile): ReturnType<typeof fieldMesh> {
+  const area = { left: rect.left - PIECE_MARGIN, right: rect.right + PIECE_MARGIN, bottom: rect.bottom - PIECE_MARGIN, top: rect.top + PIECE_MARGIN };
+  const left = Math.floor((area.left - PAD) * TEXELS_PER_TILE);
+  const bottom = Math.floor((area.bottom - PAD) * TEXELS_PER_TILE);
+  const width = Math.ceil((area.right + PAD) * TEXELS_PER_TILE) - left;
+  const height = Math.ceil((area.top + PAD) * TEXELS_PER_TILE) - bottom;
+  const field = bakeField([rect], left / TEXELS_PER_TILE, bottom / TEXELS_PER_TILE, width, height, false);
+  return fieldMesh(field, area, uniforms, quality);
+}
+
 /**
  * A solid that comes and goes, such as a crumbler or a Lumen ledge. Seated, it is in the terrain's own field, so it
  * draws exactly as a baked solid, joined to any rock it touches. Loose, the field around it is rebaked as if it had
@@ -445,13 +456,7 @@ export function createTerrain(
   return {
     strips: strips.map(({ mesh }) => mesh),
     pieces: pieces.map((rect, k) => {
-      const area = { left: rect.left - PIECE_MARGIN, right: rect.right + PIECE_MARGIN, bottom: rect.bottom - PIECE_MARGIN, top: rect.top + PIECE_MARGIN };
-      const left = Math.floor((area.left - PAD) * TEXELS_PER_TILE);
-      const bottom = Math.floor((area.bottom - PAD) * TEXELS_PER_TILE);
-      const width = Math.ceil((area.right + PAD) * TEXELS_PER_TILE) - left;
-      const height = Math.ceil((area.top + PAD) * TEXELS_PER_TILE) - bottom;
-      const field = bakeField([rect], left / TEXELS_PER_TILE, bottom / TEXELS_PER_TILE, width, height, false);
-      const { mesh, texture, opacity } = fieldMesh(field, area, uniforms, quality);
+      const { mesh, texture, opacity } = looseLedge(rect, uniforms, quality);
       mesh.name = `terrain-piece-${k}`;
       mesh.visible = false;
       return {
