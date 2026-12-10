@@ -60,11 +60,9 @@ import { createEnding } from './render/ending';
 import { createParting } from './render/parting';
 import { createArrival, createShade } from './render/shade';
 import { createHoldToSkip } from './ui/skip';
-import { createAnimator, type Animator } from './rig/animator';
-import { demoFrame, demoPlace, demoStage, type DemoFrame } from './render/power-demo';
-import { COLUMN_WIDTH } from './render/layout';
+import { createAnimator } from './rig/animator';
+import { createPowerStage, type PowerStage } from './render/power-stage';
 import type { Power } from './level/entities';
-import type { Player, Side, Vec2 } from './sim/types';
 import { runEvents, type RunEvent } from './sim/events';
 import { isGliding } from './sim/glide';
 import { PLAYER_BODY } from './sim/player';
@@ -103,7 +101,8 @@ let probedNext: Quality | null = null;
 const look = lookNamed(query.get('umbo'));
 const palette = paletteNamed(query.get('palette') ?? look.palette);
 const wake = createWake(PLAYER_BODY);
-const stage = createStage(container, columnDrawHeight(world.height), bandsFor(worldId, world.height), quality, wake.marks);
+const bands = bandsFor(worldId, world.height);
+const stage = createStage(container, columnDrawHeight(world.height), bands, quality, wake.marks);
 const hud = createHud(container);
 if (world.entities.hazards.length > 0) stage.scene.add(createThorns(world.entities.hazards, world.solids, stage.uniforms));
 if (world.entities.winds.length > 0) stage.scene.add(createWind(world.entities.winds, stage.uniforms));
@@ -299,7 +298,7 @@ function dispatch(action: AppAction): void {
     taught.clear();
   }
   if (state.kind === 'learning') beginLesson(state.power);
-  else if (app.kind === 'learning') endLesson();
+  else if (app.kind === 'learning') abilityCard.hide();
   app = state;
   menu.show(app);
 }
@@ -312,56 +311,15 @@ const taught = new Set<Power>();
 /** On the dev server `?nocard` leaves the card out, so a scenario that scripts a climb past a shrine keeps stepping. */
 const cardOff = __DEV_SERVER__ && (query.has('nocard') || god !== null);
 
-/** The card's demo: Umbo's own rig, in a throwaway animator, plays the move over where he stands. It never touches the run. */
-interface Lesson {
-  readonly power: Power;
-  readonly side: Side;
-  readonly origin: Vec2;
-  readonly animator: Animator;
-  frame: DemoFrame;
-  step: number;
-  owed: number;
-  at: number;
-}
-let lesson: Lesson | null = null;
-const MAX_LESSON_STEPS = 8;
+/** The card's demo, made when a card first shows, so a climb that never reaches a shrine never draws a second Umbo. */
+let powerStage: PowerStage | null = null;
 
 function beginLesson(power: Power): void {
-  const { pos: origin, side } = demoPlace(power, current.player.pos, world.solids, current.player.pos.x < COLUMN_WIDTH / 2 ? 1 : -1);
-  const frame = demoFrame(power, side, 0);
-  lesson = { power, side, origin, animator: createAnimator(BLINK_SEED, frame.previous, tuning), frame, step: 0, owed: 0, at: performance.now() };
+  powerStage ??= createPowerStage(stage, bands, palette, look, tuning, quality);
+  powerStage.begin(power, current.player.pos.y);
   abilityCard.show(power, coarsePointer.matches);
 }
 
-function endLesson(): void {
-  lesson = null;
-  abilityCard.hide();
-}
-
-/** Plays the demo up to now and draws Umbo from it, and puts the card's light where the move happens. */
-const drawLesson = (l: Lesson, now: number): void => {
-  l.owed = Math.min(MAX_LESSON_STEPS, l.owed + ((now - l.at) * STEP_HZ) / 1000);
-  l.at = now;
-  while (l.owed >= 1) {
-    l.frame = demoFrame(l.power, l.side, l.step++);
-    l.animator.step(l.frame.previous, l.frame.current, l.frame.input, tuning, l.frame.gliding);
-    l.owed -= 1;
-  }
-  const shifted = (player: Player): Player => ({ ...player, pos: { x: player.pos.x + l.origin.x, y: player.pos.y + l.origin.y } });
-  playerView.draw(shifted(l.frame.previous), shifted(l.frame.current), l.owed, l.animator.pose());
-  abilityCard.setPressed(l.frame.pressed);
-  const view = stage.getViewport();
-  const tilePx = container.clientWidth / view.visibleWidth;
-  const { x, y, width, height } = demoStage(l.power, l.side);
-  const columnLeft = (container.clientWidth - COLUMN_WIDTH * tilePx) / 2;
-  const bellWidth = width * tilePx;
-  abilityCard.follow({
-    x: Math.max(columnLeft + bellWidth / 2, Math.min(columnLeft + COLUMN_WIDTH * tilePx - bellWidth / 2, columnLeft + (l.origin.x + x) * tilePx)),
-    y: container.clientHeight / 2 + view.letterbox.top / 2 - (l.origin.y + y - camera.y) * tilePx,
-    width: bellWidth,
-    height: height * tilePx,
-  });
-};
 if (boot.arrive) cards.showTitleCard();
 /** When a skip cut to a scene's last picture, which fades in from black. */
 let cutAt = -Infinity;
@@ -590,10 +548,8 @@ const loop = createLoop({
       placedFor = stage.getViewport();
       menu.place(placedFor);
     }
-    if (lesson) drawLesson(lesson, performance.now());
-    else playerView.draw(previous.player, current.player, alpha, animator.pose());
+    playerView.draw(previous.player, current.player, alpha, animator.pose());
     dashTrail.draw(playerView.umbo.object.position.x, playerView.umbo.object.position.y, alpha);
-    if (lesson) dashTrail.object.visible = false;
     if (shadow) {
       shadow.frame(previous, current, alpha, performance.now() / 1000);
       playerView.umbo.setSick(current.sick ? 1 : 0);
@@ -640,6 +596,7 @@ const loop = createLoop({
       viewport: stage.getViewport(),
     });
     stage.render();
+    if (app.kind === 'learning' && powerStage) abilityCard.setPressed(powerStage.draw(performance.now(), abilityCard.window()));
   },
   now: () => performance.now(),
 });
