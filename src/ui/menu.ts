@@ -26,7 +26,7 @@ type Item =
 
 /** A screen is rows of items. Up and down move between rows, left and right within one or along a slider. */
 type Screen = readonly (readonly Item[])[];
-type MenuKind = Exclude<AppState['kind'], 'playing' | 'scene' | 'finished' | 'crossing'>;
+type MenuKind = Exclude<AppState['kind'], 'playing' | 'learning' | 'scene' | 'finished' | 'crossing'>;
 
 const SLIDER_STEPS = 10;
 
@@ -365,7 +365,7 @@ export function createMenu({ root, settings: initial, dispatch, canContinue, onS
   }
 
   function onKey(event: KeyboardEvent): void {
-    if (state.kind === 'scene' || state.kind === 'finished' || state.kind === 'crossing') return;
+    if (state.kind === 'scene' || state.kind === 'finished' || state.kind === 'crossing' || state.kind === 'learning') return;
     if (state.kind === 'playing') {
       if (pausesWith(settings.bindings, event.code) && !event.repeat) dispatch({ kind: 'pause' });
       return;
@@ -398,7 +398,7 @@ export function createMenu({ root, settings: initial, dispatch, canContinue, onS
       const from = state.kind;
       state = next;
       root.dataset.app = next.kind;
-      const bare = next.kind === 'playing' || next.kind === 'scene' || next.kind === 'finished' || next.kind === 'crossing';
+      const bare = next.kind === 'playing' || next.kind === 'learning' || next.kind === 'scene' || next.kind === 'finished' || next.kind === 'crossing';
       overlay.hidden = bare;
       if (bare) overlay.replaceChildren();
       else render(next.kind, from);

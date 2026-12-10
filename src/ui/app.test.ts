@@ -6,6 +6,7 @@ const STATES: readonly AppState[] = [
   { kind: 'newClimb' },
   { kind: 'playing' },
   { kind: 'paused' },
+  { kind: 'learning', power: 'dash' },
   { kind: 'scene' },
   { kind: 'finished' },
   { kind: 'crossing' },
@@ -21,6 +22,8 @@ const ACTIONS: readonly AppAction[] = [
   { kind: 'start', mode: 'normal' },
   { kind: 'start', mode: 'gamer' },
   { kind: 'pause' },
+  { kind: 'learn', power: 'glide' },
+  { kind: 'learned' },
   { kind: 'finish' },
   { kind: 'cross' },
   { kind: 'scene' },
@@ -38,7 +41,8 @@ const label = (s: AppState) => (s.kind === 'settings' || s.kind === 'controls' ?
 const EXPECTED: Record<string, Partial<Record<string, string>>> = {
   title: { newClimb: 'newClimb', continue: 'playing +continue', settings: 'settings<title' },
   newClimb: { 'start:normal': 'playing +start:normal', 'start:gamer': 'playing +start:gamer', back: 'title' },
-  playing: { pause: 'paused', finish: 'finished', cross: 'crossing', scene: 'scene' },
+  playing: { pause: 'paused', learn: 'learning', finish: 'finished', cross: 'crossing', scene: 'scene' },
+  learning: { learned: 'playing' },
   scene: { finish: 'finished', cross: 'crossing' },
   finished: { quit: 'title +quit' },
   paused: {
@@ -75,13 +79,13 @@ describe('simSteps', () => {
 
 describe('scorePlays', () => {
   it('plays the score in a climb, its menus, a scene, the end card and a crossing, and not on the title screens', () => {
-    expect(STATES.filter(scorePlays).map(label)).toEqual(['playing', 'paused', 'scene', 'finished', 'crossing', 'settings<paused', 'controls<paused']);
+    expect(STATES.filter(scorePlays).map(label)).toEqual(['playing', 'paused', 'learning', 'scene', 'finished', 'crossing', 'settings<paused', 'controls<paused']);
   });
 });
 
 describe('savesOnLeave', () => {
-  it('saves a live climb and its pause menus, and not the end card or the title screens', () => {
-    expect(STATES.filter(savesOnLeave).map(label)).toEqual(['playing', 'paused', 'settings<paused', 'controls<paused']);
+  it('saves a live climb, its ability card and its pause menus, and not the end card or the title screens', () => {
+    expect(STATES.filter(savesOnLeave).map(label)).toEqual(['playing', 'paused', 'learning', 'settings<paused', 'controls<paused']);
   });
 });
 
