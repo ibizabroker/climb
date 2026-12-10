@@ -1,4 +1,5 @@
 import { DEFAULT_WORLD, WORLD_ABOVE, type WorldId } from '../level/worlds';
+import type { Power } from '../level/entities';
 import type { RunMode } from '../sim/run-types';
 
 /** Which screen the app shows. The world draws behind every one of them, and the sim steps only in `playing`. */
@@ -8,6 +9,8 @@ export type AppState =
   | { readonly kind: 'newClimb' }
   | { readonly kind: 'playing' }
   | { readonly kind: 'paused' }
+  /** A power just unlocked: the world holds still and dims around the card that shows its keys, until a press closes it. */
+  | { readonly kind: 'learning'; readonly power: Power }
   /** A scene plays with no control: the crown's leads to the end card, and the shadow's to the crossing. */
   | { readonly kind: 'scene' }
   /** The end card, over the gate or the ending's last picture. */
@@ -23,6 +26,8 @@ export type AppAction =
   | { readonly kind: 'continue' }
   | { readonly kind: 'start'; readonly mode: RunMode }
   | { readonly kind: 'pause' }
+  | { readonly kind: 'learn'; readonly power: Power }
+  | { readonly kind: 'learned' }
   | { readonly kind: 'finish' }
   | { readonly kind: 'cross' }
   | { readonly kind: 'scene' }
@@ -55,7 +60,7 @@ export const scorePlays = (state: AppState): boolean => savesOnLeave(state) || s
 
 /** A live climb is worth saving when the player leaves it; the end card is past saving, and quitting there must not rewrite the save. */
 export const savesOnLeave = (state: AppState): boolean =>
-  state.kind === 'playing' || state.kind === 'paused' || ((state.kind === 'settings' || state.kind === 'controls') && state.from === 'paused');
+  state.kind === 'playing' || state.kind === 'paused' || state.kind === 'learning' || ((state.kind === 'settings' || state.kind === 'controls') && state.from === 'paused');
 
 /** An action the current screen does not offer leaves the state as it is. */
 export function transition(state: AppState, action: AppAction): Transition {
@@ -72,10 +77,13 @@ export function transition(state: AppState, action: AppAction): Transition {
       return stay;
     case 'playing':
       if (action.kind === 'pause') return { state: { kind: 'paused' } };
+      if (action.kind === 'learn') return { state: { kind: 'learning', power: action.power } };
       if (action.kind === 'finish') return { state: { kind: 'finished' } };
       if (action.kind === 'cross') return { state: { kind: 'crossing' } };
       if (action.kind === 'scene') return { state: { kind: 'scene' } };
       return stay;
+    case 'learning':
+      return action.kind === 'learned' ? { state: PLAYING } : stay;
     case 'scene':
       if (action.kind === 'finish') return { state: { kind: 'finished' } };
       return action.kind === 'cross' ? { state: { kind: 'crossing' } } : stay;
