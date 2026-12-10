@@ -13,6 +13,8 @@ import type { Chunk } from '../chunk';
  *   The wind and the hanging thorns stop a Wisp brought home from standing in for the roof.
  * - 34 to 47, beat it out: drop through the lid onto footing that falls, and jump out before the shadow shuts it. Hop to
  *   let it come out too, go over it, and launch from the lid it shut.
+ * - 47 to 50, the sleeping roof: the ledge that is the way out is asleep, and a jump at it falls through to the step below.
+ *   The shadow wakes it, so come round again and land on it.
  *
  * Lanterns stand at 2 and 27.
  */
@@ -21,7 +23,7 @@ export const F_STORM: Chunk = {
   width: 18,
   rows: [
     '#................#',
-    '########.........#',
+    '#hhhhhhh.........#',
     '#................#',
     '#................#',
     '#>>>>>>>>>########',

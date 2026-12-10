@@ -12,20 +12,32 @@ import type { Chunk } from '../chunk';
  *   down. Let it drop him over the gap in the thorns, come round, and walk on the dashed floor below it.
  * - 39 to 47, two stones: down off the wall through the dashed ledge, over both stones, and back up onto it.
  *
- * Lanterns stand at 2 and 29. The bottom 4 rows and the top 4 rows are the seam.
+ * The climbs between those rooms are rooms too:
+ *
+ * - 2 to 8, wake it from below: the step from the stone up to the gap is a dashed ledge, and the stone is gone before
+ *   the shadow could reach it from there. Hop into the step from the floor, in the lantern's light, and keep moving
+ *   until the shadow wakes it. Then the stone, the step and the gap.
+ * - 17 to 25, down the hole to get up: the step to the crumblers is a dashed ledge over the hole in the shelf. Hop up
+ *   beside it, fall back through it and the hole, and climb again. By then the shadow has woken it. The thorns on the
+ *   left wall leave no way up but the step.
+ * - 46 to 53, keep the lid asleep: the long stone drops him through a dashed lid into a cell, and the only way back
+ *   up is through the lid. Stand still until the stone is back, so the shadow waits above the lid, then go up through
+ *   it before the shadow follows and shuts it.
+ *
+ * Lanterns stand at 2 and 29. The bottom 4 rows and the top row are the seam.
  */
 export const E_EMBERS: Chunk = {
   id: '3e-embers',
   width: 18,
   rows: [
     '#................#',
-    '########.........#',
-    '#................#',
-    '#................#',
-    '#.....############',
-    '#.......##.......#',
-    '#......^##.......#',
-    '####...^##.......#',
+    '#############...^#',
+    '#.....####......^#',
+    '#........#......^#',
+    '#...==========..^#',
+    '#......^hhhhhhhh^#',
+    '#......^........^#',
+    '####...^##########',
     '#^.....^##.......#',
     '#^..........##...#',
     '#^...hhhhhhh#....#',
@@ -47,11 +59,11 @@ export const E_EMBERS: Chunk = {
     '#.......####.....#',
     '#.......####.....#',
     '#....==========###',
-    '#...............^#',
-    '#...............^#',
-    '###......hhhhhh.^#',
-    '#...............^#',
-    '#...............^#',
+    '#^..............^#',
+    '#^..............^#',
+    '#^hhh....hhhhhh.^#',
+    '#^..............^#',
+    '#^..............^#',
     '#....#############',
     '#................#',
     '#................#',
@@ -63,11 +75,11 @@ export const E_EMBERS: Chunk = {
     '#^..............^#',
     '#^........===...^#',
     '#^..............^#',
-    '#^^^^^...........#',
+    '#^^^^^........#..#',
     '##############...#',
-    '#................#',
-    '#................#',
-    '#.............####',
+    '#...............^#',
+    '#..............h^#',
+    '#...........==..^#',
     '#................#',
     '#............L...#',
     '#.........########',
