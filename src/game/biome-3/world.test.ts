@@ -13,7 +13,8 @@ const IDS = (Object.keys(WORLDS) as WorldId[]).filter((id) => id.startsWith('bio
 const world = loadWorld('biome-3');
 
 const OPEN = '#................#';
-const LEDGE = '########.........#';
+const THORNED = '#^...............#';
+const K_TOP = BIOME_3.findIndex(({ id }) => id === '3k-ruin');
 
 describe('Biome 3', () => {
   it('passes every layout rule, whole and by section', () => {
@@ -21,8 +22,9 @@ describe('Biome 3', () => {
   });
 
   it('keeps the seam rows, top first, so the sections meet whoever authors them', () => {
-    expect(BIOME_3.slice(1).map(({ rows }) => rows.slice(-4))).toEqual(BIOME_3.slice(1).map(() => [OPEN, '#............L...#', '#.........########', OPEN]));
-    expect(BIOME_3.slice(0, -1).map(({ rows }) => rows.slice(0, 4))).toEqual(BIOME_3.slice(0, -1).map(() => [OPEN, LEDGE, OPEN, OPEN]));
+    const foot = (thorned: boolean) => [OPEN, '#............L...#', thorned ? '#^........########' : '#.........########', thorned ? THORNED : OPEN];
+    expect(BIOME_3.slice(1).map(({ rows }) => rows.slice(-4))).toEqual(BIOME_3.slice(1).map((_, i) => foot(i === K_TOP)));
+    expect(BIOME_3.slice(0, -1).map(({ rows }) => rows[0])).toEqual(BIOME_3.slice(0, -1).map((_, i) => (i === K_TOP ? THORNED : OPEN)));
   });
 
   it('names music for every section, and leaves the last tiles to the pad', () => {

@@ -13,7 +13,9 @@ import type { Chunk } from '../chunk';
  *   dashed floor reaches five tiles out to wake in time even after a dash in.
  * - 37 to 46, the trapdoor: the bridge is too high to touch from below. Fall through it, go round, and walk over it.
  * - 49 to 57, before you go: the shaft ends in a drop onto a ledge that only a jump below, at the start, wakes in time.
- *
+ * - 61 to 66, the hop and the dash: the top floor is dashed, open at the right, and thorns hang under its left. Hop
+ *   just through its right end to touch it. The shadow comes back along the floor behind, so jump up beside the lid
+ *   and dash left from the top, out over it, to land on the lid as it wakes. *
  * The bottom 4 rows and the top 4 rows are the seam.
  */
 export const D_THREADS: Chunk = {
@@ -21,8 +23,8 @@ export const D_THREADS: Chunk = {
   width: 18,
   rows: [
     '#................#',
-    '########.........#',
-    '#................#',
+    '#hhhhhhhhh.......#',
+    '#^^^^^^^^........#',
     '#................#',
     '##############...#',
     '#.......######...#',
