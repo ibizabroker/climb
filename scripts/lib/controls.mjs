@@ -84,7 +84,7 @@ async function controlsRebind(session, { outDir, device }) {
   await press(page, 'ArrowUp');
   await startFromTitle(page);
   await page.waitForTimeout(300);
-  const withJ = await jumpWith(page, 'KeyK');
+  const withK = await jumpWith(page, 'KeyK');
   const withSpace = await jumpWith(page, 'Space');
   const playingShot = await shoot(page, outDir, `controls-playing-${device}`);
 
@@ -105,7 +105,7 @@ async function controlsRebind(session, { outDir, device }) {
     spareSlots: spare,
     announced,
     bindings: { rebound, persisted },
-    rise: { withJ, withSpace, afterReload },
+    rise: { withK, withSpace, afterReload },
     wordless: { default: defaultWordless, rebound: reboundWordless },
     pass:
       onControls === 'Controls' &&
@@ -122,7 +122,7 @@ async function controlsRebind(session, { outDir, device }) {
       cancelled.jump[0] === 'Space' &&
       rebound.jump[0] === 'KeyK' &&
       backOnTitle === 'title' &&
-      jumped(withJ) &&
+      jumped(withK) &&
       !jumped(withSpace) &&
       persisted.jump[0] === 'KeyK' &&
       jumped(afterReload) &&
