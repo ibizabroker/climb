@@ -17,6 +17,9 @@ import type { Chunk } from '../chunk';
  * - 44 to 54, one wall: two dash climbs with the shadow one climb below. A long slide meets it.
  * - 54 to 65, the island: jump through the ledge, and a second hop meets the shadow. Leave by the left end, hover back
  *   under the island, dash to the pad, and come round again.
+ * - 65 to 68, the lid: the last ledge is asleep and the walls above the pad are thorns, so only the shadow can build the
+ *   way up. Jump from the pad's left end and dash left through the ledge, drop to the island, and come back to the pad
+ *   while the shadow flies the same line and wakes it. Then hop up onto it.
  */
 export const A_SKIN: Chunk = {
   id: '3a-skin',
@@ -24,9 +27,9 @@ export const A_SKIN: Chunk = {
   sick: true,
   rows: [
     '#................#',
-    '########.........#',
-    '#................#',
-    '#................#',
+    '#^hhhhhhh.......^#',
+    '#^..............^#',
+    '#^..............^#',
     '#^.........#######',
     '#^..............^#',
     '#^..............^#',
