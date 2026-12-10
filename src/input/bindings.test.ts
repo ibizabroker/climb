@@ -20,7 +20,7 @@ describe('DEFAULT_BINDINGS', () => {
     for (const code of ['Space', 'ArrowUp', 'KeyW', 'KeyZ']) expect(buttonFor(DEFAULT_BINDINGS, code)).toBe('jump');
     for (const code of ['ArrowLeft', 'KeyA']) expect(buttonFor(DEFAULT_BINDINGS, code)).toBe('left');
     for (const code of ['ArrowRight', 'KeyD']) expect(buttonFor(DEFAULT_BINDINGS, code)).toBe('right');
-    for (const code of ['KeyX', 'KeyF']) expect(buttonFor(DEFAULT_BINDINGS, code)).toBe('dash');
+    for (const code of ['KeyX', 'KeyJ']) expect(buttonFor(DEFAULT_BINDINGS, code)).toBe('dash');
     expect(DEFAULT_BINDINGS.pause).toEqual(['KeyP']);
     expect(buttonFor(DEFAULT_BINDINGS, 'KeyP')).toBeUndefined();
   });
@@ -32,8 +32,8 @@ describe('parseBindings', () => {
   });
 
   it('keeps valid actions and defaults the corrupt ones', () => {
-    const parsed = parseBindings({ jump: ['KeyJ', 'ArrowUp', 'KeyW', 'KeyZ'], left: 'KeyQ', dash: ['Enter'], right: [3, 'KeyD'], pause: ['KeyP', 'KeyP'], run: ['KeyR'] });
-    expect(parsed).toEqual({ ...DEFAULT_BINDINGS, jump: ['KeyJ', 'ArrowUp', 'KeyW', 'KeyZ'] });
+    const parsed = parseBindings({ jump: ['KeyK', 'ArrowUp', 'KeyW', 'KeyZ'], left: 'KeyQ', dash: ['Enter'], right: [3, 'KeyD'], pause: ['KeyP', 'KeyP'], run: ['KeyR'] });
+    expect(parsed).toEqual({ ...DEFAULT_BINDINGS, jump: ['KeyK', 'ArrowUp', 'KeyW', 'KeyZ'] });
   });
 
   it('defaults an action left with too few keys, pause included', () => {
@@ -41,17 +41,17 @@ describe('parseBindings', () => {
   });
 
   it('defaults every action when two share a key', () => {
-    expect(parseBindings({ jump: ['KeyJ'], dash: ['KeyJ'] })).toEqual(DEFAULT_BINDINGS);
+    expect(parseBindings({ jump: ['KeyK'], dash: ['KeyK'] })).toEqual(DEFAULT_BINDINGS);
     expect(parseBindings({ jump: ['KeyA'] })).toEqual(DEFAULT_BINDINGS);
   });
 
   it('drops keys past an action\'s default count, so a save can never widen one', () => {
-    expect(parseBindings({ jump: ['KeyJ', 'KeyK', 'KeyL', 'KeyM'] }).jump).toEqual(['KeyJ', 'KeyK', 'KeyL', 'KeyM']);
-    expect(parseBindings({ jump: ['KeyJ', 'KeyK', 'KeyL', 'KeyM', 'KeyN', 'KeyB'] }).jump).toEqual(['KeyJ', 'KeyK', 'KeyL', 'KeyM']);
-    expect(parseBindings({ dash: ['KeyX', 'KeyF', 'KeyC', 'KeyV'] }).dash).toEqual(['KeyX', 'KeyF']);
+    expect(parseBindings({ jump: ['KeyK', 'KeyL', 'KeyM', 'KeyN'] }).jump).toEqual(['KeyK', 'KeyL', 'KeyM', 'KeyN']);
+    expect(parseBindings({ jump: ['KeyK', 'KeyL', 'KeyM', 'KeyN', 'KeyB', 'KeyV'] }).jump).toEqual(['KeyK', 'KeyL', 'KeyM', 'KeyN']);
+    expect(parseBindings({ dash: ['KeyX', 'KeyJ', 'KeyC', 'KeyV'] }).dash).toEqual(['KeyX', 'KeyJ']);
     expect(parseBindings({ pause: ['KeyP', 'KeyO'] }).pause).toEqual(['KeyP']);
     expect(parseBindings({ jump: ['Escape'] }).jump).toEqual(DEFAULT_BINDINGS.jump);
-    expect(parseBindings({ jump: ['Enter', 'KeyJ', 'KeyK', 'KeyL'] }).jump).toEqual(DEFAULT_BINDINGS.jump);
+    expect(parseBindings({ jump: ['Enter', 'KeyK', 'KeyL', 'KeyM'] }).jump).toEqual(DEFAULT_BINDINGS.jump);
   });
 
   it('rejects a code carrying markup, so a key cap never has to escape it', () => {
@@ -63,7 +63,7 @@ describe('parseBindings', () => {
   });
 
   it('survives a round trip through JSON', () => {
-    const custom = rebind(DEFAULT_BINDINGS, 'dash', 1, 'KeyJ');
+    const custom = rebind(DEFAULT_BINDINGS, 'dash', 1, 'KeyK');
     expect(parseBindings(JSON.parse(JSON.stringify(custom)))).toEqual(custom);
   });
 });
@@ -71,19 +71,19 @@ describe('parseBindings', () => {
 describe('rebind', () => {
   it('puts a free key in a slot', () => {
     expect(rebind(DEFAULT_BINDINGS, 'dash', 1, 'KeyC').dash).toEqual(['KeyX', 'KeyC']);
-    expect(rebind(DEFAULT_BINDINGS, 'jump', 0, 'KeyJ').jump).toEqual(['KeyJ', 'ArrowUp', 'KeyW', 'KeyZ']);
+    expect(rebind(DEFAULT_BINDINGS, 'jump', 0, 'KeyK').jump).toEqual(['KeyK', 'ArrowUp', 'KeyW', 'KeyZ']);
   });
 
   it('never adds a key: a slot past the last changes nothing', () => {
-    expect(rebind(DEFAULT_BINDINGS, 'jump', 4, 'KeyJ')).toBe(DEFAULT_BINDINGS);
-    expect(rebind(DEFAULT_BINDINGS, 'dash', 2, 'KeyJ')).toBe(DEFAULT_BINDINGS);
-    expect(rebind(DEFAULT_BINDINGS, 'pause', 1, 'KeyJ')).toBe(DEFAULT_BINDINGS);
+    expect(rebind(DEFAULT_BINDINGS, 'jump', 4, 'KeyK')).toBe(DEFAULT_BINDINGS);
+    expect(rebind(DEFAULT_BINDINGS, 'dash', 2, 'KeyK')).toBe(DEFAULT_BINDINGS);
+    expect(rebind(DEFAULT_BINDINGS, 'pause', 1, 'KeyK')).toBe(DEFAULT_BINDINGS);
   });
 
   it('swaps with the action that held the key', () => {
     const next = rebind(DEFAULT_BINDINGS, 'jump', 0, 'KeyX');
     expect(next.jump).toEqual(['KeyX', 'ArrowUp', 'KeyW', 'KeyZ']);
-    expect(next.dash).toEqual(['Space', 'KeyF']);
+    expect(next.dash).toEqual(['Space', 'KeyJ']);
     expect(new Set(keysOf(next)).size).toBe(keysOf(next).length);
   });
 

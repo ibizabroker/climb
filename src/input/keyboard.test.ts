@@ -29,10 +29,10 @@ function harness() {
 describe('bindKeyboard', () => {
   it('follows a rebind at once, without rebinding the listener', () => {
     const h = harness();
-    h.rebind(rebind(DEFAULT_BINDINGS, 'jump', 0, 'KeyJ'));
-    expect(h.key('keydown', 'KeyJ').defaultPrevented).toBe(true);
+    h.rebind(rebind(DEFAULT_BINDINGS, 'jump', 0, 'KeyK'));
+    expect(h.key('keydown', 'KeyK').defaultPrevented).toBe(true);
     expect(h.intents.sampleFrame(LATER)).toMatchObject({ jumpPressed: true, jumpHeld: true });
-    h.key('keyup', 'KeyJ');
+    h.key('keyup', 'KeyK');
     expect(h.key('keydown', 'Space').defaultPrevented).toBe(false);
     expect(h.intents.sampleFrame(LATER)).toMatchObject({ jumpPressed: false, jumpHeld: false });
   });
@@ -41,7 +41,7 @@ describe('bindKeyboard', () => {
     const h = harness();
     h.key('keydown', 'Space');
     expect(h.intents.sampleFrame(LATER)).toMatchObject({ jumpHeld: true });
-    h.rebind(rebind(DEFAULT_BINDINGS, 'jump', 0, 'KeyJ'));
+    h.rebind(rebind(DEFAULT_BINDINGS, 'jump', 0, 'KeyK'));
     h.key('keyup', 'Space');
     expect(h.intents.sampleFrame(LATER)).toMatchObject({ jumpHeld: false });
   });
@@ -257,13 +257,13 @@ describe('bindKeyboard', () => {
 
   it('does not show a jump held after Resume for a key the menu let through that went down while paused', () => {
     const h = harness();
-    h.rebind(rebind(DEFAULT_BINDINGS, 'jump', 0, 'KeyJ'));
+    h.rebind(rebind(DEFAULT_BINDINGS, 'jump', 0, 'KeyK'));
     expect(h.intents.sampleFrame(1)).toEqual(IDLE_FRAME);
     pause(h, 2);
-    h.key('keydown', 'KeyJ', { timeStamp: 3 });
+    h.key('keydown', 'KeyK', { timeStamp: 3 });
     resume(h, 4);
     expect(h.intents.sampleFrame(5)).toEqual(IDLE_FRAME);
-    h.key('keydown', 'KeyJ', { timeStamp: 6 });
+    h.key('keydown', 'KeyK', { timeStamp: 6 });
     expect(h.intents.sampleFrame(7)).toMatchObject({ jumpHeld: true, jumpPressed: true });
   });
 

@@ -135,7 +135,7 @@ On a real phone, open the page with `?perf` for an on-screen readout over the la
 
 Bundle size: `npm run build` prints the gzipped JavaScript size.
 
-URL parameters (`?world=`, `?start=`, `?play`, `?god`, `?debug`, `?perf`, `?quality=`), the tuning panel and `window.__climb` work only on the dev server. A build ignores them, and `vite build` fails if `src/debug/` code would ship. `?god` stops deaths and turns on every power; `G` toggles flight (arrows or WASD, Shift for speed).
+URL parameters (`?world=`, `?start=`, `?play`, `?god`, `?debug`, `?perf`, `?quality=`), the tuning panel and `window.__climb` work only on the dev server. A build ignores them, and `vite build` fails if `src/debug/` code would ship. `?god` stops deaths and turns on every power; `F` toggles flight (arrows or WASD, Shift for speed).
 
 ## Evidence
 

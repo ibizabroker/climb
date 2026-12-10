@@ -67,7 +67,7 @@ describe('the Controls screen', () => {
     expect(slot('Jump: W')).not.toBeNull();
     expect(slot('Jump: Z')).not.toBeNull();
     expect(slot('Dash: X')).not.toBeNull();
-    expect(slot('Dash: F')).not.toBeNull();
+    expect(slot('Dash: J')).not.toBeNull();
     expect(root.querySelectorAll('#menu [aria-label$=": empty"]')).toHaveLength(0);
     expect(root.querySelectorAll('#menu .menu-key:not(.fixed)')).toHaveLength(ACTIONS.reduce((n, a) => n + DEFAULT_BINDINGS[a].length, 0));
   });
@@ -81,13 +81,13 @@ describe('the Controls screen', () => {
 
 describe('capturing a key', () => {
   it('marks the waiting slot as pressed and announces it', () => {
-    listenOn('Dash: F');
+    listenOn('Dash: J');
     expect(slot('Dash: X')?.getAttribute('aria-pressed')).toBe('false');
     expect(said()).toContain('Dash: press a key');
   });
 
   it('binds the next key in place and adds no slot', () => {
-    listenOn('Dash: F');
+    listenOn('Dash: J');
     const event = press('KeyC');
     expect(event.defaultPrevented).toBe(true);
     expect(bindings().dash).toEqual(['KeyX', 'KeyC']);
@@ -114,17 +114,17 @@ describe('capturing a key', () => {
 
   it('ignores auto-repeat', () => {
     listenOn('Jump: Space');
-    press('KeyJ', { repeat: true });
+    press('KeyK', { repeat: true });
     expect(saved).toEqual([]);
     expect(slot('Jump: Space')?.getAttribute('aria-pressed')).toBe('true');
-    press('KeyJ');
-    expect(bindings().jump[0]).toBe('KeyJ');
+    press('KeyK');
+    expect(bindings().jump[0]).toBe('KeyK');
   });
 
   it('announces a swap', () => {
     listenOn('Jump: Space');
     press('KeyX');
-    expect(bindings().dash).toEqual(['Space', 'KeyF']);
+    expect(bindings().dash).toEqual(['Space', 'KeyJ']);
     expect(said()).toBe('Jump: X. Dash now has Space.');
     listenOn('Dash: Space');
     press('KeyX');
@@ -140,17 +140,17 @@ describe('leaving the screen', () => {
   });
 
   it('takes the pause key as a binding while a slot waits', () => {
-    listenOn('Dash: F');
+    listenOn('Dash: J');
     press('KeyP');
     expect(dispatched).toEqual([]);
-    expect(bindings().pause).toEqual(['KeyF']);
+    expect(bindings().pause).toEqual(['KeyJ']);
     expect(bindings().dash).toEqual(['KeyX', 'KeyP']);
   });
 
   it('resets every key to its default', () => {
     listenOn('Jump: Space');
-    press('KeyJ');
-    expect(bindings().jump[0]).toBe('KeyJ');
+    press('KeyK');
+    expect(bindings().jump[0]).toBe('KeyK');
     slot('Reset controls')?.click();
     expect(bindings()).toEqual(DEFAULT_BINDINGS);
     expect(slot('Jump: Space')).not.toBeNull();
