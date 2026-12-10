@@ -143,14 +143,11 @@ const NAV_KEYS: Readonly<Record<string, 'up' | 'down' | 'left' | 'right' | 'conf
 };
 
 /** A key's cap. The code is a data attribute and the name is text, never markup. */
-function keyCap(code: KeyCode | null): HTMLElement {
+function keyCap(code: KeyCode): HTMLElement {
   const cap = document.createElement('span');
-  cap.className = code === null ? 'menu-keycap empty' : 'menu-keycap';
-  if (code === null) cap.textContent = '+';
-  else {
-    cap.dataset.code = code;
-    cap.textContent = keyCapText(code);
-  }
+  cap.className = 'menu-keycap';
+  cap.dataset.code = code;
+  cap.textContent = keyCapText(code);
   return cap;
 }
 
