@@ -14,8 +14,12 @@ import type { Chunk } from '../chunk';
  *   wakes both, and then the way up is round the lid's right end, from the end of the step.
  * - 40 to 46, close behind: one dash climb and a short ride to a rock two tiles wide.
  * - 46 to 55, the ring: drop through the ledge, go round again, and land where the shadow has just been.
- * - 55 to 69, the last door: a lantern, then one dashed ledge over a plain floor. Jump at it, fall softly, come round, and
- *   the shadow behind him has made it a step. The opening over it is too far from either wall to reach any other way.
+ * - 55 to 80, the last room: a lantern, a wind ride over thorns onto cracked rock, and no way back. Cracked rock holds
+ *   until the shadow reaches it, so every footing is spent once. Kick off the bare wall to the cracked step and jump to
+ *   the right crumbler, which shakes. Jump through the sleeping ledge and fall onto the cracked slab. Stand still there
+ *   until the crumbler grows back: the shadow stands too, the ledge stays asleep and the slab holds. Then go round the
+ *   crumbler's right face and up onto the ledge as the shadow wakes it. The door over it is plugged with cracked rock.
+ *   Bump it, step down to the left crumbler and jump back while the shadow takes its turn at the plug.
  */
 export const L_CAP: Chunk = {
   id: '3l-cap',
@@ -33,14 +37,25 @@ export const L_CAP: Chunk = {
     '######...#########',
     '######...#########',
     '######...#########',
-    '#................#',
-    '#................#',
-    '#.....hhh........#',
-    '#................#',
-    '#................#',
-    '###..............#',
-    '###..............#',
-    '#############....#',
+    '######xxx#########',
+    '#^..............^#',
+    '#^..............^#',
+    '#^..............^#',
+    '#^....hh........^#',
+    '#^....^.........^#',
+    '#^....^.........^#',
+    '#^.==.^.==......^#',
+    '#^....^.........^#',
+    '#^...............#',
+    '#^.....xxxx.xx...#',
+    '#^^^^^^^^^^^^^...#',
+    '##############...#',
+    '#....>>>>>>>>>...#',
+    '#....>>>>>>>>>...#',
+    '#....>>>^>>>>>...#',
+    '#....####^^^^^xxx#',
+    '#........#####^^^#',
+    '#.............####',
     '#####............#',
     '#####..........###',
     '#####.........L..#',
@@ -63,7 +78,7 @@ export const L_CAP: Chunk = {
     '#.....hhh..>>>>>^#',
     '#..........>>>>>^#',
     '#.....hhhh.>>>>>^#',
-    '#........>>>>>>>^#',
+    '#........>>>>>>>.#',
     '#........>>>>>>>>#',
     '#########>>>>>>>>#',
     '###^.....>>>>>>>>#',
@@ -97,7 +112,7 @@ export const L_CAP: Chunk = {
     '##########.......#',
     '#................#',
     '#............L...#',
-    '#.........########',
-    '#................#',
+    '#^........########',
+    '#^...............#',
   ],
 };

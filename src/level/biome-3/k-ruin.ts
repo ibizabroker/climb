@@ -14,6 +14,10 @@ import type { Chunk } from '../chunk';
  * - 31 to 58, the chase: ride the wind over, and nothing after that stays. Each floor, step and hold falls 1.2 s after he
  *   touches it. The wind and the thorned lips mean nobody gets back to the lantern with the first floor gone. Walls are
  *   bare or cracked only where a kick is meant, so the floors cannot be skipped. One long leap ends it on solid rock.
+ * - 58 to 63, wake it before you stand: the way on is a long dashed roof, asleep. A crumbler stands under it by the rock,
+ *   and a cracked stone at the far end of a wind that blows away from the rock. Only the stone reaches the roof, and only
+ *   once. Hop from the crumbler up through the roof and ride the wind down to the stone: the shadow wakes the roof before
+ *   it reaches the stone. Go to the stone first and it is gone before the roof wakes, with no way back against the wind.
  *
  * Lanterns stand at 2 and 26.
  */
@@ -21,13 +25,13 @@ export const K_RUIN: Chunk = {
   id: '3k-ruin',
   width: 18,
   rows: [
-    '#................#',
-    '########.........#',
-    '#................#',
-    '#................#',
-    '#......####......#',
-    '#......>>>>>>....#',
-    '#^.....>>>>>>....#',
+    '#^...............#',
+    '#^..^hhhhhhhh^^^^#',
+    '#^..<<<<<<<<<...^#',
+    '#^..<<<<<<<<<...^#',
+    '#^xx<<<<===<<...^#',
+    '#^.....>>>>>>...^#',
+    '#^.....>>>>>>...^#',
     '#^.....>>>>>>#####',
     '#^.....>>>>>>...^#',
     '#^.....>>>>>>...^#',
