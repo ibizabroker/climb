@@ -2,6 +2,8 @@ import './ability-card.css';
 import { buttonFor, keyCapText, PAUSE_ALWAYS, type Bindings, type KeyCode } from '../input/bindings';
 import type { Button } from '../input/intents';
 import type { Power } from '../level/entities';
+import { DEMO_STAGES } from '../render/power-demo';
+import type { Inset } from '../render/stage';
 import type { RunEvent } from '../sim/events';
 import { iconSvg, type IconName } from './icons';
 
@@ -40,20 +42,12 @@ export function closesCard(power: Power, bindings: Bindings, event: Pick<Keyboar
   return event.code === PAUSE_ALWAYS || buttonFor(bindings, event.code) === POWER_CARDS[power].button;
 }
 
-/** Where the light sits over the page, in pixels from the page's top-left corner. */
-export interface Light {
-  readonly x: number;
-  readonly y: number;
-  readonly width: number;
-  readonly height: number;
-}
-
 export interface AbilityCard {
   /** Opens the card for `power`, with the caps of the player's own keys as they are now, or the on-screen button on a touch screen. */
   readonly show: (power: Power, touch: boolean) => void;
   readonly hide: () => void;
-  /** Puts the pool of light where the demo plays. */
-  readonly follow: (light: Light) => void;
+  /** The card's window, in CSS pixels from the root's top-left, where the demo's stage draws. */
+  readonly window: () => Inset;
   /** Whether the demo's key or button is down on this frame. */
   readonly setPressed: (down: boolean) => void;
 }
@@ -69,25 +63,32 @@ function keyCap(code: KeyCode): HTMLElement {
 }
 
 /**
- * The card grows out of the shrine's light: the world dims around a bell of undimmed light where Umbo's own rig plays the
- * move, and under it sits a plate in the shrine's stalk colours with the keys. `onDismiss` runs on the power's key, on Escape,
+ * The card is a shrine of its own: the world dims, and under a cap with mint gills a window opens onto a little stage
+ * where Umbo's own rig plays the move. Under it sits a plate in the shrine's stalk colours with the keys. `onDismiss` runs on the power's key, on Escape,
  * or on a tap that begins and ends on the card, `CARD_LOCK_MS` after it shows. The key is spent on the card so the climb never hears it.
  */
 export function createAbilityCard(root: HTMLElement, bindings: () => Bindings, onDismiss: () => void, now: () => number = () => performance.now()): AbilityCard {
   const card = document.createElement('div');
   card.className = 'power-card';
   card.hidden = true;
-  const light = document.createElement('div');
-  light.className = 'power-light';
+  const frame = document.createElement('div');
+  frame.className = 'power-frame';
+  const cap = document.createElement('div');
+  cap.className = 'power-cap';
+  cap.append(
+    ...Array.from({ length: SPORES }, (_, i) => {
+      const spore = document.createElement('i');
+      spore.className = 'power-spore';
+      spore.style.setProperty('--n', String(i));
+      return spore;
+    }),
+  );
+  const view = document.createElement('div');
+  view.className = 'power-window';
   const plate = document.createElement('div');
   plate.className = 'power-plate';
-  const spores = Array.from({ length: SPORES }, (_, i) => {
-    const spore = document.createElement('i');
-    spore.className = 'power-spore';
-    spore.style.setProperty('--n', String(i));
-    return spore;
-  });
-  card.append(light, ...spores, plate);
+  frame.append(cap, view, plate);
+  card.append(frame);
   root.append(card);
 
   let power: Power | null = null;
@@ -150,6 +151,8 @@ export function createAbilityCard(root: HTMLElement, bindings: () => Bindings, o
       }
       const bar = hold ? [Object.assign(document.createElement('div'), { className: 'power-hold' })] : [];
       plate.replaceChildren(...(touch ? [] : [mark]), how, ...bar);
+      const { left, right, bottom, top } = DEMO_STAGES[next].view;
+      card.style.setProperty('--aspect', String((right - left) / (top - bottom)));
       card.hidden = false;
     },
     hide() {
@@ -158,9 +161,10 @@ export function createAbilityCard(root: HTMLElement, bindings: () => Bindings, o
       pressed = false;
       card.hidden = true;
     },
-    follow({ x, y, width, height }) {
-      card.style.cssText = `--lx:${x}px;--ly:${y}px;--lw:${width}px;--lh:${height}px`;
-      card.classList.toggle('low', y < root.clientHeight / 2);
+    window() {
+      const at = view.getBoundingClientRect();
+      const from = root.getBoundingClientRect();
+      return { left: at.left - from.left, top: at.top - from.top, width: at.width, height: at.height };
     },
     setPressed(down) {
       card.classList.toggle('down', down);

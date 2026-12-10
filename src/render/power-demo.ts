@@ -1,9 +1,8 @@
 import type { Power } from '../level/entities';
-import { overlapsSolid } from '../sim/collide';
 import { GLIDE_FALL } from '../sim/glide';
-import { dashSteps, PLAYER_BODY } from '../sim/player';
+import { dashSteps } from '../sim/player';
 import { DEFAULT_TUNING } from '../sim/tuning';
-import { IDLE_FRAME, STEP_HZ, type InputFrame, type Player, type Rect, type Side, type Vec2 } from '../sim/types';
+import { IDLE_FRAME, STEP_HZ, type InputFrame, type Player, type Rect, type Side } from '../sim/types';
 
 /** Both demos loop every three seconds and end where they begin, so the loop shows no cut. */
 export const DEMO_STEPS = 3 * STEP_HZ;
@@ -30,51 +29,26 @@ export interface DemoFrame {
   readonly pressed: boolean;
 }
 
-/** Where the demo's action happens, in tiles from its start: the centre of its light and the room it needs. */
-export interface DemoStage {
-  readonly x: number;
-  readonly y: number;
-  readonly width: number;
-  readonly height: number;
-}
-
-/** The floor under `from`: the highest top at or below his feet in his column, or his own height when there is none. */
-function floorUnder(from: Vec2, solids: readonly Rect[]): number {
-  const tops = solids.filter((s) => s.left <= from.x && from.x <= s.right && s.top <= from.y + 1e-6).map((s) => s.top);
-  return tops.length > 0 ? Math.max(...tops) : from.y;
-}
-
-const SEARCH_STEP = 0.1;
-const SEARCH_MAX = 8;
-/** How far in from a ledge's edge his centre must stay for the dash to look like it stands on the ledge. */
-const EDGE_MARGIN = 0.2;
-
-/** How many tiles Umbo can dash from (x, floor) on `side` and stay on the floor and clear of walls. */
-function roomOn(x: number, floor: number, side: Side, solids: readonly Rect[]): number {
-  const covered = (at: number): boolean => solids.some((s) => s.top === floor && s.left <= at && at <= s.right);
-  let room = 0;
-  while (room < SEARCH_MAX) {
-    const at = x + side * (room + SEARCH_STEP);
-    if (!covered(at - EDGE_MARGIN) || !covered(at + EDGE_MARGIN) || overlapsSolid({ x: at, y: floor }, PLAYER_BODY, solids)) break;
-    room += SEARCH_STEP;
-  }
-  return room;
-}
-
 /**
- * Where the demo stands: on the floor under Umbo, and for a dash, shifted along it and facing the side that keeps the whole
- * dash on the floor. `preferred` wins when it fits, so the light leans toward the middle of the column.
+ * The card's own little stage for each power, in tiles from where the demo begins: what its window frames, and the
+ * ledge Umbo stands on, whose ends show inside the window and whose underside drops out of it.
  */
-export function demoPlace(power: Power, from: Vec2, solids: readonly Rect[], preferred: Side): { readonly pos: Vec2; readonly side: Side } {
-  const y = floorUnder(from, solids);
-  if (power === 'glide') return { pos: { x: from.x, y }, side: preferred };
-  const shiftFor = (side: Side): number => Math.min(Math.max(0, DASH_REACH - roomOn(from.x, y, side, solids)), roomOn(from.x, y, -side as Side, solids));
-  const side = shiftFor(-preferred as Side) < shiftFor(preferred) ? (-preferred as Side) : preferred;
-  return { pos: { x: from.x - side * shiftFor(side), y }, side };
+export interface DemoStage {
+  readonly view: Rect;
+  readonly floor: Rect;
 }
 
-export const demoStage = (power: Power, side: Side): DemoStage =>
-  power === 'dash' ? { x: (side * DASH_REACH) / 2, y: 1.5, width: 8, height: 5 } : { x: 0, y: 2.25, width: 5, height: 7 };
+/** The floors are whole tiles, since the rock's field bakes on a grid of quarter tiles. */
+export const DEMO_STAGES: Readonly<Record<Power, DemoStage>> = {
+  dash: {
+    view: { left: -1.4, right: DASH_REACH + 1.4, bottom: -1, top: 2.4 },
+    floor: { left: -1, right: Math.ceil(DASH_REACH) + 1, bottom: -3, top: 0 },
+  },
+  glide: {
+    view: { left: -2.2, right: 2.2, bottom: -1, top: 5.8 },
+    floor: { left: -2, right: 2, bottom: -3, top: 0 },
+  },
+};
 
 const grounded = (x: number): Player => ({ pos: { x, y: 0 }, vel: { x: 0, y: 0 }, mode: { kind: 'grounded' } });
 
@@ -87,12 +61,12 @@ function dashAt(start: number, side: Side, from: number, step: number): Player {
   };
 }
 
-function dashPlayer(side: Side, step: number): Player {
-  const reach = side * DASH_REACH;
+/** Out to the right and back, so the loop ends where it began. */
+function dashPlayer(step: number): Player {
   if (step < DASH_OUT_AT) return grounded(0);
-  if (step < DASH_OUT_AT + DASH_STEPS) return dashAt(DASH_OUT_AT, side, 0, step);
-  if (step < DASH_BACK_AT) return grounded(reach);
-  if (step < DASH_BACK_AT + DASH_STEPS) return dashAt(DASH_BACK_AT, -side as Side, reach, step);
+  if (step < DASH_OUT_AT + DASH_STEPS) return dashAt(DASH_OUT_AT, 1, 0, step);
+  if (step < DASH_BACK_AT) return grounded(DASH_REACH);
+  if (step < DASH_BACK_AT + DASH_STEPS) return dashAt(DASH_BACK_AT, -1, DASH_REACH, step);
   return grounded(0);
 }
 
@@ -110,13 +84,13 @@ function glidePlayer(step: number): Player {
   };
 }
 
-const playerAt = (power: Power, side: Side, step: number): Player => (power === 'dash' ? dashPlayer(side, step) : glidePlayer(step));
+const playerAt = (power: Power, step: number): Player => (power === 'dash' ? dashPlayer(step) : glidePlayer(step));
 
 /** One step of the looping demo, `step` from 0 up to `DEMO_STEPS`. Pure, so the animator it drives stays the sim's own. */
-export function demoFrame(power: Power, side: Side, step: number): DemoFrame {
+export function demoFrame(power: Power, step: number): DemoFrame {
   const at = ((step % DEMO_STEPS) + DEMO_STEPS) % DEMO_STEPS;
-  const previous = playerAt(power, side, (at + DEMO_STEPS - 1) % DEMO_STEPS);
-  const current = playerAt(power, side, at);
+  const previous = playerAt(power, (at + DEMO_STEPS - 1) % DEMO_STEPS);
+  const current = playerAt(power, at);
   if (power === 'dash') {
     const press = at === DASH_OUT_AT || at === DASH_BACK_AT;
     const held = [DASH_OUT_AT, DASH_BACK_AT].some((start) => at >= start && at < start + DASH_STEPS);
