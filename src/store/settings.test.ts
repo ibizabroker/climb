@@ -25,8 +25,13 @@ describe('parseSettings', () => {
     expect(parseSettings(JSON.stringify({ ...old, bindings: 'WASD' }), null).bindings).toEqual(DEFAULT_SETTINGS.bindings);
   });
 
+  it('drops keys past an action\'s default count from a saved file', () => {
+    const widened = { bindings: { ...DEFAULT_SETTINGS.bindings, dash: ['KeyX', 'KeyF', 'KeyC', 'KeyV'], pause: ['KeyP', 'KeyO'] } };
+    expect(parseSettings(JSON.stringify(widened), null).bindings).toEqual(DEFAULT_SETTINGS.bindings);
+  });
+
   it('keeps every valid field and defaults only the corrupt one', () => {
-    const stored = { music: 0, sfx: 0.3, quality: 'low', touch: { scale: 1.5, opacity: 0.2 }, bindings: { ...DEFAULT_SETTINGS.bindings, jump: ['KeyJ'] } };
+    const stored = { music: 0, sfx: 0.3, quality: 'low', touch: { scale: 1.5, opacity: 0.2 }, bindings: { ...DEFAULT_SETTINGS.bindings, jump: ['KeyJ', 'ArrowUp', 'KeyW', 'KeyZ'] } };
     expect(parseSettings(JSON.stringify(stored), null)).toEqual(stored);
     expect(parseSettings(JSON.stringify({ ...stored, music: 2 }), null)).toEqual({
       ...stored,
