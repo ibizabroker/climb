@@ -329,6 +329,7 @@ const DEVICE_LIMITS = {
   'menu-pause-touch': only(PHONES, 'the pause button shows only on touch screens'),
   'menu-touch-settings': only(PHONES, 'desktop has no touch buttons to resize'),
   'menu-settings-reach': only(PHONES, 'it checks both phone orientations'),
+  'dash-keys': only(['desktop'], 'phones have no keyboard'),
   'dash-button': only(PHONES, 'desktop shows no touch controls'),
   'dash-touch': CDP_TOUCH,
   'glide-touch': only(PHONES, 'desktop shows no touch controls'),

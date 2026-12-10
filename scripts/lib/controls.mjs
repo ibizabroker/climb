@@ -53,6 +53,9 @@ async function controlsRebind(session, { outDir, device }) {
   const opened = (await state(page)).app;
   const defaultShot = await shoot(page, outDir, `controls-default-${device}`);
   const defaultWordless = await checkWordless(page);
+  const dashCaps = await page.evaluate(() => [...document.querySelectorAll('#menu [aria-label^="Dash:"] .menu-keycap')].map((cap) => cap.dataset.code ?? null));
+  const slots = await labels(page);
+  const spare = slots.filter((label) => label.endsWith(': empty'));
   const jumpCaps = await page.evaluate(() => [...document.querySelectorAll('#menu [aria-label^="Jump:"] .menu-keycap')].map((cap) => cap.dataset.code ?? null));
   const fits = await page.evaluate(() => {
     const panel = document.querySelector('#menu .menu-panel').getBoundingClientRect();
@@ -98,6 +101,8 @@ async function controlsRebind(session, { outDir, device }) {
     screenshots: [defaultShot, listeningShot, reboundShot, playingShot],
     focused: [onControls, onJump],
     jumpCaps,
+    dashCaps,
+    spareSlots: spare,
     announced,
     bindings: { rebound, persisted },
     rise: { withJ, withSpace, afterReload },
@@ -107,6 +112,8 @@ async function controlsRebind(session, { outDir, device }) {
       opened === 'controls' &&
       onJump === 'Jump: Space' &&
       JSON.stringify(jumpCaps) === JSON.stringify(['Space', 'ArrowUp', 'KeyW', 'KeyZ']) &&
+      JSON.stringify(dashCaps) === JSON.stringify(['KeyX', 'KeyF']) &&
+      spare.length === 0 &&
       fits &&
       listening === 1 &&
       announced.includes('Jump: press a key') &&

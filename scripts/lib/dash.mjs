@@ -287,7 +287,44 @@ async function dashTouch(session, { outDir, device }) {
   return { screenshot, dashSteps: dashes.length, side: dashes[0]?.mode.side ?? null, pass: dashes.length > 0 && dashes.every((sample) => sample.mode.side === 1) };
 }
 
+/** Takes the shrine with real key events, then dashes once with each default dash key and counts the dashes the sim logged. */
+async function dashKeys({ page }, { outDir, device }) {
+  await openProving(page);
+  const settle = (fn, label) => page.waitForFunction(fn, null, { timeout: 8000 }).catch(() => Promise.reject(new Error(`never reached "${label}"`)));
+  await page.keyboard.down('ArrowLeft');
+  await settle(() => window.__climb.getState().run.powers.dash, 'the shrine');
+  await page.keyboard.up('ArrowLeft');
+  await page.keyboard.down('ArrowRight');
+  await settle(() => window.__climb.getState().player.pos.x >= 3, 'back right');
+  await page.keyboard.up('ArrowRight');
+  const dashes = {};
+  for (const key of ['KeyX', 'KeyF']) {
+    await settle(() => window.__climb.getState().player.mode.kind === 'grounded' && window.__climb.getState().player.vel.x === 0, `standing still before ${key}`);
+    await page.waitForTimeout(400);
+    const since = (await getState(page)).tick;
+    await page.keyboard.down(key);
+    await page.waitForTimeout(60);
+    await page.keyboard.up(key);
+    await page.waitForTimeout(300);
+    const state = await getState(page);
+    dashes[key] = { dashed: dashEvents(state).filter(({ tick }) => tick >= since).length, bindings: state.settings.bindings.dash, x: state.player.pos.x, mode: state.player.mode.kind };
+    if (key === 'KeyF') await page.screenshot({ path: join(outDir, `dash-keys-f-${device}.png`) });
+    await page.keyboard.press('ArrowLeft');
+    await settle(() => window.__climb.getState().player.mode.kind === 'grounded', 'grounded again');
+    await page.keyboard.down('ArrowRight');
+    await settle(() => window.__climb.getState().player.pos.x >= 3, 'back right');
+    await page.keyboard.up('ArrowRight');
+    await settle(() => window.__climb.getState().player.vel.x === 0, 'still');
+  }
+  return {
+    dashes,
+    screenshot: join(outDir, `dash-keys-f-${device}.png`),
+    pass: dashes.KeyX.dashed === 1 && dashes.KeyF.dashed === 1 && dashes.KeyF.bindings.join() === 'KeyX,KeyF',
+  };
+}
+
 export const dashScenarios = {
+  'dash-keys': dashKeys,
   'dash-locked': dashLocked,
   'dash-trail': dashTrail,
   'dash-gap': dashGap,
