@@ -53,12 +53,17 @@ export function HIDDEN_TAB_EMULATION() {
   };
 }
 
-/** The game opens on its title screen. A scenario not about the menus starts in play, through `?play`, on every navigation and reload. */
+/**
+ * The game opens on its title screen. A scenario not about the menus starts in play, through `?play`, on every navigation and reload.
+ * It also gets `?nocard`, so the ability card does not stop a scenario that scripts a climb past a shrine. `?card` keeps the card.
+ */
 export function START_IN_PLAY() {
   const url = new URL(location.href);
-  if (url.protocol !== 'http:' || url.pathname !== '/' || url.searchParams.has('play')) return;
-  url.searchParams.set('play', '');
-  history.replaceState(history.state, '', url);
+  if (url.protocol !== 'http:' || url.pathname !== '/') return;
+  const had = url.searchParams.toString();
+  if (!url.searchParams.has('play')) url.searchParams.set('play', '');
+  if (!url.searchParams.has('card') && !url.searchParams.has('nocard')) url.searchParams.set('nocard', '');
+  if (url.searchParams.toString() !== had) history.replaceState(history.state, '', url);
 }
 
 /** A software-GL host shared with other runs can take minutes to load the page; a slow load is not a failure. */
@@ -106,11 +111,13 @@ export function parseArgs(argv, { valueFlags = [], boolFlags = [] } = {}) {
 
 /**
  * A page query for a dev lane: lanes that name no world run on the test tower, the movement baseline they were
- * written against, while a player who names none starts in Biome 1.
+ * written against, while a player who names none starts in Biome 1. They also leave out the ability card, which would
+ * hold a climb scripted past a shrine; `card` in the query keeps it.
  */
 export function devQuery(query = '') {
   const params = new URLSearchParams(query);
   if (!params.has('world')) params.set('world', 'test-tower');
+  if (!params.has('card')) params.set('nocard', '');
   return `?${params}`.replace(/=(&|$)/g, '$1');
 }
 
