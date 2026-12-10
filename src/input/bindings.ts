@@ -14,7 +14,7 @@ export const DEFAULT_BINDINGS: Bindings = {
   left: ['ArrowLeft', 'KeyA'],
   right: ['ArrowRight', 'KeyD'],
   jump: ['Space', 'ArrowUp', 'KeyW', 'KeyZ'],
-  dash: ['KeyX', 'KeyF'],
+  dash: ['KeyX', 'KeyJ'],
   pause: ['KeyP'],
 };
 

@@ -13,7 +13,7 @@ import type { World } from '../sim/world';
  * - Umbo cannot die: a step that kills him is undone, and he stops where he stood.
  *   The shadow's touch does nothing at all: he moves on, and it keeps following.
  * - Every power is on.
- * - `G` toggles flight. While flying, the arrow keys or WASD move Umbo through rock in any direction; hold Shift to go
+ * - `F` toggles flight. While flying, the arrow keys or WASD move Umbo through rock in any direction; hold Shift to go
  *   faster. The shadow follows him there too.
  */
 export interface God {
@@ -29,7 +29,7 @@ export function createGod(target: Window, world: World): God {
   const everyPower = Object.fromEntries(POWERS.map((power) => [power, true])) as Powers;
   let flying = false;
   target.addEventListener('keydown', (event) => {
-    if (event.code === 'KeyG' && !event.repeat) {
+    if (event.code === 'KeyF' && !event.repeat) {
       flying = !flying;
       console.info(`[god] flight ${flying ? 'on' : 'off'}`);
     }
@@ -37,7 +37,7 @@ export function createGod(target: Window, world: World): God {
   });
   target.addEventListener('keyup', (event) => held.delete(event.code));
   target.addEventListener('blur', () => held.clear());
-  console.info('[god] on: no deaths, every power; G toggles flight (arrows/WASD, Shift for speed)');
+  console.info('[god] on: no deaths, every power; F toggles flight (arrows/WASD, Shift for speed)');
 
   const axis = (minus: readonly string[], plus: readonly string[]) =>
     (plus.some((code) => held.has(code)) ? 1 : 0) - (minus.some((code) => held.has(code)) ? 1 : 0);
