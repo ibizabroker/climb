@@ -13,7 +13,9 @@ import type { Chunk } from '../chunk';
  *   and dash in under it as it kicks off too.
  * - 30 to 47, every roof is the next floor: drop in, and from there all footing is cracked. Standing still holds it. A
  *   high hop brushes the roof and starts its clock early. The drop cannot be climbed back, so a lost floor ends in thorns.
- * - 47 to 51, the lid again, with no light: bump it, let the shadow bump it, and go over its head.
+ * - 47 to 53, the lid twice, with no light: bump the lid, let the shadow bump it, and go up. A second lid spans the shaft
+ *   one row above the first, so the climb through the first hole bumps it too and ends in a one-row crawl space
+ *   with no way past it. The only way on is for the shadow to break it as well: the same dance goes round again.
  *
  * Lanterns stand at 2 and 30.
  */
@@ -23,7 +25,7 @@ export const G_CRACKS: Chunk = {
   rows: [
     '#................#',
     '########.........#',
-    '#................#',
+    '#xxxxxxxxxxxxxxxx#',
     '#................#',
     '############xxx###',
     '#^...............#',
