@@ -1,5 +1,5 @@
 import './menu.css';
-import { ACTIONS, DEFAULT_BINDINGS, MAX_KEYS, PAUSE_ALWAYS, holderOf, isBindable, keyCapText, keyName, pausesWith, rebind, type Action, type Bindings, type KeyCode } from '../input/bindings';
+import { ACTIONS, DEFAULT_BINDINGS, PAUSE_ALWAYS, holderOf, isBindable, keyCapText, keyName, pausesWith, rebind, type Action, type Bindings, type KeyCode } from '../input/bindings';
 import { TOUCH_OPACITY_RANGE, TOUCH_SCALE_RANGE } from '../input/touch';
 import { COLUMN_WIDTH, type ColumnViewport } from '../render/layout';
 import { VOLUME_RANGE, type QualitySetting, type Settings } from '../store/settings';
@@ -21,7 +21,7 @@ type Item =
       readonly set: (s: Settings, value: number) => Settings;
     }
   | { readonly kind: 'quality'; readonly icon: IconName; readonly label: string; readonly value: QualitySetting }
-  | { readonly kind: 'key'; readonly icon: IconName; readonly label: string; readonly action: Action; readonly slot: number; readonly key: KeyCode | null }
+  | { readonly kind: 'key'; readonly icon: IconName; readonly label: string; readonly action: Action; readonly slot: number; readonly key: KeyCode }
   | { readonly kind: 'reset'; readonly icon: IconName; readonly label: string };
 
 /** A screen is rows of items. Up and down move between rows, left and right within one or along a slider. */
@@ -43,7 +43,7 @@ const BACK = button('back', 'Back', { kind: 'back' });
 const ACTION_NAMES: Readonly<Record<Action, string>> = { left: 'Move left', right: 'Move right', jump: 'Jump', dash: 'Dash', pause: 'Pause' };
 
 /** The label a screen reader hears for a key slot. */
-const slotLabel = (action: Action, key: KeyCode | null): string => `${ACTION_NAMES[action]}: ${key === null ? 'empty' : keyName(key)}`;
+const slotLabel = (action: Action, key: KeyCode): string => `${ACTION_NAMES[action]}: ${keyName(key)}`;
 
 const ACTION_ICONS: Readonly<Record<Action, IconName>> = { left: 'moveLeft', right: 'moveRight', jump: 'jump', dash: 'dash', pause: 'pause' };
 
@@ -100,10 +100,9 @@ function screenFor(kind: MenuKind, touch: boolean, canContinue: boolean, binding
       ];
     case 'controls':
       return [
-        ...ACTIONS.map((action) => {
-          const keys: readonly (KeyCode | null)[] = bindings[action].length < MAX_KEYS ? [...bindings[action], null] : bindings[action];
-          return keys.map((key, slot): Item => ({ kind: 'key', icon: ACTION_ICONS[action], label: slotLabel(action, key), action, slot, key }));
-        }),
+        ...ACTIONS.map((action) =>
+          bindings[action].map((key, slot): Item => ({ kind: 'key', icon: ACTION_ICONS[action], label: slotLabel(action, key), action, slot, key })),
+        ),
         [{ kind: 'reset', icon: 'restart', label: 'Reset controls' }, BACK],
       ];
   }
@@ -343,10 +342,9 @@ export function createMenu({ root, settings: initial, dispatch, canContinue, onS
     const old = before[action][slot];
     const holder = holderOf(before, code);
     const set = `${ACTION_NAMES[action]}: ${keyName(code)}.`;
-    if (!holder || old === code) return set;
-    if (settings.bindings === before) return `${keyName(code)} stays with ${ACTION_NAMES[holder]}, which needs a key.`;
-    if (holder === action) return `${set} ${old === undefined ? 'It moved to the end.' : `${keyName(old)} took its place.`}`;
-    return `${set} ${old === undefined ? `${ACTION_NAMES[holder]} lost it.` : `${ACTION_NAMES[holder]} now has ${keyName(old)}.`}`;
+    if (!holder || old === undefined || old === code) return set;
+    if (holder === action) return `${set} ${keyName(old)} took its place.`;
+    return `${set} ${ACTION_NAMES[holder]} now has ${keyName(old)}.`;
   }
 
   /** Escape cancels, a key a rebind cannot use is ignored, and any other key takes the slot. */

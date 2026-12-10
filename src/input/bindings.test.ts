@@ -20,7 +20,7 @@ describe('DEFAULT_BINDINGS', () => {
     for (const code of ['Space', 'ArrowUp', 'KeyW', 'KeyZ']) expect(buttonFor(DEFAULT_BINDINGS, code)).toBe('jump');
     for (const code of ['ArrowLeft', 'KeyA']) expect(buttonFor(DEFAULT_BINDINGS, code)).toBe('left');
     for (const code of ['ArrowRight', 'KeyD']) expect(buttonFor(DEFAULT_BINDINGS, code)).toBe('right');
-    expect(buttonFor(DEFAULT_BINDINGS, 'KeyX')).toBe('dash');
+    for (const code of ['KeyX', 'KeyF']) expect(buttonFor(DEFAULT_BINDINGS, code)).toBe('dash');
     expect(DEFAULT_BINDINGS.pause).toEqual(['KeyP']);
     expect(buttonFor(DEFAULT_BINDINGS, 'KeyP')).toBeUndefined();
   });
@@ -32,12 +32,12 @@ describe('parseBindings', () => {
   });
 
   it('keeps valid actions and defaults the corrupt ones', () => {
-    const parsed = parseBindings({ jump: ['KeyJ'], left: 'KeyQ', dash: ['Enter'], right: [3, 'KeyD'], pause: ['KeyP', 'KeyP'], run: ['KeyR'] });
-    expect(parsed).toEqual({ ...DEFAULT_BINDINGS, jump: ['KeyJ'] });
+    const parsed = parseBindings({ jump: ['KeyJ', 'ArrowUp', 'KeyW', 'KeyZ'], left: 'KeyQ', dash: ['Enter'], right: [3, 'KeyD'], pause: ['KeyP', 'KeyP'], run: ['KeyR'] });
+    expect(parsed).toEqual({ ...DEFAULT_BINDINGS, jump: ['KeyJ', 'ArrowUp', 'KeyW', 'KeyZ'] });
   });
 
-  it('defaults an action left with no keys, except pause, which Escape covers', () => {
-    expect(parseBindings({ jump: [], pause: [] })).toEqual({ ...DEFAULT_BINDINGS, pause: [] });
+  it('defaults an action left with too few keys, pause included', () => {
+    expect(parseBindings({ jump: [], pause: [], dash: ['KeyX'] })).toEqual(DEFAULT_BINDINGS);
   });
 
   it('defaults every action when two share a key', () => {
@@ -45,11 +45,13 @@ describe('parseBindings', () => {
     expect(parseBindings({ jump: ['KeyA'] })).toEqual(DEFAULT_BINDINGS);
   });
 
-  it('holds up to four keys, and rejects a fifth and keys the menus keep', () => {
+  it('drops keys past an action\'s default count, so a save can never widen one', () => {
     expect(parseBindings({ jump: ['KeyJ', 'KeyK', 'KeyL', 'KeyM'] }).jump).toEqual(['KeyJ', 'KeyK', 'KeyL', 'KeyM']);
-    expect(parseBindings({ jump: ['KeyJ', 'KeyK', 'KeyL', 'KeyM', 'KeyN'] }).jump).toEqual(DEFAULT_BINDINGS.jump);
+    expect(parseBindings({ jump: ['KeyJ', 'KeyK', 'KeyL', 'KeyM', 'KeyN', 'KeyB'] }).jump).toEqual(['KeyJ', 'KeyK', 'KeyL', 'KeyM']);
+    expect(parseBindings({ dash: ['KeyX', 'KeyF', 'KeyC', 'KeyV'] }).dash).toEqual(['KeyX', 'KeyF']);
+    expect(parseBindings({ pause: ['KeyP', 'KeyO'] }).pause).toEqual(['KeyP']);
     expect(parseBindings({ jump: ['Escape'] }).jump).toEqual(DEFAULT_BINDINGS.jump);
-    expect(parseBindings({ jump: ['Enter', 'KeyJ'] }).jump).toEqual(DEFAULT_BINDINGS.jump);
+    expect(parseBindings({ jump: ['Enter', 'KeyJ', 'KeyK', 'KeyL'] }).jump).toEqual(DEFAULT_BINDINGS.jump);
   });
 
   it('rejects a code carrying markup, so a key cap never has to escape it', () => {
@@ -67,20 +69,21 @@ describe('parseBindings', () => {
 });
 
 describe('rebind', () => {
-  it('puts a free key in a slot, or adds it after the last key', () => {
+  it('puts a free key in a slot', () => {
     expect(rebind(DEFAULT_BINDINGS, 'dash', 1, 'KeyC').dash).toEqual(['KeyX', 'KeyC']);
     expect(rebind(DEFAULT_BINDINGS, 'jump', 0, 'KeyJ').jump).toEqual(['KeyJ', 'ArrowUp', 'KeyW', 'KeyZ']);
   });
 
-  it('refuses a fifth key and a slot beyond the next free one', () => {
+  it('never adds a key: a slot past the last changes nothing', () => {
     expect(rebind(DEFAULT_BINDINGS, 'jump', 4, 'KeyJ')).toBe(DEFAULT_BINDINGS);
     expect(rebind(DEFAULT_BINDINGS, 'dash', 2, 'KeyJ')).toBe(DEFAULT_BINDINGS);
+    expect(rebind(DEFAULT_BINDINGS, 'pause', 1, 'KeyJ')).toBe(DEFAULT_BINDINGS);
   });
 
   it('swaps with the action that held the key', () => {
     const next = rebind(DEFAULT_BINDINGS, 'jump', 0, 'KeyX');
     expect(next.jump).toEqual(['KeyX', 'ArrowUp', 'KeyW', 'KeyZ']);
-    expect(next.dash).toEqual(['Space']);
+    expect(next.dash).toEqual(['Space', 'KeyF']);
     expect(new Set(keysOf(next)).size).toBe(keysOf(next).length);
   });
 
@@ -88,22 +91,10 @@ describe('rebind', () => {
     expect(rebind(DEFAULT_BINDINGS, 'jump', 0, 'ArrowUp').jump).toEqual(['ArrowUp', 'Space', 'KeyW', 'KeyZ']);
   });
 
-  it('moves a key from another action into a free slot', () => {
-    const next = rebind(DEFAULT_BINDINGS, 'dash', 1, 'KeyZ');
-    expect(next.dash).toEqual(['KeyX', 'KeyZ']);
-    expect(next.jump).toEqual(['Space', 'ArrowUp', 'KeyW']);
-    expect(rebind(DEFAULT_BINDINGS, 'pause', 1, 'KeyX').dash).toEqual(DEFAULT_BINDINGS.dash);
-  });
-
-  it('refuses a rebind that would leave an action with no key', () => {
-    const lone = parseBindings({ jump: ['KeyJ'] });
-    expect(rebind(lone, 'dash', 1, 'KeyJ')).toBe(lone);
-  });
-
-  it('lets pause lose its key, since Escape always pauses', () => {
-    const next = rebind(DEFAULT_BINDINGS, 'dash', 1, 'KeyP');
-    expect(next.pause).toEqual([]);
-    expect(pausesWith(next, 'Escape')).toBe(true);
+  it('keeps every action at its default key count through any rebind', () => {
+    const next = rebind(rebind(DEFAULT_BINDINGS, 'dash', 1, 'KeyZ'), 'pause', 0, 'KeyD');
+    for (const action of ACTIONS) expect(next[action]).toHaveLength(DEFAULT_BINDINGS[action].length);
+    expect(new Set(keysOf(next)).size).toBe(keysOf(next).length);
   });
 
   it('leaves bindings alone for a reserved key or the same key', () => {

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_BINDINGS } from '../input/bindings';
+import { ACTIONS, DEFAULT_BINDINGS } from '../input/bindings';
 import { DEFAULT_SETTINGS, type Settings } from '../store/settings';
 import type { AppAction } from './app';
 import { createMenu, type Menu } from './menu';
@@ -61,14 +61,15 @@ const listenOn = (label: string) => {
 };
 
 describe('the Controls screen', () => {
-  it('labels every slot with its action and key, and the spare slot as empty', () => {
+  it('labels every slot with its action and key, and offers no spare slot', () => {
     expect(slot('Jump: Space')).not.toBeNull();
     expect(slot('Jump: Up arrow')).not.toBeNull();
     expect(slot('Jump: W')).not.toBeNull();
     expect(slot('Jump: Z')).not.toBeNull();
-    expect(slot('Jump: empty')).toBeNull();
     expect(slot('Dash: X')).not.toBeNull();
-    expect(slot('Dash: empty')).not.toBeNull();
+    expect(slot('Dash: F')).not.toBeNull();
+    expect(root.querySelectorAll('#menu [aria-label$=": empty"]')).toHaveLength(0);
+    expect(root.querySelectorAll('#menu .menu-key:not(.fixed)')).toHaveLength(ACTIONS.reduce((n, a) => n + DEFAULT_BINDINGS[a].length, 0));
   });
 
   it('builds key caps from text and a data attribute, never markup', () => {
@@ -80,17 +81,18 @@ describe('the Controls screen', () => {
 
 describe('capturing a key', () => {
   it('marks the waiting slot as pressed and announces it', () => {
-    listenOn('Dash: empty');
+    listenOn('Dash: F');
     expect(slot('Dash: X')?.getAttribute('aria-pressed')).toBe('false');
     expect(said()).toContain('Dash: press a key');
   });
 
-  it('binds the next key and shows a new spare slot', () => {
-    listenOn('Dash: empty');
+  it('binds the next key in place and adds no slot', () => {
+    listenOn('Dash: F');
     const event = press('KeyC');
     expect(event.defaultPrevented).toBe(true);
     expect(bindings().dash).toEqual(['KeyX', 'KeyC']);
     expect(slot('Dash: C')?.getAttribute('aria-pressed')).toBe('false');
+    expect(root.querySelectorAll('#menu [aria-label^="Dash"]')).toHaveLength(2);
     expect(said()).toBe('Dash: C.');
   });
 
@@ -119,23 +121,14 @@ describe('capturing a key', () => {
     expect(bindings().jump[0]).toBe('KeyJ');
   });
 
-  it('announces a swap, and a refused rebind that changes nothing', () => {
+  it('announces a swap', () => {
     listenOn('Jump: Space');
     press('KeyX');
-    expect(bindings().dash).toEqual(['Space']);
+    expect(bindings().dash).toEqual(['Space', 'KeyF']);
     expect(said()).toBe('Jump: X. Dash now has Space.');
     listenOn('Dash: Space');
     press('KeyX');
     expect(said()).toBe('Dash: X. Jump now has Space.');
-  });
-
-  it('refuses a key whose action would be left with none', () => {
-    mount({ ...DEFAULT_SETTINGS, bindings: { ...DEFAULT_BINDINGS, jump: ['KeyJ'] } });
-    listenOn('Dash: empty');
-    press('KeyJ');
-    expect(saved).toEqual([]);
-    expect(said()).toBe('J stays with Jump, which needs a key.');
-    expect(slot('Jump: J')).not.toBeNull();
   });
 });
 
@@ -147,10 +140,10 @@ describe('leaving the screen', () => {
   });
 
   it('takes the pause key as a binding while a slot waits', () => {
-    listenOn('Dash: empty');
+    listenOn('Dash: F');
     press('KeyP');
     expect(dispatched).toEqual([]);
-    expect(bindings().pause).toEqual([]);
+    expect(bindings().pause).toEqual(['KeyF']);
     expect(bindings().dash).toEqual(['KeyX', 'KeyP']);
   });
 
