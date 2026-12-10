@@ -61,7 +61,7 @@ import { createParting } from './render/parting';
 import { createArrival, createShade } from './render/shade';
 import { createHoldToSkip } from './ui/skip';
 import { createAnimator, type Animator } from './rig/animator';
-import { demoFrame, demoStage, type DemoFrame } from './render/power-demo';
+import { demoFrame, demoPlace, demoStage, type DemoFrame } from './render/power-demo';
 import { COLUMN_WIDTH } from './render/layout';
 import type { Power } from './level/entities';
 import type { Player, Side, Vec2 } from './sim/types';
@@ -305,13 +305,12 @@ function dispatch(action: AppAction): void {
 }
 
 const cards = createCards(container, () => dispatch({ kind: 'quit' }));
-const column: HTMLElement = container;
-const abilityCard = createAbilityCard(column, () => settings.bindings, () => dispatch({ kind: 'learned' }));
+const abilityCard = createAbilityCard(container, () => settings.bindings, () => dispatch({ kind: 'learned' }));
 
 /** The powers the card has taught on this climb, so a power teaches once however often the run loses and wins it back. */
 const taught = new Set<Power>();
 /** On the dev server `?nocard` leaves the card out, so a scenario that scripts a climb past a shrine keeps stepping. */
-const cardOff = __DEV_SERVER__ && query.has('nocard');
+const cardOff = __DEV_SERVER__ && (query.has('nocard') || god !== null);
 
 /** The card's demo: Umbo's own rig, in a throwaway animator, plays the move over where he stands. It never touches the run. */
 interface Lesson {
@@ -328,11 +327,10 @@ let lesson: Lesson | null = null;
 const MAX_LESSON_STEPS = 8;
 
 function beginLesson(power: Power): void {
-  const origin = current.player.pos;
-  const side: Side = origin.x < COLUMN_WIDTH / 2 ? 1 : -1;
+  const { pos: origin, side } = demoPlace(power, current.player.pos, world.solids, current.player.pos.x < COLUMN_WIDTH / 2 ? 1 : -1);
   const frame = demoFrame(power, side, 0);
   lesson = { power, side, origin, animator: createAnimator(BLINK_SEED, frame.previous, tuning), frame, step: 0, owed: 0, at: performance.now() };
-  abilityCard.show(power, settings.bindings, coarsePointer.matches);
+  abilityCard.show(power, coarsePointer.matches);
 }
 
 function endLesson(): void {
@@ -341,7 +339,7 @@ function endLesson(): void {
 }
 
 /** Plays the demo up to now and draws Umbo from it, and puts the card's light where the move happens. */
-function drawLesson(l: Lesson, now: number): void {
+const drawLesson = (l: Lesson, now: number): void => {
   l.owed = Math.min(MAX_LESSON_STEPS, l.owed + ((now - l.at) * STEP_HZ) / 1000);
   l.at = now;
   while (l.owed >= 1) {
@@ -353,15 +351,17 @@ function drawLesson(l: Lesson, now: number): void {
   playerView.draw(shifted(l.frame.previous), shifted(l.frame.current), l.owed, l.animator.pose());
   abilityCard.setPressed(l.frame.pressed);
   const view = stage.getViewport();
-  const tilePx = column.clientWidth / view.visibleWidth;
+  const tilePx = container.clientWidth / view.visibleWidth;
   const { x, y, width, height } = demoStage(l.power, l.side);
+  const columnLeft = (container.clientWidth - COLUMN_WIDTH * tilePx) / 2;
+  const bellWidth = width * tilePx;
   abilityCard.follow({
-    x: (column.clientWidth - COLUMN_WIDTH * tilePx) / 2 + (l.origin.x + x) * tilePx,
-    y: column.clientHeight / 2 + view.letterbox.top / 2 - (l.origin.y + y - camera.y) * tilePx,
-    width: width * tilePx,
+    x: Math.max(columnLeft + bellWidth / 2, Math.min(columnLeft + COLUMN_WIDTH * tilePx - bellWidth / 2, columnLeft + (l.origin.x + x) * tilePx)),
+    y: container.clientHeight / 2 + view.letterbox.top / 2 - (l.origin.y + y - camera.y) * tilePx,
+    width: bellWidth,
     height: height * tilePx,
   });
-}
+};
 if (boot.arrive) cards.showTitleCard();
 /** When a skip cut to a scene's last picture, which fades in from black. */
 let cutAt = -Infinity;

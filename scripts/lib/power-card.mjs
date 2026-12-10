@@ -78,7 +78,6 @@ async function powerCard(session, { outDir, device }, { power, world, key, caps 
   return { screenshot, card, wordless, checks, pass: Object.values(checks).every(Boolean) };
 }
 
-
 /** Presses dash again, with the key or the on-screen button, and waits for the sim to log the dash. */
 async function dashAfterClose(session, keyboard, before) {
   const { page } = session;

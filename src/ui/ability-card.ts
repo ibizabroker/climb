@@ -49,8 +49,8 @@ export interface Light {
 }
 
 export interface AbilityCard {
-  /** Opens the card for `power`, with the caps of the player's own keys, or the on-screen button on a touch screen. */
-  readonly show: (power: Power, bindings: Bindings, touch: boolean) => void;
+  /** Opens the card for `power`, with the caps of the player's own keys as they are now, or the on-screen button on a touch screen. */
+  readonly show: (power: Power, touch: boolean) => void;
   readonly hide: () => void;
   /** Puts the pool of light where the demo plays. */
   readonly follow: (light: Light) => void;
@@ -129,11 +129,10 @@ export function createAbilityCard(root: HTMLElement, bindings: () => Bindings, o
   });
 
   return {
-    show(next, keys, touch) {
+    show(next, touch) {
       const { button, icon, hold } = POWER_CARDS[next];
       power = next;
       shownAt = now();
-      card.dataset.power = next;
       plate.className = `power-plate${hold ? ' hold' : ''}`;
       plate.setAttribute('aria-label', next);
       const mark = document.createElement('div');
@@ -147,7 +146,7 @@ export function createAbilityCard(root: HTMLElement, bindings: () => Bindings, o
         press.innerHTML = iconSvg(button === 'dash' ? 'dash' : 'jump');
         how.append(press);
       } else {
-        how.append(...cardKeys(next, keys).map(keyCap));
+        how.append(...cardKeys(next, bindings()).map(keyCap));
       }
       const bar = hold ? [Object.assign(document.createElement('div'), { className: 'power-hold' })] : [];
       plate.replaceChildren(...(touch ? [] : [mark]), how, ...bar);

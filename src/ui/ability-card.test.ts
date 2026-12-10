@@ -79,22 +79,22 @@ describe('the card', () => {
   };
 
   it("draws the player's own caps, and the on-screen button on a touch screen", () => {
-    card.show('dash', DEFAULT_BINDINGS, false);
+    card.show('dash', false);
     expect([...root.querySelectorAll<HTMLElement>('.menu-keycap')].map((cap) => cap.dataset.code)).toEqual(['KeyX', 'KeyJ']);
-    card.show('dash', DEFAULT_BINDINGS, true);
+    card.show('dash', true);
     expect(root.querySelectorAll('.menu-keycap').length).toBe(0);
     expect(root.querySelectorAll('.power-button').length).toBe(1);
   });
 
   it('shows a glide as a hold and a dash as a tap', () => {
-    card.show('glide', DEFAULT_BINDINGS, false);
+    card.show('glide', false);
     expect(root.querySelectorAll('.power-hold').length).toBe(1);
-    card.show('dash', DEFAULT_BINDINGS, false);
+    card.show('dash', false);
     expect(root.querySelectorAll('.power-hold').length).toBe(0);
   });
 
   it('closes on the power key after its lock and spends the press, so the climb never hears it', () => {
-    card.show('dash', DEFAULT_BINDINGS, false);
+    card.show('dash', false);
     clock = CARD_LOCK_MS;
     const event = key('KeyX');
     expect(dismissed).toBe(1);
@@ -103,7 +103,7 @@ describe('the card', () => {
   });
 
   it('ignores the press already in the hand when it opens, and any other key, which it still spends', () => {
-    card.show('dash', DEFAULT_BINDINGS, false);
+    card.show('dash', false);
     key('KeyX');
     clock = CARD_LOCK_MS;
     key('Space');
@@ -112,7 +112,7 @@ describe('the card', () => {
   });
 
   it('lets keys through once hidden', () => {
-    card.show('dash', DEFAULT_BINDINGS, false);
+    card.show('dash', false);
     card.hide();
     key('KeyX');
     expect(dismissed).toBe(0);
@@ -120,7 +120,7 @@ describe('the card', () => {
   });
 
   it('closes on a tap that begins and ends on the card after its lock, and not on a lift that began elsewhere', () => {
-    card.show('glide', DEFAULT_BINDINGS, true);
+    card.show('glide', true);
     const panel = root.querySelector('.power-card');
     clock = CARD_LOCK_MS;
     panel?.dispatchEvent(new Event('pointerup', { bubbles: true, cancelable: true }));
