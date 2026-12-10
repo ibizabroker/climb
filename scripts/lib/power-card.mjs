@@ -43,7 +43,7 @@ async function powerCard(session, { outDir, device }, { power, world, key, caps 
     return {
       caps: [...document.querySelectorAll('.power-card .menu-keycap')].map((cap) => cap.dataset.code),
       buttons: document.querySelectorAll('.power-card .power-button').length,
-      light: box('.power-light'),
+      window: box('.power-window'),
       plate: box('.power-plate'),
       viewport: { width: innerWidth, height: innerHeight },
     };
@@ -55,8 +55,8 @@ async function powerCard(session, { outDir, device }, { power, world, key, caps 
   const before = dashes(await getState(page));
   if (keyboard) await page.keyboard.press(key);
   else {
-    const light = card.light;
-    await page.touchscreen.tap((light.left + light.right) / 2, (light.top + light.bottom) / 2);
+    const view = card.window;
+    await page.touchscreen.tap((view.left + view.right) / 2, (view.top + view.bottom) / 2);
   }
   await settle(page, () => window.__climb.getState().app === 'playing', 'the card closing');
   const closed = await getState(page);
@@ -70,7 +70,7 @@ async function powerCard(session, { outDir, device }, { power, world, key, caps 
     unlocked: held.run.powers[power],
     capsAreTheLiveKeys: keyboard ? card.caps.join() === (caps ?? held.settings.bindings.dash.slice(0, 2).join()) : card.caps.length === 0 && card.buttons === 1,
     wordless: wordless.pass && wordless.checked > 3,
-    onScreen: inside(card.plate) && card.light !== null,
+    onScreen: inside(card.plate) && inside(card.window),
     closingPressSpent: dashes(closed) === before && dashes(afterClose) === before && closed.player.mode.kind !== 'airborne',
     resumed: afterClose.tick > closed.tick,
     afterClose: power === 'dash' ? dashes(dashed) === before + 1 : true,
