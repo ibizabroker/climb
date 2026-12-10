@@ -253,10 +253,6 @@
   pointer-events: none;
 }
 
-.menu-keycap.empty {
-  opacity: 0.35;
-}
-
 .menu-key.listening {
   border-color: var(--menu-mint);
   color: var(--menu-mint);

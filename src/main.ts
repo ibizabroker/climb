@@ -189,7 +189,7 @@ function reboot(handoff: Handoff | null = null): void {
 let bests = loadBests();
 
 let tick = 0;
-/** On the dev server only, `?god` stops deaths, turns on every power, and lets `F` toggle flight. */
+/** On the dev server only, `?god` stops deaths, turns on every power, and lets `G` toggle flight. */
 const god = __DEV_SERVER__ && query.has('god') ? createGod(window, world) : null;
 let previous: RunState = startRun(world, start);
 let current: RunState = previous;
