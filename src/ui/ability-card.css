@@ -1,0 +1,215 @@
+/* The shrine's own colours: its stalk, its cap, and the mint of its gills. Umbo does not glow, so only the shrine's light does. */
+.power-card {
+  --stalk: #0d2628;
+  --cap: #24605c;
+  --mint: #52ffc6;
+  position: absolute;
+  inset: 0;
+  z-index: 22;
+  overflow: hidden;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.power-card[hidden] {
+  display: none;
+}
+
+/* A bell of undimmed world around Umbo. Its shadow is the dim over everything else. */
+.power-light {
+  position: absolute;
+  left: var(--lx);
+  top: var(--ly);
+  width: var(--lw);
+  height: var(--lh);
+  transform: translate(-50%, -50%);
+  box-sizing: border-box;
+  border: 2px solid rgb(82 255 198 / 0.55);
+  border-radius: 50% 50% 12% 12% / 58% 58% 6% 6%;
+  box-shadow:
+    0 0 0 150vmax rgb(5 12 14 / 0.74),
+    0 0 26px 4px rgb(82 255 198 / 0.4),
+    inset 0 0 22px 2px rgb(82 255 198 / 0.22);
+  animation: power-open 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+/* The cap's spots, on the bell's dome. */
+.power-light::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background:
+    radial-gradient(circle at 24% 20%, rgb(82 255 198 / 0.7) 0 3px, transparent 4px),
+    radial-gradient(circle at 50% 10%, rgb(82 255 198 / 0.7) 0 4px, transparent 5px),
+    radial-gradient(circle at 77% 22%, rgb(82 255 198 / 0.7) 0 3px, transparent 4px);
+}
+
+.power-spore {
+  position: absolute;
+  left: calc(var(--lx) - var(--lw) * 0.4 + var(--lw) * 0.8 * var(--n) / 7);
+  top: calc(var(--ly) + var(--lh) / 2);
+  width: 5px;
+  height: 5px;
+  margin-left: -2px;
+  border-radius: 50%;
+  background: var(--mint);
+  opacity: 0;
+  animation: power-spore 2.6s ease-out infinite;
+  animation-delay: calc(var(--n) * 370ms);
+}
+
+/* The plate stands on the bell's cap, or hangs under its lip when the bell is high on the screen. */
+.power-plate {
+  position: absolute;
+  left: clamp(132px, var(--lx), calc(100% - 132px));
+  bottom: calc(100% - var(--ly) + var(--lh) / 2 + 16px);
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 14px 22px;
+  box-sizing: border-box;
+  max-width: calc(100% - 24px);
+  background: linear-gradient(var(--cap), var(--stalk));
+  border: 2px solid rgb(82 255 198 / 0.5);
+  border-radius: 28px 28px 14px 14px;
+  box-shadow: 0 0 24px rgb(82 255 198 / 0.25);
+  color: var(--mint);
+  animation: power-rise 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.power-card.low .power-plate {
+  bottom: auto;
+  top: calc(var(--ly) + var(--lh) / 2 + 16px);
+}
+
+.power-mark .menu-icon {
+  display: block;
+  width: 44px;
+  height: 44px;
+}
+
+.power-how {
+  display: flex;
+  gap: 10px;
+}
+
+.power-how .menu-keycap {
+  display: grid;
+  place-items: center;
+  min-width: 52px;
+  height: 52px;
+  padding: 0 12px;
+  box-sizing: border-box;
+  border-radius: 14px;
+  border: 2px solid rgb(207 201 219 / 0.7);
+  background: #241c4d;
+  color: #cfc9db;
+  font: 600 20px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  box-shadow: 0 4px 0 rgb(5 6 10 / 0.6);
+  transition: transform 80ms, box-shadow 80ms, border-color 80ms, color 80ms;
+}
+
+.power-button {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  border: 2px solid rgb(207 201 219 / 0.7);
+  background: #241c4d;
+  color: #cfc9db;
+  transition: transform 80ms, border-color 80ms, color 80ms;
+}
+
+.power-button .menu-icon {
+  width: 34px;
+  height: 34px;
+}
+
+/* The demo's press: the caps sink and turn mint while Umbo does the move. */
+.power-card.down .menu-keycap {
+  transform: translateY(4px);
+  box-shadow: 0 0 0 rgb(5 6 10 / 0.6);
+  border-color: var(--mint);
+  color: var(--mint);
+}
+
+.power-card.down .power-button {
+  transform: scale(0.92);
+  border-color: var(--mint);
+  color: var(--mint);
+}
+
+/* A glide is a hold, so a bar under the keys fills for as long as they stay down. */
+.power-plate.hold {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.power-hold {
+  flex-basis: 100%;
+  height: 6px;
+  border-radius: 3px;
+  background: rgb(82 255 198 / 0.18);
+  overflow: hidden;
+}
+
+.power-hold::after {
+  content: '';
+  display: block;
+  height: 100%;
+  width: 100%;
+  background: var(--mint);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 80ms;
+}
+
+.power-card.down .power-hold::after {
+  transform: scaleX(1);
+  transition: transform 1.2s linear;
+}
+
+@keyframes power-open {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.6);
+  }
+}
+
+@keyframes power-rise {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(14px);
+  }
+}
+
+@keyframes power-spore {
+  0% {
+    opacity: 0;
+    transform: translateY(0);
+  }
+  20% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-70px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .power-light,
+  .power-plate,
+  .power-spore {
+    animation: none;
+  }
+
+  .power-spore {
+    display: none;
+  }
+}
