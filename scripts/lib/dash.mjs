@@ -298,7 +298,7 @@ async function dashKeys({ page }, { outDir, device }) {
   await settle(() => window.__climb.getState().player.pos.x >= 3, 'back right');
   await page.keyboard.up('ArrowRight');
   const dashes = {};
-  for (const key of ['KeyX', 'KeyF']) {
+  for (const key of ['KeyX', 'KeyJ']) {
     await settle(() => window.__climb.getState().player.mode.kind === 'grounded' && window.__climb.getState().player.vel.x === 0, `standing still before ${key}`);
     await page.waitForTimeout(400);
     const since = (await getState(page)).tick;
@@ -308,7 +308,7 @@ async function dashKeys({ page }, { outDir, device }) {
     await page.waitForTimeout(300);
     const state = await getState(page);
     dashes[key] = { dashed: dashEvents(state).filter(({ tick }) => tick >= since).length, bindings: state.settings.bindings.dash, x: state.player.pos.x, mode: state.player.mode.kind };
-    if (key === 'KeyF') await page.screenshot({ path: join(outDir, `dash-keys-f-${device}.png`) });
+    if (key === 'KeyJ') await page.screenshot({ path: join(outDir, `dash-keys-j-${device}.png`) });
     await page.keyboard.press('ArrowLeft');
     await settle(() => window.__climb.getState().player.mode.kind === 'grounded', 'grounded again');
     await page.keyboard.down('ArrowRight');
@@ -318,8 +318,8 @@ async function dashKeys({ page }, { outDir, device }) {
   }
   return {
     dashes,
-    screenshot: join(outDir, `dash-keys-f-${device}.png`),
-    pass: dashes.KeyX.dashed === 1 && dashes.KeyF.dashed === 1 && dashes.KeyF.bindings.join() === 'KeyX,KeyF',
+    screenshot: join(outDir, `dash-keys-j-${device}.png`),
+    pass: dashes.KeyX.dashed === 1 && dashes.KeyJ.dashed === 1 && dashes.KeyJ.bindings.join() === 'KeyX,KeyJ',
   };
 }
 

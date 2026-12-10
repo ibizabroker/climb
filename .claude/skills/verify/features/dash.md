@@ -9,7 +9,7 @@ The dash is a power. Touching any of the dash shrine as drawn, a tall fungus who
 - `dash-gap` dashes across the gap a jump alone cannot cross.
 - `dash-wall` dashes into the right wall, then replays `proving-dash.json` against its golden.
 - `shrine-cap` hops left from the spawn and turns back in the air, so Umbo crosses the shrine's cap clear of the tiles at its base, and checks the dash is taken.
-- `dash-keys` (desktop) takes the shrine with real keys, then dashes once with X and once with F and counts the logged `dashed` events.
+- `dash-keys` (desktop) takes the shrine with real keys, then dashes once with X and once with J and counts the logged `dashed` events.
 - `dash-button` checks the phone Dash button. `dash-touch` holds Right and taps Dash with CDP touches.
 
 ## How to get to it (user POV)

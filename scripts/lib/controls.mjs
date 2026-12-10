@@ -73,7 +73,7 @@ async function controlsRebind(session, { outDir, device }) {
   await press(page, 'Escape');
   const cancelled = { app: (await state(page)).app, jump: (await state(page)).settings.bindings.jump, listening: await page.evaluate(() => document.querySelectorAll('#menu .listening').length) };
   await press(page, 'Space');
-  await press(page, 'KeyJ');
+  await press(page, 'KeyK');
   const rebound = (await state(page)).settings.bindings;
   const reboundShot = await shoot(page, outDir, `controls-rebound-${device}`);
   const reboundWordless = await checkWordless(page);
@@ -84,7 +84,7 @@ async function controlsRebind(session, { outDir, device }) {
   await press(page, 'ArrowUp');
   await startFromTitle(page);
   await page.waitForTimeout(300);
-  const withJ = await jumpWith(page, 'KeyJ');
+  const withJ = await jumpWith(page, 'KeyK');
   const withSpace = await jumpWith(page, 'Space');
   const playingShot = await shoot(page, outDir, `controls-playing-${device}`);
 
@@ -94,7 +94,7 @@ async function controlsRebind(session, { outDir, device }) {
   const persisted = (await state(page)).settings.bindings;
   await startFromTitle(page);
   await page.waitForTimeout(300);
-  const afterReload = await jumpWith(page, 'KeyJ');
+  const afterReload = await jumpWith(page, 'KeyK');
 
   const jumped = (rise) => rise > 0.5;
   return {
@@ -112,7 +112,7 @@ async function controlsRebind(session, { outDir, device }) {
       opened === 'controls' &&
       onJump === 'Jump: Space' &&
       JSON.stringify(jumpCaps) === JSON.stringify(['Space', 'ArrowUp', 'KeyW', 'KeyZ']) &&
-      JSON.stringify(dashCaps) === JSON.stringify(['KeyX', 'KeyF']) &&
+      JSON.stringify(dashCaps) === JSON.stringify(['KeyX', 'KeyJ']) &&
       spare.length === 0 &&
       fits &&
       listening === 1 &&
@@ -120,11 +120,11 @@ async function controlsRebind(session, { outDir, device }) {
       cancelled.app === 'controls' &&
       cancelled.listening === 0 &&
       cancelled.jump[0] === 'Space' &&
-      rebound.jump[0] === 'KeyJ' &&
+      rebound.jump[0] === 'KeyK' &&
       backOnTitle === 'title' &&
       jumped(withJ) &&
       !jumped(withSpace) &&
-      persisted.jump[0] === 'KeyJ' &&
+      persisted.jump[0] === 'KeyK' &&
       jumped(afterReload) &&
       defaultWordless.pass &&
       reboundWordless.pass,
