@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { POTION_KINDS, type EntityIndex } from '../level/entities';
 import type { RunEvent } from '../sim/events';
-import { cueFor, soundLength, type Cue, type Layer } from './cues';
+import { cueFor, MENU_SOUNDS, soundLength, type Cue, type Layer } from './cues';
 import { ROOT, SCALE } from './music';
 
 const index = <K extends 'lantern' | 'crumbler' | 'hidden' | 'seed' | 'spark'>(n: number) => n as EntityIndex<K>;
@@ -89,5 +89,19 @@ describe('cueFor', () => {
     const cue = cueFor(SAMPLES.respawned);
     if (cue.kind !== 'sound') throw new Error('respawn has no sound');
     expect(soundLength(cue.sound)).toBeCloseTo(0.08 + 0.3 + 1.2);
+  });
+});
+
+describe('MENU_SOUNDS', () => {
+  const sum = (cue: keyof typeof MENU_SOUNDS) => MENU_SOUNDS[cue].layers.reduce((total, layer) => total + layer.gain, 0);
+
+  it('keeps every menu sound short and quieter than a jump, a hover quietest and a choice fullest', () => {
+    const jump = layersOf(cueFor(SAMPLES.jumped)).reduce((total, layer) => total + layer.gain, 0);
+    for (const cue of ['move', 'select', 'back'] as const) {
+      expect(sum(cue)).toBeLessThan(jump);
+      expect(soundLength(MENU_SOUNDS[cue])).toBeLessThan(0.5);
+    }
+    expect(sum('move')).toBeLessThan(sum('back'));
+    expect(sum('back')).toBeLessThan(sum('select'));
   });
 });

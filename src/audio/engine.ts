@@ -1,7 +1,7 @@
 import type { RunEvent } from '../sim/events';
 import { createAmbience, type Ambience } from './ambience';
 import { createAscent } from './ascent';
-import { cueFor, DUCKS, SLIDE, type Sound } from './cues';
+import { cueFor, DUCKS, MENU_SOUNDS, SLIDE, type MenuCue, type Sound } from './cues';
 import { FADE_SECONDS, MUFFLE, type MusicKey, type StreamId } from './music';
 import { createReverb } from './reverb';
 import { createScore, type Score, type StreamDebug } from './score';
@@ -12,6 +12,8 @@ export interface AudioDebug {
   state: string;
   voices: number;
   cuesPlayed: Partial<Record<RunEvent['kind'], number>>;
+  /** Menu sounds played, by kind. Like cues, one that arrives while the context is not running does not count. */
+  menuPlayed: Record<MenuCue, number>;
   rms: number;
   music: MusicKey | null;
   notes: number;
@@ -38,6 +40,8 @@ export interface AudioEngine {
   play(events: readonly RunEvent[], height: number): void;
   /** Plays one sound of a scene, in tune with the score. */
   playInTune(sound: Sound): void;
+  /** A menu sound, on the sound effects bus, so the volume setting governs it. */
+  playMenu(cue: MenuCue): void;
   /** Ends the wall-slide hiss, for a player placed somewhere new between steps. */
   endSlide(): void;
   setVolumes(volumes: Readonly<Record<'music' | 'sfx', number>>): void;
@@ -46,8 +50,10 @@ export interface AudioEngine {
 }
 
 const DEFAULT_VOLUME = 0.8;
-const GESTURES = ['pointerup', 'touchend', 'keydown'] as const;
+const GESTURES = ['mousedown', 'pointerup', 'touchend', 'keydown'] as const;
 const DUCK = { gain: 0.5, hold: 0.5, fall: 0.05, rise: 0.3 } as const;
+/** How long a menu sound waits for the gesture that made it to start the audio. */
+const UNLOCK_WAIT_MS = 500;
 const VOLUME_RAMP = 0.03;
 /** How fast the muffle opens all the way, as when the veil splits. */
 const UNMUFFLE_SECONDS = 1;
@@ -145,7 +151,9 @@ export function createAudio(target: Window): AudioEngine {
   let muffledFor: MusicKey | null = null;
   const pool = createVoicePool(MAX_VOICES - 1);
   const cuesPlayed: AudioDebug['cuesPlayed'] = {};
+  const menuPlayed: Record<MenuCue, number> = { move: 0, select: 0, back: 0 };
   const ascent = createAscent();
+  let waiting: { readonly cue: MenuCue; readonly at: number } | null = null;
 
   const cutSlide = (): void => {
     if (!slide) return;
@@ -179,13 +187,21 @@ export function createAudio(target: Window): AudioEngine {
     slide = { gain, source };
   };
 
+  const startMenu = (cue: MenuCue): void => {
+    if (!graph) return;
+    pool.start(playSound(graph.stage, MENU_SOUNDS[cue]), graph.ctx.currentTime);
+    menuPlayed[cue]++;
+  };
+
   const unlock = (): void => {
     if (!AudioContextCtor) return;
     if (!graph) {
       graph = buildGraph(AudioContextCtor, volumes);
       const { ctx } = graph;
       ctx.onstatechange = () => {
-        if (ctx.state !== 'running') cutSlide();
+        if (ctx.state !== 'running') return cutSlide();
+        if (waiting && target.performance.now() - waiting.at < UNLOCK_WAIT_MS) startMenu(waiting.cue);
+        waiting = null;
       };
     }
     if (graph.ctx.state !== 'running') void graph.ctx.resume().catch(() => {});
@@ -204,6 +220,11 @@ export function createAudio(target: Window): AudioEngine {
     endSlide: stopSlide,
     playInTune(sound) {
       if (graph?.ctx.state === 'running') pool.start(playSound(graph.stage, sound, 0), graph.ctx.currentTime);
+    },
+    playMenu(cue) {
+      if (!graph) return;
+      if (graph.ctx.state === 'running') startMenu(cue);
+      else waiting = { cue, at: target.performance.now() };
     },
     play(events, height) {
       const entered = events.find((event) => event.kind === 'sectionEntered');
@@ -241,7 +262,7 @@ export function createAudio(target: Window): AudioEngine {
       graph.ambience.update(scene.height, scene.shadow);
     },
     debug() {
-      if (!graph) return { state: 'none', voices: 0, cuesPlayed: { ...cuesPlayed }, rms: 0, music: null, notes: 0, live: 0, streams: null, buses: { ...volumes }, duck: 1, muffle: 0 };
+      if (!graph) return { state: 'none', voices: 0, cuesPlayed: { ...cuesPlayed }, menuPlayed: { ...menuPlayed }, rms: 0, music: null, notes: 0, live: 0, streams: null, buses: { ...volumes }, duck: 1, muffle: 0 };
       graph.analyser.getFloatTimeDomainData(graph.samples);
       let sum = 0;
       for (const sample of graph.samples) sum += sample * sample;
@@ -249,6 +270,7 @@ export function createAudio(target: Window): AudioEngine {
         state: graph.ctx.state,
         voices: pool.size(graph.ctx.currentTime) + (slide ? 1 : 0),
         cuesPlayed: { ...cuesPlayed },
+        menuPlayed: { ...menuPlayed },
         rms: Math.sqrt(sum / graph.samples.length),
         music: graph.score.key,
         notes: graph.score.notes,

@@ -4,6 +4,8 @@ Biome 1's score is generative and ships no audio files. `src/audio/music.ts` is 
 
 `src/audio/ascent.ts` gates the section chime: it rings on the first entry into each section in a run, and only at a new high, so falls, respawns and hops on a seam stay quiet.
 
+Biome 1 has no beat. Biomes 2 and 3 add line streams, which repeat a pattern on the beat (100 beats a minute, then 128): a heartbeat, then a driving bass, then kick and ostinato, then hats and drums. Biome 3 adds a sixteenth-note rush, a horn line and, for the last 40 tiles under the crown, a drum roll, while its muffle opens from 1500 Hz to 12 kHz. The gate drops to the heartbeat, and the crown's touch cuts to the ending's silence.
+
 The score plays from New Climb until Quit, pause included. The title plays only the ambience. A `died` or `powerUnlocked` event ducks the music 6 dB for half a second. The music volume in Settings sets the music bus.
 
 ## State

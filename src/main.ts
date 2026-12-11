@@ -1,3 +1,4 @@
+import { DefaultLoadingManager } from 'three';
 import { createAudio } from './audio/engine';
 import { musicKeyAt, type MusicKey } from './audio/music';
 import { copyText } from './debug/clipboard';
@@ -17,11 +18,14 @@ import { createInputScript } from './input/script';
 import { createTouchControls } from './input/touch';
 import { loadWorld, WORLD_ABOVE, worldIdOf, type WorldId } from './level/worlds';
 import { arrivalSave, bestSteps, changesSave, clearSave, loadBests, loadSave, savedWorld, saveOf, withFinish, writeBests, writeSave, type Resume } from './store/save';
+import { clockOutlivesDeath, isBestClimb, isWhole, LADDER, loadClimbs, recordClimb, totalSteps, type Splits } from './store/climbs';
 import { loadSettings, saveSettings } from './store/settings';
-import { bootOf, handoffOf, PLAYING, quitWorld, savesOnLeave, scorePlays, simSteps, TITLE, transition, type AppAction, type AppState, type Handoff } from './ui/app';
+import { atTitle, bootOf, handoffOf, PLAYING, quitWorld, savesOnLeave, scorePlays, simSteps, TITLE, transition, type AppAction, type AppState, type Handoff } from './ui/app';
 import { createAbilityCard, powerToTeach } from './ui/ability-card';
 import { createCards } from './ui/cards';
 import { createMenu } from './ui/menu';
+import { createTitleScene } from './ui/title-scene';
+import { biomeName, climbOf } from './ui/menu-model';
 import { createCracked } from './render/cracked';
 import { createHiddenLedges } from './render/hidden';
 import { createHud } from './render/hud';
@@ -175,14 +179,21 @@ audio.setVolumes(settings);
 const devStart: RunStart = startAtLantern(world, query.get('start')) ?? NEW_CLIMB;
 /** How the current run began: a Restart and a recording both begin it again, so a Gamer run stays Gamer. */
 let start: RunStart = boot.arrive === 'gamer' ? GAMER_START : devStart;
-/** Steps climbed in earlier sessions of this climb, so a best time counts the whole climb and not the time since Continue. */
+/** Steps climbed in this world in earlier sessions of this climb, and in the Gamer tries a death ended above Biome 1, so a best time counts the whole climb and not the time since Continue. */
 let stepOffset = 0;
+/** The biomes this climb has already been through, each with its steps. */
+let earlier: Splits = boot.earlier;
 let resume: Resume | null = loadSave(world, worldId);
 /** How long the gate's fade takes, out of one world and again into the next. */
 const CROSS_MS = 900;
 /** When the fade out of this world began, and when the fade into it began, for a page a crossing booted. */
 let crossedAt: number | null = null;
 let arrivedAt: number | null = null;
+
+/** A Gamer run counts its steps from zero again when it begins again; above Biome 1 the climb's clock keeps the try it lost. */
+function keepClock(lost: RunState): void {
+  if (lost.mode === 'gamer' && clockOutlivesDeath(worldId)) stepOffset += lost.step;
+}
 
 /** Loads the page again into `handoff`'s run, or with none, which boots the saved climb's world to its title. */
 function reboot(handoff: Handoff | null = null): void {
@@ -233,6 +244,7 @@ function stopRecording(): void {
 
 function play(replay: Replay): void {
   stepOffset = 0;
+  earlier = {};
   place(startRun(world, replay.start));
   session = { kind: 'playing', replay, index: 0 };
   panel?.setStatus('replaying');
@@ -266,7 +278,7 @@ let app: AppState = query.has('play') || boot.arrive ? PLAYING : TITLE;
 function dispatch(action: AppAction): void {
   const { state, effect } = transition(app, action);
   if (state === app) return;
-  if (effect?.kind === 'start' && boot.home !== worldId) return reboot({ world: boot.home, arrive: effect.mode });
+  if (effect?.kind === 'start' && boot.home !== worldId) return reboot({ world: boot.home, arrive: effect.mode, earlier: {} });
   const at = performance.now();
   if (effect) {
     if (effect.kind === 'quit') {
@@ -274,14 +286,19 @@ function dispatch(action: AppAction): void {
       // A title of another world than the save's would hide its Continue.
       if (quitWorld(boot, worldIdOf(savedWorld())) !== worldId) return reboot();
     }
-    if (effect.kind === 'restart') place(respawned(current, world));
+    if (effect.kind === 'restart') {
+      keepClock(current);
+      place(respawned(current, world));
+    }
     else {
       if (effect.kind === 'start') {
         start = effect.mode === 'gamer' ? GAMER_START : devStart;
         stepOffset = 0;
+        earlier = {};
       } else if (effect.kind === 'continue' && resume) {
         start = resume.start;
         stepOffset = resume.steps;
+        earlier = resume.earlier;
       }
       place(startRun(world, start));
     }
@@ -334,11 +351,14 @@ createHoldToSkip(
 );
 
 const coarsePointer = window.matchMedia('(pointer: coarse)');
+createTitleScene(container);
 const menu = createMenu({
   root: container,
   settings,
   dispatch,
-  canContinue: () => resume !== null,
+  hasSave: () => resume !== null,
+  climb: () => climbOf(current, world, worldId),
+  sound: audio.playMenu,
   onSettings: (next) => {
     settings = next;
     saveSettings(settings);
@@ -406,7 +426,10 @@ const recorder = __DEV_SERVER__ ? installDebugHook({
 /** Writes the climb as it stands: the checkpoint lantern stays, the steps and what was gathered move on. A replay leaves no save. */
 function persist(): void {
   if (session.kind === 'playing') return;
-  const save = saveOf(current, world, worldId, stepOffset);
+  const throughGate = current.mode === 'normal' && Object.keys(earlier).length > 0;
+  const save =
+    saveOf(current, world, worldId, stepOffset, earlier) ??
+    (throughGate ? arrivalSave(world, worldId, earlier, stepOffset + current.step) : null);
   if (save && writeSave(save)) resume = loadSave(world, worldId);
 }
 
@@ -428,18 +451,24 @@ function keepProgress(events: readonly RunEvent[]): void {
       const next = withFinish(bests, worldId, current.mode, steps);
       if (next !== bests && writeBests(next)) bests = next;
     }
+    // A biome whose time does not count stays out, so the climb never counts as whole.
+    const splits: Splits = timesCount() ? { ...earlier, [worldId]: steps } : earlier;
     const above = WORLD_ABOVE[worldId];
     // A Normal crossing saves the next world's spawn before the fade, so a tab closed during it keeps the climb.
     if (current.mode === 'normal' && session.kind !== 'playing') {
-      if (above ? writeSave(arrivalSave(loadWorld(above), above)) : clearSave()) resume = null;
+      if (above ? writeSave(arrivalSave(loadWorld(above), above, splits)) : clearSave()) resume = null;
     }
     if (above && session.kind !== 'playing') {
-      if (scene) playScene(() => cross(above));
-      else cross(above);
+      if (scene) playScene(() => cross(above, splits));
+      else cross(above, splits);
       continue;
     }
-    const best = timesCount() && bestSteps(bests, worldId, current.mode) === steps;
-    const card = { steps, seeds: [...current.taken], best, crowned: ending !== null };
+    const whole = timesCount() && isWhole(splits);
+    const total = whole ? totalSteps(splits) : steps;
+    const best = timesCount() && (whole ? isBestClimb(loadClimbs(), current.mode, total) : bestSteps(bests, worldId, current.mode) === steps);
+    if (whole) recordClimb({ mode: current.mode, splits, steps: total, at: new Date().toISOString() });
+    const biomes = whole ? LADDER.map((id) => ({ name: biomeName(id), steps: splits[id] ?? 0 })) : [];
+    const card = { steps: total, biomes, seeds: [...current.taken], best, crowned: ending !== null };
     if (ending) {
       playScene(() => {
         cards.showEndCard(card);
@@ -453,11 +482,11 @@ function keepProgress(events: readonly RunEvent[]): void {
 }
 
 /** Fades out, and loads the world above behind the dark. */
-function cross(above: WorldId): void {
+function cross(above: WorldId, splits: Splits): void {
   crossedAt = performance.now();
   dispatch({ kind: 'cross' });
   const mode = current.mode;
-  window.setTimeout(() => reboot({ world: above, arrive: mode }), CROSS_MS);
+  window.setTimeout(() => reboot({ world: above, arrive: mode, earlier: splits }), CROSS_MS);
 }
 
 /** What the scene leads to: the end card, or the crossing. */
@@ -481,6 +510,11 @@ function stepScene(): void {
   if (to >= scene.length) afterScene();
 }
 
+/** Frames the world still draws behind the title: until its textures load, and a few more to upload them, so the first frame of play is ready. */
+let warmFrames = Infinity;
+DefaultLoadingManager.onLoad = () => {
+  warmFrames = 10;
+};
 let placedFor: ColumnViewport | null = null;
 let musicKey: MusicKey | null = null;
 let batchStart = 0;
@@ -526,7 +560,10 @@ const loop = createLoop({
       taught.add(unlocked);
       dispatch({ kind: 'learn', power: unlocked });
     }
-    if (events.some((event) => event.kind === 'respawned')) place(current);
+    if (events.some((event) => event.kind === 'respawned')) {
+      keepClock(previous);
+      place(current);
+    }
     else animator.step(previous.player, current.player, input, stepTuning, isGliding(previous, input));
     shadow?.step(previous, current, animator.pose(), performance.now() / 1000);
     scene?.follow?.(previous.player, current, animator.pose());
@@ -587,15 +624,14 @@ const loop = createLoop({
     }
     audio.setScene({ music: musicKey, height: current.player.pos.y / world.height, shadow: app.kind === 'playing' && sceneAt === null ? shadowNearness(current) : 0 });
     hud.update({
-      height: meterHeight(current.player, world),
-      best,
-      timerSteps: current.mode === 'gamer' ? current.step : null,
+      timerSteps: current.mode === 'gamer' ? totalSteps(earlier) + stepOffset + current.step : null,
       sparks: world.entities.sparks.length > 0 ? carried : null,
       fade: Math.max(fadeOpacity(current.phase), crossing, arriving, cut),
       bars: scene?.bars?.() ?? 0,
       viewport: stage.getViewport(),
     });
-    stage.render();
+    if (!atTitle(app) || probeGaps || warmFrames > 0) stage.render();
+    if (warmFrames > 0) warmFrames--;
     if (app.kind === 'learning' && powerStage) abilityCard.setPressed(powerStage.draw(performance.now(), abilityCard.window()));
   },
   now: () => performance.now(),

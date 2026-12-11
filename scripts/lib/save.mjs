@@ -11,7 +11,7 @@ const NEAR = 0.05;
 
 const stored = (page) => page.evaluate((key) => localStorage.getItem(key), SAVE_KEY);
 const store = (page, text) => page.evaluate(([key, value]) => localStorage.setItem(key, value), [SAVE_KEY, text]);
-const labels = (page) => page.evaluate(() => [...document.querySelectorAll('#menu [aria-label]')].map((el) => el.getAttribute('aria-label')));
+const labels = (page) => page.evaluate(() => [...document.querySelectorAll('#menu .menu-rows [aria-label]')].map((el) => el.getAttribute('aria-label')));
 const appOf = async (page) => (await getState(page)).app;
 const at = (player, base) => Math.abs(player.pos.x - base.x) < NEAR && Math.abs(player.pos.y - base.y) < NEAR;
 

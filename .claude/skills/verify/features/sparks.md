@@ -10,7 +10,7 @@ A spark (`k`) is a save that Umbo carries. A dormant lantern, or socket (`l`), l
 
 ## How to get to it (user POV)
 
-- Open `?world=proving-sparks`. A small mint four-pointed ember floats on the floor beside Umbo. The meter at the top right shows an empty spark outline under the best height.
+- Open `?world=proving-sparks`. A small mint four-pointed ember floats on the floor beside Umbo. The meter at the top right shows an empty spark outline.
 - Walk into the ember. The ember goes and the pip fills mint. Each dark socket now shows a mint ember that beats slowly in its big husk. Without a spark, a socket has empty husks for pods and shows no mint.
 - Touch a socket while carrying a spark. The socket blooms like a lantern, the pip empties, and the socket becomes the respawn point.
 

@@ -306,31 +306,6 @@ async function towerFuzz({ page }, { outDir }) {
   };
 }
 
-const COLUMN_WIDTH = 18;
-
-async function meter({ page }, { outDir }) {
-  await page.waitForTimeout(300);
-  const { viewport } = await getState(page);
-  const screen = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }));
-  const { text, unclipped, ...rect } = await page.evaluate(() => {
-    const el = document.getElementById('meter');
-    const { left, right, top, bottom } = el.getBoundingClientRect();
-    return { left, right, top, bottom, text: el.textContent, unclipped: el.scrollWidth <= el.clientWidth };
-  });
-  const tilePx = screen.width / viewport.visibleWidth;
-  const play = {
-    left: (screen.width - (COLUMN_WIDTH - 2) * tilePx) / 2,
-    right: (screen.width + (COLUMN_WIDTH - 2) * tilePx) / 2,
-  };
-  const screenshot = await shoot(page, outDir, 'meter');
-  const offPlay = rect.left >= play.right - 0.5 || rect.right <= play.left + 0.5;
-  // A phone's column fills the screen, so the meter sits on the play area's top-right corner, against the right wall.
-  const onWall = rect.right > play.right && rect.right <= play.right + tilePx + 0.5;
-  const onScreen = rect.left >= 0 && rect.right <= screen.width + 0.5 && rect.top >= 0 && rect.bottom <= screen.height;
-  const full = /^\d+ m\nbest \d+$/.test(text) && unclipped;
-  return { screenshot, screen, meter: rect, text, play, tilePx, offPlay, onWall, onScreen, full, pass: (offPlay || onWall) && onScreen && full };
-}
-
 const FRAME_RGB = [0x8a, 0x8a, 0x94];
 /** TERRAIN_COLOR in src/render/terrain.ts. The column has no fill of its own: the scenery shows through it. */
 const SOLID_RGB = [0x05, 0x06, 0x0a];
@@ -357,7 +332,7 @@ function umboReach({ player, body, viewport, camera }, screen) {
 }
 
 /**
- * The page's own UI, which sits outside the column on a wide screen. The meter's dimmed best row blends to within the
+ * The page's own UI, which sits outside the column on a wide screen. The meter's dimmed timer blends to within the
  * match of the frame grey over the dark scenery, so the clip is judged on the canvas alone.
  */
 const HIDE_UI = '#menu, .menu-pause, #meter, .card { visibility: hidden !important; }';
@@ -533,7 +508,6 @@ async function columnFrame({ page, browser }, { outDir, device, port }) {
 }
 
 export const towerScenarios = {
-  meter,
   'column-frame': columnFrame,
   'tower-replay': towerReplay,
   'corner-band': cornerBand,

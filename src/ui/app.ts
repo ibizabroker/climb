@@ -1,8 +1,9 @@
 import { DEFAULT_WORLD, WORLD_ABOVE, type WorldId } from '../level/worlds';
 import type { Power } from '../level/entities';
 import type { RunMode } from '../sim/run-types';
+import { parseSplits, type Splits } from '../store/climbs';
 
-/** Which screen the app shows. The world draws behind every one of them, and the sim steps only in `playing`. */
+/** Which screen the app shows. The sim steps only in `playing`, and the title and its screens hide the world. */
 export type AppState =
   | { readonly kind: 'title' }
   /** New Climb's choice between Normal and Gamer. */
@@ -18,8 +19,7 @@ export type AppState =
   /** Through a gate with a world above it: the screen fades out, and the next world boots behind the dark. */
   | { readonly kind: 'crossing' }
   | { readonly kind: 'settings'; readonly from: 'title' | 'paused' }
-  /** The keyboard's key caps, opened from settings on screens that have a keyboard. */
-  | { readonly kind: 'controls'; readonly from: 'title' | 'paused' };
+  | { readonly kind: 'controls'; readonly from: 'title' | 'paused'; readonly direct: boolean };
 
 export type AppAction =
   | { readonly kind: 'newClimb' }
@@ -57,6 +57,10 @@ export const simSteps = (state: AppState): boolean => state.kind === 'playing';
 
 /** The climb's menus, its scenes, its end card and a crossing keep the score playing, so the gate's ending chord rings out. */
 export const scorePlays = (state: AppState): boolean => savesOnLeave(state) || state.kind === 'scene' || state.kind === 'finished' || state.kind === 'crossing';
+
+/** The title, and every screen opened from it. */
+export const atTitle = (state: AppState): boolean =>
+  state.kind === 'title' || state.kind === 'newClimb' || ((state.kind === 'settings' || state.kind === 'controls') && state.from === 'title');
 
 /** A live climb is worth saving when the player leaves it; the end card is past saving, and quitting there must not rewrite the save. */
 export const savesOnLeave = (state: AppState): boolean =>
@@ -102,14 +106,17 @@ export function transition(state: AppState, action: AppAction): Transition {
           return { state: TITLE, effect: { kind: 'quit' } };
         case 'settings':
           return { state: { kind: 'settings', from: 'paused' } };
+        case 'controls':
+          return { state: { kind: 'controls', from: 'paused', direct: true } };
         default:
           return stay;
       }
     case 'settings':
-      if (action.kind === 'controls') return { state: { kind: 'controls', from: state.from } };
+      if (action.kind === 'controls') return { state: { kind: 'controls', from: state.from, direct: false } };
       return action.kind === 'back' ? { state: state.from === 'title' ? TITLE : { kind: 'paused' } } : stay;
     case 'controls':
-      return action.kind === 'back' ? { state: { kind: 'settings', from: state.from } } : stay;
+      if (action.kind !== 'back') return stay;
+      return { state: state.direct ? { kind: 'paused' } : { kind: 'settings', from: state.from } };
   }
 }
 
@@ -122,12 +129,16 @@ export interface Boot {
   readonly named: boolean;
   /** A run that starts at the world's spawn as the page loads, with no title screen: a crossing's, or New Climb's. */
   readonly arrive: RunMode | null;
+  /** The biomes this run has already climbed. */
+  readonly earlier: Splits;
 }
 
 /** The run one page load leaves the next: a gate's crossing, or New Climb from another world's title. */
 export interface Handoff {
   readonly world: WorldId;
   readonly arrive: RunMode;
+  /** The biomes the run has already climbed, so its clock goes on. */
+  readonly earlier: Splits;
 }
 
 /** The worlds a handoff may name: the bottom of the climb, and those a gate leads into. */
@@ -136,15 +147,15 @@ const CLIMB: readonly unknown[] = [DEFAULT_WORLD, ...Object.values(WORLD_ABOVE)]
 /** The handoff in `history.state`, which lasts through a reload and which no link can set. */
 export function handoffOf(state: unknown): Handoff | null {
   if (typeof state !== 'object' || state === null) return null;
-  const { world, arrive } = state as Partial<Record<keyof Handoff, unknown>>;
-  return CLIMB.includes(world) && (arrive === 'normal' || arrive === 'gamer') ? { world: world as WorldId, arrive } : null;
+  const { world, arrive, earlier } = state as Partial<Record<keyof Handoff, unknown>>;
+  return CLIMB.includes(world) && (arrive === 'normal' || arrive === 'gamer') ? { world: world as WorldId, arrive, earlier: parseSplits(earlier) } : null;
 }
 
 /** A handoff boots its run. Otherwise the world `?world=` named on the dev server boots, and then the saved climb's. */
 export function bootOf(handoff: Handoff | null, named: WorldId | null, saved: WorldId | null): Boot {
   if (handoff) return { ...handoff, home: DEFAULT_WORLD, named: false };
-  if (named) return { world: named, home: named, named: true, arrive: null };
-  return { world: saved ?? DEFAULT_WORLD, home: DEFAULT_WORLD, named: false, arrive: null };
+  if (named) return { world: named, home: named, named: true, arrive: null, earlier: {} };
+  return { world: saved ?? DEFAULT_WORLD, home: DEFAULT_WORLD, named: false, arrive: null, earlier: {} };
 }
 
 /** The world whose title Quit shows: a named world's own, or else the one a page with no query boots, so a save's Continue shows. */

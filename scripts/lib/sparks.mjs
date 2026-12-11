@@ -104,7 +104,7 @@ async function saveKeepsSpark({ page }, { outDir, device }) {
   const carried = await getState(page);
   const written = JSON.parse((await page.evaluate((key) => localStorage.getItem(key), SAVE_KEY)) ?? 'null');
   await openTitle(page, WORLD);
-  const label = await page.evaluate(() => document.querySelector('#menu [aria-label]')?.getAttribute('aria-label'));
+  const label = await page.evaluate(() => document.querySelector('#menu .menu-rows [aria-label]')?.getAttribute('aria-label'));
   await page.keyboard.press('Space');
   await waitFor(page, () => window.__climb.getState().app === 'playing');
   await page.waitForTimeout(600);

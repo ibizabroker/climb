@@ -181,7 +181,7 @@ async function lanternPods({ page }, { outDir, device }) {
  */
 async function lanternGamer({ page }, { outDir, device }) {
   await open(page);
-  await page.locator('[aria-label="New climb"]').click();
+  await page.locator('[data-id="new-climb"]').click();
   await page.locator('[aria-label="Gamer"]').click();
   await waitFor(page, () => window.__climb.getState().app === 'playing');
   const { world, run: start } = await getState(page);
@@ -199,7 +199,7 @@ async function lanternGamer({ page }, { outDir, device }) {
   const touched = await crop(page, lantern);
   await page.keyboard.press('Escape');
   await waitFor(page, () => window.__climb.getState().app === 'paused');
-  await page.locator('[aria-label="Restart"]').click();
+  await page.locator('[data-id="restart"]').click();
   await waitFor(page, () => window.__climb.getState().app === 'playing');
   const { run: restarted, player } = await getState(page);
   return {

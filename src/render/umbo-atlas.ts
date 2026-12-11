@@ -52,7 +52,7 @@ export function packAtlas(): AtlasLayout {
   return cells as AtlasLayout;
 }
 
-function recolour(svg: string, palette: UmboPalette): string {
+export function recolour(svg: string, palette: UmboPalette): string {
   const drawn: UmboPalette = UMBO.palettes[UMBO.drawnPalette];
   const swaps = new Map<string, string>();
   for (const key of Object.keys(drawn) as (keyof UmboPalette)[]) {

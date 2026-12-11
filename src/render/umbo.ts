@@ -7,7 +7,7 @@ import { createSilhouetteMaterial, createUmboMaterial } from './umbo-material';
 import { HIDDEN, type UmboLook } from './umbo-look';
 
 /** Parts whose edges catch the world's glow. Eyes and spots sit inside other parts, so their edges stay dark. */
-const RIMMED: ReadonlySet<PartId> = new Set(['body', 'cap', 'arm_back', 'arm_front', 'foot_back', 'foot_front', 'tassel_back', 'tassel_front']);
+export const RIMMED: ReadonlySet<PartId> = new Set(['body', 'cap', 'arm_back', 'arm_front', 'foot_back', 'foot_front', 'tassel_back', 'tassel_front']);
 
 const drawings = import.meta.glob<string>('../art/umbo/parts/*.svg', {
   query: '?raw',
