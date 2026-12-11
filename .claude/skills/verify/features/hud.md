@@ -1,6 +1,6 @@
 # HUD and biome moments
 
-The meter shows the height and the best height as numbers beside a climb glyph and a best glyph, and a gamer run adds its timer as `m:ss.t` from `run.step`. A New Climb shows Biome 1's glyph for 2.5 seconds while the sim keeps stepping. `biomeFinished` moves the app to `finished` and shows the end card (glyph, time, one dot per seed). A tap (on its lift) or a key press 2 seconds after the card shows returns to the title. A held key or a bare modifier does not, and the click after the tap is swallowed.
+A gamer run shows its timer at the top right as `m:ss.t`, or `h:mm:ss.t` from the first hour: `run.step` plus the biomes already climbed. No run shows a height. A New Climb shows Biome 1's glyph for 2.5 seconds while the sim keeps stepping. `biomeFinished` moves the app to `finished` and shows the end card (glyph, time, one dot per seed). A tap (on its lift) or a key press 2 seconds after the card shows returns to the title. A held key or a bare modifier does not, and the click after the tap is swallowed.
 
 ## Sub-features
 

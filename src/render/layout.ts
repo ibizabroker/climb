@@ -112,7 +112,8 @@ export interface MeterBox {
 const METER_MARGIN_PX = 8;
 export const METER_FONT_PX = 14;
 const MONOSPACE_ADVANCE_EM = 0.62;
-const METER_CHARS = 8;
+/** The longest clock, `10:00:00.0`. */
+const METER_CHARS = 10;
 
 /** The screen edges a notch, status bar, or home indicator covers, in CSS pixels. */
 export interface MeterInsets {

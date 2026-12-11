@@ -129,7 +129,7 @@ async function freshTitle(page, port) {
 /**
  * Gamer from the title, with the gamer replay's inputs scheduled before the last Enter, so step 0 of the
  * script is step 0 of the run. A replay played through the debug panel keeps no best time, so this plays the same
- * inputs live: Biome 1's time is stored as its best, and the gate fades into a Gamer run of Biome 2 with its own clock.
+ * inputs live: Biome 1's time is stored as its best, and the gate fades into a Gamer run of Biome 2 whose own steps begin again.
  */
 async function biomeGamerBest({ page }, { outDir, device, port }) {
   const expected = await simFinish('biome-1-gamer');
@@ -157,7 +157,7 @@ async function biomeGamerBest({ page }, { outDir, device, port }) {
     sameRunAsReplay: run.finishedAt === expected.steps && Object.keys(end).every((key) => end[key] === expected.bits[key]),
     bestStored: bests.times?.['biome-1/gamer'] === expected.steps,
     crossesIntoBiome2: arrived.world.entities.sections[0].id === '2a-shore' && arrived.run.mode === 'gamer',
-    clockPerWorld: arrived.run.step < STEP_HZ * 3,
+    stepsPerWorld: arrived.run.step < STEP_HZ * 3,
   };
   return { screenshot, shots: [crossing, screenshot], base, steps: expected.steps, time: timerText(expected.steps), bests, end, checks, pass: Object.values(checks).every(Boolean) };
 }

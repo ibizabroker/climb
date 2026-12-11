@@ -13,7 +13,7 @@ beforeEach(() => {
   root = document.createElement('div');
   document.body.append(root);
   cards = createCards(root, () => void (dismissed += 1), () => clock);
-  cards.showEndCard({ steps: 120, seeds: [true], best: false, crowned: false });
+  cards.showEndCard({ steps: 120, biomes: [], seeds: [true], best: false, crowned: false });
   clock = END_CARD_LOCK_MS;
 });
 
@@ -25,6 +25,13 @@ const key = (init: KeyboardEventInit) => window.dispatchEvent(new KeyboardEvent(
 const pointer = (type: 'pointerdown' | 'pointerup') => window.dispatchEvent(new Event(type, { cancelable: true }));
 
 describe('the end card', () => {
+  it("shows a whole climb's total and each biome's share of it", () => {
+    const biomes = [{ name: 'Biome 1', steps: 120 }, { name: 'Biome 2', steps: 432_000 }];
+    cards.showEndCard({ steps: 432_120, biomes, seeds: [], best: false, crowned: true });
+    expect(root.querySelector('.card-time')!.textContent).toBe('1:00:01.0');
+    expect([...root.querySelectorAll('.card-biomes div')].map((row) => row.textContent)).toEqual(['Biome 10:01.0', 'Biome 21:00:00.0']);
+  });
+
   it('closes on a key press after its lock', () => {
     key({ key: ' ' });
     expect(dismissed).toBe(1);

@@ -14,7 +14,10 @@ const LOCK_MS = 2000;
 export const timerText = (steps) => {
   const tenths = Math.floor((steps * 10) / STEP_HZ);
   const seconds = Math.floor(tenths / 10);
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}.${tenths % 10}`;
+  const minutes = Math.floor(seconds / 60);
+  const two = (n) => String(n).padStart(2, '0');
+  const head = minutes < 60 ? String(minutes) : `${Math.floor(minutes / 60)}:${two(minutes % 60)}`;
+  return `${head}:${two(seconds % 60)}.${tenths % 10}`;
 };
 
 const cardState = (page, selector) =>
