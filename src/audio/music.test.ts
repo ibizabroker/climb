@@ -29,9 +29,10 @@ describe('notesIn', () => {
     for (const key of ['floor', 'climb', 'gauntlet', 'crown'] as const) expect(MODES[key]).toBe(SCALE);
   });
 
-  it('never schedules more than 4 notes in any 200 ms window, aligned or not', () => {
+  it('never schedules more than 4 wandering notes, or 12 with the beat, in any 200 ms window, aligned or not', () => {
     for (const key of MUSIC_KEYS) {
-      for (let t = 0; t < 300; t += 0.037) expect(notesIn(t, KEYS[key], MODES[key], SEED).length).toBeLessThanOrEqual(4);
+      const most = KEYS[key].some((id) => 'line' in STREAMS[id]) ? 12 : 4;
+      for (let t = 0; t < 300; t += 0.037) expect(notesIn(t, KEYS[key], MODES[key], SEED).length).toBeLessThanOrEqual(most);
     }
   });
 
@@ -57,15 +58,18 @@ describe('notesIn', () => {
     expect(count('crown')).toBe(0);
   });
 
-  it('grows busier through Biome 2 from a shore busier than the floor, keeps the bass for the ember, and leaves the gate to the pad', () => {
-    const count = (key: MusicKey) => play(key, 120).length;
-    expect(count('shore')).toBeGreaterThan(count('floor'));
-    expect(count('shore')).toBeLessThan(count('sea'));
-    expect(count('sea')).toBeLessThan(count('vault'));
-    expect(count('vault')).toBeLessThan(count('ember'));
-    expect(play('vault', 120).some((note) => STREAMS[note.stream].part === 'bass')).toBe(false);
-    expect(play('ember', 120).some((note) => STREAMS[note.stream].part === 'bass')).toBe(true);
-    expect(count('gate')).toBe(0);
+  it("keeps Biome 1 free of a beat, starts one in Biome 2, and grows busier all the way to Biome 3's crown", () => {
+    const beats = (key: MusicKey) => play(key, 120).filter((note) => 'line' in STREAMS[note.stream]).length;
+    for (const key of ['floor', 'climb', 'gauntlet', 'crown'] as const) expect(beats(key)).toBe(0);
+    for (const climb of [['shore', 'sea', 'vault', 'ember'], ['sea', 'skin', 'folds', 'storm', 'thin', 'cap'], ['ember', 'storm']] as const) {
+      climb.slice(1).forEach((key, i) => expect(beats(key), key).toBeGreaterThan(beats(climb[i]!)));
+    }
+  });
+
+  it('plays a line on its beat for as long as it runs', () => {
+    const kicks = play('storm', 60).filter(({ stream }) => stream === 'kick3');
+    expect(kicks).toHaveLength(128);
+    expect(new Set(kicks.map(({ at }) => at)).size).toBe(128);
   });
 });
 
