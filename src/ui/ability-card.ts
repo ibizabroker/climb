@@ -53,6 +53,15 @@ export interface AbilityCard {
 }
 
 const SPORES = 7;
+/** The one word on the card: between two caps it says either key does the move, so they do not read as a chord. */
+export const OR_WORD = 'or';
+
+function orMark(): HTMLElement {
+  const mark = document.createElement('span');
+  mark.className = 'power-or';
+  mark.textContent = OR_WORD;
+  return mark;
+}
 
 function keyCap(code: KeyCode): HTMLElement {
   const cap = document.createElement('span');
@@ -147,7 +156,8 @@ export function createAbilityCard(root: HTMLElement, bindings: () => Bindings, o
         press.innerHTML = iconSvg(button === 'dash' ? 'dash' : 'jump');
         how.append(press);
       } else {
-        how.append(...cardKeys(next, bindings()).map(keyCap));
+        const caps = cardKeys(next, bindings()).map(keyCap);
+        how.append(...caps.flatMap((cap, i) => (i === 0 ? [cap] : [orMark(), cap])));
       }
       const bar = hold ? [Object.assign(document.createElement('div'), { className: 'power-hold' })] : [];
       plate.replaceChildren(...(touch ? [] : [mark]), how, ...bar);
