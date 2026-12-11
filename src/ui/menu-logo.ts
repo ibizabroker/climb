@@ -1,4 +1,4 @@
-import { umboBody, umboDefs } from './menu-art';
+import { umboStill } from './menu-art';
 
 // Fredoka 700 "Umb" outlined at 240px, so the wordmark never waits on the font.
 const LETTERS =
@@ -17,7 +17,6 @@ const RING = { x: 662, y: 174 };
 
 export const WORDMARK_SVG =
   '<svg viewBox="70 36 690 290" aria-hidden="true">' +
-  umboDefs('menu-logo-cap') +
   '<defs><linearGradient id="menu-logo-teal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4aa89d"/><stop offset="1" stop-color="#236a63"/></linearGradient>' +
   `<clipPath id="menu-logo-hole"><circle cx="${RING.x}" cy="${RING.y}" r="54"/></clipPath></defs>` +
   [ROOT(150, 268, 7), ROOT(300, 264, -6), ROOT(430, 264, 6), ROOT(540, 268, -7), ROOT(662, 262, 6)].join('') +
@@ -29,5 +28,5 @@ export const WORDMARK_SVG =
   `<circle cx="${RING.x}" cy="${RING.y}" r="78" fill="url(#menu-logo-teal)"/>` +
   `<g clip-path="url(#menu-logo-hole)"><circle cx="${RING.x}" cy="${RING.y}" r="54" fill="#4fd8ae"/><circle cx="${RING.x}" cy="${RING.y + 9}" r="54" fill="#071722"/></g>` +
   sprout(712, 118, 0.75, 28) +
-  `<g transform="translate(${RING.x} 224) scale(1.6) translate(-30 -60)">${umboBody('menu-logo-cap')}</g>` +
+  `<g transform="translate(${RING.x} 224) scale(1.18)">${umboStill('menu-logo')}</g>` +
   '</svg>';
