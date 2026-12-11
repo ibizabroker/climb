@@ -111,7 +111,9 @@ describe('the title', () => {
       expect(shelf?.tagName).toBe('BUTTON');
       expect(shelf?.getAttribute('aria-label')).toBe(shelf?.querySelector('.menu-label')?.textContent);
     }
-    expect(root.querySelector('h1')?.textContent).toBe('Umbo');
+    expect(root.querySelector('h1')?.getAttribute('aria-label')).toBe('Umbo');
+    const ids = [...root.querySelectorAll('[id]')].map((node) => node.id);
+    expect(new Set(ids).size).toBe(ids.length);
   });
 
   it('spends the release of Space so a focused button never clicks twice', () => {

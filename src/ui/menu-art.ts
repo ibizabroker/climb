@@ -1,17 +1,25 @@
 import type { ClimbView } from './menu-model';
 
+export function umboDefs(capId: string): string {
+  return `<defs><linearGradient id="${capId}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5b55c6"/><stop offset="1" stop-color="#37328c"/></linearGradient></defs>`;
+}
+
+export function umboBody(capId: string): string {
+  return (
+    '<ellipse cx="24" cy="57" rx="5" ry="3.2" fill="#cdc4dc"/><ellipse cx="36" cy="57" rx="5" ry="3.2" fill="#cdc4dc"/>' +
+    '<rect x="17" y="27" width="26" height="29" rx="10" fill="#ebe5f2"/>' +
+    '<ellipse cx="25" cy="40" rx="3.3" ry="4.4" fill="#191430"/><ellipse cx="35" cy="40" rx="3.3" ry="4.4" fill="#191430"/>' +
+    '<circle cx="26" cy="38.5" r="1" fill="#fff"/><circle cx="36" cy="38.5" r="1" fill="#fff"/>' +
+    `<path d="M3 30Q3 5 30 4q27 1 27 26-27 7-54 0Z" fill="url(#${capId})"/>` +
+    '<circle cx="17" cy="18" r="4" fill="#4fcdb9"/><circle cx="32" cy="11" r="3.2" fill="#4fcdb9"/><circle cx="44" cy="21" r="4.4" fill="#4fcdb9"/><circle cx="27" cy="25" r="2.3" fill="#4fcdb9"/>'
+  );
+}
+
 export const UMBO_SVG =
   '<svg viewBox="0 0 60 64" aria-hidden="true">' +
-  '<defs><linearGradient id="menu-umbo-cap" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5b55c6"/><stop offset="1" stop-color="#37328c"/></linearGradient></defs>' +
+  umboDefs('menu-umbo-cap') +
   '<ellipse cx="30" cy="61" rx="15" ry="2.5" fill="#06201d" opacity=".7"/>' +
-  '<g class="menu-umbo-body">' +
-  '<ellipse cx="24" cy="57" rx="5" ry="3.2" fill="#cdc4dc"/><ellipse cx="36" cy="57" rx="5" ry="3.2" fill="#cdc4dc"/>' +
-  '<rect x="17" y="27" width="26" height="29" rx="10" fill="#ebe5f2"/>' +
-  '<ellipse cx="25" cy="40" rx="3.3" ry="4.4" fill="#191430"/><ellipse cx="35" cy="40" rx="3.3" ry="4.4" fill="#191430"/>' +
-  '<circle cx="26" cy="38.5" r="1" fill="#fff"/><circle cx="36" cy="38.5" r="1" fill="#fff"/>' +
-  '<path d="M3 30Q3 5 30 4q27 1 27 26-27 7-54 0Z" fill="url(#menu-umbo-cap)"/>' +
-  '<circle cx="17" cy="18" r="4" fill="#4fcdb9"/><circle cx="32" cy="11" r="3.2" fill="#4fcdb9"/><circle cx="44" cy="21" r="4.4" fill="#4fcdb9"/><circle cx="27" cy="25" r="2.3" fill="#4fcdb9"/>' +
-  '</g></svg>';
+  `<g class="menu-umbo-body">${umboBody('menu-umbo-cap')}</g></svg>`;
 
 const VINE_WIDTH = 270;
 const VINE_HEIGHT = 440;
