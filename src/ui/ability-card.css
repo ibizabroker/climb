@@ -97,13 +97,22 @@
 
 .power-how {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: center;
   gap: 10px;
+  min-width: 0;
+  text-align: center;
 }
 
-.power-or {
+.power-or,
+.power-say {
   color: #cfc9db;
-  font: 600 16px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  font: 600 16px/1.2 ui-monospace, 'SF Mono', Menlo, monospace;
+}
+
+.power-say {
+  font-size: 18px;
 }
 
 .power-how .menu-keycap {
@@ -157,6 +166,10 @@
 .power-plate.hold {
   flex-wrap: wrap;
   justify-content: center;
+}
+
+.power-plate.hold .power-how {
+  flex: 1 1 0;
 }
 
 .power-hold {

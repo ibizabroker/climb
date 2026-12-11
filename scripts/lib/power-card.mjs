@@ -1,8 +1,14 @@
 import { getState, scriptInput, shoot } from './movement.mjs';
 import { createRig, rectOf } from './touch.mjs';
-import { checkWordless } from './wordless.mjs';
 
 const settle = (page, fn, label, arg) => page.waitForFunction(fn, arg, { timeout: 10_000 }).catch(() => Promise.reject(new Error(`never reached "${label}"`)));
+/** The words around the caps, lead then tail, as the card says them. */
+const SAYS = { dash: 'Press|to dash', glide: 'Hold jump in the air to glide' };
+/** The card's parts in reading order: the live caps (or the button) sit inside the sentence, and a glide has only the sentence. */
+const ORDER = {
+  dash: { keys: 'power-say menu-keycap power-or menu-keycap power-say', touch: 'power-say power-button power-say' },
+  glide: { keys: 'power-say', touch: 'power-say' },
+};
 const DRAWN_SHARE = 0.02;
 const NOT_THE_WORLD_SHARE = 0.4;
 
@@ -48,9 +54,9 @@ async function takeShrine(page, keyboard) {
   else await scriptInput(page, [{ step: 0, button: 'left', down: false }]);
 }
 
-const glideCard = (session, options) => powerCard(session, options, { power: 'glide', world: 'proving-glide', key: 'Space', caps: 'Space,ArrowUp' });
+const glideCard = (session, options) => powerCard(session, options, { power: 'glide', world: 'proving-glide', key: 'Space' });
 
-async function powerCard(session, { outDir, device }, { power, world, key, caps } = { power: 'dash', world: 'proving-dash', key: 'KeyX', caps: null }) {
+async function powerCard(session, { outDir, device }, { power, world, key } = { power: 'dash', world: 'proving-dash', key: 'KeyX' }) {
   const { page } = session;
   const keyboard = device === 'desktop';
   await openWithCard(page, world);
@@ -66,14 +72,14 @@ async function powerCard(session, { outDir, device }, { power, world, key, caps 
     };
     return {
       caps: [...document.querySelectorAll('.power-card .menu-keycap')].map((cap) => cap.dataset.code),
-      ors: [...document.querySelectorAll('.power-card .power-or')].map((or) => or.textContent),
+      say: [...document.querySelectorAll('.power-card .power-say')].map((el) => el.textContent),
+      order: [...document.querySelectorAll('.power-card .power-how > *')].map((el) => el.classList[0]).join(' '),
       buttons: document.querySelectorAll('.power-card .power-button').length,
       window: box('.power-window'),
       plate: box('.power-plate'),
       viewport: { width: innerWidth, height: innerHeight },
     };
   });
-  const wordless = await checkWordless(page);
   const clip = { x: card.window.left, y: card.window.top, width: card.window.right - card.window.left, height: card.window.bottom - card.window.top };
   const first = await page.screenshot({ clip });
   await page.waitForTimeout(500);
@@ -100,9 +106,8 @@ async function powerCard(session, { outDir, device }, { power, world, key, caps 
   const checks = {
     pausedOnUnlock: shown.app === 'learning' && held.tick === shown.tick,
     unlocked: held.run.powers[power],
-    capsAreTheLiveKeys: keyboard ? card.caps.join() === (caps ?? held.settings.bindings.dash.slice(0, 2).join()) : card.caps.length === 0 && card.buttons === 1,
-    orBetweenCaps: card.ors.length === Math.max(card.caps.length - 1, 0) && card.ors.every((word) => word === 'or'),
-    wordless: wordless.pass && wordless.checked > 3,
+    capsAreTheLiveKeys: power === 'glide' ? card.caps.length === 0 && card.buttons === 0 : keyboard ? card.caps.join() === held.settings.bindings.dash.join() : card.caps.length === 0 && card.buttons === 1,
+    sentenceShowsLiveCaps: card.say.join('|') === SAYS[power] && card.order === ORDER[power][keyboard ? 'keys' : 'touch'],
     demoDrawnAndMoving: demoMoved > DRAWN_SHARE,
     windowIsNotTheWorld: notTheWorld > NOT_THE_WORLD_SHARE,
     onScreen: inside(card.plate) && inside(card.window),
@@ -110,7 +115,7 @@ async function powerCard(session, { outDir, device }, { power, world, key, caps 
     resumed: afterClose.tick > closed.tick,
     afterClose: power === 'dash' ? dashes(dashed) === before + 1 : true,
   };
-  return { screenshot, card, wordless, demoMoved, notTheWorld, checks, pass: Object.values(checks).every(Boolean) };
+  return { screenshot, card, demoMoved, notTheWorld, checks, pass: Object.values(checks).every(Boolean) };
 }
 
 /** Presses dash again, with the key or the on-screen button, and waits for the sim to log the dash. */

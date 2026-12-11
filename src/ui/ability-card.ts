@@ -9,8 +9,6 @@ import { iconSvg, type IconName } from './icons';
 
 /** A press this soon after the card shows is the one that was already in the player's hand, not an answer to the card. */
 export const CARD_LOCK_MS = 400;
-/** How many of a button's keys the card shows: the first two are enough to find the button. */
-const KEYS_SHOWN = 2;
 /** A tap's click arrives within this long of its lift; one that never comes stops being swallowed after it. */
 const CLICK_GRACE_MS = 500;
 
@@ -20,15 +18,19 @@ interface PowerCard {
   readonly icon: IconName;
   /** A glide lasts as long as jump is held, so the card shows a hold and not a tap. */
   readonly hold: boolean;
+  /** The sentence, split around the keys when it shows them: what to do, then what that does. */
+  readonly say: { readonly lead: string; readonly tail: string };
+  /** Whether the sentence carries the keys (or the on-screen button) inline. Jump has too many keys to list, and its name is in the sentence. */
+  readonly keys: boolean;
 }
 
 export const POWER_CARDS: Readonly<Record<Power, PowerCard>> = {
-  dash: { button: 'dash', icon: 'dash', hold: false },
-  glide: { button: 'jump', icon: 'glide', hold: true },
+  dash: { button: 'dash', icon: 'dash', hold: false, say: { lead: 'Press', tail: 'to dash' }, keys: true },
+  glide: { button: 'jump', icon: 'glide', hold: true, say: { lead: 'Hold jump in the air to glide', tail: '' }, keys: false },
 };
 
-/** The caps the card draws for `power`, from the keys as the player has them now. */
-export const cardKeys = (power: Power, bindings: Bindings): readonly KeyCode[] => bindings[POWER_CARDS[power].button].slice(0, KEYS_SHOWN);
+/** The caps the card draws for `power`, from the keys as the player has them now. A power whose card shows no keys has none. */
+export const cardKeys = (power: Power, bindings: Bindings): readonly KeyCode[] => (POWER_CARDS[power].keys ? bindings[POWER_CARDS[power].button] : []);
 
 /** The first power an unlock event names that the card has not taught on this climb. */
 export function powerToTeach(events: readonly RunEvent[], taught: ReadonlySet<Power>): Power | null {
@@ -53,14 +55,11 @@ export interface AbilityCard {
 }
 
 const SPORES = 7;
-/** The one word on the card: between two caps it says either key does the move, so they do not read as a chord. */
-export const OR_WORD = 'or';
-
-function orMark(): HTMLElement {
-  const mark = document.createElement('span');
-  mark.className = 'power-or';
-  mark.textContent = OR_WORD;
-  return mark;
+function word(className: string, text: string): HTMLElement {
+  const el = document.createElement('span');
+  el.className = className;
+  el.textContent = text;
+  return el;
 }
 
 function keyCap(code: KeyCode): HTMLElement {
@@ -73,7 +72,7 @@ function keyCap(code: KeyCode): HTMLElement {
 
 /**
  * The card is a shrine of its own: the world dims, and under a cap with mint gills a window opens onto a little stage
- * where Umbo's own rig plays the move. Under it sits a plate in the shrine's stalk colours with the keys. `onDismiss` runs on the power's key, on Escape,
+ * where Umbo's own rig plays the move. Under it sits a plate in the shrine's stalk colours with the move in a sentence, the keys inline. `onDismiss` runs on the power's key, on Escape,
  * or on a tap that begins and ends on the card, `CARD_LOCK_MS` after it shows. The key is spent on the card so the climb never hears it.
  */
 export function createAbilityCard(root: HTMLElement, bindings: () => Bindings, onDismiss: () => void, now: () => number = () => performance.now()): AbilityCard {
@@ -140,7 +139,7 @@ export function createAbilityCard(root: HTMLElement, bindings: () => Bindings, o
 
   return {
     show(next, touch) {
-      const { button, icon, hold } = POWER_CARDS[next];
+      const { button, icon, hold, say, keys } = POWER_CARDS[next];
       power = next;
       shownAt = now();
       plate.className = `power-plate${hold ? ' hold' : ''}`;
@@ -150,17 +149,19 @@ export function createAbilityCard(root: HTMLElement, bindings: () => Bindings, o
       mark.innerHTML = iconSvg(icon);
       const how = document.createElement('div');
       how.className = 'power-how';
-      if (touch) {
+      if (keys && touch) {
         const press = document.createElement('div');
         press.className = 'power-button';
         press.innerHTML = iconSvg(button === 'dash' ? 'dash' : 'jump');
         how.append(press);
-      } else {
+      } else if (keys) {
         const caps = cardKeys(next, bindings()).map(keyCap);
-        how.append(...caps.flatMap((cap, i) => (i === 0 ? [cap] : [orMark(), cap])));
+        how.append(...caps.flatMap((cap, i) => (i === 0 ? [cap] : [word('power-or', 'or'), cap])));
       }
+      how.prepend(word('power-say', say.lead));
+      if (say.tail) how.append(word('power-say', say.tail));
       const bar = hold ? [Object.assign(document.createElement('div'), { className: 'power-hold' })] : [];
-      plate.replaceChildren(...(touch ? [] : [mark]), how, ...bar);
+      plate.replaceChildren(...(keys && touch ? [] : [mark]), how, ...bar);
       const { left, right, bottom, top } = DEMO_STAGES[next].view;
       card.style.setProperty('--aspect', String((right - left) / (top - bottom)));
       card.hidden = false;
