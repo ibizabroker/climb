@@ -341,6 +341,7 @@ const menu = createMenu({
   dispatch,
   continueView: () => (resume ? continueOf(resume.start.checkpoint, world, worldId) : null),
   climb: () => climbOf(current, world, worldId, session.kind !== 'playing' && saveOf(current, world, worldId, stepOffset) !== null),
+  sound: audio.playMenu,
   onSettings: (next) => {
     settings = next;
     saveSettings(settings);

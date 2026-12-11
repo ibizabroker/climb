@@ -223,6 +223,34 @@ function landing(speed: number): Cue {
   );
 }
 
+export type MenuCue = 'move' | 'select' | 'back';
+
+/** Soft wooden plucks on the score's own notes, quieter than any game cue, so a menu never beeps. */
+export const MENU_SOUNDS: Readonly<Record<MenuCue, Sound>> = {
+  move: {
+    reverb: 0.2,
+    layers: [
+      { kind: 'tone', wave: 'triangle', freq: { from: A4, to: A4 * 0.97 }, gain: 0.05, attack: 0.004, release: 0.09 },
+      { kind: 'noise', filter: 'bandpass', freq: { from: 1500, to: 700 }, q: 1.2, gain: 0.025, attack: 0.002, release: 0.035 },
+    ],
+  },
+  select: {
+    reverb: 0.4,
+    layers: [
+      { kind: 'tone', wave: 'triangle', freq: { from: D4, to: D4 }, gain: 0.1, attack: 0.004, release: 0.22 },
+      { kind: 'tone', wave: 'sine', freq: { from: A4, to: A4 }, gain: 0.07, attack: 0.004, release: 0.3, delay: 0.06 },
+      { kind: 'noise', filter: 'lowpass', freq: { from: 700, to: 250 }, q: 0.7, gain: 0.05, attack: 0.004, release: 0.08 },
+    ],
+  },
+  back: {
+    reverb: 0.3,
+    layers: [
+      { kind: 'tone', wave: 'triangle', freq: { from: A3, to: A3 * 0.94 }, gain: 0.07, attack: 0.004, release: 0.16 },
+      { kind: 'noise', filter: 'lowpass', freq: { from: 600, to: 250 }, q: 0.7, gain: 0.03, attack: 0.004, release: 0.06 },
+    ],
+  },
+};
+
 export function cueFor(event: RunEvent): Cue {
   switch (event.kind) {
     case 'jumped':

@@ -37,6 +37,7 @@ function mount(settings: Settings) {
     dispatch: (action) => void dispatched.push(action),
     continueView: () => null,
     climb: () => CLIMB,
+    sound: () => {},
     onSettings: (settings) => void saved.push(settings),
     onQuality: () => {},
   });

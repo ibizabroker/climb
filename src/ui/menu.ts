@@ -1,4 +1,5 @@
 import './menu.css';
+import type { MenuCue } from '../audio/cues';
 import { DEFAULT_BINDINGS, PAUSE_ALWAYS, holderOf, isBindable, keyCapText, keyName, pausesWith, rebind, type Action, type Bindings, type KeyCode } from '../input/bindings';
 import { COLUMN_WIDTH, type ColumnViewport } from '../render/layout';
 import type { QualitySetting, Settings } from '../store/settings';
@@ -19,6 +20,8 @@ export interface MenuDeps {
   readonly dispatch: (action: AppAction) => void;
   readonly continueView: () => ContinueView | null;
   readonly climb: () => ClimbView;
+  /** Hears the menu: a highlight that moved, an item chosen, a step back. */
+  readonly sound: (cue: MenuCue) => void;
   /** Volumes and the touch buttons, as they change. */
   readonly onSettings: (settings: Settings) => void;
   /** A quality pick rebuilds the renderer, so the page reloads. */
@@ -65,7 +68,7 @@ const fraction = (v: number, { min, max }: Range) => (v - min) / (max - min);
 const notch = (f: number, { min, max }: Range) =>
   min + (Math.min(SLIDER_STEPS, Math.max(0, Math.round(f * SLIDER_STEPS))) / SLIDER_STEPS) * (max - min);
 
-export function createMenu({ root, settings: initial, dispatch, continueView, climb, onSettings, onQuality }: MenuDeps): Menu {
+export function createMenu({ root, settings: initial, dispatch, continueView, climb, sound, onSettings, onQuality }: MenuDeps): Menu {
   const coarse = window.matchMedia('(pointer: coarse)');
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const overlay = el('div', '');
@@ -97,6 +100,8 @@ export function createMenu({ root, settings: initial, dispatch, continueView, cl
   let column: HTMLElement | null = null;
   /** The key slot waiting for a press. Every key goes to it until Escape cancels. */
   let capturing: { readonly action: Action; readonly slot: number } | null = null;
+  /** A press that moves focus by itself, a tap or a click, is heard as the choice it is, not as a hover first. */
+  let pointerFocus = false;
   const currentItem = (): Item | undefined => items[at.row]?.[at.col];
 
   function placeUmbo(hop: boolean): void {
@@ -124,7 +129,9 @@ export function createMenu({ root, settings: initial, dispatch, continueView, cl
   function focus(row: number, col: number, hop = true): void {
     const line = controls[row];
     if (!line) return;
+    const before = at;
     at = { row, col: Math.min(col, line.length - 1) };
+    if (hop && !pointerFocus && (at.row !== before.row || at.col !== before.col)) sound('move');
     for (const node of controls.flat()) node.classList.remove('focused');
     const node = line[at.col];
     node?.classList.add('focused');
@@ -139,6 +146,9 @@ export function createMenu({ root, settings: initial, dispatch, continueView, cl
   }
 
   function activate(item: Item): void {
+    const unchanged = item.kind === 'choice' && item.value === settings.quality;
+    const leaves = (item.kind === 'shelf' || item.kind === 'card' || item.kind === 'pill') && item.action.kind === 'back';
+    if (!unchanged) sound(leaves ? 'back' : 'select');
     capturing = item.kind === 'key' ? { action: item.action, slot: item.slot } : null;
     for (const refresh of refreshers) refresh();
     if (item.kind === 'key') announce(`${ACTION_NAMES[item.action]}: press a key. Escape cancels.`);
@@ -156,7 +166,10 @@ export function createMenu({ root, settings: initial, dispatch, continueView, cl
   function nudge(item: Item, direction: -1 | 1): boolean {
     if (item.kind !== 'slider') return false;
     const f = fraction(item.get(settings), item.range) + direction / SLIDER_STEPS;
-    changeSettings(item.set(settings, notch(f, item.range)));
+    const next = item.set(settings, notch(f, item.range));
+    const moved = item.get(next) !== item.get(settings);
+    changeSettings(next);
+    if (moved) sound('move');
     return true;
   }
 
@@ -361,11 +374,13 @@ export function createMenu({ root, settings: initial, dispatch, continueView, cl
     if (event.repeat) return;
     if (event.code === PAUSE_ALWAYS) {
       capturing = null;
+      sound('back');
       for (const refresh of refreshers) refresh();
       announce('Cancelled.');
     } else if (isBindable(event.code)) {
       const before = settings.bindings;
       capturing = null;
+      sound('select');
       const next = rebind(before, target.action, target.slot, event.code);
       if (next !== before) changeSettings({ ...settings, bindings: next });
       announce(describeRebind(before, target, event.code));
@@ -374,6 +389,7 @@ export function createMenu({ root, settings: initial, dispatch, continueView, cl
   }
 
   function onKey(event: KeyboardEvent): void {
+    pointerFocus = false;
     if (state.kind === 'scene' || state.kind === 'finished' || state.kind === 'crossing' || state.kind === 'learning') return;
     if (state.kind === 'playing') {
       if (pausesWith(settings.bindings, event.code) && !event.repeat) dispatch({ kind: 'pause' });
@@ -397,7 +413,10 @@ export function createMenu({ root, settings: initial, dispatch, continueView, cl
       if (!item || !nudge(item, direction)) focus(at.row, Math.max(0, at.col + direction));
     } else if (nav === 'confirm') {
       if (item) activate(item);
-    } else dispatch({ kind: 'back' });
+    } else {
+      if (state.kind !== 'title') sound('back');
+      dispatch({ kind: 'back' });
+    }
   }
 
   /** A focused button clicks when Space comes up, so the menu spends that release too, and a press it handled never acts twice. */
@@ -405,6 +424,12 @@ export function createMenu({ root, settings: initial, dispatch, continueView, cl
     if (isMenu(state) && NAV_KEYS[event.code] === 'confirm') event.preventDefault();
   }
 
+  overlay.addEventListener('pointerdown', () => (pointerFocus = true), { capture: true });
+  const pointerUp = (event: PointerEvent) => {
+    if (event.pointerType === 'mouse') pointerFocus = false;
+  };
+  overlay.addEventListener('pointerup', pointerUp, { capture: true });
+  overlay.addEventListener('pointercancel', pointerUp, { capture: true });
   window.addEventListener('keydown', onKey, { capture: true });
   window.addEventListener('keyup', onKeyUp, { capture: true });
 
