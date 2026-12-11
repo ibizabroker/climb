@@ -50,8 +50,10 @@ export interface AudioEngine {
 }
 
 const DEFAULT_VOLUME = 0.8;
-const GESTURES = ['pointerup', 'touchend', 'keydown'] as const;
+const GESTURES = ['mousedown', 'pointerup', 'touchend', 'keydown'] as const;
 const DUCK = { gain: 0.5, hold: 0.5, fall: 0.05, rise: 0.3 } as const;
+/** How long a menu sound waits for the gesture that made it to start the audio. */
+const UNLOCK_WAIT_MS = 500;
 const VOLUME_RAMP = 0.03;
 /** How fast the muffle opens all the way, as when the veil splits. */
 const UNMUFFLE_SECONDS = 1;
@@ -151,6 +153,7 @@ export function createAudio(target: Window): AudioEngine {
   const cuesPlayed: AudioDebug['cuesPlayed'] = {};
   const menuPlayed: Record<MenuCue, number> = { move: 0, select: 0, back: 0 };
   const ascent = createAscent();
+  let waiting: { readonly cue: MenuCue; readonly at: number } | null = null;
 
   const cutSlide = (): void => {
     if (!slide) return;
@@ -184,13 +187,21 @@ export function createAudio(target: Window): AudioEngine {
     slide = { gain, source };
   };
 
+  const startMenu = (cue: MenuCue): void => {
+    if (!graph) return;
+    pool.start(playSound(graph.stage, MENU_SOUNDS[cue]), graph.ctx.currentTime);
+    menuPlayed[cue]++;
+  };
+
   const unlock = (): void => {
     if (!AudioContextCtor) return;
     if (!graph) {
       graph = buildGraph(AudioContextCtor, volumes);
       const { ctx } = graph;
       ctx.onstatechange = () => {
-        if (ctx.state !== 'running') cutSlide();
+        if (ctx.state !== 'running') return cutSlide();
+        if (waiting && target.performance.now() - waiting.at < UNLOCK_WAIT_MS) startMenu(waiting.cue);
+        waiting = null;
       };
     }
     if (graph.ctx.state !== 'running') void graph.ctx.resume().catch(() => {});
@@ -211,9 +222,9 @@ export function createAudio(target: Window): AudioEngine {
       if (graph?.ctx.state === 'running') pool.start(playSound(graph.stage, sound, 0), graph.ctx.currentTime);
     },
     playMenu(cue) {
-      if (graph?.ctx.state !== 'running') return;
-      pool.start(playSound(graph.stage, MENU_SOUNDS[cue]), graph.ctx.currentTime);
-      menuPlayed[cue]++;
+      if (!graph) return;
+      if (graph.ctx.state === 'running') startMenu(cue);
+      else waiting = { cue, at: target.performance.now() };
     },
     play(events, height) {
       const entered = events.find((event) => event.kind === 'sectionEntered');
