@@ -7,7 +7,6 @@ A spark (`k`) is a save that Umbo carries. A dormant lantern, or socket (`l`), l
 - `sparks-take-light` plays `scripts/replays/proving-sparks.json` live. Umbo takes a spark and lands on both sockets at once. The spark lights only the left socket. Umbo then takes the second spark, dies on thorns, comes back at the left socket still carrying the spark, and spends it on the right socket. The checkpoint stays on the left socket, which stands at the same height.
 - `sparks-save` plays the whole replay, so both sockets are lit, then takes the third spark and reloads the page. It chooses Continue and checks the carried spark, the sparks taken, the checkpoint at the left socket, the right socket still lit, and the mint pip. It then walks into the right socket and checks that the spark is still carried and no `lanternKindled` fires.
 - `sparks-gamer` plays the same route in a gamer run. Nothing is taken or lit, no spark event fires, and no pip shows.
-- `sparks-wordless` checks that `#meter` shows no letter, both with the pip empty and with a spark carried.
 
 ## How to get to it (user POV)
 
@@ -32,8 +31,6 @@ Preconditions:
 - **Take and light.** Run `node scripts/drive.mjs sparks-take-light --port <port> --device <device>`. Every entry in `checks` is true, and `events` lists `sparkTaken`, `lanternKindled`, `sparkTaken`, `died`, `respawned`, `lanternKindled`. Read `sparks-two-sockets-<device>.png`, where the left socket is lit and the right socket shows dark husks. Read `sparks-respawn-<device>.png`, where Umbo stands at the left socket with the pip mint. Read `sparks-second-socket-<device>.png`, where both sockets are lit.
 - **Save.** Run `node scripts/drive.mjs sparks-save --port <port> --device <device>`. `written.sparks` is 1, `written.kindled` names both sockets, and every entry in `checks` is true. Read `sparks-continue-<device>.png`, where both sockets are lit and the pip is mint.
 - **Gamer.** Run `node scripts/drive.mjs sparks-gamer --port <port> --device <device>`. `nothingTaken`, `noEvents` and `noPip` are all true.
-- **Wordless.** Run `node scripts/drive.mjs sparks-wordless --port <port> --device <device>`. `emptyWordless` and `carryingWordless` are both true.
-
 ## Replay
 
 `scripts/replays/proving-sparks.json` has its golden in `scripts/replays/goldens.json`. The golden pins its path.

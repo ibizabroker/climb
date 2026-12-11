@@ -22,7 +22,7 @@ Run with `node scripts/drive.mjs <scenario> --port <port> --device <device> --ou
 
 - **Clear.** `hollow-clear` on `desktop`. `drift` is `[]`, `seeds` and `potions` are 0, `lanterns` is 1.
 - **Secrets.** `hollow-secrets` on `pixel-7`. `drift` is `[]`, `seeds` is 2, `potions` is 1.
-- **Moments.** `hollow-moments` on `iphone-13`. Every `shots[].onScreen` is `true`. Open each `hollow-<moment>-iphone-13.png` and check the crumbler or thorns read without words.
+- **Moments.** `hollow-moments` on `iphone-13`. Every `shots[].onScreen` is `true`. Open each `hollow-<moment>-iphone-13.png` and check the crumbler or thorns read at a glance.
 - **Fuzz.** `hollow-fuzz` on `desktop`. `framesInsideSolid` is 0 and the console is clean.
 - **Units.** `npm test` runs `src/game/b-hollow.test.ts`, and the replay goldens include both Hollow replays.
 

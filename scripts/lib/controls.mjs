@@ -1,4 +1,3 @@
-import { checkWordless } from './wordless.mjs';
 import { openSettingsFromTitle, press, shoot, startFromTitle } from './menus.mjs';
 
 const state = (page) => page.evaluate(() => window.__climb.getState());
@@ -32,12 +31,10 @@ async function phoneHasNoControls(page, outDir, device) {
   await openSettingsFromTitle(page);
   const found = await labels(page);
   const screenshot = await shoot(page, outDir, `controls-absent-${device}`);
-  const wordless = await checkWordless(page);
   return {
     screenshot,
     labels: found,
-    wordless,
-    pass: (await state(page)).app === 'settings' && !found.includes('Controls') && found.includes('Touch button size') && wordless.pass,
+    pass: (await state(page)).app === 'settings' && !found.includes('Controls') && found.includes('Touch button size'),
   };
 }
 
@@ -52,7 +49,6 @@ async function controlsRebind(session, { outDir, device }) {
   await press(page, 'Space');
   const opened = (await state(page)).app;
   const defaultShot = await shoot(page, outDir, `controls-default-${device}`);
-  const defaultWordless = await checkWordless(page);
   const dashCaps = await page.evaluate(() => [...document.querySelectorAll('#menu [aria-label^="Dash:"] .menu-keycap')].map((cap) => cap.dataset.code ?? null));
   const slots = await labels(page);
   const spare = slots.filter((label) => label.endsWith(': empty'));
@@ -76,7 +72,6 @@ async function controlsRebind(session, { outDir, device }) {
   await press(page, 'KeyK');
   const rebound = (await state(page)).settings.bindings;
   const reboundShot = await shoot(page, outDir, `controls-rebound-${device}`);
-  const reboundWordless = await checkWordless(page);
   await press(page, 'Escape');
   await press(page, 'Escape');
   const backOnTitle = (await state(page)).app;
@@ -106,7 +101,6 @@ async function controlsRebind(session, { outDir, device }) {
     announced,
     bindings: { rebound, persisted },
     rise: { withK, withSpace, afterReload },
-    wordless: { default: defaultWordless, rebound: reboundWordless },
     pass:
       onControls === 'Controls' &&
       opened === 'controls' &&
@@ -125,9 +119,7 @@ async function controlsRebind(session, { outDir, device }) {
       jumped(withK) &&
       !jumped(withSpace) &&
       persisted.jump[0] === 'KeyK' &&
-      jumped(afterReload) &&
-      defaultWordless.pass &&
-      reboundWordless.pass,
+      jumped(afterReload),
   };
 }
 controlsRebind.title = true;

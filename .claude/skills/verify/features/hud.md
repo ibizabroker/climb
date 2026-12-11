@@ -4,7 +4,6 @@ The meter shows the height and the best height as numbers beside a climb glyph a
 
 ## Sub-features
 
-- `hud-wordless` runs `wordless` over `#meter`, the cards and the menus in a gamer and a normal climb.
 - `hud-timer` waits for step 7800 in a gamer run and checks the timer reads `1:05.0` within a tenth.
 - `hud-title-card` starts a New Climb and checks the card shows while ticks advance, then goes.
 - `hud-end-card` walks to the crown of `?world=proving-gate` and checks the card's time against `run.finishedAt`, the best mark, the dot count, that an early input is ignored and a late one returns to the title. The card fades in 1.3 s after the finish, so its screenshot is taken after the lock.

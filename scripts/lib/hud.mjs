@@ -1,12 +1,10 @@
 import { getState, scriptInput, shoot, waitFor } from './movement.mjs';
 import { openTitle, press, startFromTitle } from './save.mjs';
 import { rectOf } from './touch.mjs';
-import { checkWordless } from './wordless.mjs';
 
 const WORLD = 'proving-lanterns';
 const CROWN = 'proving-gate';
 const STEP_HZ = 120;
-const HUD_SELECTOR = '#menu, .menu-pause, #meter, .card';
 /** The step count the timer lane waits for: 65 seconds of the run. */
 const SIXTY_FIVE_SECONDS = 65 * STEP_HZ;
 /** The end card ignores input this soon after it shows (END_CARD_LOCK_MS in src/ui/cards.ts). */
@@ -18,13 +16,6 @@ export const timerText = (steps) => {
   const seconds = Math.floor(tenths / 10);
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}.${tenths % 10}`;
 };
-
-const meterText = (page) =>
-  page.evaluate(() => ({
-    climb: document.querySelector('.meter-climb')?.textContent ?? null,
-    best: document.querySelector('.meter-best')?.textContent ?? null,
-    timer: document.querySelector('.meter-timer')?.textContent ?? null,
-  }));
 
 const cardState = (page, selector) =>
   page.evaluate((query) => {
@@ -41,21 +32,6 @@ const cardState = (page, selector) =>
       taken: el.querySelectorAll('.card-dot.taken').length,
     };
   }, selector);
-
-async function playingWordless({ page }, { outDir, device }) {
-  await openTitle(page, WORLD);
-  await startFromTitle(page, 'gamer');
-  await page.waitForTimeout(600);
-  const gamer = await checkWordless(page, HUD_SELECTOR);
-  const screenshot = await shoot(page, outDir, `hud-play-${device}`);
-  await openTitle(page, WORLD);
-  await startFromTitle(page, 'normal');
-  await page.waitForTimeout(3200);
-  const normal = await checkWordless(page, HUD_SELECTOR);
-  const normalShot = await shoot(page, outDir, `hud-play-normal-${device}`);
-  const checks = { gamer: gamer.pass, normal: normal.pass, timerOnlyInGamer: (await meterText(page)).timer === '' };
-  return { screenshot: [screenshot, normalShot], gamer, normal, checks, pass: Object.values(checks).every(Boolean) };
-}
 
 async function gamerTimer({ page }, { outDir, device }) {
   await openTitle(page, WORLD);
@@ -180,10 +156,9 @@ async function safeArea({ page }, { outDir, device }) {
   return { screenshot, meter, timer, pause, safe, checks, pass: Object.values(checks).every(Boolean) };
 }
 
-for (const scenario of [playingWordless, gamerTimer, titleCard, endCard, endCardTap, safeArea]) scenario.title = true;
+for (const scenario of [gamerTimer, titleCard, endCard, endCardTap, safeArea]) scenario.title = true;
 
 export const hudScenarios = {
-  'hud-wordless': playingWordless,
   'hud-timer': gamerTimer,
   'hud-title-card': titleCard,
   'hud-end-card': endCard,

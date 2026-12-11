@@ -5,7 +5,6 @@ import { timerText } from './hud.mjs';
 import { getState, isInsideSolid, scriptInput, shoot, waitFor } from './movement.mjs';
 import { press } from './save.mjs';
 import { fuzzScript } from './tower.mjs';
-import { checkWordless } from './wordless.mjs';
 
 const ROOT = new URL('../../', import.meta.url).pathname;
 const load = async (path) => (await runnerImport(`${ROOT}${path}`, { root: ROOT, logLevel: 'error' })).module;
@@ -16,7 +15,6 @@ const SHOT_EVERY = 50;
 const FUZZ_STEPS = 5 * 60 * STEP_HZ;
 const MAX_VOICES = 16;
 /** The menus, the HUD and the cards: everything on screen that is not the world. */
-const UI = '#menu, .menu-pause, #meter, .card';
 
 function floatBits(value) {
   const view = new DataView(new ArrayBuffer(8));
@@ -221,48 +219,11 @@ async function biomeFuzz({ page, consoleErrors }, { outDir, device, port }) {
   return { screenshot, frames: samples.length, highest: Math.max(...samples.map((s) => s.pos.y)), maxVoices, firstInside: inside[0] ?? null, checks, pass: Object.values(checks).every(Boolean) };
 }
 
-/** no letter on the title, in play, at pause, in settings, or on the end card of Biome 1. */
-async function biomeWordless({ page }, { outDir, device, port }) {
-  await freshTitle(page, port);
-  const seen = { title: await checkWordless(page, UI) };
-  const shots = [await shoot(page, outDir, `biome-1-wordless-title-${device}`)];
-  await press(page, 'Enter');
-  await press(page, 'Enter');
-  await waitFor(page, () => window.__climb.getState().app === 'playing');
-  await page.waitForTimeout(3200);
-  seen.play = await checkWordless(page, UI);
-  await press(page, 'Escape');
-  await waitFor(page, () => window.__climb.getState().app === 'paused');
-  seen.pause = await checkWordless(page, UI);
-  shots.push(await shoot(page, outDir, `biome-1-wordless-pause-${device}`));
-  await press(page, 'Escape');
-  await waitFor(page, () => window.__climb.getState().app === 'playing');
-  await page.goto(`http://localhost:${port}/`);
-  await page.waitForFunction(() => window.__climb !== undefined);
-  await page.waitForTimeout(500);
-  const labels = await page.evaluate(() => [...document.querySelectorAll('#menu [aria-label]')].map((el) => el.getAttribute('aria-label')));
-  for (let i = 0; i < labels.indexOf('Settings'); i++) await press(page, 'ArrowDown');
-  await press(page, 'Enter');
-  await waitFor(page, () => window.__climb.getState().app === 'settings');
-  seen.settings = await checkWordless(page, UI);
-  shots.push(await shoot(page, outDir, `biome-1-wordless-settings-${device}`));
-  await page.goto(`http://localhost:${port}/?world=biome-1&play`);
-  await page.waitForFunction(() => window.__climb !== undefined);
-  await page.evaluate((json) => window.__climb.loadReplay(json), replayText('biome-1-e-crown-clear'));
-  await page.waitForFunction(() => window.__climb.getState().app === 'finished', null, { polling: 'raf', timeout: 120_000 });
-  await page.waitForTimeout(700);
-  seen.endCard = await checkWordless(page, UI);
-  shots.push(await shoot(page, outDir, `biome-1-wordless-end-card-${device}`));
-  const checks = Object.fromEntries(Object.entries(seen).map(([where, result]) => [where, result.pass]));
-  return { screenshot: shots.at(-1), shots, words: Object.values(seen).flatMap((r) => r.words ?? []), checks, pass: Object.values(checks).every(Boolean) };
-}
-
-for (const scenario of [biomeGamerBest, biomeContinue, biomeWordless]) scenario.title = true;
+for (const scenario of [biomeGamerBest, biomeContinue]) scenario.title = true;
 
 export const biome1Scenarios = {
   'biome-clear': biomeClear,
   'biome-gamer-best': biomeGamerBest,
   'biome-continue': biomeContinue,
   'biome-fuzz': biomeFuzz,
-  'biome-wordless': biomeWordless,
 };

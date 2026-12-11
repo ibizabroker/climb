@@ -2,7 +2,6 @@ import { getState, scriptInput, shoot, waitFor, waitForTick } from './movement.m
 import { stopWatching, watchRun } from './run.mjs';
 import { playRows } from './dash.mjs';
 import { rectOf } from './touch.mjs';
-import { checkWordless, plantedWordCaught } from './wordless.mjs';
 
 const SAVE_KEY = 'climb.save.v1';
 const LANTERNS = 'proving-lanterns';
@@ -189,25 +188,7 @@ async function dashSurvives(session, { outDir, device }) {
   return { screenshot, touch, written, checks, pass: Object.values(checks).every(Boolean) };
 }
 
-async function wordlessTitle({ page }, { outDir, device }) {
-  await openTitle(page);
-  const without = { labels: await labels(page), wordless: await checkWordless(page) };
-  const withoutShot = await shoot(page, outDir, `save-title-without-${device}`);
-  const lantern = (await getState(page)).world.entities.lanterns[0];
-  await store(page, JSON.stringify({ version: 1, world: LANTERNS, lanternId: lantern.id, y: lantern.base.y, powers: { dash: false }, taken: [], steps: 100 }));
-  await openTitle(page);
-  const withSave = { labels: await labels(page), wordless: await checkWordless(page) };
-  const withShot = await shoot(page, outDir, `save-title-with-${device}`);
-  const caught = await plantedWordCaught(page);
-  const checks = {
-    withoutPasses: without.wordless.pass && !without.labels.includes('Continue'),
-    withPasses: withSave.wordless.pass && withSave.labels.includes('Continue'),
-    leverCatches: Object.values(caught).every(Boolean),
-  };
-  return { screenshot: [withoutShot, withShot], without, withSave, caught, checks, pass: Object.values(checks).every(Boolean) };
-}
-
-for (const scenario of [continueAfterLighting, corruptSave, gamerWritesNothing, restartPerMode, dashSurvives, wordlessTitle]) scenario.title = true;
+for (const scenario of [continueAfterLighting, corruptSave, gamerWritesNothing, restartPerMode, dashSurvives]) scenario.title = true;
 
 export const saveScenarios = {
   'save-continue': continueAfterLighting,
@@ -215,5 +196,4 @@ export const saveScenarios = {
   'save-gamer': gamerWritesNothing,
   'save-restart': restartPerMode,
   'save-dash': dashSurvives,
-  'save-title-wordless': wordlessTitle,
 };

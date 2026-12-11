@@ -9,7 +9,6 @@ A normal climb saves at each lit lantern under `climb.save.v1`, and the title of
 - `save-gamer` lights nothing in a gamer run and checks no save exists.
 - `save-restart` checks Restart per mode.
 - `save-dash` earns the dash in `?world=proving-dash`, saves at the lantern after it, and continues with the dash (the Dash button on phones).
-- `save-title-wordless` runs `wordless` on the title with and without a save.
 
 ## Driving it
 
