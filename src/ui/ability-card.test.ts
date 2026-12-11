@@ -1,21 +1,20 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it } from 'vitest';
-import { DEFAULT_BINDINGS, rebind } from '../input/bindings';
+import { DEFAULT_BINDINGS, keyCapText, rebind, type KeyCode } from '../input/bindings';
 import type { RunEvent } from '../sim/events';
 import { cardKeys, CARD_LOCK_MS, closesCard, createAbilityCard, powerToTeach, type AbilityCard } from './ability-card';
 
 const press = (code: string, extra: Partial<KeyboardEventInit> = {}) => ({ code, repeat: false, metaKey: false, ctrlKey: false, altKey: false, ...extra });
 
 describe('cardKeys', () => {
-  it('shows the first two keys of the power, not all four of Jump', () => {
+  it('shows every key of dash, and none for glide', () => {
     expect(cardKeys('dash', DEFAULT_BINDINGS)).toEqual(['KeyX', 'KeyJ']);
-    expect(cardKeys('glide', DEFAULT_BINDINGS)).toEqual(['Space', 'ArrowUp']);
+    expect(cardKeys('glide', DEFAULT_BINDINGS)).toEqual([]);
   });
 
   it('reads the keys as the player has rebound them', () => {
     const bound = rebind(rebind(DEFAULT_BINDINGS, 'dash', 0, 'KeyK'), 'jump', 0, 'KeyV');
     expect(cardKeys('dash', bound)).toEqual(['KeyK', 'KeyJ']);
-    expect(cardKeys('glide', bound)[0]).toBe('KeyV');
   });
 });
 
@@ -78,6 +77,9 @@ describe('the card', () => {
     return event;
   };
 
+  const sentence = (el: HTMLElement) =>
+    [...el.querySelectorAll('.power-how > *')].map((part) => (part.classList.contains('menu-keycap') ? `[${keyCapText((part as HTMLElement).dataset.code as KeyCode)}]` : part.textContent)).join(' ');
+
   it("draws the player's own caps, and the on-screen button on a touch screen", () => {
     card.show('dash', false);
     expect([...root.querySelectorAll<HTMLElement>('.menu-keycap')].map((cap) => cap.dataset.code)).toEqual(['KeyX', 'KeyJ']);
@@ -86,20 +88,43 @@ describe('the card', () => {
     expect(root.querySelectorAll('.power-button').length).toBe(1);
   });
 
-  it('puts "or" between neighbouring caps, so they read as alternatives, and none beside a lone cap or a button', () => {
-    const how = () => [...root.querySelectorAll('.power-how > *')].map((el) => (el.classList.contains('power-or') ? el.textContent : el.className));
+  it('says a dash in a sentence with its keys inline', () => {
     card.show('dash', false);
-    expect(how()).toEqual(['menu-keycap', 'or', 'menu-keycap']);
+    expect(sentence(root)).toBe(`Press [${keyCapText('KeyX')}] or [${keyCapText('KeyJ')}] to dash`);
+  });
+
+  it('says a glide as a hold of jump in the air, with no keys or button, on a keyboard or a touch screen', () => {
+    for (const touch of [false, true]) {
+      card.show('glide', touch);
+      expect(sentence(root)).toBe('Hold jump in the air to glide');
+      expect(root.querySelectorAll('.menu-keycap, .power-button, .power-or').length).toBe(0);
+    }
+  });
+
+  it('puts the on-screen button where the dash caps go on a touch screen, with no "or"', () => {
     card.show('dash', true);
-    expect(how()).toEqual(['power-button']);
+    expect(sentence(root)).toBe('Press  to dash');
+    expect(root.querySelectorAll('.power-or').length).toBe(0);
+    expect(root.querySelectorAll('.power-button').length).toBe(1);
+  });
+
+  it('follows a rebind the next time the card opens', () => {
+    let bound = DEFAULT_BINDINGS;
+    const fresh = document.createElement('div');
+    const live = createAbilityCard(fresh, () => bound, () => {}, () => clock);
+    live.show('dash', false);
+    expect(sentence(fresh)).toContain(`[${keyCapText('KeyX')}]`);
+    bound = rebind(bound, 'dash', 0, 'KeyK');
+    live.show('dash', false);
+    expect(sentence(fresh)).toBe(`Press [${keyCapText('KeyK')}] or [${keyCapText('KeyJ')}] to dash`);
+    live.hide();
   });
 
   it('shows no "or" when only one key is bound', () => {
     const lone = document.createElement('div');
     const one = createAbilityCard(lone, () => ({ ...DEFAULT_BINDINGS, dash: ['KeyX'] }), () => {}, () => clock);
     one.show('dash', false);
-    expect(lone.querySelectorAll('.menu-keycap').length).toBe(1);
-    expect(lone.querySelectorAll('.power-or').length).toBe(0);
+    expect(sentence(lone)).toBe(`Press [${keyCapText('KeyX')}] to dash`);
     one.hide();
   });
 
