@@ -53,3 +53,19 @@ export function vineSvg(view: ClimbView): string {
     '</svg>'
   );
 }
+
+const BONE = '#efe6cf';
+const INK = '#140c1a';
+
+/** A deadly mushroom: a spotted cap for the skull's top, hollow eyes, a stem for the jaw with its teeth, and crossed stalks behind. */
+export const DEATH_CAP_SVG =
+  '<svg viewBox="0 0 96 84" aria-hidden="true"><defs><linearGradient id="menu-death-cap" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e2493b"/><stop offset="1" stop-color="#9a2434"/></linearGradient></defs>' +
+  `<g stroke="${INK}" stroke-width="3" stroke-linejoin="round" paint-order="stroke">` +
+  `<g stroke-linecap="round"><path d="M11 53 85 79M85 53 11 79" stroke="${INK}" stroke-width="11" fill="none"/><path d="M11 53 85 79M85 53 11 79" stroke="${BONE}" stroke-width="6" fill="none"/></g>` +
+  `<g fill="${BONE}" stroke="none"><circle cx="11" cy="53" r="5"/><circle cx="85" cy="53" r="5"/><circle cx="11" cy="79" r="5"/><circle cx="85" cy="79" r="5"/></g>` +
+  `<rect x="27" y="45" width="42" height="21" rx="8" fill="${BONE}"/>` +
+  '<path d="M7 41Q7 4 48 3Q89 4 89 41Q89 48 82 48H14Q7 48 7 41Z" fill="url(#menu-death-cap)"/></g>' +
+  `<g fill="${BONE}"><circle cx="24" cy="19" r="5.5"/><circle cx="46" cy="12" r="5"/><circle cx="68" cy="18" r="6.5"/><circle cx="82" cy="31" r="3.5"/><circle cx="12" cy="31" r="3.5"/><circle cx="57" cy="24" r="2.5"/></g>` +
+  `<g fill="${INK}"><ellipse cx="34" cy="34" rx="9" ry="8"/><ellipse cx="62" cy="34" rx="9" ry="8"/><path d="M48 35.5 44 43h8Z"/></g>` +
+  `<g stroke="${INK}" stroke-width="2" stroke-linecap="round"><path d="M35 54v10M42.5 54v10M50 54v10M57.5 54v10" fill="none"/></g>` +
+  '</svg>';
