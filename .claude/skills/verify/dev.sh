@@ -38,8 +38,8 @@ start)
 doctor)
 	[ -e "$pidfile" ] || { echo "no pidfile for port $port, this skill did not start it" >&2; exit 1; }
 	kill -0 "$(cat "$pidfile")" 2>/dev/null || { echo "pid $(cat "$pidfile") is not running" >&2; exit 1; }
-	curl -sf "http://localhost:$port/" | grep -q '<title>Climb</title>' ||
-		{ echo "port $port does not serve the Climb page" >&2; exit 1; }
+	curl -sf "http://localhost:$port/" | grep -q '<title>Umbo</title>' ||
+		{ echo "port $port does not serve the Umbo page" >&2; exit 1; }
 	echo "ok port=$port pid=$(cat "$pidfile") head=$(git -C "$root" rev-parse --short HEAD)"
 	;;
 stop)
