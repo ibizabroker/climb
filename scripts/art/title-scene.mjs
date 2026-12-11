@@ -26,7 +26,6 @@ async function paint({ heroesUrl, stipeUrl, cardsUrl }) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
   const rgba = ([r, g, b], a = 1) => `rgb(${r} ${g} ${b} / ${a})`;
-  const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 
   /** A cell of an atlas (red haze light, green glow, blue coverage) as a lit body, and the light its gills throw. */
   function tint(source, { body, haze, rim, glow, glowAmount }) {
@@ -62,7 +61,6 @@ async function paint({ heroesUrl, stipeUrl, cardsUrl }) {
   const X = (x) => W / 2 + x * H;
   const Y = (y) => y * H;
 
-  const INDIGO = [16, 18, 52];
   const NIGHT = [5, 9, 22];
   const HAZE = [34, 118, 116];
   const GLOW = [58, 196, 178];

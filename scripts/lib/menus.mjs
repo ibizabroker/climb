@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 import { HIDDEN_TAB_EMULATION } from './browser.mjs';
+import { diffPngs } from './pixels.mjs';
 
 const state = (page) => page.evaluate(() => window.__climb.getState());
 const app = async (page) => (await state(page)).app;
@@ -602,7 +603,64 @@ async function screens(session, { outDir, device }) {
 }
 screens.title = true;
 
+/** The share of the screen that changes when the game's canvas goes away, which is none of it when nothing of the world shows. */
+async function worldShare(page) {
+  await page.waitForTimeout(600);
+  const look = async () => (await page.screenshot({ animations: 'disabled' })).toString('base64');
+  const hud = await page.evaluate(() => getComputedStyle(document.querySelector('#meter')).visibility);
+  const shown = await look();
+  await page.evaluate(() => (document.querySelector('canvas').style.visibility = 'hidden'));
+  const without = await look();
+  await page.evaluate(() => (document.querySelector('canvas').style.visibility = ''));
+  const { pixels, changed } = await diffPngs(page, shown, without);
+  return { share: changed / pixels, hud };
+}
+
+async function backdrop(session, { outDir, device }) {
+  const { page } = session;
+  await page.waitForTimeout(1200);
+  const seen = {};
+  const look = async (name, want) => {
+    await appIs(page, want);
+    seen[name] = { app: await app(page), want, ...(await worldShare(page)) };
+  };
+  await look('title', 'title');
+  const screenshots = [await shoot(page, outDir, `backdrop-title-${device}`)];
+  await press(page, 'Space');
+  await look('newClimb', 'newClimb');
+  await press(page, 'Escape');
+  await press(page, 'ArrowDown');
+  await press(page, 'Space');
+  await look('settings', 'settings');
+  if (device === 'desktop') {
+    await page.locator('#menu [data-id="controls"]').click();
+    await look('controls', 'controls');
+    await press(page, 'Escape');
+  }
+  await press(page, 'Escape');
+  await press(page, 'ArrowUp');
+  await startFromTitle(page);
+  await look('playing', 'playing');
+  await press(page, 'Escape');
+  await look('paused', 'paused');
+  screenshots.push(await shoot(page, outDir, `backdrop-paused-${device}`));
+  await page.locator('#menu [data-id="settings"]').click();
+  await look('paused settings', 'settings');
+  await press(page, 'Escape');
+  const coversAtOnce = await page.evaluate(() => {
+    document.querySelector('#menu [data-id="quit"]').click();
+    return getComputedStyle(document.querySelector('#title-scene')).opacity === '1';
+  });
+  await look('quit', 'title');
+  const fromTitle = ['title', 'newClimb', 'settings', 'controls', 'quit'];
+  const right = ([name, { app: at, want, share, hud }]) =>
+    at === want && (fromTitle.includes(name) ? share === 0 && hud === 'hidden' : share > 0.3);
+  return { screenshots, seen, coversAtOnce, pass: coversAtOnce && Object.entries(seen).every(right) };
+}
+backdrop.title = true;
+
 export const menuScenarios = {
+  'menu-backdrop': backdrop,
   'menu-screens': screens,
   'menu-settings-reach': settingsReach,
   'menu-title': title,
