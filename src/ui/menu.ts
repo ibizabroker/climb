@@ -5,6 +5,7 @@ import type { QualitySetting, Settings } from '../store/settings';
 import type { AppAction, AppState } from './app';
 import { iconSvg } from './icons';
 import { UMBO_SVG, vineSvg } from './menu-art';
+import { WORDMARK_SVG } from './menu-logo';
 import { ACTION_NAMES, SCREENS, keyLines, type ClimbView, type ContinueView, type Item, type MenuKind, type Range, type ScreenModel } from './menu-model';
 
 const SLIDER_STEPS = 10;
@@ -234,9 +235,16 @@ export function createMenu({ root, settings: initial, dispatch, continueView, cl
     return node;
   }
 
+  function wordmark(): HTMLElement {
+    const h1 = el('h1', 'menu-wordmark');
+    h1.setAttribute('aria-label', 'Umbo');
+    h1.innerHTML = WORDMARK_SVG;
+    return h1;
+  }
+
   function head(model: ScreenModel): HTMLElement {
     const header = el('header', 'menu-head');
-    if (model.head.kind === 'wordmark') header.append(el('h1', 'menu-wordmark', 'Umbo'));
+    if (model.head.kind === 'wordmark') header.append(wordmark());
     else header.append(el('h1', 'menu-title', model.head.title), el('p', 'menu-headnote', model.head.note));
     return header;
   }
