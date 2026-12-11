@@ -1,0 +1,187 @@
+import type { Film, FilmSlot } from '../films/films';
+import './film.css';
+
+export const FILM_FADE_MS = 600;
+/** How long a film gets to start, and how long its picture may stand still, before the game gives up on it. */
+const START_TIMEOUT_MS = 8000;
+const STALL_MS = 6000;
+
+export type FilmEnd = 'ended' | 'skipped' | 'failed';
+
+/** What the screen shows once the film is over: it fades back to the game, cuts to a black the game fades in from, or stays black for a page about to be replaced. */
+export type FilmAfter = 'fade' | 'cut' | 'hold';
+
+export interface FilmRun {
+  readonly after: FilmAfter;
+  /** The screen is already black, as on a page a crossing just booted, so the overlay starts opaque. */
+  readonly fromBlack: boolean;
+  /** 0 to 1, from the sound settings. */
+  readonly volume: number;
+}
+
+export interface FilmDebug {
+  readonly slot: FilmSlot | null;
+  readonly currentTime: number;
+  readonly paused: boolean;
+  readonly muted: boolean;
+  readonly source: string;
+}
+
+export interface FilmPlayer {
+  /** Starts loading a film so it plays at once later. A film that cannot be played here loads nothing. */
+  preload: (slot: FilmSlot, film: Film) => void;
+  play: (slot: FilmSlot, film: Film, run: FilmRun) => Promise<FilmEnd>;
+  /** Ends the film that is playing, with its fade. */
+  skip: () => void;
+  debug: () => FilmDebug;
+}
+
+const wait = (ms: number): Promise<void> => new Promise((resolve) => window.setTimeout(resolve, ms));
+
+function loaded(film: Film): HTMLVideoElement | null {
+  const video = document.createElement('video');
+  const source = film.sources.find(({ type }) => video.canPlayType(type) !== '');
+  if (!source) return null;
+  video.preload = 'auto';
+  video.playsInline = true;
+  video.setAttribute('playsinline', '');
+  video.src = source.src;
+  return video;
+}
+
+export function createFilmPlayer(root: HTMLElement, doc: Document = document): FilmPlayer {
+  const overlay = doc.createElement('div');
+  overlay.className = 'film';
+  overlay.hidden = true;
+  root.append(overlay);
+  const ready = new Map<FilmSlot, HTMLVideoElement>();
+  let skipNow: (() => void) | null = null;
+  let current: { slot: FilmSlot; video: HTMLVideoElement } | null = null;
+
+  const fade = (el: HTMLElement, to: number, ms: number): void => {
+    el.style.setProperty('--film-fade', `${ms}ms`);
+    el.style.opacity = String(to);
+  };
+
+  /** Resolves when the video can play, or rejects when it errors or takes too long. */
+  const canPlay = (video: HTMLVideoElement): Promise<void> =>
+    new Promise((resolve, reject) => {
+      if (video.error) return reject(video.error);
+      if (video.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) return resolve();
+      const timer = window.setTimeout(() => done(() => reject(new Error('film took too long to load'))), START_TIMEOUT_MS);
+      const done = (settle: () => void): void => {
+        window.clearTimeout(timer);
+        video.removeEventListener('canplay', onReady);
+        video.removeEventListener('error', onError);
+        settle();
+      };
+      const onReady = (): void => done(resolve);
+      const onError = (): void => done(() => reject(video.error));
+      video.addEventListener('canplay', onReady);
+      video.addEventListener('error', onError);
+    });
+
+  /** Starts the video with sound. A page that may not play sound yet plays it muted, and unmutes on the first press. */
+  async function start(video: HTMLVideoElement, volume: number): Promise<void> {
+    video.volume = volume;
+    video.muted = volume === 0;
+    try {
+      await video.play();
+    } catch (error) {
+      if (!(error instanceof DOMException) || error.name !== 'NotAllowedError') throw error;
+      video.muted = true;
+      await video.play();
+      const unmute = (): void => {
+        video.muted = volume === 0;
+        for (const type of ['pointerdown', 'keydown']) window.removeEventListener(type, unmute, true);
+      };
+      for (const type of ['pointerdown', 'keydown']) window.addEventListener(type, unmute, true);
+    }
+  }
+
+  /** Resolves when the picture ends, errors, stands still too long, or a skip asks for the end. */
+  function watch(video: HTMLVideoElement): Promise<FilmEnd> {
+    return new Promise((resolve) => {
+      let last = video.currentTime;
+      let since = performance.now();
+      const finish = (end: FilmEnd): void => {
+        window.clearInterval(poll);
+        video.removeEventListener('ended', onEnded);
+        video.removeEventListener('error', onError);
+        doc.removeEventListener('visibilitychange', onVisible);
+        skipNow = null;
+        resolve(end);
+      };
+      const onEnded = (): void => finish('ended');
+      const onError = (): void => finish('failed');
+      // A hidden tab holds the film where it was, so the film resumes and not the time it missed.
+      const onVisible = (): void => {
+        if (doc.visibilityState === 'hidden') video.pause();
+        else void video.play().catch(() => undefined);
+        since = performance.now();
+      };
+      const poll = window.setInterval(() => {
+        const at = video.currentTime;
+        if (at !== last || video.paused || doc.visibilityState === 'hidden') {
+          last = at;
+          since = performance.now();
+        } else if (performance.now() - since > STALL_MS) finish('failed');
+      }, 500);
+      skipNow = () => finish('skipped');
+      video.addEventListener('ended', onEnded);
+      video.addEventListener('error', onError);
+      doc.addEventListener('visibilitychange', onVisible);
+    });
+  }
+
+  return {
+    preload(slot, film) {
+      if (ready.has(slot) || current?.slot === slot) return;
+      const video = loaded(film);
+      if (video) ready.set(slot, video);
+    },
+    async play(slot, film, { after, fromBlack, volume }) {
+      const video = ready.get(slot) ?? loaded(film);
+      ready.delete(slot);
+      overlay.hidden = false;
+      void overlay.offsetWidth;
+      fade(overlay, 1, fromBlack ? 0 : FILM_FADE_MS);
+      let end: FilmEnd = 'failed';
+      if (video) {
+        current = { slot, video };
+        video.style.opacity = '0';
+        overlay.append(video);
+        try {
+          await Promise.all([canPlay(video), wait(fromBlack ? 0 : FILM_FADE_MS)]);
+          await start(video, volume);
+          fade(video, 1, FILM_FADE_MS);
+          end = await watch(video);
+        } catch {
+          end = 'failed';
+        }
+        fade(video, 0, FILM_FADE_MS);
+        await wait(FILM_FADE_MS);
+        video.pause();
+        video.remove();
+        video.removeAttribute('src');
+        video.load();
+        current = null;
+      }
+      if (after === 'cut') overlay.hidden = true;
+      else if (after === 'fade') {
+        fade(overlay, 0, FILM_FADE_MS);
+        await wait(FILM_FADE_MS);
+        overlay.hidden = true;
+      }
+      return end;
+    },
+    skip: () => skipNow?.(),
+    debug: () => ({
+      slot: current?.slot ?? null,
+      currentTime: current?.video.currentTime ?? 0,
+      paused: current?.video.paused ?? true,
+      muted: current?.video.muted ?? true,
+      source: current?.video.currentSrc ?? '',
+    }),
+  };
+}
