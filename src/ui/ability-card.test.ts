@@ -86,6 +86,23 @@ describe('the card', () => {
     expect(root.querySelectorAll('.power-button').length).toBe(1);
   });
 
+  it('puts "or" between neighbouring caps, so they read as alternatives, and none beside a lone cap or a button', () => {
+    const how = () => [...root.querySelectorAll('.power-how > *')].map((el) => (el.classList.contains('power-or') ? el.textContent : el.className));
+    card.show('dash', false);
+    expect(how()).toEqual(['menu-keycap', 'or', 'menu-keycap']);
+    card.show('dash', true);
+    expect(how()).toEqual(['power-button']);
+  });
+
+  it('shows no "or" when only one key is bound', () => {
+    const lone = document.createElement('div');
+    const one = createAbilityCard(lone, () => ({ ...DEFAULT_BINDINGS, dash: ['KeyX'] }), () => {}, () => clock);
+    one.show('dash', false);
+    expect(lone.querySelectorAll('.menu-keycap').length).toBe(1);
+    expect(lone.querySelectorAll('.power-or').length).toBe(0);
+    one.hide();
+  });
+
   it('shows a glide as a hold and a dash as a tap', () => {
     card.show('glide', false);
     expect(root.querySelectorAll('.power-hold').length).toBe(1);

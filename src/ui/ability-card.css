@@ -97,7 +97,13 @@
 
 .power-how {
   display: flex;
+  align-items: center;
   gap: 10px;
+}
+
+.power-or {
+  color: #cfc9db;
+  font: 600 16px/1 ui-monospace, 'SF Mono', Menlo, monospace;
 }
 
 .power-how .menu-keycap {

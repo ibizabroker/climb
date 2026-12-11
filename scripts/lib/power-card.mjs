@@ -66,6 +66,7 @@ async function powerCard(session, { outDir, device }, { power, world, key, caps 
     };
     return {
       caps: [...document.querySelectorAll('.power-card .menu-keycap')].map((cap) => cap.dataset.code),
+      ors: [...document.querySelectorAll('.power-card .power-or')].map((or) => or.textContent),
       buttons: document.querySelectorAll('.power-card .power-button').length,
       window: box('.power-window'),
       plate: box('.power-plate'),
@@ -100,6 +101,7 @@ async function powerCard(session, { outDir, device }, { power, world, key, caps 
     pausedOnUnlock: shown.app === 'learning' && held.tick === shown.tick,
     unlocked: held.run.powers[power],
     capsAreTheLiveKeys: keyboard ? card.caps.join() === (caps ?? held.settings.bindings.dash.slice(0, 2).join()) : card.caps.length === 0 && card.buttons === 1,
+    orBetweenCaps: card.ors.length === Math.max(card.caps.length - 1, 0) && card.ors.every((word) => word === 'or'),
     wordless: wordless.pass && wordless.checked > 3,
     demoDrawnAndMoving: demoMoved > DRAWN_SHARE,
     windowIsNotTheWorld: notTheWorld > NOT_THE_WORLD_SHARE,
