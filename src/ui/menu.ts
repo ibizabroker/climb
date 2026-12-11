@@ -403,6 +403,8 @@ export function createMenu({ root, settings: initial, dispatch, continueView, cl
   window.addEventListener('keydown', onKey, { capture: true });
   window.addEventListener('keyup', onKeyUp, { capture: true });
 
+  void document.fonts?.ready.then(() => placeUmbo(false));
+
   return {
     show(next) {
       const from = state.kind;
@@ -419,9 +421,11 @@ export function createMenu({ root, settings: initial, dispatch, continueView, cl
       root.style.setProperty('--column-width', `${COLUMN_WIDTH * tilePx}px`);
       pauseButton.style.setProperty('--letterbox-top', `${viewport.letterbox.top}px`);
       const roomy = columnLeft >= SIDE_PANEL_ROOM_PX;
-      if (roomy === room) return placeUmbo(false);
-      room = roomy;
-      if (state.kind === 'paused') render('paused', 'paused', { ...at });
+      if (roomy !== room) {
+        room = roomy;
+        if (state.kind === 'paused') return render('paused', 'paused', { ...at });
+      }
+      placeUmbo(false);
     },
   };
 }
