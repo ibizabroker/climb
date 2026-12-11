@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isBestClimb, isWhole, LADDER, parseClimbs, parseSplits, totalSteps, type FinishedClimb } from './climbs';
+import { clockOutlivesDeath, isBestClimb, isWhole, LADDER, parseClimbs, parseSplits, totalSteps, type FinishedClimb } from './climbs';
 
 const splits = { 'biome-1': 100, 'biome-2': 250, 'biome-3': 400 };
 const climb: FinishedClimb = { mode: 'gamer', splits, steps: 750, at: '2026-12-10T12:00:00.000Z' };
@@ -10,6 +10,10 @@ describe('a climb in splits', () => {
     expect(totalSteps(splits)).toBe(750);
     expect(isWhole(splits)).toBe(true);
     expect(isWhole({ 'biome-2': 250, 'biome-3': 400 })).toBe(false);
+  });
+
+  it('keeps a Gamer clock running through a death above Biome 1 only', () => {
+    expect((['biome-1', 'biome-2', 'biome-3', 'test-tower'] as const).map(clockOutlivesDeath)).toEqual([false, true, true, false]);
   });
 
   it('drops a bad count and a world that is no biome', () => {

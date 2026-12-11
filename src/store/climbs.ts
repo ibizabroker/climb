@@ -3,7 +3,7 @@ import type { RunMode } from '../sim/run-types';
 
 export const CLIMBS_STORAGE_KEY = 'climb.climbs.v1';
 
-/** Steps spent in each biome of one climb, deaths included. A climb finishes a biome once, at its gate or its crown. */
+/** Steps spent in each biome of one climb, deaths included, but for Biome 1 in Gamer, where a death begins the climb again. A climb finishes a biome once, at its gate or its crown. */
 export type Splits = Readonly<Partial<Record<WorldId, number>>>;
 
 /** One climb from the bottom of Biome 1 to the crown, as a scorecard needs it. */
@@ -23,6 +23,9 @@ function ladderFrom(world: WorldId): WorldId[] {
   const above = WORLD_ABOVE[world];
   return above ? [world, ...ladderFrom(above)] : [world];
 }
+
+/** Whether a Gamer climb's clock runs on through a death in `world`. In Biome 1 a death begins the climb, and its clock, again. */
+export const clockOutlivesDeath = (world: WorldId): boolean => LADDER.indexOf(world) > 0;
 
 export const totalSteps = (splits: Splits): number => Object.values(splits).reduce((sum, steps) => sum + steps, 0);
 
