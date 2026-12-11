@@ -12,8 +12,9 @@ const STATES: readonly AppState[] = [
   { kind: 'crossing' },
   { kind: 'settings', from: 'title' },
   { kind: 'settings', from: 'paused' },
-  { kind: 'controls', from: 'title' },
-  { kind: 'controls', from: 'paused' },
+  { kind: 'controls', from: 'title', direct: false },
+  { kind: 'controls', from: 'paused', direct: false },
+  { kind: 'controls', from: 'paused', direct: true },
 ];
 
 const ACTIONS: readonly AppAction[] = [
@@ -35,7 +36,8 @@ const ACTIONS: readonly AppAction[] = [
   { kind: 'back' },
 ];
 
-const label = (s: AppState) => (s.kind === 'settings' || s.kind === 'controls' ? `${s.kind}<${s.from}` : s.kind);
+const label = (s: AppState) =>
+  s.kind === 'settings' ? `settings<${s.from}` : s.kind === 'controls' ? `controls<${s.from}${s.direct ? '!' : ''}` : s.kind;
 
 /** Every state and action pair, written out, so a new transition has to show up here. */
 const EXPECTED: Record<string, Partial<Record<string, string>>> = {
@@ -51,11 +53,13 @@ const EXPECTED: Record<string, Partial<Record<string, string>>> = {
     restart: 'playing +restart',
     quit: 'title +quit',
     settings: 'settings<paused',
+    controls: 'controls<paused!',
   },
   'settings<title': { controls: 'controls<title', back: 'title' },
   'settings<paused': { controls: 'controls<paused', back: 'paused' },
   'controls<title': { back: 'settings<title' },
   'controls<paused': { back: 'settings<paused' },
+  'controls<paused!': { back: 'paused' },
 };
 
 describe('transition', () => {
@@ -79,13 +83,13 @@ describe('simSteps', () => {
 
 describe('scorePlays', () => {
   it('plays the score in a climb, its menus, a scene, the end card and a crossing, and not on the title screens', () => {
-    expect(STATES.filter(scorePlays).map(label)).toEqual(['playing', 'paused', 'learning', 'scene', 'finished', 'crossing', 'settings<paused', 'controls<paused']);
+    expect(STATES.filter(scorePlays).map(label)).toEqual(['playing', 'paused', 'learning', 'scene', 'finished', 'crossing', 'settings<paused', 'controls<paused', 'controls<paused!']);
   });
 });
 
 describe('savesOnLeave', () => {
   it('saves a live climb, its ability card and its pause menus, and not the end card or the title screens', () => {
-    expect(STATES.filter(savesOnLeave).map(label)).toEqual(['playing', 'paused', 'learning', 'settings<paused', 'controls<paused']);
+    expect(STATES.filter(savesOnLeave).map(label)).toEqual(['playing', 'paused', 'learning', 'settings<paused', 'controls<paused', 'controls<paused!']);
   });
 });
 

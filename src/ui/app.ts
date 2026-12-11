@@ -18,8 +18,7 @@ export type AppState =
   /** Through a gate with a world above it: the screen fades out, and the next world boots behind the dark. */
   | { readonly kind: 'crossing' }
   | { readonly kind: 'settings'; readonly from: 'title' | 'paused' }
-  /** The keyboard's key caps, opened from settings on screens that have a keyboard. */
-  | { readonly kind: 'controls'; readonly from: 'title' | 'paused' };
+  | { readonly kind: 'controls'; readonly from: 'title' | 'paused'; readonly direct: boolean };
 
 export type AppAction =
   | { readonly kind: 'newClimb' }
@@ -102,14 +101,17 @@ export function transition(state: AppState, action: AppAction): Transition {
           return { state: TITLE, effect: { kind: 'quit' } };
         case 'settings':
           return { state: { kind: 'settings', from: 'paused' } };
+        case 'controls':
+          return { state: { kind: 'controls', from: 'paused', direct: true } };
         default:
           return stay;
       }
     case 'settings':
-      if (action.kind === 'controls') return { state: { kind: 'controls', from: state.from } };
+      if (action.kind === 'controls') return { state: { kind: 'controls', from: state.from, direct: false } };
       return action.kind === 'back' ? { state: state.from === 'title' ? TITLE : { kind: 'paused' } } : stay;
     case 'controls':
-      return action.kind === 'back' ? { state: { kind: 'settings', from: state.from } } : stay;
+      if (action.kind !== 'back') return stay;
+      return { state: state.direct ? { kind: 'paused' } : { kind: 'settings', from: state.from } };
   }
 }
 
