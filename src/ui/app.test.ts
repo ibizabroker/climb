@@ -86,13 +86,13 @@ describe('transition', () => {
 });
 
 describe('simSteps', () => {
-  it('steps the sim only while playing', () => {
+  it('steps the sim only while playing, so a film stops it', () => {
     expect(STATES.filter(simSteps).map(label)).toEqual(['playing']);
   });
 });
 
 describe('scorePlays', () => {
-  it('plays the score in a climb, its menus, a scene, the end card and a crossing, and not on the title screens', () => {
+  it('plays the score in a climb, its menus, a scene, the end card and a crossing, and not under a film or on the title screens', () => {
     expect(STATES.filter(scorePlays).map(label)).toEqual(['playing', 'paused', 'learning', 'scene', 'finished', 'crossing', 'settings<paused', 'controls<paused', 'controls<paused!']);
   });
 });
