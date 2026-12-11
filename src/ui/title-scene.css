@@ -1,0 +1,106 @@
+#title-scene {
+  /* The width the shelves span, so each one grows from a trunk. */
+  --hall: min(100%, var(--column-width, 500px));
+  --trunk: calc(var(--column-width, min(100vw, 500px)) * 0.56);
+  position: absolute;
+  inset: 0;
+  z-index: 19;
+  overflow: hidden;
+  pointer-events: none;
+  background: linear-gradient(#0c0f2e, #0d1f38 40%, #0c2a36 75%, #04090f);
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity 420ms ease,
+    visibility 0s 420ms;
+}
+
+#app[data-behind='title'] #title-scene {
+  visibility: visible;
+  opacity: 1;
+  /* At once: a fade in would show the world through it. */
+  transition: none;
+}
+
+#app[data-behind='title'] #menu {
+  background: none;
+}
+
+.title-cave,
+.title-trunk {
+  opacity: 0;
+  transition: opacity 400ms ease;
+}
+
+.painted > .title-cave,
+.painted > .title-trunk {
+  opacity: 1;
+}
+
+.title-cave {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.title-trunk {
+  position: absolute;
+  top: 0;
+  width: var(--trunk);
+  height: 100%;
+}
+
+.title-trunk.left {
+  right: calc(50% + var(--hall) / 2 - var(--trunk) * 0.35);
+}
+
+.title-trunk.right {
+  left: calc(50% + var(--hall) / 2 - var(--trunk) * 0.35);
+  transform: scaleX(-1);
+}
+
+.title-spores i {
+  position: absolute;
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  background: #8fd8c8;
+  opacity: 0;
+}
+
+#app[data-behind='title'] .title-spores i {
+  animation: title-drift 22s linear infinite;
+}
+
+@keyframes title-drift {
+  20%,
+  70% {
+    opacity: 0.4;
+  }
+  to {
+    transform: translate(var(--wander), -22vh);
+    opacity: 0;
+  }
+}
+
+@media (max-height: 520px) {
+  #title-scene {
+    --hall: min(100%, 760px);
+    --trunk: 170px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #title-scene,
+  .title-cave,
+  .title-trunk {
+    transition: none;
+  }
+
+  #app[data-behind='title'] .title-spores i {
+    animation: none;
+    opacity: 0.25;
+  }
+}

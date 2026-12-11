@@ -2,7 +2,7 @@ import { DEFAULT_WORLD, WORLD_ABOVE, type WorldId } from '../level/worlds';
 import type { Power } from '../level/entities';
 import type { RunMode } from '../sim/run-types';
 
-/** Which screen the app shows. The world draws behind every one of them, and the sim steps only in `playing`. */
+/** Which screen the app shows. The sim steps only in `playing`, and the title and its screens hide the world. */
 export type AppState =
   | { readonly kind: 'title' }
   /** New Climb's choice between Normal and Gamer. */
@@ -56,6 +56,10 @@ export const simSteps = (state: AppState): boolean => state.kind === 'playing';
 
 /** The climb's menus, its scenes, its end card and a crossing keep the score playing, so the gate's ending chord rings out. */
 export const scorePlays = (state: AppState): boolean => savesOnLeave(state) || state.kind === 'scene' || state.kind === 'finished' || state.kind === 'crossing';
+
+/** The title, and every screen opened from it. */
+export const atTitle = (state: AppState): boolean =>
+  state.kind === 'title' || state.kind === 'newClimb' || ((state.kind === 'settings' || state.kind === 'controls') && state.from === 'title');
 
 /** A live climb is worth saving when the player leaves it; the end card is past saving, and quitting there must not rewrite the save. */
 export const savesOnLeave = (state: AppState): boolean =>
