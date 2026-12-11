@@ -16,13 +16,16 @@ import { createIntents, KEPT_INTO_A_NEW_RUN, KEPT_THROUGH_MENUS } from './input/
 import { bindKeyboard } from './input/keyboard';
 import { createInputScript } from './input/script';
 import { createTouchControls } from './input/touch';
+import { filmAt, skippable, slotOf, type Film, type FilmSlot } from './films/films';
 import { loadWorld, WORLD_ABOVE, worldIdOf, type WorldId } from './level/worlds';
 import { arrivalSave, bestSteps, changesSave, clearSave, loadBests, loadSave, savedWorld, saveOf, withFinish, writeBests, writeSave, type Resume } from './store/save';
 import { clockOutlivesDeath, isBestClimb, isWhole, LADDER, loadClimbs, recordClimb, totalSteps, type Splits } from './store/climbs';
 import { loadSettings, saveSettings } from './store/settings';
-import { atTitle, bootOf, handoffOf, PLAYING, quitWorld, savesOnLeave, scorePlays, simSteps, TITLE, transition, type AppAction, type AppState, type Handoff } from './ui/app';
+import { atTitle, bootOf, FILM, handoffOf, PLAYING, quitWorld, savesOnLeave, scorePlays, simSteps, TITLE, transition, type AppAction, type AppState, type Handoff } from './ui/app';
 import { createAbilityCard, powerToTeach } from './ui/ability-card';
 import { createCards } from './ui/cards';
+import { createFilmPlayer, type FilmAfter } from './ui/film';
+import { loadSeen, markSeen } from './store/films';
 import { createMenu } from './ui/menu';
 import { createTitleScene } from './ui/title-scene';
 import { biomeName, climbOf } from './ui/menu-model';
@@ -273,12 +276,22 @@ const panel = __DEV_SERVER__ ? createPanel({
   startCollapsed: window.matchMedia('(pointer: coarse)').matches,
 }) : null;
 
-let app: AppState = query.has('play') || boot.arrive ? PLAYING : TITLE;
+/** On the dev server `?nofilm` leaves the films out, so a scenario that crosses a gate does not wait on one. */
+const filmsOff = __DEV_SERVER__ && query.has('nofilm');
+const filmIn = (slot: FilmSlot | null): Film | null => (filmsOff ? null : filmAt(slot));
+/** The film that opens the biome a gate led into, which plays before control and before any step of the clock. */
+const arrivalSlot = boot.arrive ? slotOf(worldId, 'start') : null;
+const arrivalFilm = filmIn(arrivalSlot);
+
+let app: AppState = arrivalFilm ? FILM : query.has('play') || boot.arrive ? PLAYING : TITLE;
 
 function dispatch(action: AppAction): void {
-  const { state, effect } = transition(app, action);
-  if (state === app) return;
+  const { state: next, effect } = transition(app, action);
+  if (next === app) return;
   if (effect?.kind === 'start' && boot.home !== worldId) return reboot({ world: boot.home, arrive: effect.mode, earlier: {} });
+  const openingSlot = effect?.kind === 'start' ? slotOf(worldId, 'start') : null;
+  const opening = filmIn(openingSlot);
+  const state = opening ? FILM : next;
   const at = performance.now();
   if (effect) {
     if (effect.kind === 'quit') {
@@ -311,17 +324,62 @@ function dispatch(action: AppAction): void {
   if (app.kind === 'finished') cards.hideEndCard();
   if (state.kind !== 'playing') cards.hideTitleCard();
   if (effect?.kind === 'start') {
-    cards.showTitleCard();
+    if (!opening) cards.showTitleCard();
     taught.clear();
   }
   if (state.kind === 'learning') beginLesson(state.power);
   else if (app.kind === 'learning') abilityCard.hide();
   app = state;
   menu.show(app);
+  if (opening && openingSlot) beginFilm(openingSlot, opening, 'fade', false, openTitleCard);
 }
 
 const cards = createCards(container, () => dispatch({ kind: 'quit' }));
 const abilityCard = createAbilityCard(container, () => settings.bindings, () => dispatch({ kind: 'learned' }));
+
+const filmPlayer = createFilmPlayer(container);
+/** The films this save has seen, so a later climb may skip them. */
+let seen = loadSeen();
+/** Whether a press may skip the film that plays now. */
+let filmSkippable = false;
+
+const openTitleCard = (): void => {
+  dispatch({ kind: 'filmed' });
+  cards.showTitleCard();
+};
+
+/** Loads a film ahead, so it starts at once when its moment comes. */
+function preloadFilm(slot: FilmSlot | null): void {
+  const film = filmIn(slot);
+  if (slot && film) filmPlayer.preload(slot, film);
+}
+
+/**
+ * Plays a film with the game in its film state, where the sim, the clock and the score stand still, and then runs `next`.
+ * A film that fails to load or play ends at once, so the game never waits on one.
+ */
+function beginFilm(slot: FilmSlot, film: Film, after: FilmAfter, fromBlack: boolean, next: () => void): void {
+  filmSkippable = skippable(film, seen.has(slot));
+  audio.hush(true);
+  cards.hideTitleCard();
+  dispatch({ kind: 'film' });
+  void filmPlayer.play(slot, film, { after, fromBlack, volume: Math.max(settings.music, settings.sfx) }).then((end) => {
+    if (end !== 'failed') seen = markSeen(seen, slot);
+    audio.hush(false);
+    next();
+  });
+}
+
+/** Ends a biome: the scene, unless the film replaces it, then the film, then `next`. `leaves` holds the screen black for the crossing. */
+function endBiome(next: () => void, leaves: boolean): void {
+  const slot = slotOf(worldId, 'end');
+  const film = session.kind === 'playing' ? null : filmIn(slot);
+  // The next biome's film loads under this one, which a crossing then plays with no wait.
+  if (leaves) preloadFilm(slotOf(WORLD_ABOVE[worldId] ?? worldId, 'start'));
+  const withFilm = slot && film ? () => beginFilm(slot, film, leaves ? 'hold' : 'fade', false, next) : next;
+  if (scene && !film?.replacesScene) playScene(withFilm);
+  else withFilm();
+}
 
 /** The powers the card has taught on this climb, so a power teaches once however often the run loses and wins it back. */
 const taught = new Set<Power>();
@@ -337,13 +395,14 @@ function beginLesson(power: Power): void {
   abilityCard.show(power, coarsePointer.matches);
 }
 
-if (boot.arrive) cards.showTitleCard();
+if (boot.arrive && !arrivalFilm) cards.showTitleCard();
 /** When a skip cut to a scene's last picture, which fades in from black. */
 let cutAt = -Infinity;
 createHoldToSkip(
   container,
-  () => app.kind === 'scene',
+  () => app.kind === 'scene' || (app.kind === 'film' && filmSkippable),
   () => {
+    if (app.kind === 'film') return filmPlayer.skip();
     if (!scene?.skip) return afterScene();
     scene.skip();
     cutAt = performance.now();
@@ -398,6 +457,8 @@ const recorder = __DEV_SERVER__ ? installDebugHook({
     tuning,
     pose: animator.pose(),
     app: app.kind,
+    clock: totalSteps(earlier) + stepOffset + current.step,
+    film: filmPlayer.debug(),
     settings,
     replay: {
       mode: session.kind,
@@ -459,8 +520,7 @@ function keepProgress(events: readonly RunEvent[]): void {
       if (above ? writeSave(arrivalSave(loadWorld(above), above, splits)) : clearSave()) resume = null;
     }
     if (above && session.kind !== 'playing') {
-      if (scene) playScene(() => cross(above, splits));
-      else cross(above, splits);
+      endBiome(() => cross(above, splits), true);
       continue;
     }
     const whole = timesCount() && isWhole(splits);
@@ -469,15 +529,10 @@ function keepProgress(events: readonly RunEvent[]): void {
     if (whole) recordClimb({ mode: current.mode, splits, steps: total, at: new Date().toISOString() });
     const biomes = whole ? LADDER.map((id) => ({ name: biomeName(id), steps: splits[id] ?? 0 })) : [];
     const card = { steps: total, biomes, seeds: [...current.taken], best, crowned: ending !== null };
-    if (ending) {
-      playScene(() => {
-        cards.showEndCard(card);
-        dispatch({ kind: 'finish' });
-      });
-      continue;
-    }
-    cards.showEndCard(card);
-    dispatch({ kind: 'finish' });
+    endBiome(() => {
+      cards.showEndCard(card);
+      dispatch({ kind: 'finish' });
+    }, false);
   }
 }
 
@@ -608,9 +663,9 @@ const loop = createLoop({
     potions.frame(current);
     sparks.frame(current);
     const now = performance.now();
-    if (boot.arrive) arrivedAt ??= now;
+    if (boot.arrive && app.kind !== 'film') arrivedAt ??= now;
     const crossing = crossedAt === null ? 0 : Math.min(1, (now - crossedAt) / CROSS_MS);
-    const arriving = arrivedAt === null ? 0 : Math.max(0, 1 - (now - arrivedAt) / CROSS_MS);
+    const arriving = arrivedAt === null ? (boot.arrive ? 1 : 0) : Math.max(0, 1 - (now - arrivedAt) / CROSS_MS);
     const cut = Math.max(0, 1 - (now - cutAt) / CROSS_MS);
     const sceneAt = scene?.time() ?? null;
     if (sceneAt !== null) dashTrail.object.visible = false;
@@ -666,6 +721,13 @@ if (__DEV_SERVER__ && query.has('perf')) {
     })),
   );
 }
+
+if (arrivalSlot && arrivalFilm) beginFilm(arrivalSlot, arrivalFilm, 'cut', true, openTitleCard);
+// The biome's end film loads once the world has had its first seconds, and its first film for a New Climb from the title.
+window.setTimeout(() => {
+  preloadFilm(slotOf(worldId, 'end'));
+  if (!boot.arrive) preloadFilm(slotOf(worldId, 'start'));
+}, 2000);
 
 stage.compileAll();
 console.log(`climb: loop ${STEP_HZ}Hz`);
