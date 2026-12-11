@@ -46,6 +46,8 @@ export interface AudioEngine {
   endSlide(): void;
   setVolumes(volumes: Readonly<Record<'music' | 'sfx', number>>): void;
   setScene(scene: Scene): void;
+  /** Silences the game's whole mix while a film plays its own sound, and brings it back after. */
+  hush(on: boolean): void;
   debug(): AudioDebug;
 }
 
@@ -55,6 +57,8 @@ const DUCK = { gain: 0.5, hold: 0.5, fall: 0.05, rise: 0.3 } as const;
 /** How long a menu sound waits for the gesture that made it to start the audio. */
 const UNLOCK_WAIT_MS = 500;
 const VOLUME_RAMP = 0.03;
+/** How long the mix takes to go quiet for a film and to come back. */
+const HUSH_SECONDS = 0.4;
 /** How fast the muffle opens all the way, as when the veil splits. */
 const UNMUFFLE_SECONDS = 1;
 
@@ -147,6 +151,7 @@ export function createAudio(target: Window): AudioEngine {
   const AudioContextCtor = scope.AudioContext ?? scope.webkitAudioContext;
   const volumes = { master: DEFAULT_VOLUME, music: DEFAULT_VOLUME, sfx: DEFAULT_VOLUME };
   let graph: Graph | null = null;
+  let hushed = false;
   let slide: SlideLoop | null = null;
   let muffledFor: MusicKey | null = null;
   const pool = createVoicePool(MAX_VOICES - 1);
@@ -197,6 +202,7 @@ export function createAudio(target: Window): AudioEngine {
     if (!AudioContextCtor) return;
     if (!graph) {
       graph = buildGraph(AudioContextCtor, volumes);
+      if (hushed) graph.master.gain.value = 0;
       const { ctx } = graph;
       ctx.onstatechange = () => {
         if (ctx.state !== 'running') return cutSlide();
@@ -253,6 +259,15 @@ export function createAudio(target: Window): AudioEngine {
         bus.gain.setValueAtTime(bus.gain.value, now);
         bus.gain.linearRampToValueAtTime(to, now + VOLUME_RAMP);
       }
+    },
+    hush(on) {
+      hushed = on;
+      if (!graph) return;
+      const { gain } = graph.master;
+      const now = graph.ctx.currentTime;
+      gain.cancelScheduledValues(now);
+      gain.setValueAtTime(gain.value, now);
+      gain.linearRampToValueAtTime(on ? 0 : volumes.master, now + HUSH_SECONDS);
     },
     setScene(scene) {
       if (scene.music === null) ascent.reset();

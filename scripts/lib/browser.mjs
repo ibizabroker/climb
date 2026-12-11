@@ -56,6 +56,7 @@ export function HIDDEN_TAB_EMULATION() {
 /**
  * The game opens on its title screen. A scenario not about the menus starts in play, through `?play`, on every navigation and reload.
  * It also gets `?nocard`, so the ability card does not stop a scenario that scripts a climb past a shrine. `?card` keeps the card.
+ * `?nofilm` leaves the films out, so a gate does not wait on one. `?film` keeps them.
  */
 export function START_IN_PLAY() {
   const url = new URL(location.href);
@@ -63,6 +64,7 @@ export function START_IN_PLAY() {
   const had = url.searchParams.toString();
   if (!url.searchParams.has('play')) url.searchParams.set('play', '');
   if (!url.searchParams.has('card') && !url.searchParams.has('nocard')) url.searchParams.set('nocard', '');
+  if (!url.searchParams.has('film') && !url.searchParams.has('nofilm')) url.searchParams.set('nofilm', '');
   if (url.searchParams.toString() !== had) history.replaceState(history.state, '', url);
 }
 
@@ -118,6 +120,7 @@ export function devQuery(query = '') {
   const params = new URLSearchParams(query);
   if (!params.has('world')) params.set('world', 'test-tower');
   if (!params.has('card')) params.set('nocard', '');
+  if (!params.has('film')) params.set('nofilm', '');
   return `?${params}`.replace(/=(&|$)/g, '$1');
 }
 
