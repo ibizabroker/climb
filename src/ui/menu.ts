@@ -4,7 +4,7 @@ import { COLUMN_WIDTH, type ColumnViewport } from '../render/layout';
 import type { QualitySetting, Settings } from '../store/settings';
 import type { AppAction, AppState } from './app';
 import { iconSvg } from './icons';
-import { UMBO_SVG, vineSvg } from './menu-art';
+import { DEATH_CAP_SVG, UMBO_SVG, vineSvg } from './menu-art';
 import { WORDMARK_SVG } from './menu-logo';
 import { ACTION_NAMES, SCREENS, keyLines, type ClimbView, type ContinueView, type Item, type MenuKind, type Range, type ScreenModel } from './menu-model';
 
@@ -199,6 +199,11 @@ export function createMenu({ root, settings: initial, dispatch, continueView, cl
     if (item.kind === 'shelf' || item.kind === 'card') {
       node.append(el('span', 'menu-label', item.label), el('span', 'menu-note', item.note), el('span', 'menu-gills'));
       node.dataset['shelf'] = item.kind === 'shelf' ? 'wide' : 'card';
+      if (item.kind === 'card' && item.id === 'gamer') {
+        const emblem = el('span', 'menu-death');
+        emblem.innerHTML = DEATH_CAP_SVG;
+        node.prepend(emblem);
+      }
     } else if (item.kind === 'key') {
       node.append(keyCap(item.key));
       refreshers.push(() => {
