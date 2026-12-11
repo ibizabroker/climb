@@ -11,6 +11,7 @@ import type { Tuning } from '../sim/tuning';
 import type { Body, Player } from '../sim/types';
 import type { World } from '../sim/world';
 import { completion } from '../store/save';
+import type { FilmDebug } from '../ui/film';
 import type { Settings } from '../store/settings';
 import type { AppState } from '../ui/app';
 
@@ -95,6 +96,9 @@ export interface ClimbState {
   pose: Pose;
   /** The screen shown. The sim steps only in `playing`, so `tick` holds still on every other. */
   app: AppState['kind'];
+  /** Steps on the climb's clock across every biome: it holds still through a film. */
+  clock: number;
+  film: FilmDebug;
   settings: Settings;
   replay: { mode: 'live' | 'recording' | 'playing'; step: number };
 }
