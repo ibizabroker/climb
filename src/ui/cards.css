@@ -87,6 +87,20 @@
   color: #d8d8e0;
 }
 
+.card-biomes {
+  display: grid;
+  gap: 4px;
+  min-width: 190px;
+  font: 500 14px / 1.3 ui-monospace, monospace;
+  color: #a9b6b8;
+}
+
+.card-biomes div {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+}
+
 .card-best {
   width: 18px;
   height: 18px;

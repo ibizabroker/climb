@@ -32,11 +32,13 @@ const BEST_GLYPH =
   '<svg class="card-best" viewBox="0 0 12 12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11V1.5"/><path d="M3 2h6.5L7.5 4.5 9.5 7H3z" fill="currentColor" stroke-width="1"/></svg>';
 
 export interface EndCard {
-  /** The run's steps from its first step to the shrine. */
+  /** The time it shows: the whole climb's steps, or this world's alone when the climb did not time every biome. */
   readonly steps: number;
+  /** Each biome's share of a whole climb, bottom to top. Empty when there is none to show. */
+  readonly biomes: readonly { readonly name: string; readonly steps: number }[];
   /** Whether each seed of the world was taken, in the world's order. */
   readonly seeds: readonly boolean[];
-  /** The time is the fastest finish kept for this world and mode. */
+  /** The time is the fastest kept for this mode. */
   readonly best: boolean;
   /** The climb ended at the crown, so the card shows the open giant and leaves the sprout under it in sight. */
   readonly crowned: boolean;
@@ -117,11 +119,13 @@ export function createCards(root: HTMLElement, onDismiss: () => void, now: () =>
     hideTitleCard() {
       title.hidden = true;
     },
-    showEndCard({ steps, seeds, best, crowned }) {
+    showEndCard({ steps, biomes, seeds, best, crowned }) {
       end.classList.toggle('crowned', crowned);
       const dots = seedDotsHtml(seeds);
+      const shares = biomes.map(({ name, steps: share }) => `<div><span>${name}</span><span>${timerText(share)}</span></div>`).join('');
       end.innerHTML =
         `${crowned ? CROWN_GLYPH : BIOME_GLYPH}<div class="card-time">${best ? BEST_GLYPH : ''}<span>${timerText(steps)}</span></div>` +
+        (shares ? `<div class="card-biomes">${shares}</div>` : '') +
         (dots ? `<div class="card-dots">${dots}</div>` : '');
       shownAt = now();
       end.hidden = false;
