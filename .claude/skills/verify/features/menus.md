@@ -25,7 +25,7 @@ The harness adds `?play` on every navigation, so scenarios not about the menus s
 Run each on `desktop`, `iphone-13`, and `pixel-7` unless noted.
 
 - `menu-screens`: one screenshot each of the title, New Climb, Settings, Controls (desktop only) and pause (`<name>-<device>.png`), for a look at the whole set. Pass `--query "world=biome-1&start=c-shrine:1"` for a pause menu with a lantern lit.
-- `menu-title`: saves `title-<device>.png`. Passes when the title shows and `tick` is 0 across a second.
+- `menu-title`: saves `title-<device>.png`. Passes when the title shows, `tick` is 0 across a second, and Umbo's feet sit on the focused shelf's top after a cold load.
 - `menu-start`: Space on New Climb, then a 250 ms Space on Normal. Passes when the state is `playing` and Umbo never leaves the ground in the 1.2 s after the press.
 - `menu-modes`: on New Climb, passes when the cards read `Normal` and `Gamer` with their sublines at 14 px or more inside their buttons, Umbo stands on Normal each time it opens, and four starts (Normal by mouse or tap, Gamer by keyboard, Gamer by mouse or tap, Normal by keyboard) each reach `playing` with `run.mode` matching. Saves `new-climb-normal-focused-<device>.png` and `new-climb-gamer-focused-<device>.png`.
 - `menu-pause`: hold Left, Escape, wait 2 s, Escape. Passes when `tick` and the player hold still while paused, the player walks on after resume with Left still held, and stops when Left comes up.

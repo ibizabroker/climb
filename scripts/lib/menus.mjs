@@ -39,11 +39,18 @@ async function title(session, { outDir, device }) {
   await page.waitForTimeout(1000);
   const after = await state(page);
   const screenshot = await shoot(page, outDir, `title-${device}`);
+  const standing = await page.evaluate(() => {
+    const umbo = document.querySelector('#menu .menu-umbo');
+    const shelf = document.querySelector('#menu .focused')?.closest('[data-shelf]');
+    if (!umbo || !shelf || getComputedStyle(umbo).display === 'none') return null;
+    return umbo.getBoundingClientRect().bottom - shelf.getBoundingClientRect().top;
+  });
   return {
     screenshot,
     app: after.app,
     ticks: [before.tick, after.tick],
-    pass: after.app === 'title' && before.tick === 0 && after.tick === 0,
+    feetBelowShelfTop: standing,
+    pass: after.app === 'title' && before.tick === 0 && after.tick === 0 && (standing === null || Math.abs(standing - 5) < 2),
   };
 }
 title.title = true;
