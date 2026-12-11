@@ -33,7 +33,7 @@ export async function unlock(page, device) {
 }
 
 /** Samples `audio()` on every frame inside the page, so a short cue's loudness is not missed between round trips. */
-function startAudioTracking(page) {
+export function startAudioTracking(page) {
   return page.evaluate(() => {
     const seen = { maxRms: 0, maxVoices: 0, states: [], frames: 0 };
     let tracking = true;
@@ -53,7 +53,7 @@ function startAudioTracking(page) {
   });
 }
 
-const stopAudioTracking = (page) => page.evaluate(() => window.__climbAudioTracking());
+export const stopAudioTracking = (page) => page.evaluate(() => window.__climbAudioTracking());
 
 const countsSince = (before, after) =>
   Object.fromEntries(Object.entries(after).map(([kind, n]) => [kind, n - (before[kind] ?? 0)]));
