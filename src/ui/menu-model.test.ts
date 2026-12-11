@@ -68,10 +68,10 @@ describe('the title and New Climb', () => {
     expect(item(ctx(), 'newClimb', 'gamer')).toMatchObject({ action: { kind: 'start', mode: 'gamer' } });
   });
 
-  it('describes nothing under a button', () => {
+  it('describes nothing under a button but the death that Back to last lantern costs', () => {
     for (const kind of ['title', 'newClimb', 'paused', 'settings'] as const) {
       const rows = SCREENS[kind](ctx({ save: true })).rows.flatMap((row) => row.items);
-      expect(rows.some((i) => 'note' in i)).toBe(false);
+      expect(rows.filter((i) => 'note' in i).map((i) => i.id)).toEqual(kind === 'paused' ? ['restart'] : []);
     }
     expect(SCREENS.settings(ctx()).head).toEqual({ kind: 'title', title: 'Settings' });
   });
@@ -79,7 +79,7 @@ describe('the title and New Climb', () => {
 
 describe('the pause menu', () => {
   it('labels Restart by what it does in each mode', () => {
-    expect(item(ctx(), 'paused', 'restart')).toMatchObject({ label: 'Back to last lantern' });
+    expect(item(ctx(), 'paused', 'restart')).toMatchObject({ label: 'Back to last lantern', note: 'This counts as a death' });
     expect(item(ctx({ climb: { ...CLIMB, lanterns: [] } }), 'paused', 'restart')).toMatchObject({ label: 'Back to the start' });
     expect(item(ctx({ climb: { ...CLIMB, mode: 'gamer', lanterns: [] } }), 'paused', 'restart')).toMatchObject({ label: 'Start over' });
   });

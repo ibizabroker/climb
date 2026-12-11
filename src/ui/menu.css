@@ -151,6 +151,13 @@
   white-space: nowrap;
 }
 
+.menu-note {
+  display: block;
+  margin-top: calc(var(--u) * 5);
+  font: 500 max(12px, calc(var(--u) * 14)) / 1.3 ui-monospace, 'SF Mono', Menlo, monospace;
+  color: var(--shelf-note);
+}
+
 .menu-gills {
   position: absolute;
   left: calc(var(--u) * 30);
