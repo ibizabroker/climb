@@ -18,7 +18,7 @@ import { createInputScript } from './input/script';
 import { createTouchControls } from './input/touch';
 import { loadWorld, WORLD_ABOVE, worldIdOf, type WorldId } from './level/worlds';
 import { arrivalSave, bestSteps, changesSave, clearSave, loadBests, loadSave, savedWorld, saveOf, withFinish, writeBests, writeSave, type Resume } from './store/save';
-import { isBestClimb, isWhole, LADDER, loadClimbs, recordClimb, totalSteps, type Splits } from './store/climbs';
+import { clockOutlivesDeath, isBestClimb, isWhole, LADDER, loadClimbs, recordClimb, totalSteps, type Splits } from './store/climbs';
 import { loadSettings, saveSettings } from './store/settings';
 import { atTitle, bootOf, handoffOf, PLAYING, quitWorld, savesOnLeave, scorePlays, simSteps, TITLE, transition, type AppAction, type AppState, type Handoff } from './ui/app';
 import { createAbilityCard, powerToTeach } from './ui/ability-card';
@@ -179,7 +179,7 @@ audio.setVolumes(settings);
 const devStart: RunStart = startAtLantern(world, query.get('start')) ?? NEW_CLIMB;
 /** How the current run began: a Restart and a recording both begin it again, so a Gamer run stays Gamer. */
 let start: RunStart = boot.arrive === 'gamer' ? GAMER_START : devStart;
-/** Steps climbed in earlier sessions of this climb, so a best time counts the whole climb and not the time since Continue. */
+/** Steps climbed in this world in earlier sessions of this climb, and in the Gamer tries a death ended above Biome 1, so a best time counts the whole climb and not the time since Continue. */
 let stepOffset = 0;
 /** The biomes this climb has already been through, each with its steps. */
 let earlier: Splits = boot.earlier;
@@ -189,6 +189,11 @@ const CROSS_MS = 900;
 /** When the fade out of this world began, and when the fade into it began, for a page a crossing booted. */
 let crossedAt: number | null = null;
 let arrivedAt: number | null = null;
+
+/** A Gamer run counts its steps from zero again when it begins again; above Biome 1 the climb's clock keeps the try it lost. */
+function keepClock(lost: RunState): void {
+  if (lost.mode === 'gamer' && clockOutlivesDeath(worldId)) stepOffset += lost.step;
+}
 
 /** Loads the page again into `handoff`'s run, or with none, which boots the saved climb's world to its title. */
 function reboot(handoff: Handoff | null = null): void {
@@ -281,7 +286,10 @@ function dispatch(action: AppAction): void {
       // A title of another world than the save's would hide its Continue.
       if (quitWorld(boot, worldIdOf(savedWorld())) !== worldId) return reboot();
     }
-    if (effect.kind === 'restart') place(respawned(current, world));
+    if (effect.kind === 'restart') {
+      keepClock(current);
+      place(respawned(current, world));
+    }
     else {
       if (effect.kind === 'start') {
         start = effect.mode === 'gamer' ? GAMER_START : devStart;
@@ -552,7 +560,10 @@ const loop = createLoop({
       taught.add(unlocked);
       dispatch({ kind: 'learn', power: unlocked });
     }
-    if (events.some((event) => event.kind === 'respawned')) place(current);
+    if (events.some((event) => event.kind === 'respawned')) {
+      keepClock(previous);
+      place(current);
+    }
     else animator.step(previous.player, current.player, input, stepTuning, isGliding(previous, input));
     shadow?.step(previous, current, animator.pose(), performance.now() / 1000);
     scene?.follow?.(previous.player, current, animator.pose());
