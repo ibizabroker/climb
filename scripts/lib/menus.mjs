@@ -7,7 +7,7 @@ const focusedLabel = (page) => page.evaluate(() => document.querySelector('#menu
 const focusedId = (page) => page.evaluate(() => document.querySelector('#menu .focused')?.dataset.id ?? null);
 const screenIds = (touch) => ({
   title: ['new-climb', 'settings'],
-  newClimb: ['new-climb', 'normal', 'gamer', 'back'],
+  newClimb: ['normal', 'gamer', 'back'],
   paused: ['resume', 'restart', 'settings', 'quit', ...(touch ? [] : ['change-keys'])],
   settings: ['music', 'sfx', 'quality-auto', 'quality-low', 'quality-high', ...(touch ? ['touch-size', 'touch-opacity'] : ['controls']), 'back'],
 });
@@ -39,18 +39,13 @@ async function title(session, { outDir, device }) {
   await page.waitForTimeout(1000);
   const after = await state(page);
   const screenshot = await shoot(page, outDir, `title-${device}`);
-  const standing = await page.evaluate(() => {
-    const umbo = document.querySelector('#menu .menu-umbo');
-    const shelf = document.querySelector('#menu .focused')?.closest('[data-shelf]');
-    if (!umbo || !shelf || getComputedStyle(umbo).display === 'none') return null;
-    return umbo.getBoundingClientRect().bottom - shelf.getBoundingClientRect().top;
-  });
+  const described = await page.evaluate(() => document.querySelectorAll('#menu .menu-note, #menu .menu-umbo').length);
   return {
     screenshot,
     app: after.app,
     ticks: [before.tick, after.tick],
-    feetBelowShelfTop: standing,
-    pass: after.app === 'title' && before.tick === 0 && after.tick === 0 && (standing === null || Math.abs(standing - 5) < 2),
+    described,
+    pass: after.app === 'title' && before.tick === 0 && after.tick === 0 && described === 0,
   };
 }
 title.title = true;
@@ -102,7 +97,6 @@ const captions = (page) =>
       return {
         label: card.getAttribute('aria-label'),
         text: word.textContent,
-        note: card.querySelector('.menu-note').textContent,
         fontPx: parseFloat(getComputedStyle(word).fontSize),
         inside: c.width > 0 && c.left >= b.left && c.right <= b.right && c.top >= b.top && c.bottom <= b.bottom,
         onScreen: b.left >= 0 && b.right <= innerWidth && b.top >= 0 && b.bottom <= innerHeight,
@@ -136,8 +130,8 @@ async function modes(session, { outDir, device }) {
   const starts = [];
   const shots = [];
   let picker = null;
+  let only = '';
   const opened = [];
-  const umboOn = [];
   let hovered = 'Gamer';
   const marks = {};
   for (const [mode, label, how] of [
@@ -149,9 +143,9 @@ async function modes(session, { outDir, device }) {
     await press(page, 'Space');
     await appIs(page, 'newClimb');
     opened.push(await focusedLabel(page));
-    umboOn.push(await page.evaluate(() => document.querySelector('#menu .menu-umbo')?.dataset.on ?? null));
     if (picker === null) {
       picker = { captions: await captions(page) };
+      only = await page.evaluate(() => [...document.querySelectorAll('#menu button')].map((b) => b.dataset.id).join(','));
       shots.push(await shoot(page, outDir, `new-climb-normal-focused-${device}`));
       marks.rest = await deathMark(page);
       await press(page, 'ArrowRight');
@@ -183,10 +177,10 @@ async function modes(session, { outDir, device }) {
   }
   const checks = {
     named: picker.captions.map((c) => c.text).join(',') === 'Normal,Gamer',
-    noted: picker.captions.map((c) => c.note).join('|') === 'Lanterns keep your place|No lanterns. Beat your time',
+    only: only === 'normal,gamer,back' && picker.captions.length === 2,
     readable: picker.captions.every((c) => c.label === c.text && c.fontPx >= 14 && c.inside && c.onScreen),
     starts: starts.every((s) => s.pass),
-    opensOnNormal: opened.every((label) => label === 'Normal') && umboOn.every((on) => on === 'normal'),
+    opensOnNormal: opened.every((label) => label === 'Normal'),
     hoverFocuses: hovered === 'Gamer',
     deathMark:
       marks.rest.opacity === 0 &&

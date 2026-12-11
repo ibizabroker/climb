@@ -5,9 +5,9 @@ import { COLUMN_WIDTH, type ColumnViewport } from '../render/layout';
 import type { QualitySetting, Settings } from '../store/settings';
 import type { AppAction, AppState } from './app';
 import { iconSvg } from './icons';
-import { DEATH_CAP_SVG, UMBO_SVG, vineSvg } from './menu-art';
+import { DEATH_CAP_SVG, vineSvg } from './menu-art';
 import { WORDMARK_SVG } from './menu-logo';
-import { ACTION_NAMES, SCREENS, keyLines, type ClimbView, type ContinueView, type Item, type MenuKind, type Range, type ScreenModel } from './menu-model';
+import { ACTION_NAMES, SCREENS, keyLines, type ClimbView, type Item, type MenuKind, type Range, type ScreenModel } from './menu-model';
 
 const SLIDER_STEPS = 10;
 const isMenu = (state: AppState): state is Extract<AppState, { readonly kind: MenuKind }> =>
@@ -18,7 +18,7 @@ export interface MenuDeps {
   readonly root: HTMLElement;
   readonly settings: Settings;
   readonly dispatch: (action: AppAction) => void;
-  readonly continueView: () => ContinueView | null;
+  readonly hasSave: () => boolean;
   readonly climb: () => ClimbView;
   /** Hears the menu: a highlight that moved, an item chosen, a step back. */
   readonly sound: (cue: MenuCue) => void;
@@ -68,9 +68,8 @@ const fraction = (v: number, { min, max }: Range) => (v - min) / (max - min);
 const notch = (f: number, { min, max }: Range) =>
   min + (Math.min(SLIDER_STEPS, Math.max(0, Math.round(f * SLIDER_STEPS))) / SLIDER_STEPS) * (max - min);
 
-export function createMenu({ root, settings: initial, dispatch, continueView, climb, sound, onSettings, onQuality }: MenuDeps): Menu {
+export function createMenu({ root, settings: initial, dispatch, hasSave, climb, sound, onSettings, onQuality }: MenuDeps): Menu {
   const coarse = window.matchMedia('(pointer: coarse)');
-  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const overlay = el('div', '');
   overlay.id = 'menu';
   const pauseButton = el('div', 'menu-pause');
@@ -96,47 +95,22 @@ export function createMenu({ root, settings: initial, dispatch, continueView, cl
   let at = { row: 0, col: 0 };
   let refreshers: (() => void)[] = [];
   let items: readonly (readonly Item[])[] = [];
-  let umbo: HTMLElement | null = null;
-  let column: HTMLElement | null = null;
   /** The key slot waiting for a press. Every key goes to it until Escape cancels. */
   let capturing: { readonly action: Action; readonly slot: number } | null = null;
   /** A press that moves focus by itself, a tap or a click, is heard as the choice it is, not as a hover first. */
   let pointerFocus = false;
   const currentItem = (): Item | undefined => items[at.row]?.[at.col];
 
-  function placeUmbo(hop: boolean): void {
-    const target = controls[at.row]?.[at.col]?.closest<HTMLElement>('[data-shelf]');
-    if (!umbo || !column || !target) return;
-    const [c, t, u] = [column.getBoundingClientRect(), target.getBoundingClientRect(), umbo.getBoundingClientRect()];
-    const side = target.closest<HTMLElement>('.menu-row')?.dataset['side'];
-    const kind = target.dataset['shelf'];
-    // A wide shelf's rounded end faces the room, so he stands toward it. A key row's caps leave room at its far end.
-    const share = kind === 'wide' ? (side === 'right' ? 0.36 : 0.64) : kind === 'row' ? 0.9 : 0.5;
-    const x = t.left - c.left + t.width * share - u.width / 2;
-    const y = t.top - c.top - u.height + 5;
-    const to = `translate(${x}px, ${y}px)`;
-    const from = umbo.style.transform;
-    umbo.dataset['on'] = target.dataset['id'] ?? '';
-    umbo.style.transform = to;
-    if (!hop || from === '' || from === to || reduceMotion.matches || typeof umbo.animate !== 'function') return;
-    const [fx = x, fy = y] = from.match(/-?[\d.]+/g)?.map(Number) ?? [];
-    umbo.animate(
-      [{ transform: from }, { transform: `translate(${(fx + x) / 2}px, ${Math.min(fy, y) - 34}px)`, offset: 0.5 }, { transform: to }],
-      { duration: 300, easing: 'cubic-bezier(0.3, 0, 0.4, 1)' },
-    );
-  }
-
-  function focus(row: number, col: number, hop = true): void {
+  function focus(row: number, col: number, heard = true): void {
     const line = controls[row];
     if (!line) return;
     const before = at;
     at = { row, col: Math.min(col, line.length - 1) };
-    if (hop && !pointerFocus && (at.row !== before.row || at.col !== before.col)) sound('move');
+    if (heard && !pointerFocus && (at.row !== before.row || at.col !== before.col)) sound('move');
     for (const node of controls.flat()) node.classList.remove('focused');
     const node = line[at.col];
     node?.classList.add('focused');
     node?.focus({ preventScroll: true });
-    placeUmbo(hop);
   }
 
   function changeSettings(next: Settings): void {
@@ -202,7 +176,6 @@ export function createMenu({ root, settings: initial, dispatch, continueView, cl
     node.addEventListener('pointermove', (event) => {
       if (node.hasPointerCapture(event.pointerId)) drag(event);
     });
-    node.dataset['shelf'] = 'wide';
     return node;
   }
 
@@ -210,8 +183,7 @@ export function createMenu({ root, settings: initial, dispatch, continueView, cl
     const node = el('button', `menu-button menu-${item.kind}`);
     node.type = 'button';
     if (item.kind === 'shelf' || item.kind === 'card') {
-      node.append(el('span', 'menu-label', item.label), el('span', 'menu-note', item.note), el('span', 'menu-gills'));
-      node.dataset['shelf'] = item.kind === 'shelf' ? 'wide' : 'card';
+      node.append(el('span', 'menu-label', item.label), el('span', 'menu-gills'));
       if (item.kind === 'card' && item.id === 'gamer') {
         const emblem = el('span', 'menu-death');
         emblem.innerHTML = DEATH_CAP_SVG;
@@ -226,7 +198,6 @@ export function createMenu({ root, settings: initial, dispatch, continueView, cl
       });
     } else if (item.kind === 'choice') {
       node.textContent = item.label;
-      node.dataset['shelf'] = 'choice';
       refreshers.push(() => {
         const selected = settings.quality === item.value;
         node.classList.toggle('selected', selected);
@@ -234,7 +205,6 @@ export function createMenu({ root, settings: initial, dispatch, continueView, cl
       });
     } else {
       node.textContent = item.label;
-      if (item.kind === 'pill' && item.id !== 'change-keys') node.dataset['shelf'] = 'pill';
     }
     node.addEventListener('click', () => activate(item));
     return node;
@@ -263,7 +233,10 @@ export function createMenu({ root, settings: initial, dispatch, continueView, cl
   function head(model: ScreenModel): HTMLElement {
     const header = el('header', 'menu-head');
     if (model.head.kind === 'wordmark') header.append(wordmark());
-    else header.append(el('h1', 'menu-title', model.head.title), el('p', 'menu-headnote', model.head.note));
+    else {
+      header.append(el('h1', 'menu-title', model.head.title));
+      if (model.head.note) header.append(el('p', 'menu-headnote', model.head.note));
+    }
     return header;
   }
 
@@ -310,13 +283,13 @@ export function createMenu({ root, settings: initial, dispatch, continueView, cl
   function render(kind: MenuKind, from: AppState['kind'], focusAt?: { row: number; col: number }): void {
     const touch = coarse.matches;
     const view = climb();
-    const model = SCREENS[kind]({ touch, room, continue: continueView(), climb: view, bindings: settings.bindings });
+    const model = SCREENS[kind]({ touch, room, save: hasSave(), climb: view, bindings: settings.bindings });
     items = model.rows.map((row) => row.items);
     capturing = null;
     refreshers = [];
     overlay.replaceChildren();
     overlay.dataset['screen'] = kind;
-    column = el('div', 'menu-column');
+    const column = el('div', 'menu-column');
     const list = el('div', 'menu-rows');
     const panels = model.panels.map((p) => sidePanel(p, view));
     const keysAction = panels.find((p) => p.classList.contains('menu-side-keys'))?.querySelector('.menu-keys-action');
@@ -332,7 +305,6 @@ export function createMenu({ root, settings: initial, dispatch, continueView, cl
       line.dataset['kind'] = first?.kind ?? '';
       line.dataset['side'] = shelfIndex++ % 2 === 0 ? 'left' : 'right';
       if (row.caption) line.append(el('span', 'menu-caption', row.caption));
-      if (first?.kind === 'key') line.dataset['shelf'] = 'row';
       line.append(...els);
       if (first?.kind === 'key' && first.action === 'pause') {
         const fixed = el('div', 'menu-key fixed');
@@ -342,11 +314,8 @@ export function createMenu({ root, settings: initial, dispatch, continueView, cl
       list.append(line);
       return els;
     });
-    umbo = el('div', 'menu-umbo');
-    umbo.innerHTML = UMBO_SVG;
     column.append(head(model), list);
-    if (model.footnote) column.append(el('p', 'menu-footnote', model.footnote));
-    column.append(umbo, hints(model, touch));
+    column.append(hints(model, touch));
     for (const panel of panels) column.append(panel);
     overlay.append(column);
     for (const refresh of refreshers) refresh();
@@ -433,8 +402,6 @@ export function createMenu({ root, settings: initial, dispatch, continueView, cl
   window.addEventListener('keydown', onKey, { capture: true });
   window.addEventListener('keyup', onKeyUp, { capture: true });
 
-  void document.fonts?.ready.then(() => placeUmbo(false));
-
   return {
     show(next) {
       const from = state.kind;
@@ -455,7 +422,6 @@ export function createMenu({ root, settings: initial, dispatch, continueView, cl
         room = roomy;
         if (state.kind === 'paused') return render('paused', 'paused', { ...at });
       }
-      placeUmbo(false);
     },
   };
 }

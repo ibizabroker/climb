@@ -5,7 +5,7 @@ import type { ColumnViewport } from '../render/layout';
 import { DEFAULT_SETTINGS, type QualitySetting, type Settings } from '../store/settings';
 import type { AppAction, AppState } from './app';
 import { createMenu, type Menu } from './menu';
-import type { ClimbView, ContinueView } from './menu-model';
+import type { ClimbView } from './menu-model';
 
 const CLIMB: ClimbView = {
   biome: 'Biome 2',
@@ -16,14 +16,13 @@ const CLIMB: ClimbView = {
     { at: 0.6, passed: false, checkpoint: false },
   ],
   umbo: 0.35,
-  quitSaves: true,
 };
 const DESKTOP = { visibleWidth: 50.4, visibleHeight: 90, letterbox: { top: 0, bottom: 0 } } as ColumnViewport;
 
 interface Opts {
   touch?: boolean;
   room?: boolean;
-  continueView?: ContinueView | null;
+  hasSave?: boolean;
   climb?: ClimbView;
   settings?: Settings;
 }
@@ -31,7 +30,7 @@ interface Opts {
 let root: HTMLElement;
 let listeners: [string, EventListener, AddEventListenerOptions | boolean | undefined][] = [];
 
-function mount(state: AppState, { touch = false, room = false, continueView = null, climb = CLIMB, settings = DEFAULT_SETTINGS }: Opts = {}) {
+function mount(state: AppState, { touch = false, room = false, hasSave = false, climb = CLIMB, settings = DEFAULT_SETTINGS }: Opts = {}) {
   if (!vi.isMockFunction(window.addEventListener)) {
     const add = window.addEventListener.bind(window);
     vi.spyOn(window, 'addEventListener').mockImplementation((type, listener, options) => {
@@ -50,7 +49,7 @@ function mount(state: AppState, { touch = false, room = false, continueView = nu
     root,
     settings,
     dispatch: (action) => void dispatched.push(action),
-    continueView: () => continueView,
+    hasSave: () => hasSave,
     climb: () => climb,
     sound: () => {},
     onSettings: (next) => void saved.push(next),
@@ -75,27 +74,30 @@ const press = (code: string, init: KeyboardEventInit = {}) => {
 };
 const byId = (id: string) => root.querySelector<HTMLElement>(`#menu [data-id="${id}"]`);
 const focused = () => root.querySelector<HTMLElement>('#menu .focused')?.dataset['id'];
-const umboOn = () => root.querySelector<HTMLElement>('.menu-umbo')?.dataset['on'];
 const words = (selector: string) => [...root.querySelectorAll(selector)].map((n) => n.textContent);
 const TITLE: AppState = { kind: 'title' };
 
 describe('the title', () => {
-  it('stands Umbo on the chosen shelf, and hops him to the next on down', () => {
+  it('opens on New Climb, and moves the choice with the arrows', () => {
     mount(TITLE);
     expect(focused()).toBe('new-climb');
-    expect(umboOn()).toBe('new-climb');
     press('ArrowDown');
     expect(focused()).toBe('settings');
-    expect(umboOn()).toBe('settings');
     press('ArrowUp');
-    expect(umboOn()).toBe('new-climb');
+    expect(focused()).toBe('new-climb');
   });
 
-  it('puts Continue first and opens on it, with what the save holds', () => {
-    mount(TITLE, { continueView: { biome: 'Biome 2', lantern: { number: 6, of: 11 } } });
+  it('draws no Umbo on a shelf and no description under a button', () => {
+    mount(TITLE, { hasSave: true });
+    expect(root.querySelector('.menu-umbo')).toBeNull();
+    expect(root.querySelector('.menu-note')).toBeNull();
+  });
+
+  it('puts Continue first and opens on it', () => {
+    mount(TITLE, { hasSave: true });
     expect(words('.menu-shelf .menu-label')).toEqual(['Continue', 'New Climb', 'Settings']);
     expect(focused()).toBe('continue');
-    expect(byId('continue')?.textContent).toContain('Biome 2 · lantern 6 of 11 · Normal');
+    expect(byId('continue')?.textContent).toBe('Continue');
   });
 
   it('acts on Enter and on a click, and the key never reaches the game', () => {
@@ -128,29 +130,30 @@ describe('the title', () => {
 describe('New Climb', () => {
   const NEW: AppState = { kind: 'newClimb' };
 
-  it('opens on Normal with both modes and their sublines, and Back', () => {
-    mount(NEW);
-    expect(focused()).toBe('normal');
-    expect(words('.menu-card .menu-label')).toEqual(['Normal', 'Gamer']);
-    expect(words('.menu-card .menu-note')).toEqual(['Lanterns keep your place', 'No lanterns. Beat your time']);
-    expect(byId('back')).not.toBeNull();
+  it('shows only Normal, Gamer and Back, opening on Normal, with a save too', () => {
+    for (const hasSave of [false, true]) {
+      mount(NEW, { hasSave });
+      expect(focused()).toBe('normal');
+      expect(words('.menu-label')).toEqual(['Normal', 'Gamer']);
+      expect([...root.querySelectorAll('#menu button')].map((b) => b.getAttribute('data-id'))).toEqual(['normal', 'gamer', 'back']);
+      expect(root.querySelector('.menu-note, .menu-footnote')).toBeNull();
+      root.remove();
+    }
   });
 
   it('starts the mode on Enter, and Escape goes back', () => {
     const { dispatched } = mount(NEW);
     press('ArrowRight');
-    expect(umboOn()).toBe('gamer');
+    expect(focused()).toBe('gamer');
     press('Enter');
     press('Escape');
     expect(dispatched).toEqual([{ kind: 'start', mode: 'gamer' }, { kind: 'back' }]);
   });
 
-  it('says a saved climb stays until a new Normal climb lights a lantern, only when one is saved', () => {
-    mount(NEW);
-    expect(root.querySelector('.menu-footnote')).toBeNull();
-    root.remove();
-    mount(NEW, { continueView: { biome: 'Biome 1', lantern: null } });
-    expect(root.querySelector('.menu-footnote')?.textContent).toMatch(/kept until a new Normal climb lights a lantern/);
+  it('goes back from the Back button', () => {
+    const { dispatched } = mount(NEW);
+    byId('back')?.click();
+    expect(dispatched).toEqual([{ kind: 'back' }]);
   });
 });
 
@@ -165,10 +168,9 @@ describe('the pause menu', () => {
     expect(focused()).toBe('resume');
   });
 
-  it('shows Gamer as Start over and says its climb is not saved', () => {
-    mount(PAUSED, { climb: { ...CLIMB, mode: 'gamer', lanterns: [], quitSaves: false } });
+  it('shows Gamer as Start over', () => {
+    mount(PAUSED, { climb: { ...CLIMB, mode: 'gamer', lanterns: [], } });
     expect(words('.menu-shelf .menu-label')).toContain('Start over');
-    expect(byId('quit')?.textContent).toContain('Gamer climbs are not saved');
   });
 
   it('draws the climb and keys panels where there is room, from the live data', () => {

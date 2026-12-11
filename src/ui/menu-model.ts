@@ -9,15 +9,14 @@ import type { AppAction, AppState } from './app';
 export type Range = { readonly min: number; readonly max: number };
 
 export const MODE_NAMES: Readonly<Record<RunMode, string>> = { normal: 'Normal', gamer: 'Gamer' };
-const MODE_NOTES: Readonly<Record<RunMode, string>> = { normal: 'Lanterns keep your place', gamer: 'No lanterns. Beat your time' };
 
 export const ACTION_NAMES: Readonly<Record<Action, string>> = { left: 'Move left', right: 'Move right', jump: 'Jump', dash: 'Dash', pause: 'Pause' };
 
 export const slotLabel = (action: Action, key: KeyCode): string => `${ACTION_NAMES[action]}: ${keyName(key)}`;
 
 export type Item =
-  | { readonly kind: 'shelf'; readonly id: string; readonly label: string; readonly note: string; readonly action: AppAction }
-  | { readonly kind: 'card'; readonly id: string; readonly label: string; readonly note: string; readonly action: AppAction }
+  | { readonly kind: 'shelf'; readonly id: string; readonly label: string; readonly action: AppAction }
+  | { readonly kind: 'card'; readonly id: string; readonly label: string; readonly action: AppAction }
   | { readonly kind: 'pill'; readonly id: string; readonly label: string; readonly action: AppAction }
   | {
       readonly kind: 'slider';
@@ -47,10 +46,9 @@ export interface Hint {
 export type Panel = 'climb' | 'keys';
 
 export interface ScreenModel {
-  readonly head: { readonly kind: 'wordmark' } | { readonly kind: 'title'; readonly title: string; readonly note: string };
+  readonly head: { readonly kind: 'wordmark' } | { readonly kind: 'title'; readonly title: string; readonly note?: string };
   readonly rows: readonly Row[];
   readonly start?: string;
-  readonly footnote?: string;
   readonly hints: readonly Hint[];
   readonly touchHint: string | null;
   readonly panels: readonly Panel[];
@@ -67,12 +65,6 @@ export interface ClimbView {
   readonly mode: RunMode;
   readonly lanterns: readonly LanternMark[];
   readonly umbo: number;
-  readonly quitSaves: boolean;
-}
-
-export interface ContinueView {
-  readonly biome: string;
-  readonly lantern: { readonly number: number; readonly of: number } | null;
 }
 
 export function biomeName(worldId: string): string {
@@ -87,7 +79,7 @@ const along = (y: number, world: World): number => {
   return span <= 0 ? 0 : Math.min(1, Math.max(0, (y - world.spawn.y) / span));
 };
 
-export function climbOf(run: RunState, world: World, worldId: string, quitSaves: boolean): ClimbView {
+export function climbOf(run: RunState, world: World, worldId: string): ClimbView {
   const lanterns: LanternMark[] = [];
   if (run.mode === 'normal') {
     const checkpoint = run.checkpoint === null ? undefined : world.entities.lanterns[run.checkpoint];
@@ -97,37 +89,17 @@ export function climbOf(run: RunState, world: World, worldId: string, quitSaves:
       lanterns.push({ at: along(lantern.base.y, world), passed: stateAt(run.lit, lantern.index) || below, checkpoint: lantern === checkpoint });
     }
   }
-  return { biome: biomeName(worldId), mode: run.mode, lanterns, umbo: along(run.player.pos.y, world), quitSaves };
+  return { biome: biomeName(worldId), mode: run.mode, lanterns, umbo: along(run.player.pos.y, world) };
 }
 
-export function continueOf(checkpoint: number | null, world: World, worldId: string): ContinueView {
-  const lanterns = byHeight(world.entities.lanterns);
-  const at = checkpoint === null ? undefined : world.entities.lanterns[checkpoint];
-  const number = at ? lanterns.indexOf(at) + 1 : 0;
-  return { biome: biomeName(worldId), lantern: number > 0 ? { number, of: lanterns.length } : null };
-}
-
-/** A save holds only Normal climbs. */
-export const continueNote = ({ biome, lantern }: ContinueView): string =>
-  `${biome} · ${lantern ? `lantern ${lantern.number} of ${lantern.of}` : 'at the start'} · ${MODE_NAMES.normal}`;
-
-const quitNote = ({ mode, quitSaves }: ClimbView): string =>
-  quitSaves ? 'Your climb is saved' : mode === 'gamer' ? 'Gamer climbs are not saved' : 'Light a lantern to save';
-
-const restartShelf = ({ mode, lanterns }: ClimbView): Item =>
-  mode === 'gamer'
-    ? { kind: 'shelf', id: 'restart', label: 'Start over', note: 'Back to the bottom, nothing kept', action: { kind: 'restart' } }
-    : {
-        kind: 'shelf',
-        id: 'restart',
-        label: lanterns.some((l) => l.checkpoint) ? 'Back to last lantern' : 'Back to the start',
-        note: 'Keeps lanterns, powers, seeds',
-        action: { kind: 'restart' },
-      };
+const restartShelf = ({ mode, lanterns }: ClimbView): Item => ({
+  kind: 'shelf',
+  id: 'restart',
+  label: mode === 'gamer' ? 'Start over' : lanterns.some((l) => l.checkpoint) ? 'Back to last lantern' : 'Back to the start',
+  action: { kind: 'restart' },
+});
 
 const percent = (v: number): string => `${Math.round(v * 100)}%`;
-
-const settingsNote = (touch: boolean): string => `Sound · Graphics · ${touch ? 'Buttons' : 'Keys'}`;
 
 const QUALITY_NAMES: Readonly<Record<QualitySetting, string>> = { auto: 'Auto', low: 'Low', high: 'High' };
 const qualityChoice = (value: QualitySetting): Item => ({
@@ -163,46 +135,42 @@ const BACK: Item = { kind: 'pill', id: 'back', label: 'Back', action: { kind: 'b
 export interface MenuContext {
   readonly touch: boolean;
   readonly room: boolean;
-  readonly continue: ContinueView | null;
+  readonly save: boolean;
   readonly climb: ClimbView;
   readonly bindings: Bindings;
 }
 
-const shelf = (id: string, label: string, note: string, action: AppAction): Row => ({ items: [{ kind: 'shelf', id, label, note, action }] });
+const shelf = (id: string, label: string, action: AppAction): Row => ({ items: [{ kind: 'shelf', id, label, action }] });
 
 const continueShelf = (c: MenuContext): Row[] =>
-  c.continue ? [shelf('continue', 'Continue', continueNote(c.continue), { kind: 'continue' })] : [];
+  c.save ? [shelf('continue', 'Continue', { kind: 'continue' })] : [];
 
 export const SCREENS: { readonly [K in MenuKind]: (c: MenuContext) => ScreenModel } = {
   title: (c) => ({
     head: { kind: 'wordmark' },
     rows: [
       ...continueShelf(c),
-      shelf('new-climb', 'New Climb', 'Normal or Gamer', { kind: 'newClimb' }),
-      shelf('settings', 'Settings', settingsNote(c.touch), { kind: 'settings' }),
+      shelf('new-climb', 'New Climb', { kind: 'newClimb' }),
+      shelf('settings', 'Settings', { kind: 'settings' }),
     ],
-    hints: [{ caps: ['↑', '↓'], text: 'hop to a ledge' }, { caps: ['Enter'], text: 'climb' }],
-    touchHint: 'Tap a ledge to hop to it',
+    hints: [{ caps: ['↑', '↓'], text: 'choose' }, { caps: ['Enter'], text: 'climb' }],
+    touchHint: 'Tap to choose',
     panels: [],
   }),
-  newClimb: (c) => ({
+  newClimb: () => ({
     head: { kind: 'wordmark' },
     rows: [
-      ...continueShelf(c),
-      shelf('new-climb', 'New Climb', 'Pick how you climb', { kind: 'back' }),
       {
         items: (['normal', 'gamer'] as const).map((mode): Item => ({
           kind: 'card',
           id: mode,
           label: MODE_NAMES[mode],
-          note: MODE_NOTES[mode],
           action: { kind: 'start', mode },
         })),
       },
       { items: [BACK] },
     ],
     start: 'normal',
-    footnote: c.continue ? 'Your saved climb is kept until a new Normal climb lights a lantern.' : undefined,
     hints: [{ caps: ['←', '→'], text: 'pick' }, { caps: ['Enter'], text: 'start' }, { caps: ['Esc'], text: 'back' }],
     touchHint: null,
     panels: [],
@@ -212,10 +180,10 @@ export const SCREENS: { readonly [K in MenuKind]: (c: MenuContext) => ScreenMode
     return {
       head: { kind: 'title', title: 'Paused', note: `${c.climb.biome} · ${MODE_NAMES[c.climb.mode]}` },
       rows: [
-        shelf('resume', 'Resume', 'Back to the climb, right here', { kind: 'resume' }),
+        shelf('resume', 'Resume', { kind: 'resume' }),
         { items: [restartShelf(c.climb)] },
-        shelf('settings', 'Settings', settingsNote(c.touch), { kind: 'settings' }),
-        shelf('quit', 'Quit to title', quitNote(c.climb), { kind: 'quit' }),
+        shelf('settings', 'Settings', { kind: 'settings' }),
+        shelf('quit', 'Quit to title', { kind: 'quit' }),
         ...(panels ? [{ items: [{ kind: 'pill', id: 'change-keys', label: 'Change keys', action: { kind: 'controls' } } as const] }] : []),
       ],
       hints: [{ caps: ['↑', '↓'], text: 'choose' }, { caps: ['Enter'], text: 'pick' }, { caps: ['Esc'], text: 'resume' }],
@@ -224,7 +192,7 @@ export const SCREENS: { readonly [K in MenuKind]: (c: MenuContext) => ScreenMode
     };
   },
   settings: (c) => ({
-    head: { kind: 'title', title: 'Settings', note: settingsNote(c.touch) },
+    head: { kind: 'title', title: 'Settings' },
     rows: [
       { items: [{ kind: 'slider', id: 'music', label: 'Music', range: VOLUME_RANGE, get: (s) => s.music, set: (s, music) => ({ ...s, music }), show: (s) => percent(s.music) }] },
       { items: [{ kind: 'slider', id: 'sfx', label: 'Sound effects', range: VOLUME_RANGE, get: (s) => s.sfx, set: (s, sfx) => ({ ...s, sfx }), show: (s) => percent(s.sfx) }] },
@@ -234,7 +202,7 @@ export const SCREENS: { readonly [K in MenuKind]: (c: MenuContext) => ScreenMode
             { items: [TOUCH_SIZE] },
             { items: [TOUCH_OPACITY] },
           ]
-        : [shelf('controls', 'Controls', 'Change which keys do what', { kind: 'controls' })]),
+        : [shelf('controls', 'Controls', { kind: 'controls' })]),
       { items: [BACK] },
     ],
     hints: [{ caps: ['↑', '↓'], text: 'choose' }, { caps: ['←', '→'], text: 'adjust' }, { caps: ['Esc'], text: 'back' }],

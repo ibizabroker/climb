@@ -3,18 +3,18 @@ import { DEFAULT_BINDINGS, rebind } from '../input/bindings';
 import { loadWorld } from '../level/worlds';
 import { startAtLantern } from '../sim/lanterns';
 import { GAMER_START, NEW_CLIMB, startRun } from '../sim/run-types';
-import { biomeName, climbOf, continueNote, continueOf, keyLines, SCREENS, type ClimbView, type MenuContext } from './menu-model';
+import { biomeName, climbOf, keyLines, SCREENS, type ClimbView, type MenuContext } from './menu-model';
 
 const world = loadWorld('proving-lanterns');
 const [lower, upper] = world.entities.lanterns;
 if (!lower || !upper) throw new Error('the proving world needs two lanterns');
 const atLower = startRun(world, startAtLantern(world, lower.id) ?? NEW_CLIMB);
 
-const CLIMB: ClimbView = { biome: 'Biome 2', mode: 'normal', lanterns: [{ at: 0.4, passed: true, checkpoint: true }], umbo: 0.4, quitSaves: true };
+const CLIMB: ClimbView = { biome: 'Biome 2', mode: 'normal', lanterns: [{ at: 0.4, passed: true, checkpoint: true }], umbo: 0.4 };
 const ctx = (over: Partial<MenuContext> = {}): MenuContext => ({
   touch: false,
   room: true,
-  continue: null,
+  save: false,
   climb: CLIMB,
   bindings: DEFAULT_BINDINGS,
   ...over,
@@ -24,77 +24,64 @@ const item = (c: MenuContext, kind: keyof typeof SCREENS, id: string) => SCREENS
 
 describe('climbOf', () => {
   it('marks each lantern from the bottom, the checkpoint lit and the ones above it ahead', () => {
-    const view = climbOf(atLower, world, 'biome-1', true);
+    const view = climbOf(atLower, world, 'biome-1');
     expect(view.lanterns.map(({ passed, checkpoint }) => ({ passed, checkpoint }))).toEqual([
       { passed: true, checkpoint: true },
       { passed: false, checkpoint: false },
     ]);
     expect(view.lanterns[0]?.at).toBeLessThan(view.lanterns[1]?.at ?? 0);
-    expect(view).toMatchObject({ biome: 'Biome 1', mode: 'normal', quitSaves: true });
+    expect(view).toMatchObject({ biome: 'Biome 1', mode: 'normal' });
   });
 
   it('puts Umbo on the climb between the spawn and the top', () => {
     const up = { ...atLower, player: { ...atLower.player, pos: { ...atLower.player.pos, y: (world.spawn.y + world.height) / 2 } } };
-    expect(climbOf(up, world, 'biome-1', false).umbo).toBeCloseTo(0.5);
-    expect(climbOf(startRun(world, NEW_CLIMB), world, 'biome-1', false).umbo).toBe(0);
+    expect(climbOf(up, world, 'biome-1').umbo).toBeCloseTo(0.5);
+    expect(climbOf(startRun(world, NEW_CLIMB), world, 'biome-1').umbo).toBe(0);
   });
 
   it('shows no lantern passed before one is lit', () => {
-    const view = climbOf(startRun(world, NEW_CLIMB), world, 'biome-1', false);
+    const view = climbOf(startRun(world, NEW_CLIMB), world, 'biome-1');
     expect(view.lanterns.some((l) => l.passed || l.checkpoint)).toBe(false);
   });
 
   it('draws no lanterns in Gamer, which has none', () => {
-    expect(climbOf(startRun(world, GAMER_START), world, 'biome-1', false)).toMatchObject({ mode: 'gamer', lanterns: [] });
+    expect(climbOf(startRun(world, GAMER_START), world, 'biome-1')).toMatchObject({ mode: 'gamer', lanterns: [] });
   });
 });
 
-describe('what Continue says', () => {
-  it('names the biome, the saved lantern counted from the bottom, and Normal', () => {
-    expect(continueNote(continueOf(upper.index, world, 'biome-2'))).toBe('Biome 2 · lantern 2 of 2 · Normal');
-    expect(continueNote(continueOf(lower.index, world, 'biome-1'))).toBe('Biome 1 · lantern 1 of 2 · Normal');
-  });
-
-  it('says the climb is at the start for a save at the spawn', () => {
-    expect(continueNote(continueOf(null, world, 'biome-1'))).toBe('Biome 1 · at the start · Normal');
-  });
-
+describe('names', () => {
   it('names a world that is not a biome by its id', () => {
     expect(biomeName('proving-wind')).toBe('proving-wind');
   });
 });
 
 describe('the title and New Climb', () => {
-  it('offers Continue only with a save, and says what it holds', () => {
+  it('offers Continue only with a save', () => {
     expect(ids(ctx(), 'title')).toEqual(['new-climb', 'settings']);
-    const withSave = ctx({ continue: { biome: 'Biome 2', lantern: { number: 6, of: 11 } } });
-    expect(ids(withSave, 'title')).toEqual(['continue', 'new-climb', 'settings']);
-    expect(item(withSave, 'title', 'continue')).toMatchObject({ label: 'Continue', note: 'Biome 2 · lantern 6 of 11 · Normal' });
+    expect(ids(ctx({ save: true }), 'title')).toEqual(['continue', 'new-climb', 'settings']);
   });
 
-  it('opens New Climb on Normal and says what a save is kept through only when one exists', () => {
-    const open = SCREENS.newClimb(ctx());
-    expect(open.start).toBe('normal');
-    expect(open.footnote).toBeUndefined();
-    expect(ids(ctx(), 'newClimb')).toEqual(['new-climb', 'normal', 'gamer', 'back']);
-    expect(item(ctx(), 'newClimb', 'normal')).toMatchObject({ note: 'Lanterns keep your place', action: { kind: 'start', mode: 'normal' } });
-    expect(item(ctx(), 'newClimb', 'gamer')).toMatchObject({ note: 'No lanterns. Beat your time', action: { kind: 'start', mode: 'gamer' } });
-    const withSave = ctx({ continue: { biome: 'Biome 1', lantern: null } });
-    expect(SCREENS.newClimb(withSave).footnote).toMatch(/saved climb is kept until a new Normal climb lights a lantern/);
+  it('shows only Normal, Gamer and Back on New Climb, opening on Normal, with or without a save', () => {
+    for (const save of [false, true]) expect(ids(ctx({ save }), 'newClimb')).toEqual(['normal', 'gamer', 'back']);
+    expect(SCREENS.newClimb(ctx()).start).toBe('normal');
+    expect(item(ctx(), 'newClimb', 'normal')).toMatchObject({ action: { kind: 'start', mode: 'normal' } });
+    expect(item(ctx(), 'newClimb', 'gamer')).toMatchObject({ action: { kind: 'start', mode: 'gamer' } });
+  });
+
+  it('describes nothing under a button', () => {
+    for (const kind of ['title', 'newClimb', 'paused', 'settings'] as const) {
+      const rows = SCREENS[kind](ctx({ save: true })).rows.flatMap((row) => row.items);
+      expect(rows.some((i) => 'note' in i)).toBe(false);
+    }
+    expect(SCREENS.settings(ctx()).head).toEqual({ kind: 'title', title: 'Settings' });
   });
 });
 
 describe('the pause menu', () => {
   it('labels Restart by what it does in each mode', () => {
-    expect(item(ctx(), 'paused', 'restart')).toMatchObject({ label: 'Back to last lantern', note: 'Keeps lanterns, powers, seeds' });
+    expect(item(ctx(), 'paused', 'restart')).toMatchObject({ label: 'Back to last lantern' });
     expect(item(ctx({ climb: { ...CLIMB, lanterns: [] } }), 'paused', 'restart')).toMatchObject({ label: 'Back to the start' });
-    expect(item(ctx({ climb: { ...CLIMB, mode: 'gamer', lanterns: [], quitSaves: false } }), 'paused', 'restart')).toMatchObject({ label: 'Start over' });
-  });
-
-  it('says Quit saves only when the save is written', () => {
-    expect(item(ctx(), 'paused', 'quit')).toMatchObject({ note: 'Your climb is saved' });
-    expect(item(ctx({ climb: { ...CLIMB, quitSaves: false } }), 'paused', 'quit')).toMatchObject({ note: 'Light a lantern to save' });
-    expect(item(ctx({ climb: { ...CLIMB, mode: 'gamer', quitSaves: false } }), 'paused', 'quit')).toMatchObject({ note: 'Gamer climbs are not saved' });
+    expect(item(ctx({ climb: { ...CLIMB, mode: 'gamer', lanterns: [] } }), 'paused', 'restart')).toMatchObject({ label: 'Start over' });
   });
 
   it('heads the screen with the biome and the mode', () => {
@@ -124,11 +111,6 @@ describe('settings and controls', () => {
     expect(ids(ctx(), 'controls')).toEqual([
       'left-0', 'left-1', 'right-0', 'right-1', 'jump-0', 'jump-1', 'jump-2', 'jump-3', 'dash-0', 'dash-1', 'pause-0', 'reset', 'back',
     ]);
-  });
-
-  it('notes Settings by what it holds on each kind of screen', () => {
-    expect(item(ctx(), 'title', 'settings')).toMatchObject({ note: 'Sound · Graphics · Keys' });
-    expect(item(ctx({ touch: true }), 'title', 'settings')).toMatchObject({ note: 'Sound · Graphics · Buttons' });
   });
 });
 
