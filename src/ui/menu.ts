@@ -3,7 +3,7 @@ import type { MenuCue } from '../audio/cues';
 import { DEFAULT_BINDINGS, PAUSE_ALWAYS, holderOf, isBindable, keyCapText, keyName, pausesWith, rebind, type Action, type Bindings, type KeyCode } from '../input/bindings';
 import { COLUMN_WIDTH, type ColumnViewport } from '../render/layout';
 import type { QualitySetting, Settings } from '../store/settings';
-import type { AppAction, AppState } from './app';
+import { atTitle, type AppAction, type AppState } from './app';
 import { iconSvg } from './icons';
 import { DEATH_CAP_SVG, vineSvg } from './menu-art';
 import { WORDMARK_SVG } from './menu-logo';
@@ -407,6 +407,7 @@ export function createMenu({ root, settings: initial, dispatch, hasSave, climb, 
       const from = state.kind;
       state = next;
       root.dataset['app'] = next.kind;
+      root.dataset['behind'] = atTitle(next) ? 'title' : 'world';
       overlay.hidden = !isMenu(next);
       if (isMenu(next)) render(next.kind, from);
       else overlay.replaceChildren();

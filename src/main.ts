@@ -1,3 +1,4 @@
+import { DefaultLoadingManager } from 'three';
 import { createAudio } from './audio/engine';
 import { musicKeyAt, type MusicKey } from './audio/music';
 import { copyText } from './debug/clipboard';
@@ -18,10 +19,11 @@ import { createTouchControls } from './input/touch';
 import { loadWorld, WORLD_ABOVE, worldIdOf, type WorldId } from './level/worlds';
 import { arrivalSave, bestSteps, changesSave, clearSave, loadBests, loadSave, savedWorld, saveOf, withFinish, writeBests, writeSave, type Resume } from './store/save';
 import { loadSettings, saveSettings } from './store/settings';
-import { bootOf, handoffOf, PLAYING, quitWorld, savesOnLeave, scorePlays, simSteps, TITLE, transition, type AppAction, type AppState, type Handoff } from './ui/app';
+import { atTitle, bootOf, handoffOf, PLAYING, quitWorld, savesOnLeave, scorePlays, simSteps, TITLE, transition, type AppAction, type AppState, type Handoff } from './ui/app';
 import { createAbilityCard, powerToTeach } from './ui/ability-card';
 import { createCards } from './ui/cards';
 import { createMenu } from './ui/menu';
+import { createTitleScene } from './ui/title-scene';
 import { climbOf } from './ui/menu-model';
 import { createCracked } from './render/cracked';
 import { createHiddenLedges } from './render/hidden';
@@ -335,6 +337,7 @@ createHoldToSkip(
 );
 
 const coarsePointer = window.matchMedia('(pointer: coarse)');
+createTitleScene(container);
 const menu = createMenu({
   root: container,
   settings,
@@ -484,6 +487,11 @@ function stepScene(): void {
   if (to >= scene.length) afterScene();
 }
 
+/** Frames the world still draws behind the title: until its textures load, and a few more to upload them, so the first frame of play is ready. */
+let warmFrames = Infinity;
+DefaultLoadingManager.onLoad = () => {
+  warmFrames = 10;
+};
 let placedFor: ColumnViewport | null = null;
 let musicKey: MusicKey | null = null;
 let batchStart = 0;
@@ -598,7 +606,8 @@ const loop = createLoop({
       bars: scene?.bars?.() ?? 0,
       viewport: stage.getViewport(),
     });
-    stage.render();
+    if (!atTitle(app) || probeGaps || warmFrames > 0) stage.render();
+    if (warmFrames > 0) warmFrames--;
     if (app.kind === 'learning' && powerStage) abilityCard.setPressed(powerStage.draw(performance.now(), abilityCard.window()));
   },
   now: () => performance.now(),

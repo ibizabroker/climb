@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bootOf, handoffOf, quitWorld, savesOnLeave, scorePlays, simSteps, transition, type AppAction, type AppState } from './app';
+import { atTitle, bootOf, handoffOf, quitWorld, savesOnLeave, scorePlays, simSteps, transition, type AppAction, type AppState } from './app';
 
 const STATES: readonly AppState[] = [
   { kind: 'title' },
@@ -35,6 +35,12 @@ const ACTIONS: readonly AppAction[] = [
   { kind: 'controls' },
   { kind: 'back' },
 ];
+
+describe('the title scene', () => {
+  it('stands behind the title and the screens opened from it, and behind no other', () => {
+    expect(STATES.filter(atTitle).map(label)).toEqual(['title', 'newClimb', 'settings<title', 'controls<title']);
+  });
+});
 
 const label = (s: AppState) =>
   s.kind === 'settings' ? `settings<${s.from}` : s.kind === 'controls' ? `controls<${s.from}${s.direct ? '!' : ''}` : s.kind;
