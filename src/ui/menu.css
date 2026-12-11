@@ -232,9 +232,7 @@
 
 .menu-death {
   position: absolute;
-  inset: calc(var(--u) * 6) 0 calc(var(--u) * 10);
-  display: flex;
-  justify-content: center;
+  inset: calc(var(--u) * 10) auto calc(var(--u) * 14) calc(var(--u) * 26);
   opacity: 0;
   transform: scale(0.88);
   transition:
@@ -264,15 +262,13 @@
 
 .menu-row .menu-card[data-id='gamer'].focused .menu-death,
 .menu-row .menu-card[data-id='gamer']:active .menu-death {
-  opacity: 0.42;
+  opacity: 1;
   transform: none;
 }
 
 .menu-row .menu-card[data-id='gamer'].focused .menu-label,
 .menu-row .menu-card[data-id='gamer']:active .menu-label {
-  text-shadow:
-    0 0 6px #14070d,
-    0 2px 3px #14070d;
+  transform: translateX(calc(var(--u) * 38));
 }
 
 .menu-row[data-kind='pill'],

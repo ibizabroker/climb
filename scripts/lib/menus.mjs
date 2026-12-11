@@ -386,7 +386,8 @@ async function walkScreen(page) {
       const id = await focusedId(page);
       if (!seen.includes(id)) seen.push(id);
       const ring = await page.evaluate(() => getComputedStyle(document.querySelector('#menu .focused')).boxShadow);
-      if (!ring.includes('rgb(82, 255, 198)')) return { seen, ringMissingAt: id };
+      const lit = id === 'gamer' ? 'rgb(255, 122, 69)' : 'rgb(82, 255, 198)';
+      if (!ring.includes(lit)) return { seen, ringMissingAt: id };
       await press(page, 'ArrowRight', 20);
       if ((await focusedId(page)) === id) break;
     }
