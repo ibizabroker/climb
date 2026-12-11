@@ -36,7 +36,7 @@ export interface Row {
   readonly items: readonly Item[];
 }
 
-export type MenuKind = Exclude<AppState['kind'], 'playing' | 'learning' | 'scene' | 'finished' | 'crossing'>;
+export type MenuKind = Exclude<AppState['kind'], 'playing' | 'learning' | 'scene' | 'film' | 'finished' | 'crossing'>;
 
 export interface Hint {
   readonly caps: readonly string[];

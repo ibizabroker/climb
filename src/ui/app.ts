@@ -14,6 +14,8 @@ export type AppState =
   | { readonly kind: 'learning'; readonly power: Power }
   /** A scene plays with no control: the crown's leads to the end card, and the shadow's to the crossing. */
   | { readonly kind: 'scene' }
+  /** A pre-rendered film plays over the game, with no control and no clock, the sim and the score stopped. It leads to play, the end card, or the crossing. */
+  | { readonly kind: 'film' }
   /** The end card, over the gate or the ending's last picture. */
   | { readonly kind: 'finished' }
   /** Through a gate with a world above it: the screen fades out, and the next world boots behind the dark. */
@@ -31,6 +33,9 @@ export type AppAction =
   | { readonly kind: 'finish' }
   | { readonly kind: 'cross' }
   | { readonly kind: 'scene' }
+  | { readonly kind: 'film' }
+  /** The film is over: play begins. */
+  | { readonly kind: 'filmed' }
   | { readonly kind: 'resume' }
   | { readonly kind: 'restart' }
   | { readonly kind: 'quit' }
@@ -52,6 +57,7 @@ export interface Transition {
 
 export const TITLE: AppState = { kind: 'title' };
 export const PLAYING: AppState = { kind: 'playing' };
+export const FILM: AppState = { kind: 'film' };
 
 export const simSteps = (state: AppState): boolean => state.kind === 'playing';
 
@@ -85,10 +91,16 @@ export function transition(state: AppState, action: AppAction): Transition {
       if (action.kind === 'finish') return { state: { kind: 'finished' } };
       if (action.kind === 'cross') return { state: { kind: 'crossing' } };
       if (action.kind === 'scene') return { state: { kind: 'scene' } };
+      if (action.kind === 'film') return { state: FILM };
       return stay;
     case 'learning':
       return action.kind === 'learned' ? { state: PLAYING } : stay;
     case 'scene':
+      if (action.kind === 'finish') return { state: { kind: 'finished' } };
+      if (action.kind === 'film') return { state: FILM };
+      return action.kind === 'cross' ? { state: { kind: 'crossing' } } : stay;
+    case 'film':
+      if (action.kind === 'filmed') return { state: PLAYING };
       if (action.kind === 'finish') return { state: { kind: 'finished' } };
       return action.kind === 'cross' ? { state: { kind: 'crossing' } } : stay;
     case 'crossing':

@@ -11,7 +11,7 @@ import { ACTION_NAMES, SCREENS, keyLines, type ClimbView, type Item, type MenuKi
 
 const SLIDER_STEPS = 10;
 const isMenu = (state: AppState): state is Extract<AppState, { readonly kind: MenuKind }> =>
-  !['playing', 'learning', 'scene', 'finished', 'crossing'].includes(state.kind);
+  !['playing', 'learning', 'scene', 'film', 'finished', 'crossing'].includes(state.kind);
 const SIDE_PANEL_ROOM_PX = 300;
 
 export interface MenuDeps {
