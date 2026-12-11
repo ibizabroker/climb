@@ -47,7 +47,7 @@ const slotLabel = (action: Action, key: KeyCode): string => `${ACTION_NAMES[acti
 
 const ACTION_ICONS: Readonly<Record<Action, IconName>> = { left: 'moveLeft', right: 'moveRight', jump: 'jump', dash: 'dash', pause: 'pause' };
 
-/** The New Climb picker is the one place the operator allows words: each mode shows its name under its icon. */
+/** The New Climb picker shows each mode's name under its icon. */
 const modeButton = (icon: IconName, label: string, mode: RunMode): Item => ({
   kind: 'button',
   icon,

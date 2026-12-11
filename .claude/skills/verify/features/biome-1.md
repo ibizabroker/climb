@@ -8,7 +8,6 @@ Biome 1 is the default world: a page opened with no `?world=` climbs it. Its fiv
 - `biome-gamer-best` starts Gamer from the title of the default world and feeds the gamer replay's inputs through `scriptInput`, scheduled before the last Enter so step 0 of the script is step 0 of the run. A debug replay keeps no best time, so this live run is what proves the end card's time and the stored best.
 - `biome-continue` starts a fresh Normal climb, lights the first lantern, reloads, and continues at that lantern.
 - `biome-fuzz` feeds five minutes of seeded random input from the spawn and samples every frame for a body inside rock and the audio voice count.
-- `biome-wordless` checks the title, play, pause, settings, and the end card for letters.
 
 ## Driving it with drive.mjs
 

@@ -34,7 +34,7 @@ type Grip =
 
 const NO_GRIP: Grip = { kind: 'none' };
 
-/** Three streaks trailing a dot, drawn with no letters. */
+/** Three streaks trailing a dot. */
 const DASH_ICON =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h8M2 12h10M3 16h8" /><circle cx="17" cy="12" r="3.2" /></svg>';
 

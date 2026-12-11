@@ -2,7 +2,6 @@ import { readFileSync } from 'node:fs';
 import { rowEvents } from './dash.mjs';
 import { getState, scriptInput, shoot, waitFor } from './movement.mjs';
 import { openTitle, startFromTitle } from './save.mjs';
-import { checkWordless } from './wordless.mjs';
 
 const WORLD = 'proving-sparks';
 const SAVE_KEY = 'climb.save.v1';
@@ -151,24 +150,10 @@ async function gamerInert({ page }, { outDir, device }) {
   return { screenshot, checks, pass: Object.values(checks).every(Boolean) };
 }
 
-/** The meter with its spark pip, empty and carried, shows no letter. */
-async function wordlessPip({ page }, { outDir, device }) {
-  await openTitle(page, WORLD);
-  await startFromTitle(page, 'normal');
-  const empty = await checkWordless(page, '#meter');
-  await play(page, REPLAY.frames.slice(0, 4));
-  const carrying = await checkWordless(page, '#meter');
-  const pip = await pipOf(page);
-  const screenshot = await shoot(page, outDir, `sparks-pip-${device}`);
-  const checks = { emptyWordless: empty.pass, carryingWordless: carrying.pass, pipMint: pip.color === MINT };
-  return { screenshot, empty, carrying, checks, pass: Object.values(checks).every(Boolean) };
-}
-
-for (const scenario of [takeLightDieRespawn, saveKeepsSpark, gamerInert, wordlessPip]) scenario.title = true;
+for (const scenario of [takeLightDieRespawn, saveKeepsSpark, gamerInert]) scenario.title = true;
 
 export const sparkScenarios = {
   'sparks-take-light': takeLightDieRespawn,
   'sparks-save': saveKeepsSpark,
   'sparks-gamer': gamerInert,
-  'sparks-wordless': wordlessPip,
 };

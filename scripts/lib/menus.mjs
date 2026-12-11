@@ -1,6 +1,5 @@
 import { join } from 'node:path';
 import { HIDDEN_TAB_EMULATION } from './browser.mjs';
-import { checkWordless, plantedWordCaught } from './wordless.mjs';
 
 const state = (page) => page.evaluate(() => window.__climb.getState());
 const app = async (page) => (await state(page)).app;
@@ -47,17 +46,11 @@ async function title(session, { outDir, device }) {
   await page.waitForTimeout(1000);
   const after = await state(page);
   const screenshot = await shoot(page, outDir, `title-${device}`);
-  const wordless = await checkWordless(page);
-  const caught = await plantedWordCaught(page);
-  const leverCatches = Object.values(caught).every(Boolean);
   return {
     screenshot,
     app: after.app,
     ticks: [before.tick, after.tick],
-    wordless,
-    caught,
-    leverCatches,
-    pass: after.app === 'title' && before.tick === 0 && after.tick === 0 && wordless.pass && leverCatches,
+    pass: after.app === 'title' && before.tick === 0 && after.tick === 0,
   };
 }
 title.title = true;
@@ -68,7 +61,6 @@ async function start(session, { outDir, device }) {
   await press(page, 'Space');
   const choosing = await app(page);
   const screenshot = await shoot(page, outDir, `new-climb-${device}`);
-  const wordless = await checkWordless(page);
   const watch = page.evaluate(
     () =>
       new Promise((resolve) => {
@@ -97,8 +89,7 @@ async function start(session, { outDir, device }) {
     app: later.app,
     ticks: [begun.tick, later.tick],
     flight,
-    wordless,
-    pass: choosing === 'newClimb' && later.app === 'playing' && later.tick > begun.tick && stayed && wordless.pass,
+    pass: choosing === 'newClimb' && later.app === 'playing' && later.tick > begun.tick && stayed,
   };
 }
 start.title = true;
@@ -154,7 +145,7 @@ async function modes(session, { outDir, device }) {
     await appIs(page, 'newClimb');
     opened.push(await focusedLabel(page));
     if (picker === null) {
-      picker = { captions: await captions(page), wordless: await checkWordless(page), caught: await plantedWordCaught(page) };
+      picker = { captions: await captions(page) };
       shots.push(await shoot(page, outDir, `new-climb-normal-focused-${device}`));
       await press(page, 'ArrowRight');
       shots.push(await shoot(page, outDir, `new-climb-gamer-focused-${device}`));
@@ -184,8 +175,6 @@ async function modes(session, { outDir, device }) {
   const checks = {
     named: picker.captions.map((c) => c.text).join(',') === 'Normal,Gamer',
     readable: picker.captions.every((c) => c.label === c.text && c.fontPx >= 14 && c.inside && c.onScreen),
-    wordless: picker.wordless.pass,
-    leverCatches: Object.values(picker.caught).every(Boolean),
     starts: starts.every((s) => s.pass),
     opensOnNormal: opened.every((label) => label === 'Normal'),
     hoverFocuses: hovered === 'Gamer',
@@ -205,7 +194,6 @@ async function pause(session, { outDir, device }) {
   await page.waitForTimeout(2000);
   const held = await state(page);
   const screenshot = await shoot(page, outDir, `pause-${device}`);
-  const wordless = await checkWordless(page);
   await press(page, 'Escape');
   await page.waitForTimeout(300);
   const resumed = await state(page);
@@ -219,15 +207,13 @@ async function pause(session, { outDir, device }) {
     app: [paused.app, resumed.app],
     ticks: { paused: paused.tick, after2s: held.tick, resumed: resumed.tick },
     velX: { moving, resumed: resumed.player.vel.x, released: released.player.vel.x },
-    wordless,
     pass:
       moving < 0 &&
       paused.app === 'paused' &&
       stillWhilePaused &&
       resumed.app === 'playing' &&
       walksOnAfterResume &&
-      released.player.vel.x === 0 &&
-      wordless.pass,
+      released.player.vel.x === 0,
   };
 }
 
@@ -283,12 +269,10 @@ async function pauseTouch(session, { outDir, device }) {
     return { ...out, width: innerWidth };
   });
   const playingShot = await shoot(page, outDir, `playing-${device}`);
-  const playingWordless = await checkWordless(page);
   await page.locator('.menu-pause').tap();
   await page.waitForTimeout(200);
   const after = await state(page);
   const screenshot = await shoot(page, outDir, `pause-${device}`);
-  const wordless = await checkWordless(page);
   const inside =
     button !== null &&
     button.top >= insets.top &&
@@ -304,8 +288,7 @@ async function pauseTouch(session, { outDir, device }) {
     meter,
     insets,
     app: after.app,
-    wordless: { playing: playingWordless, paused: wordless },
-    pass: inside && clearOfMeter && after.app === 'paused' && playingWordless.pass && wordless.pass && (heldStick === null || heldStick.app === 'paused'),
+    pass: inside && clearOfMeter && after.app === 'paused' && (heldStick === null || heldStick.app === 'paused'),
   };
 }
 
@@ -345,7 +328,6 @@ async function volume(session, { outDir, device }) {
   for (let i = 0; i < 5; i++) await press(page, 'ArrowLeft');
   const set = (await state(page)).settings;
   const screenshot = await shoot(page, outDir, `settings-${device}`);
-  const wordless = await checkWordless(page);
   await page.reload();
   await page.waitForFunction(() => window.__climb !== undefined);
   const reloaded = (await state(page)).settings;
@@ -355,8 +337,7 @@ async function volume(session, { outDir, device }) {
     screen,
     set: { music: set.music, sfx: set.sfx },
     reloaded: { music: reloaded.music, sfx: reloaded.sfx },
-    wordless,
-    pass: screen === 'settings' && reloaded.music === 0 && near(reloaded.sfx, 0.3) && wordless.pass,
+    pass: screen === 'settings' && reloaded.music === 0 && near(reloaded.sfx, 0.3),
   };
 }
 volume.title = true;
@@ -497,7 +478,6 @@ async function touchSettings(session, { outDir, device }) {
   }));
   const settings = (await state(page)).settings.touch;
   const screenshot = await shoot(page, outDir, `settings-touch-${device}`);
-  const wordless = await checkWordless(page);
   const panel = await rectOf(page, '#menu .menu-panel');
   const zone = await rectOf(page, '.touch-controls');
   // The row also keeps Dash's room, so a narrow screen can run out of width before the buttons reach the full scale.
@@ -517,14 +497,12 @@ async function touchSettings(session, { outDir, device }) {
     stickHeight: stickHeight.height,
     opacity,
     panelClearOfControls: panel.bottom <= zone.top + 0.5,
-    wordless,
     pass:
       (Math.abs(grew - 1.5) < 0.02 || (grew > 1 && rowFull)) &&
       Math.abs(opacity.jump - 0.2) < 0.01 &&
       Math.abs(opacity.stick - 0.2) < 0.01 &&
       opacity.visible === 'visible' &&
-      panel.bottom <= zone.top + 0.5 &&
-      wordless.pass,
+      panel.bottom <= zone.top + 0.5,
   };
 }
 

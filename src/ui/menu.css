@@ -304,7 +304,7 @@
   white-space: nowrap;
 }
 
-/* New Climb's modes are the one place with words: a card holds the icon over the mode's name in the HUD's lettering. */
+/* New Climb's modes: a card holds the icon over the mode's name in the HUD's lettering. */
 .menu-button.captioned {
   width: 116px;
   height: 124px;
