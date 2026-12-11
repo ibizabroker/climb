@@ -1,6 +1,7 @@
 import { DEFAULT_WORLD, WORLD_ABOVE, type WorldId } from '../level/worlds';
 import type { Power } from '../level/entities';
 import type { RunMode } from '../sim/run-types';
+import { parseSplits, type Splits } from '../store/climbs';
 
 /** Which screen the app shows. The sim steps only in `playing`, and the title and its screens hide the world. */
 export type AppState =
@@ -128,12 +129,16 @@ export interface Boot {
   readonly named: boolean;
   /** A run that starts at the world's spawn as the page loads, with no title screen: a crossing's, or New Climb's. */
   readonly arrive: RunMode | null;
+  /** The biomes this run has already climbed. */
+  readonly earlier: Splits;
 }
 
 /** The run one page load leaves the next: a gate's crossing, or New Climb from another world's title. */
 export interface Handoff {
   readonly world: WorldId;
   readonly arrive: RunMode;
+  /** The biomes the run has already climbed, so its clock goes on. */
+  readonly earlier: Splits;
 }
 
 /** The worlds a handoff may name: the bottom of the climb, and those a gate leads into. */
@@ -142,15 +147,15 @@ const CLIMB: readonly unknown[] = [DEFAULT_WORLD, ...Object.values(WORLD_ABOVE)]
 /** The handoff in `history.state`, which lasts through a reload and which no link can set. */
 export function handoffOf(state: unknown): Handoff | null {
   if (typeof state !== 'object' || state === null) return null;
-  const { world, arrive } = state as Partial<Record<keyof Handoff, unknown>>;
-  return CLIMB.includes(world) && (arrive === 'normal' || arrive === 'gamer') ? { world: world as WorldId, arrive } : null;
+  const { world, arrive, earlier } = state as Partial<Record<keyof Handoff, unknown>>;
+  return CLIMB.includes(world) && (arrive === 'normal' || arrive === 'gamer') ? { world: world as WorldId, arrive, earlier: parseSplits(earlier) } : null;
 }
 
 /** A handoff boots its run. Otherwise the world `?world=` named on the dev server boots, and then the saved climb's. */
 export function bootOf(handoff: Handoff | null, named: WorldId | null, saved: WorldId | null): Boot {
   if (handoff) return { ...handoff, home: DEFAULT_WORLD, named: false };
-  if (named) return { world: named, home: named, named: true, arrive: null };
-  return { world: saved ?? DEFAULT_WORLD, home: DEFAULT_WORLD, named: false, arrive: null };
+  if (named) return { world: named, home: named, named: true, arrive: null, earlier: {} };
+  return { world: saved ?? DEFAULT_WORLD, home: DEFAULT_WORLD, named: false, arrive: null, earlier: {} };
 }
 
 /** The world whose title Quit shows: a named world's own, or else the one a page with no query boots, so a save's Continue shows. */

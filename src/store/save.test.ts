@@ -57,6 +57,7 @@ describe('save', () => {
     expect(parse(written)).toEqual({
       start: { mode: 'normal', checkpoint: upper.index, powers: { dash: true, glide: false }, taken: [seeds[0]!.index] },
       steps: 500,
+      earlier: {},
     });
   });
 
@@ -130,8 +131,14 @@ describe('a climb through a gate', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it("continues from the next world's spawn as a new climb there, before any lantern is lit", () => {
-    expect(parse(arrivalSave(world, 'w'))).toEqual({ start: NEW_CLIMB, steps: 0 });
+    expect(parse(arrivalSave(world, 'w'))).toEqual({ start: NEW_CLIMB, steps: 0, earlier: {} });
     expect(startRun(world, NEW_CLIMB).player.pos).toEqual(world.spawn);
+  });
+
+  it('carries the time of the biomes below, before and after a lantern is lit', () => {
+    const earlier = { 'biome-1': 4000 };
+    expect(parse(arrivalSave(world, 'w', earlier, 60))).toEqual({ start: NEW_CLIMB, steps: 60, earlier });
+    expect(parse(saveOf(normal(upper.index), world, 'w', 0, earlier))?.earlier).toEqual(earlier);
   });
 
   it('is for its own world only', () => {
