@@ -4,6 +4,7 @@ import type { RunEvent } from '../sim/events';
 import { SPARK_SLOTS, sparkCount } from '../sim/sparks';
 import type { Vec2 } from '../sim/types';
 import type { World } from '../sim/world';
+import { parseSplits, type Splits } from './climbs';
 
 export const SAVE_STORAGE_KEY = 'climb.save.v1';
 export const BEST_STORAGE_KEY = 'climb.best.v1';
@@ -28,14 +29,17 @@ export interface Save {
   /** Sockets kindled and where each stands, as with seeds, so Continue finds them lit. Absent reads as none. */
   readonly kindled?: readonly string[];
   readonly kindledAt?: readonly (readonly [number, number])[];
-  /** Steps climbed across every session of this climb. */
+  /** Steps climbed in this world, across every session of this climb. */
   readonly steps: number;
+  /** The steps of each biome climbed before this one. Absent reads as none. */
+  readonly earlier?: Splits;
 }
 
 /** A save read against its world, as a normal run's start. */
 export interface Resume {
   readonly start: Extract<RunStart, { readonly mode: 'normal' }>;
   readonly steps: number;
+  readonly earlier: Splits;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -51,8 +55,10 @@ function parseJson(raw: string | null): unknown {
   }
 }
 
+const earlierField = (earlier: Splits) => (Object.keys(earlier).length === 0 ? {} : { earlier });
+
 /** The save a run leaves, or null for a gamer run and a normal run that has lit no lantern. */
-export function saveOf(run: RunState, world: World, worldId: string, offset: number): Save | null {
+export function saveOf(run: RunState, world: World, worldId: string, offset: number, earlier: Splits = {}): Save | null {
   if (run.mode !== 'normal' || run.checkpoint === null) return null;
   const lantern = world.entities.lanterns[run.checkpoint];
   if (!lantern) return null;
@@ -68,6 +74,7 @@ export function saveOf(run: RunState, world: World, worldId: string, offset: num
     taken: takenSeeds.map((seed) => seed.id),
     takenAt: takenSeeds.map((seed) => [seed.pos.x, seed.pos.y] as const),
     steps: offset + run.step,
+    ...earlierField(earlier),
     // A world with no sparks writes no spark fields, so its saves read as they did before sparks.
     ...(world.entities.sparks.length === 0
       ? {}
@@ -82,15 +89,16 @@ export function saveOf(run: RunState, world: World, worldId: string, offset: num
   };
 }
 
-/** The save of a normal climb that has just come through a gate into `worldId`: its spawn, with nothing taken. */
-export const arrivalSave = (world: World, worldId: string): Save => ({
+/** The save of a normal climb that came through a gate into `worldId` and has lit no lantern there: its spawn, with nothing taken. */
+export const arrivalSave = (world: World, worldId: string, earlier: Splits = {}, steps = 0): Save => ({
   version: 1,
   world: worldId,
   lanternId: null,
   y: world.spawn.y,
   powers: world.entry,
   taken: [],
-  steps: 0,
+  steps,
+  ...earlierField(earlier),
 });
 
 /** The world's sockets, each standing at its base. */
@@ -139,7 +147,8 @@ export function parseSave(raw: string | null, world: World, worldId: string): Re
   if (!isRecord(stored) || stored['version'] !== 1 || stored['world'] !== worldId) return null;
   const steps = stored['steps'];
   if (typeof steps !== 'number' || !Number.isSafeInteger(steps) || steps < 0) return null;
-  if (stored['lanternId'] === null) return { start: NEW_CLIMB, steps };
+  const earlier = parseSplits(stored['earlier']);
+  if (stored['lanternId'] === null) return { start: NEW_CLIMB, steps, earlier };
   const lantern = lanternFor(world.entities.lanterns, stored['lanternId'], stored['y']);
   if (!lantern) return null;
   const saved = isRecord(stored['powers']) ? stored['powers'] : {};
@@ -161,7 +170,7 @@ export function parseSave(raw: string | null, world: World, worldId: string): Re
     ...(world.entities.sparks.length === 0 ? {} : { sparks, sparkTaken }),
     ...(sockets.length === 0 ? {} : { kindled }),
   } as const;
-  return { start, steps };
+  return { start, steps, earlier };
 }
 
 /** A lit lantern, a seed, a spark, or a power changes what a save holds. */

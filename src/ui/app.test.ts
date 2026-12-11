@@ -101,25 +101,27 @@ describe('savesOnLeave', () => {
 
 describe('bootOf', () => {
   it("boots the saved climb's world, and New Climb begins in Biome 1", () => {
-    expect(bootOf(null, null, 'biome-2')).toEqual({ world: 'biome-2', home: 'biome-1', named: false, arrive: null });
-    expect(bootOf(null, null, null)).toEqual({ world: 'biome-1', home: 'biome-1', named: false, arrive: null });
+    expect(bootOf(null, null, 'biome-2')).toEqual({ world: 'biome-2', home: 'biome-1', named: false, arrive: null, earlier: {} });
+    expect(bootOf(null, null, null)).toEqual({ world: 'biome-1', home: 'biome-1', named: false, arrive: null, earlier: {} });
   });
 
   it('boots a named world over the save, and New Climb begins there', () => {
-    expect(bootOf(null, 'proving-wind', 'biome-2')).toEqual({ world: 'proving-wind', home: 'proving-wind', named: true, arrive: null });
+    expect(bootOf(null, 'proving-wind', 'biome-2')).toEqual({ world: 'proving-wind', home: 'proving-wind', named: true, arrive: null, earlier: {} });
   });
 
   it('boots a handoff straight into its run, and New Climb afterwards begins in Biome 1', () => {
-    expect(bootOf({ world: 'biome-2', arrive: 'gamer' }, null, 'biome-1')).toEqual({ world: 'biome-2', home: 'biome-1', named: false, arrive: 'gamer' });
-    expect(bootOf({ world: 'biome-1', arrive: 'normal' }, null, 'biome-2')).toEqual({ world: 'biome-1', home: 'biome-1', named: false, arrive: 'normal' });
+    expect(bootOf({ world: 'biome-2', arrive: 'gamer', earlier: { 'biome-1': 90 } }, null, 'biome-1')).toEqual({ world: 'biome-2', home: 'biome-1', named: false, arrive: 'gamer', earlier: { 'biome-1': 90 } });
+    expect(bootOf({ world: 'biome-1', arrive: 'normal', earlier: {} }, null, 'biome-2')).toEqual({ world: 'biome-1', home: 'biome-1', named: false, arrive: 'normal', earlier: {} });
   });
 });
 
 describe('handoffOf', () => {
   it('takes a run in a world of the climb, and nothing else', () => {
-    expect(handoffOf({ world: 'biome-2', arrive: 'gamer' })).toEqual({ world: 'biome-2', arrive: 'gamer' });
-    expect(handoffOf({ world: 'biome-1', arrive: 'normal' })).toEqual({ world: 'biome-1', arrive: 'normal' });
-    for (const state of [null, 'biome-2', {}, { world: 'biome-2' }, { world: 'biome-2', arrive: 'sideways' }, { world: 'test-tower', arrive: 'normal' }]) {
+    expect(handoffOf({ world: 'biome-2', arrive: 'gamer', earlier: {} })).toEqual({ world: 'biome-2', arrive: 'gamer', earlier: {} });
+    expect(handoffOf({ world: 'biome-1', arrive: 'normal', earlier: {} })).toEqual({ world: 'biome-1', arrive: 'normal', earlier: {} });
+    expect(handoffOf({ world: 'biome-2', arrive: 'gamer', earlier: { 'biome-1': 90 } })?.earlier).toEqual({ 'biome-1': 90 });
+    expect(handoffOf({ world: 'biome-2', arrive: 'gamer' })?.earlier).toEqual({});
+    for (const state of [null, 'biome-2', {}, { world: 'biome-2' }, { world: 'biome-2', arrive: 'sideways' }, { world: 'test-tower', arrive: 'normal', earlier: {} }]) {
       expect(handoffOf(state)).toBeNull();
     }
   });
@@ -127,13 +129,13 @@ describe('handoffOf', () => {
 
 describe('quitWorld', () => {
   it("shows the saved climb's title, so its Continue shows, after a handoff or from the title", () => {
-    expect(quitWorld(bootOf({ world: 'biome-1', arrive: 'gamer' }, null, 'biome-2'), 'biome-2')).toBe('biome-2');
-    expect(quitWorld(bootOf({ world: 'biome-2', arrive: 'gamer' }, null, 'biome-1'), 'biome-1')).toBe('biome-1');
+    expect(quitWorld(bootOf({ world: 'biome-1', arrive: 'gamer', earlier: {} }, null, 'biome-2'), 'biome-2')).toBe('biome-2');
+    expect(quitWorld(bootOf({ world: 'biome-2', arrive: 'gamer', earlier: {} }, null, 'biome-1'), 'biome-1')).toBe('biome-1');
     expect(quitWorld(bootOf(null, null, 'biome-2'), 'biome-2')).toBe('biome-2');
   });
 
   it("shows Biome 1's title with no save, and a named world's own title whatever the save names", () => {
-    expect(quitWorld(bootOf({ world: 'biome-2', arrive: 'gamer' }, null, null), null)).toBe('biome-1');
+    expect(quitWorld(bootOf({ world: 'biome-2', arrive: 'gamer', earlier: {} }, null, null), null)).toBe('biome-1');
     expect(quitWorld(bootOf(null, 'test-tower', 'biome-2'), 'biome-2')).toBe('test-tower');
   });
 });
