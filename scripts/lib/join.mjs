@@ -76,14 +76,14 @@ async function quit(page) {
   await press(page, 'Escape');
   await waitFor(page, () => window.__climb.getState().app === 'paused');
   const pause = await labels(page);
-  for (let i = 0; i < pause.indexOf('Quit'); i++) await press(page, 'ArrowDown');
+  for (let i = 0; i < pause.indexOf('Quit to title'); i++) await press(page, 'ArrowDown');
   await press(page, 'Enter');
   return titleOf(page);
 }
 
 /** New Climb from the title in `mode`, once Biome 1's run steps. */
 async function newClimb(page, mode) {
-  await page.locator('[aria-label="New climb"]').click();
+  await page.locator('[data-id="new-climb"]').click();
   await page.locator(`[aria-label="${mode}"]`).click();
   await page.waitForFunction(() => window.__climb?.getState().app === 'playing' && window.__climb.getState().world.entities.sections[0].id === 'a-floor', null, { timeout: 15_000 });
   return getState(page);
