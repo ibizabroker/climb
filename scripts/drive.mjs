@@ -11,6 +11,7 @@ import { dashScenarios } from './lib/dash.mjs';
 import { powerCardScenarios } from './lib/power-card.mjs';
 import { dRootsScenarios } from './lib/d-roots.mjs';
 import { eCrownScenarios } from './lib/biome-1-e.mjs';
+import { filmScenarios } from './lib/films.mjs';
 import { gateScenarios } from './lib/gate.mjs';
 import { glideScenarios } from './lib/glide.mjs';
 import { DEVICE_NAMES, HIDDEN_TAB_EMULATION, openPage, parseArgs } from './lib/browser.mjs';
@@ -314,7 +315,7 @@ Object.assign(scenarios, audioScenarios, biome1Scenarios, biome1AScenarios, colo
 Object.assign(scenarios, sparkScenarios);
 Object.assign(scenarios, biome2Scenarios, windScenarios);
 Object.assign(scenarios, glideScenarios);
-Object.assign(scenarios, joinScenarios);
+Object.assign(scenarios, joinScenarios, filmScenarios);
 
 const PHONES = ['iphone-13', 'pixel-7'];
 const only = (devices, reason) => (device) => (devices.includes(device) ? null : `${reason}, so run it on ${devices.join(' or ')}`);
