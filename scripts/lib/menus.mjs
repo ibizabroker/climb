@@ -4,20 +4,13 @@ import { HIDDEN_TAB_EMULATION } from './browser.mjs';
 const state = (page) => page.evaluate(() => window.__climb.getState());
 const app = async (page) => (await state(page)).app;
 const focusedLabel = (page) => page.evaluate(() => document.querySelector('#menu .focused')?.getAttribute('aria-label') ?? null);
-const SCREENS = {
-  title: ['New climb', 'Settings'],
-  newClimb: ['Normal', 'Gamer', 'Back'],
-  paused: ['Resume', 'Restart', 'Settings', 'Quit'],
-};
-const settingsLabels = (touch) => [
-  'Music volume',
-  'Sound effects volume',
-  'Graphics automatic',
-  'Graphics low',
-  'Graphics high',
-  ...(touch ? ['Touch button size', 'Touch button opacity'] : ['Controls']),
-  'Back',
-];
+const focusedId = (page) => page.evaluate(() => document.querySelector('#menu .focused')?.dataset.id ?? null);
+const screenIds = (touch) => ({
+  title: ['new-climb', 'settings'],
+  newClimb: ['new-climb', 'normal', 'gamer', 'back'],
+  paused: ['resume', 'restart', 'settings', 'quit', ...(touch ? [] : ['change-keys'])],
+  settings: ['music', 'sfx', 'quality-auto', 'quality-low', 'quality-high', ...(touch ? ['touch-size', 'touch-opacity'] : ['controls']), 'back'],
+});
 
 export async function shoot(page, outDir, name) {
   const path = join(outDir, `${name}.png`);
@@ -96,19 +89,17 @@ start.title = true;
 
 const captions = (page) =>
   page.evaluate(() =>
-    [...document.querySelectorAll('#menu .menu-button')].flatMap((button) => {
-      const caption = button.querySelector('.menu-caption');
-      if (!caption) return [];
-      const [b, c] = [button.getBoundingClientRect(), caption.getBoundingClientRect()];
-      return [
-        {
-          label: button.getAttribute('aria-label'),
-          text: caption.textContent,
-          fontPx: parseFloat(getComputedStyle(caption).fontSize),
-          inside: c.width > 0 && c.left >= b.left && c.right <= b.right && c.top >= b.top && c.bottom <= b.bottom,
-          onScreen: b.left >= 0 && b.right <= innerWidth && b.top >= 0 && b.bottom <= innerHeight,
-        },
-      ];
+    [...document.querySelectorAll('#menu .menu-card')].map((card) => {
+      const word = card.querySelector('.menu-label');
+      const [b, c] = [card.getBoundingClientRect(), word.getBoundingClientRect()];
+      return {
+        label: card.getAttribute('aria-label'),
+        text: word.textContent,
+        note: card.querySelector('.menu-note').textContent,
+        fontPx: parseFloat(getComputedStyle(word).fontSize),
+        inside: c.width > 0 && c.left >= b.left && c.right <= b.right && c.top >= b.top && c.bottom <= b.bottom,
+        onScreen: b.left >= 0 && b.right <= innerWidth && b.top >= 0 && b.bottom <= innerHeight,
+      };
     }),
   );
 
@@ -123,10 +114,6 @@ async function pointAt(page, device, label) {
 const appIs = (page, want) =>
   page.waitForFunction((w) => window.__climb.getState().app === w, want, { timeout: 3000 }).catch(() => {});
 
-/**
- * New Climb shows each mode's name under its icon, and each mode starts its own run by pointer and by keyboard.
- * Between starts, pause and Quit return to the title, and a Normal run that lit nothing leaves no Continue.
- */
 async function modes(session, { outDir, device }) {
   const { page } = session;
   await page.waitForTimeout(800);
@@ -134,6 +121,7 @@ async function modes(session, { outDir, device }) {
   const shots = [];
   let picker = null;
   const opened = [];
+  const umboOn = [];
   let hovered = 'Gamer';
   for (const [mode, label, how] of [
     ['normal', 'Normal', 'pointer'],
@@ -144,6 +132,7 @@ async function modes(session, { outDir, device }) {
     await press(page, 'Space');
     await appIs(page, 'newClimb');
     opened.push(await focusedLabel(page));
+    umboOn.push(await page.evaluate(() => document.querySelector('#menu .menu-umbo')?.dataset.on ?? null));
     if (picker === null) {
       picker = { captions: await captions(page) };
       shots.push(await shoot(page, outDir, `new-climb-normal-focused-${device}`));
@@ -174,9 +163,10 @@ async function modes(session, { outDir, device }) {
   }
   const checks = {
     named: picker.captions.map((c) => c.text).join(',') === 'Normal,Gamer',
+    noted: picker.captions.map((c) => c.note).join('|') === 'Lanterns keep your place|No lanterns. Beat your time',
     readable: picker.captions.every((c) => c.label === c.text && c.fontPx >= 14 && c.inside && c.onScreen),
     starts: starts.every((s) => s.pass),
-    opensOnNormal: opened.every((label) => label === 'Normal'),
+    opensOnNormal: opened.every((label) => label === 'Normal') && umboOn.every((on) => on === 'normal'),
     hoverFocuses: hovered === 'Gamer',
   };
   return { screenshot: shots, picker, starts, opened, checks, pass: Object.values(checks).every(Boolean) };
@@ -368,25 +358,22 @@ async function quality(session, { outDir, device }) {
 }
 quality.title = true;
 
-/** Presses Down until focus stops moving, then Right along each row, and returns every label it reached. */
 async function walkScreen(page) {
   const seen = [];
+  for (let i = 0; i < 6; i++) await press(page, 'ArrowUp', 20);
   for (let row = 0; row < 12; row++) {
     for (let col = 0; col < 4; col++) {
-      const label = await focusedLabel(page);
-      if (!seen.includes(label)) seen.push(label);
-      const ring = await page.evaluate(() => {
-        const focused = document.querySelector('#menu .focused');
-        return getComputedStyle(focused.querySelector('.menu-track') ?? focused).boxShadow;
-      });
-      if (ring === 'none') return { seen, ringMissingAt: label };
+      const id = await focusedId(page);
+      if (!seen.includes(id)) seen.push(id);
+      const ring = await page.evaluate(() => getComputedStyle(document.querySelector('#menu .focused')).boxShadow);
+      if (!ring.includes('rgb(82, 255, 198)')) return { seen, ringMissingAt: id };
       await press(page, 'ArrowRight', 20);
-      if ((await focusedLabel(page)) === label) break;
+      if ((await focusedId(page)) === id) break;
     }
     for (let col = 0; col < 4; col++) await press(page, 'ArrowLeft', 20);
-    const label = await focusedLabel(page);
+    const id = await focusedId(page);
     await press(page, 'ArrowDown', 20);
-    if ((await focusedLabel(page)) === label) break;
+    if ((await focusedId(page)) === id) break;
   }
   return { seen };
 }
@@ -402,6 +389,7 @@ async function keyboardOnly(session, { outDir, device }) {
     return checks[name].app === want;
   };
   const walks = {};
+  const want = screenIds(device !== 'desktop');
   walks.title = await walkScreen(page);
   await press(page, 'ArrowUp');
   await press(page, 'ArrowUp');
@@ -430,7 +418,7 @@ async function keyboardOnly(session, { outDir, device }) {
   await expect('pause settings', 'settings');
   await press(page, 'Escape');
   await expect('pause settings back', 'paused');
-  const backOnSettings = await focusedLabel(page);
+  const backOnSettings = await focusedId(page);
   await press(page, 'ArrowUp');
   await press(page, 'Space');
   await expect('restart', 'playing');
@@ -441,17 +429,17 @@ async function keyboardOnly(session, { outDir, device }) {
   await press(page, 'Escape');
   await expect('escape on title', 'title');
   const screensReached =
-    sameLabels(walks.title.seen, SCREENS.title) &&
-    sameLabels(walks.newClimb.seen, SCREENS.newClimb) &&
-    sameLabels(walks.paused.seen, SCREENS.paused) &&
-    sameLabels(walks.settings.seen, settingsLabels(device !== 'desktop'));
+    sameLabels(walks.title.seen, want.title) &&
+    sameLabels(walks.newClimb.seen, want.newClimb) &&
+    sameLabels(walks.paused.seen, want.paused) &&
+    sameLabels(walks.settings.seen, want.settings);
   const everyBack = Object.values(checks).every((c) => c.app === c.want);
   return {
     screenshot: settingsShot,
     walks,
     checks,
     backOnSettings,
-    pass: screensReached && everyBack && backOnSettings === 'Settings' && Object.values(walks).every((w) => !w.ringMissingAt),
+    pass: screensReached && everyBack && backOnSettings === 'settings' && Object.values(walks).every((w) => !w.ringMissingAt),
   };
 }
 keyboardOnly.title = true;
@@ -461,14 +449,14 @@ async function touchSettings(session, { outDir, device }) {
   await page.waitForTimeout(800);
   const jumpBefore = await rectOf(page, '[data-button="jump"]');
   await page.locator('.menu-pause').tap();
-  await page.locator('#menu [aria-label="Settings"]').tap();
+  await page.locator('#menu [data-id="settings"]').tap();
   const tapEnd = async (label, end) => {
-    const track = await rectOf(page, `#menu [aria-label="${label}"] .menu-track`);
+    const track = await rectOf(page, `#menu [data-id="${label}"] .menu-track`);
     await page.touchscreen.tap(end === 'max' ? track.right - 2 : track.left + 2, (track.top + track.bottom) / 2);
     await page.waitForTimeout(150);
   };
-  await tapEnd('Touch button size', 'max');
-  await tapEnd('Touch button opacity', 'min');
+  await tapEnd('touch-size', 'max');
+  await tapEnd('touch-opacity', 'min');
   const jumpAfter = await rectOf(page, '[data-button="jump"]');
   const stickHeight = await rectOf(page, '[data-stick]');
   const opacity = await page.evaluate(() => ({
@@ -478,7 +466,7 @@ async function touchSettings(session, { outDir, device }) {
   }));
   const settings = (await state(page)).settings.touch;
   const screenshot = await shoot(page, outDir, `settings-touch-${device}`);
-  const panel = await rectOf(page, '#menu .menu-panel');
+  const panel = await rectOf(page, '#menu .menu-column');
   const zone = await rectOf(page, '.touch-controls');
   // The row also keeps Dash's room, so a narrow screen can run out of width before the buttons reach the full scale.
   const row = await page.evaluate(() => {
@@ -546,7 +534,57 @@ async function settingsReach(session, { outDir, device }) {
 }
 settingsReach.title = true;
 
+/** Pass `--query start=<lantern id>` for a pause menu with a lantern lit. */
+async function screens(session, { outDir, device }) {
+  const { page } = session;
+  await page.waitForTimeout(1200);
+  const shots = {};
+  const shot = async (name) => {
+    shots[name] = await shoot(page, outDir, `${name}-${device}`);
+  };
+  await shot('title');
+  await press(page, 'Space');
+  await appIs(page, 'newClimb');
+  await shot('new-climb');
+  await press(page, 'Escape');
+  await press(page, 'ArrowDown');
+  await press(page, 'Space');
+  await appIs(page, 'settings');
+  await shot('settings');
+  if (device === 'desktop') {
+    for (let i = 0; i < 3; i++) await press(page, 'ArrowDown');
+    await press(page, 'Space');
+    await appIs(page, 'controls');
+    await shot('controls');
+    await press(page, 'Escape');
+  }
+  await press(page, 'Escape');
+  await appIs(page, 'title');
+  await press(page, 'ArrowUp');
+  await press(page, 'ArrowUp');
+  await startFromTitle(page);
+  await page.waitForTimeout(500);
+  await press(page, 'Escape');
+  await appIs(page, 'paused');
+  await shot('pause');
+  const base = Object.keys(shots).length;
+  for (let i = 0; i < 3; i++) await press(page, 'ArrowDown');
+  await press(page, 'Space');
+  await appIs(page, 'title');
+  const saved = (await focusedId(page)) === 'continue';
+  if (saved) {
+    await shot('title-continue');
+    await press(page, 'ArrowDown');
+    await press(page, 'Space');
+    await appIs(page, 'newClimb');
+    await shot('new-climb-saved');
+  }
+  return { screenshots: shots, saved, pass: base === (device === 'desktop' ? 5 : 4) };
+}
+screens.title = true;
+
 export const menuScenarios = {
+  'menu-screens': screens,
   'menu-settings-reach': settingsReach,
   'menu-title': title,
   'menu-start': start,

@@ -34,7 +34,7 @@ async function phoneHasNoControls(page, outDir, device) {
   return {
     screenshot,
     labels: found,
-    pass: (await state(page)).app === 'settings' && !found.includes('Controls') && found.includes('Touch button size'),
+    pass: (await state(page)).app === 'settings' && !found.includes('Controls') && found.includes('Button size'),
   };
 }
 
@@ -54,7 +54,7 @@ async function controlsRebind(session, { outDir, device }) {
   const spare = slots.filter((label) => label.endsWith(': empty'));
   const jumpCaps = await page.evaluate(() => [...document.querySelectorAll('#menu [aria-label^="Jump:"] .menu-keycap')].map((cap) => cap.dataset.code ?? null));
   const fits = await page.evaluate(() => {
-    const panel = document.querySelector('#menu .menu-panel').getBoundingClientRect();
+    const panel = document.querySelector('#menu .menu-column').getBoundingClientRect();
     return [...document.querySelectorAll('#menu .menu-row > *')].every((el) => {
       const r = el.getBoundingClientRect();
       return r.left >= panel.left && r.right <= panel.right;
