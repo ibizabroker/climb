@@ -184,6 +184,10 @@ export function createMenu({ root, settings: initial, dispatch, hasSave, climb, 
     node.type = 'button';
     if (item.kind === 'shelf' || item.kind === 'card') {
       node.append(el('span', 'menu-label', item.label), el('span', 'menu-gills'));
+      if (item.kind === 'shelf' && item.note) {
+        node.append(el('span', 'menu-note', item.note));
+        node.setAttribute('aria-description', item.note);
+      }
       if (item.kind === 'card' && item.id === 'gamer') {
         const emblem = el('span', 'menu-death');
         emblem.innerHTML = DEATH_CAP_SVG;

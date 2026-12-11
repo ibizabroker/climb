@@ -15,7 +15,7 @@ export const ACTION_NAMES: Readonly<Record<Action, string>> = { left: 'Move left
 export const slotLabel = (action: Action, key: KeyCode): string => `${ACTION_NAMES[action]}: ${keyName(key)}`;
 
 export type Item =
-  | { readonly kind: 'shelf'; readonly id: string; readonly label: string; readonly action: AppAction }
+  | { readonly kind: 'shelf'; readonly id: string; readonly label: string; readonly note?: string; readonly action: AppAction }
   | { readonly kind: 'card'; readonly id: string; readonly label: string; readonly action: AppAction }
   | { readonly kind: 'pill'; readonly id: string; readonly label: string; readonly action: AppAction }
   | {
@@ -92,12 +92,12 @@ export function climbOf(run: RunState, world: World, worldId: string): ClimbView
   return { biome: biomeName(worldId), mode: run.mode, lanterns, umbo: along(run.player.pos.y, world) };
 }
 
-const restartShelf = ({ mode, lanterns }: ClimbView): Item => ({
-  kind: 'shelf',
-  id: 'restart',
-  label: mode === 'gamer' ? 'Start over' : lanterns.some((l) => l.checkpoint) ? 'Back to last lantern' : 'Back to the start',
-  action: { kind: 'restart' },
-});
+function restartShelf({ mode, lanterns }: ClimbView): Item {
+  const shelf = { kind: 'shelf', id: 'restart', action: { kind: 'restart' } } as const;
+  if (mode === 'gamer') return { ...shelf, label: 'Start over' };
+  if (!lanterns.some((l) => l.checkpoint)) return { ...shelf, label: 'Back to the start' };
+  return { ...shelf, label: 'Back to last lantern', note: 'This counts as a death' };
+}
 
 const percent = (v: number): string => `${Math.round(v * 100)}%`;
 
