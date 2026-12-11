@@ -110,6 +110,15 @@ const captions = (page) =>
     }),
   );
 
+/** The mushroom death mark's opacity on the Gamer card after its fade, and whether Normal carries one. */
+const deathMark = async (page) => {
+  await page.waitForTimeout(300);
+  return page.evaluate(() => {
+    const mark = document.querySelector('#menu [data-id="gamer"] .menu-death');
+    return { opacity: mark ? Number(getComputedStyle(mark).opacity) : null, onNormal: !!document.querySelector('#menu [data-id="normal"] .menu-death') };
+  });
+};
+
 /** Clicks with the mouse on desktop and leaves it resting there, and taps on a phone, at the control's centre. */
 async function pointAt(page, device, label) {
   const box = await page.locator(`#menu [aria-label="${label}"]`).boundingBox();
@@ -130,6 +139,7 @@ async function modes(session, { outDir, device }) {
   const opened = [];
   const umboOn = [];
   let hovered = 'Gamer';
+  const marks = {};
   for (const [mode, label, how] of [
     ['normal', 'Normal', 'pointer'],
     ['gamer', 'Gamer', 'keyboard'],
@@ -143,7 +153,9 @@ async function modes(session, { outDir, device }) {
     if (picker === null) {
       picker = { captions: await captions(page) };
       shots.push(await shoot(page, outDir, `new-climb-normal-focused-${device}`));
+      marks.rest = await deathMark(page);
       await press(page, 'ArrowRight');
+      marks.focus = await deathMark(page);
       shots.push(await shoot(page, outDir, `new-climb-gamer-focused-${device}`));
       await press(page, 'ArrowLeft');
       if (device === 'desktop') {
@@ -151,6 +163,7 @@ async function modes(session, { outDir, device }) {
         await page.mouse.move(box.x + box.width / 2 - 3, box.y + box.height / 2);
         await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
         hovered = await focusedLabel(page);
+        marks.hover = await deathMark(page);
         await press(page, 'ArrowLeft');
       }
     }
@@ -175,8 +188,13 @@ async function modes(session, { outDir, device }) {
     starts: starts.every((s) => s.pass),
     opensOnNormal: opened.every((label) => label === 'Normal') && umboOn.every((on) => on === 'normal'),
     hoverFocuses: hovered === 'Gamer',
+    deathMark:
+      marks.rest.opacity === 0 &&
+      marks.focus.opacity > 0.3 &&
+      (device !== 'desktop' || marks.hover.opacity > 0.3) &&
+      !marks.rest.onNormal,
   };
-  return { screenshot: shots, picker, starts, opened, checks, pass: Object.values(checks).every(Boolean) };
+  return { screenshot: shots, picker, marks, starts, opened, checks, pass: Object.values(checks).every(Boolean) };
 }
 modes.title = true;
 
