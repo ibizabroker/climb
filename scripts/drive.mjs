@@ -20,6 +20,7 @@ import { hollowScenarios } from './lib/hollow.mjs';
 import { joinScenarios } from './lib/join.mjs';
 import { controlsScenarios } from './lib/controls.mjs';
 import { menuScenarios } from './lib/menus.mjs';
+import { menuSoundScenarios } from './lib/menu-sound.mjs';
 import { movementScenarios } from './lib/movement.mjs';
 import { musicScenarios } from './lib/music.mjs';
 import { panelScenarios } from './lib/panel.mjs';
@@ -309,7 +310,7 @@ scenarios['player-spawn'] = async (session, { outDir, device }) => {
       columnOk,
   };
 };
-Object.assign(scenarios, audioScenarios, biome1Scenarios, biome1AScenarios, colourScenarios, controlsScenarios, crumbleScenarios, dashScenarios, dRootsScenarios, eCrownScenarios, gateScenarios, hollowScenarios, hudScenarios, lanternScenarios, menuScenarios, movementScenarios, musicScenarios, panelScenarios, perfScenarios, pieceScenarios, potionScenarios, powerCardScenarios, rockScenarios, runScenarios, saveScenarios, shaderScenarios, shrineScenarios, tallScenarios, thornScenarios, touchScenarios, towerScenarios, umboScenarios, worldScenarios);
+Object.assign(scenarios, audioScenarios, biome1Scenarios, biome1AScenarios, colourScenarios, controlsScenarios, crumbleScenarios, dashScenarios, dRootsScenarios, eCrownScenarios, gateScenarios, hollowScenarios, hudScenarios, lanternScenarios, menuScenarios, menuSoundScenarios, movementScenarios, musicScenarios, panelScenarios, perfScenarios, pieceScenarios, potionScenarios, powerCardScenarios, rockScenarios, runScenarios, saveScenarios, shaderScenarios, shrineScenarios, tallScenarios, thornScenarios, touchScenarios, towerScenarios, umboScenarios, worldScenarios);
 Object.assign(scenarios, sparkScenarios);
 Object.assign(scenarios, biome2Scenarios, windScenarios);
 Object.assign(scenarios, glideScenarios);

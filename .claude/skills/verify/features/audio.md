@@ -4,7 +4,7 @@ The game makes its sounds with Web Audio and ships no audio files. `src/audio/en
 
 ## State
 
-`window.__climb.audio()` returns `{ state, voices, cuesPlayed, rms }`. `state` is `none` before the first gesture, then the context's state. `voices` counts sounding voices, the wall-slide loop included, and never exceeds 16. `cuesPlayed` counts played cues by event kind. A cue that arrives while the context is not `running` does not play and does not count. `rms` is the master output's loudness at the moment of the call.
+`window.__climb.audio()` returns `{ state, voices, cuesPlayed, rms }`. `state` is `none` before the first gesture, then the context's state. `voices` counts sounding voices, the wall-slide loop included, and never exceeds 16. `cuesPlayed` counts played cues by event kind. A cue that arrives while the context is not `running` does not play and does not count. `rms` is the master output's loudness at the moment of the call. `menuPlayed` counts the menu's `move`, `select` and `back` sounds the same way.
 
 ## Scenarios
 
