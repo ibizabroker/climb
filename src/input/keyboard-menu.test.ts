@@ -28,7 +28,7 @@ beforeEach(() => {
   intents = createIntents();
   // main.ts binds the keyboard before it builds the menu.
   bindKeyboard(window, intents, () => DEFAULT_BINDINGS);
-  menu = createMenu({ root, settings: DEFAULT_SETTINGS, dispatch: () => {}, continueView: () => null, climb: () => ({ biome: 'Biome 1', mode: 'normal', lanterns: [], umbo: 0, quitSaves: false }), onSettings: () => {}, onQuality: () => {} });
+  menu = createMenu({ root, settings: DEFAULT_SETTINGS, dispatch: () => {}, continueView: () => null, climb: () => ({ biome: 'Biome 1', mode: 'normal', lanterns: [], umbo: 0, quitSaves: false }), sound: () => {}, onSettings: () => {}, onQuality: () => {} });
   menu.show({ kind: 'paused' });
 });
 

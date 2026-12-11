@@ -52,6 +52,7 @@ function mount(state: AppState, { touch = false, room = false, continueView = nu
     dispatch: (action) => void dispatched.push(action),
     continueView: () => continueView,
     climb: () => climb,
+    sound: () => {},
     onSettings: (next) => void saved.push(next),
     onQuality: (quality) => void qualities.push(quality),
   });
