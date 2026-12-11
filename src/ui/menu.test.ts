@@ -6,7 +6,7 @@ import type { AppAction } from './app';
 import { createMenu, type Menu } from './menu';
 import type { ClimbView } from './menu-model';
 
-const CLIMB: ClimbView = { biome: 'Biome 1', mode: 'normal', lanterns: [], umbo: 0, quitSaves: false };
+const CLIMB: ClimbView = { biome: 'Biome 1', mode: 'normal', lanterns: [], umbo: 0 };
 
 let root: HTMLElement;
 let menu: Menu;
@@ -35,7 +35,7 @@ function mount(settings: Settings) {
     root,
     settings,
     dispatch: (action) => void dispatched.push(action),
-    continueView: () => null,
+    hasSave: () => false,
     climb: () => CLIMB,
     sound: () => {},
     onSettings: (settings) => void saved.push(settings),

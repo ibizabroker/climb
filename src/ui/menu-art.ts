@@ -4,11 +4,6 @@ import still from './umbo-still.svg?raw';
 /** Umbo as Biome 1 draws him, feet at 0 0 and 78 units tall. `ids` keeps his gradients apart from another drawing's on the page. */
 export const umboStill = (ids: string): string => still.replace(/<\/?svg[^>]*>/g, '').replaceAll('umbo-', `${ids}-`);
 
-export const UMBO_SVG =
-  '<svg viewBox="0 0 60 64" aria-hidden="true">' +
-  '<ellipse cx="30" cy="61" rx="15" ry="2.5" fill="#06201d" opacity=".7"/>' +
-  `<g class="menu-umbo-body"><g transform="translate(30 60) scale(.75)">${umboStill('menu-umbo')}</g></g></svg>`;
-
 const VINE_WIDTH = 270;
 const VINE_HEIGHT = 440;
 const VINE_X = 112;
