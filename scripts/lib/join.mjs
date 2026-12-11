@@ -5,7 +5,7 @@ import { press } from './save.mjs';
 const SAVE_KEY = 'climb.save.v1';
 /** Where `biome-1-e-crown-upper`, about 70 s to Biome 1's gate, begins. */
 const UPPER_START = 'e-crown:1';
-const labels = (page) => page.evaluate(() => [...document.querySelectorAll('#menu [aria-label]')].map((el) => el.getAttribute('aria-label')));
+const labels = (page) => page.evaluate(() => [...document.querySelectorAll('#menu .menu-rows [aria-label]')].map((el) => el.getAttribute('aria-label')));
 const curtain = (page) => page.evaluate(() => Number(getComputedStyle(document.getElementById('fade')).opacity));
 const params = (page) => [...new URL(page.url()).searchParams.keys()];
 

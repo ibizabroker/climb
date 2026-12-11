@@ -165,7 +165,7 @@ async function biomeGamerBest({ page }, { outDir, device, port }) {
 /** a fresh profile starts Normal, lights the first lantern, reloads, and continues there. */
 async function biomeContinue({ page }, { outDir, device, port }) {
   await freshTitle(page, port);
-  const freshLabels = await page.evaluate(() => [...document.querySelectorAll('#menu [aria-label]')].map((el) => el.getAttribute('aria-label')));
+  const freshLabels = await page.evaluate(() => [...document.querySelectorAll('#menu .menu-rows [aria-label]')].map((el) => el.getAttribute('aria-label')));
   await press(page, 'Enter');
   await press(page, 'Enter');
   await waitFor(page, () => window.__climb.getState().app === 'playing');
@@ -176,7 +176,7 @@ async function biomeContinue({ page }, { outDir, device, port }) {
   await page.reload();
   await page.waitForFunction(() => window.__climb !== undefined);
   await page.waitForTimeout(500);
-  const labels = await page.evaluate(() => [...document.querySelectorAll('#menu [aria-label]')].map((el) => el.getAttribute('aria-label')));
+  const labels = await page.evaluate(() => [...document.querySelectorAll('#menu .menu-rows [aria-label]')].map((el) => el.getAttribute('aria-label')));
   await press(page, 'Enter');
   await waitFor(page, () => window.__climb.getState().app === 'playing');
   const resumed = await getState(page);
