@@ -22,6 +22,7 @@ import { bootOf, handoffOf, PLAYING, quitWorld, savesOnLeave, scorePlays, simSte
 import { createAbilityCard, powerToTeach } from './ui/ability-card';
 import { createCards } from './ui/cards';
 import { createMenu } from './ui/menu';
+import { climbOf, continueOf } from './ui/menu-model';
 import { createCracked } from './render/cracked';
 import { createHiddenLedges } from './render/hidden';
 import { createHud } from './render/hud';
@@ -338,7 +339,8 @@ const menu = createMenu({
   root: container,
   settings,
   dispatch,
-  canContinue: () => resume !== null,
+  continueView: () => (resume ? continueOf(resume.start.checkpoint, world, worldId) : null),
+  climb: () => climbOf(current, world, worldId, session.kind !== 'playing' && saveOf(current, world, worldId, stepOffset) !== null),
   onSettings: (next) => {
     settings = next;
     saveSettings(settings);
