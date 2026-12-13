@@ -4,7 +4,7 @@ Short wordless pre-rendered films play at the start or the end of a biome, never
 
 `getState().app` is `film` while one plays, and the sim, the clock and the score stand still: `tick`, `run.step` and `clock` (steps across every biome) hold. `getState().film` gives the slot, the picture time, `paused`, `muted` and the source. A film that fails to load or stalls ends at once and the game goes on.
 
-The files stand in `public/films/<slot>.mp4` and `.webm`, outside the JS bundle. `node scripts/films-placeholders.mjs` makes 3 s test clips there, and a `.gitignore` it writes keeps them out of git. Replace a clip by writing the real film over it and deleting its line from that `.gitignore`.
+The files stand in `public/films/tall/<slot>.mp4` (720x1280) and `public/films/wide/<slot>.mp4` (1920x1080), outside the JS bundle.
 
 The harness adds `?nofilm` so other scenarios do not wait on a film. `?film` keeps them.
 
