@@ -726,3 +726,27 @@ it('does not call a run in flight a waiting one', async () => {
   await settle();
   expect(text('.st-notice')).toBe('');
 });
+
+const MOSSY = { key: KEY, name: 'Mossy' as PlayerName, known: true };
+const queued = (upload: RunUpload) => ({ key: KEY, name: 'Mossy' as PlayerName, device: 'desktop' as const, run: upload });
+
+/** Launches with `upload` queued and the launch's send of it failed, as when the browser was offline at launch. */
+const launchWithWaiting = async (upload: RunUpload): Promise<void> => {
+  saveRecord({ player: MOSSY, queue: [queued(upload)], pending: null, told: [] });
+  open(rows(5));
+  client.fail('offline');
+  await settle();
+  client.fail(null);
+};
+
+it('says a faster run is waiting while a slower one goes', async () => {
+  await launchWithWaiting(run('normal', 600));
+  await client.submit(queued(run('gamer', 1884)));
+  holdSubmits();
+  screens.afterEndCard(run('normal', 900), () => {});
+  await settle();
+  button('Gamer').click();
+  await settle();
+  expect(text('.st-notice')).toBe('Your climb is waiting. It will be sent when you are back online.');
+});
+
