@@ -91,6 +91,13 @@ describe('submit', () => {
     expect(reply.view.you?.name).toBe('Ann');
   });
 
+  it('takes two submits from one new key at once as one player, and keeps the key for both', async () => {
+    const server = await testServer();
+    const replies = await Promise.all([server.submit(ANN, 'Ann', server.runOf(900)), server.submit(ANN, 'Ann', server.runOf(800))]);
+    expect(await Promise.all(replies.map(code))).toEqual(['ok', 'ok']);
+    expect((await server.db.execute('SELECT COUNT(*) FROM players')).rows[0]?.[0]).toBe(1);
+  });
+
   it.each([['ab'], ['a'.repeat(17)], ['bad!name'], ['  ']])('refuses the name %j as invalid', async (name) => {
     const server = await testServer();
     expect(await code(await server.submit(ANN, name, server.runOf(900)))).toBe('name-invalid');
@@ -330,6 +337,13 @@ describe('abuse limits', () => {
     expect(answers).toEqual(['ok', 'ok', 'ok', 'rate-limited']);
     expect(await code(await server.get({ op: 'view', board: 'normal' }, ANN))).toBe('rate-limited');
     expect(await code(await server.get({ op: 'view', board: 'normal' }, ANN, '5.5.5.5'))).toBe('ok');
+  });
+
+  it('counts a submit with a key the server does not know as a guess', async () => {
+    const server = await testServer({ limits: { ...DEFAULT_LIMITS, guess: { windowS: 3600, max: 2 } } });
+    await server.submit(ANN, 'Ann', server.runOf(900));
+    expect(await code(await server.submit(BEA, 'Ann', server.runOf(900)))).toBe('name-taken');
+    expect(await code(await server.submit(ANN, 'Ann', server.runOf(800)))).toBe('rate-limited');
   });
 
   it('answers unavailable when the database fails', async () => {

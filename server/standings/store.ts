@@ -82,14 +82,14 @@ export async function addRun(db: Client, keyHash: string, run: NewRun): Promise<
   await db.batch(storeRun(keyHash, run), 'write');
 }
 
-/** Claims the name for a key and stores its first run, or says the name is taken. */
-export async function addPlayerWithRun(db: Client, keyHash: string, name: PlayerName, nameKey: string, run: NewRun): Promise<'added' | 'name-taken'> {
+/** Claims the name for a key and stores its first run, or says another player has the name or the key already. */
+export async function addPlayerWithRun(db: Client, keyHash: string, name: PlayerName, nameKey: string, run: NewRun): Promise<'added' | 'taken'> {
   const claim: InStatement = { sql: 'INSERT INTO players (name, name_key, key_hash, created_at) VALUES (?, ?, ?, ?)', args: [name, nameKey, keyHash, run.now] };
   try {
     await db.batch([claim, ...storeRun(keyHash, run)], 'write');
     return 'added';
   } catch (error) {
-    if (error instanceof Error && /UNIQUE.*name_key/i.test(error.message)) return 'name-taken';
+    if (error instanceof Error && /UNIQUE.*players\./i.test(error.message)) return 'taken';
     throw error;
   }
 }
