@@ -25,6 +25,11 @@ describe('film slots', () => {
       expect(FILMS[slot]?.sources.wide).toMatchObject({ src: `/films/wide/${slot}.mp4`, type: expect.stringMatching(/^video\/mp4/) });
     }
   });
+
+  it('replaces the gate and the crown scene with a film, and keeps the others', () => {
+    const replacing = FILM_SLOTS.filter((slot) => FILMS[slot]?.replacesScene);
+    expect(replacing).toEqual(['biome2-end', 'biome3-end']);
+  });
 });
 
 describe('film shape', () => {
