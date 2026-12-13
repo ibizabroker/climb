@@ -36,8 +36,8 @@ export async function checkRun(checking: Checking, run: number): Promise<void> {
   if (attempts > checking.maxAttempts) return void (await store.reject(db, run));
   const pending = await store.checking(db, run);
   if (!pending) return;
-  if (!needsReplay(pending.claimed)) return void (await store.confirm(db, run, pending.claimed, false));
   try {
+    if (!needsReplay(pending.claimed)) return void (await store.confirm(db, run, pending.claimed, false));
     const verification = checking.verify(pending.chain, pending.claimed);
     let verdict = verification.advance(checking.sliceSteps);
     let beat = checking.now();

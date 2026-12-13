@@ -249,6 +249,19 @@ describe('verification', () => {
     expect(await code(await server.submit(BEA, 'Ann', server.runOf(900), '3.3.3.3'))).toBe('name-taken');
   });
 
+  it('takes a 4-hour claim whose confirm failed, and confirms it on a later sweep', async () => {
+    const server = await testServer();
+    await server.db.execute("CREATE TRIGGER stuck BEFORE UPDATE OF state ON runs WHEN NEW.state = 'confirmed' BEGIN SELECT RAISE(ABORT, 'disk full'); END");
+    const reply = await value<SubmitOutcome>(await server.submit(ANN, 'Ann', server.runOf(REPLAY_BELOW_STEPS)));
+    expect(reply.view.you?.latest).toBe('checking');
+    await server.db.execute('DROP TRIGGER stuck');
+    server.advance(60_000);
+    await server.get({ op: 'view', board: 'normal' }, undefined, '7.7.7.7');
+    await server.drain();
+    expect(server.replayed).toEqual([]);
+    expect(await verifiedOf(server)).toEqual([0]);
+  });
+
   it('never replays a 4-hour claim the sweep finds still checking', async () => {
     const server = await testServer();
     const run = server.runOf(REPLAY_BELOW_STEPS);
