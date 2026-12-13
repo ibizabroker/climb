@@ -1,0 +1,55 @@
+import type { Client } from '@libsql/client';
+import type { Score, RunChain } from '../../src/standings/contract';
+import type { Verification } from '../../src/standings/verify';
+import * as store from './store';
+
+/** Replays a chain. The real one is `verifyRun` from `src/standings/verify.ts`, and a test passes a fake. */
+export type Verifier = (chain: RunChain) => Verification;
+
+export interface Checking {
+  readonly db: Client;
+  readonly verify: Verifier;
+  readonly now: () => number;
+  /** How long a check may run before another request takes it over. */
+  readonly timeoutMs: number;
+  /** Steps replayed between two yields to other requests. */
+  readonly sliceSteps: number;
+  /** A run whose check has failed this many times is rejected, so none stays checking forever. */
+  readonly maxAttempts: number;
+}
+
+const sameScore = (a: Score, b: Score): boolean =>
+  a.deaths === b.deaths && a.collectibles === b.collectibles && a.splits.every((steps, index) => steps === b.splits[index]);
+
+const yieldToOthers = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+
+/**
+ * Replays a run in the background and settles it: confirmed with the verifier's score when the replay matches the
+ * claim in every field, and removed otherwise. Does nothing when another check has the run, or it is already settled.
+ */
+export async function checkRun(checking: Checking, run: number): Promise<void> {
+  const { db } = checking;
+  const attempts = await store.claimCheck(db, run, checking.now(), checking.timeoutMs);
+  if (attempts === null) return;
+  const pending = await store.checking(db, run);
+  if (!pending) return;
+  try {
+    const verification = checking.verify(pending.chain);
+    let verdict = verification.advance(checking.sliceSteps);
+    while (!verdict) {
+      await yieldToOthers();
+      verdict = verification.advance(checking.sliceSteps);
+    }
+    if (verdict.ok && sameScore(verdict.score, pending.claimed)) await store.confirm(db, run, verdict.score);
+    else await store.reject(db, run);
+  } catch (error) {
+    if (attempts >= checking.maxAttempts) await store.reject(db, run);
+    console.error(`standings: check of run ${run} failed (try ${attempts})`, error);
+  }
+}
+
+/** Starts again on the player's runs that went too long without a verdict. */
+export async function recheck(checking: Checking, player: number): Promise<void> {
+  const ids = await store.stalled(checking.db, player, checking.now(), checking.timeoutMs);
+  await Promise.all(ids.map((id) => checkRun(checking, id)));
+}
