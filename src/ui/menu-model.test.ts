@@ -15,6 +15,7 @@ const ctx = (over: Partial<MenuContext> = {}): MenuContext => ({
   touch: false,
   room: true,
   save: false,
+  standings: false,
   climb: CLIMB,
   bindings: DEFAULT_BINDINGS,
   ...over,
@@ -59,6 +60,11 @@ describe('the title and New Climb', () => {
   it('offers Continue only with a save', () => {
     expect(ids(ctx(), 'title')).toEqual(['new-climb', 'settings']);
     expect(ids(ctx({ save: true }), 'title')).toEqual(['continue', 'new-climb', 'settings']);
+  });
+
+  it('puts Global Standings between New Climb and Settings when the game can open it', () => {
+    expect(ids(ctx({ standings: true }), 'title')).toEqual(['new-climb', 'standings', 'settings']);
+    expect(item(ctx({ standings: true }), 'title', 'standings')).toMatchObject({ label: 'Global Standings', action: { kind: 'standings' } });
   });
 
   it('shows only Normal, Gamer and Back on New Climb, opening on Normal, with or without a save', () => {

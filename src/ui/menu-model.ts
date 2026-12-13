@@ -14,8 +14,13 @@ export const ACTION_NAMES: Readonly<Record<Action, string>> = { left: 'Move left
 
 export const slotLabel = (action: Action, key: KeyCode): string => `${ACTION_NAMES[action]}: ${keyName(key)}`;
 
+/** What a shelf opens that is no screen of the app's own: the Global Standings, over the title. */
+export interface OpenAction {
+  readonly kind: 'standings';
+}
+
 export type Item =
-  | { readonly kind: 'shelf'; readonly id: string; readonly label: string; readonly note?: string; readonly action: AppAction }
+  | { readonly kind: 'shelf'; readonly id: string; readonly label: string; readonly note?: string; readonly action: AppAction | OpenAction }
   | { readonly kind: 'card'; readonly id: string; readonly label: string; readonly action: AppAction }
   | { readonly kind: 'pill'; readonly id: string; readonly label: string; readonly action: AppAction }
   | {
@@ -136,11 +141,13 @@ export interface MenuContext {
   readonly touch: boolean;
   readonly room: boolean;
   readonly save: boolean;
+  /** The game can open the Global Standings from the title. */
+  readonly standings: boolean;
   readonly climb: ClimbView;
   readonly bindings: Bindings;
 }
 
-const shelf = (id: string, label: string, action: AppAction): Row => ({ items: [{ kind: 'shelf', id, label, action }] });
+const shelf = (id: string, label: string, action: AppAction | OpenAction): Row => ({ items: [{ kind: 'shelf', id, label, action }] });
 
 const continueShelf = (c: MenuContext): Row[] =>
   c.save ? [shelf('continue', 'Continue', { kind: 'continue' })] : [];
@@ -151,6 +158,7 @@ export const SCREENS: { readonly [K in MenuKind]: (c: MenuContext) => ScreenMode
     rows: [
       ...continueShelf(c),
       shelf('new-climb', 'New Climb', { kind: 'newClimb' }),
+      ...(c.standings ? [shelf('standings', 'Global Standings', { kind: 'standings' })] : []),
       shelf('settings', 'Settings', { kind: 'settings' }),
     ],
     hints: [{ caps: ['↑', '↓'], text: 'choose' }, { caps: ['Enter'], text: 'select' }],
