@@ -38,9 +38,10 @@ export const TIME_COLUMNS: readonly Column<FinishedClimb>[] = [
     cell: (climb) => blank(climb.deaths),
   },
   {
-    head: 'Seeds',
+    head: 'Collectibles',
     kind: 'num',
     always: false,
+    wide: true,
     cell: (climb) => blank(climb.collectibles),
   },
 ];
