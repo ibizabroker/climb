@@ -7,7 +7,7 @@ import type { InputFrame } from '../sim/types';
 import type { World } from '../sim/world';
 import { clockOutlivesDeath, LADDER } from '../store/climbs';
 import { arrivalSave, parseSave, saveOf } from '../store/save';
-import type { PieceLink, RejectReason, RunChain, Verdict } from './contract';
+import type { PieceLink, RejectReason, RunChain, Score, Verdict } from './contract';
 
 /** A replay in progress, so a server can let other requests in between slices of it. */
 export interface Verification {
@@ -45,14 +45,15 @@ const takenCount = (run: RunState): number => run.taken.reduce((sum, taken) => s
 /**
  * Replays a chain in the biomes as they are built, under `DEFAULT_TUNING`, from New Climb at the bottom of Biome 1.
  * It reads the chain's mode, its links and its frames and nothing else, and keeps no step but the last. The same
- * chain gives the same verdict in Node and in every browser.
+ * chain gives the same verdict in Node and in every browser. With `claimed`, the replay stops as soon as a biome's clock
+ * passes the claimed split, so a chain far longer than its claim costs no more than the claim.
  */
-export function verifyRun(chain: RunChain): Verification {
-  return replayChain(chain);
+export function verifyRun(chain: RunChain, claimed?: Score): Verification {
+  return replayChain(chain, claimed);
 }
 
 /** `verifyRun`, with the run it has reached. The clock follows `src/main.ts`: see "The clock and the links" in the lanes brief. */
-export function replayChain(chain: RunChain): Replaying {
+export function replayChain(chain: RunChain, claimed?: Score): Replaying {
   const { mode } = chain;
   const gamer = mode === 'gamer';
   const splits: number[] = [];
@@ -142,6 +143,7 @@ export function replayChain(chain: RunChain): Replaying {
       if (left <= 0) return null;
       input ??= inputOf(current);
       if (!step(input)) return reject('broken-chain');
+      if (claimed && offset + run.step > claimed.splits[LADDER.indexOf(worldId)]!) return reject('past-claim');
       left--;
       if (++stepsInRow === count) {
         row++;
@@ -159,8 +161,8 @@ export function replayChain(chain: RunChain): Replaying {
 }
 
 /** The whole replay in one call. */
-export function verdictOf(chain: RunChain): Verdict {
-  const verification = verifyRun(chain);
+export function verdictOf(chain: RunChain, claimed?: Score): Verdict {
+  const verification = verifyRun(chain, claimed);
   for (;;) {
     const verdict = verification.advance(Infinity);
     if (verdict) return verdict;

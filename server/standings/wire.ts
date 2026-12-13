@@ -1,6 +1,7 @@
 import { gunzipSync } from 'node:zlib';
 import {
   BOARDS,
+  chainFits,
   MAX_INFLATED_BYTES,
   MAX_UPLOAD_BYTES,
   UPLOAD_VERSION,
@@ -101,12 +102,12 @@ function parseChain(value: unknown): RunChain | null {
   return { mode: value.mode, first, rest };
 }
 
-/** A whole run as the game sends it, or why it is refused. */
+/** A whole run as the game sends it, or why it is refused. A chain longer than its claim allows is refused unread. */
 export function parseUpload(value: unknown): Parsed<RunUpload> {
   if (!isObject(value) || value.v !== UPLOAD_VERSION || !isCount(value.sim)) return fault('malformed');
   const claimed = parseScore(value.claimed);
   const chain = parseChain(value.chain);
-  if (!claimed || !chain) return fault('malformed');
+  if (!claimed || !chain || !chainFits(chain, claimed)) return fault('malformed');
   return parsed({ v: UPLOAD_VERSION, sim: value.sim, claimed, chain });
 }
 
