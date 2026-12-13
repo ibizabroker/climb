@@ -5,6 +5,7 @@ import {
   type Board,
   type PlayerKey,
   type PlayerName,
+  type RunUpload,
   type SubmitRequest,
 } from '../standings/contract';
 import { parseName, parsePlayerKey } from '../standings/identity';
@@ -24,6 +25,11 @@ export interface StandingsRecord {
   readonly player: Player | null;
   /** At most one run for each board: the best of those that waited. */
   readonly queue: readonly QueuedRun[];
+  /**
+   * The whole run the player reached the crown with and has not yet decided about: kept at the crown so a closed tab
+   * loses nothing. It leaves for the queue when it is sent or queued, and for good when the player declines it.
+   */
+  readonly pending: RunUpload | null;
   /** Boards whose rejected run the player has been told about. */
   readonly told: readonly Board[];
 }
@@ -31,28 +37,25 @@ export interface StandingsRecord {
 export const EMPTY_RECORD: StandingsRecord = {
   player: null,
   queue: [],
+  pending: null,
   told: [],
 };
 
 const isBoard = (value: unknown): value is Board => BOARDS.includes(value as Board);
+
+function parseUpload(value: unknown): RunUpload | null {
+  const upload = value as Partial<RunUpload> | null;
+  return typeof upload === 'object' && upload !== null && upload.v === UPLOAD_VERSION && isBoard(upload.chain?.mode) ? (upload as RunUpload) : null;
+}
 
 function parseQueued(value: unknown): QueuedRun[] {
   if (typeof value !== 'object' || value === null) return [];
   const { key, name, device, run } = value as Record<string, unknown>;
   const parsedKey = typeof key === 'string' ? parsePlayerKey(key) : null;
   const parsedName = typeof name === 'string' ? parseName(name) : null;
-  const upload = run as Partial<QueuedRun['run']> | null;
-  const board = upload?.chain?.mode;
-  if (!parsedKey || !parsedName || (device !== 'phone' && device !== 'desktop') || upload?.v !== UPLOAD_VERSION || !isBoard(board))
-    return [];
-  return [
-    {
-      key: parsedKey,
-      name: parsedName,
-      device,
-      run: upload as QueuedRun['run'],
-    },
-  ];
+  const upload = parseUpload(run);
+  if (!parsedKey || !parsedName || (device !== 'phone' && device !== 'desktop') || !upload) return [];
+  return [{ key: parsedKey, name: parsedName, device, run: upload }];
 }
 
 export function parseRecord(raw: string | null): StandingsRecord {
@@ -63,12 +66,13 @@ export function parseRecord(raw: string | null): StandingsRecord {
     return EMPTY_RECORD;
   }
   if (typeof stored !== 'object' || stored === null) return EMPTY_RECORD;
-  const { player, queue, told } = stored as Record<string, unknown>;
+  const { player, queue, pending, told } = stored as Record<string, unknown>;
   const key = typeof player === 'object' && player !== null ? parsePlayerKey(String((player as Record<string, unknown>)['key'])) : null;
   const name = typeof player === 'object' && player !== null ? parseName(String((player as Record<string, unknown>)['name'])) : null;
   return {
     player: key && name ? { key, name } : null,
     queue: Array.isArray(queue) ? queue.flatMap(parseQueued) : [],
+    pending: parseUpload(pending),
     told: Array.isArray(told) ? told.filter(isBoard) : [],
   };
 }
