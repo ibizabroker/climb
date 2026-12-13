@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
 import { describe, expect, it } from 'vitest';
-import { unpressableStep } from '../../src/debug/replay-frames.ts';
+import { unpressableStep } from '../../src/sim/replay-frames.ts';
 import { parseReplay } from '../../src/debug/replay-json.ts';
 import { worldNamed } from '../../src/game/worlds.ts';
 import { loadWorld } from '../../src/level/worlds.ts';

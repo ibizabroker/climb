@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { unpressableStep } from '../../debug/replay-frames';
+import { unpressableStep } from '../../sim/replay-frames';
 import { parseReplay } from '../../debug/replay-json';
 import { loadWorld } from '../../level/worlds';
 import { playReplay } from '../../sim/replay';
