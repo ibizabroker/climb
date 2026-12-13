@@ -93,7 +93,10 @@ export function createStandingsScreens({ root, client, sound, pollMs = 4000 }: S
     done();
   }
 
-  /** Sends one run, after any submit still in flight, and settles the record by the answer. */
+  /**
+   * Sends one run, after any submit still in flight, and settles the record by the answer. An answer from the server
+   * sends what is left in the queue, as a faster run kept there while a slower one went.
+   */
   async function send(entry: QueuedRun): Promise<Reply<SubmitOutcome, SubmitCode>> {
     const reply = sending.then(() => client.submit(entry)).catch((): Reply<SubmitOutcome, SubmitCode> => ({ ok: false, error: { code: 'unavailable' } }));
     sending = reply;
@@ -101,17 +104,25 @@ export function createStandingsScreens({ root, client, sound, pollMs = 4000 }: S
     const answer = await reply;
     inFlight.splice(inFlight.indexOf(entry), 1);
     updateRecord((record) => afterSubmit(record, entry, resultOf(answer)));
+    if (answer.ok || !isTransient(answer.error.code)) void flush();
     return answer;
   }
 
-  /** Sends the queued runs once the browser is back. Stops at the first that still cannot go. Returns whether any went. */
+  /**
+   * Sends each queued run not already in flight, once. Stops at the first that still cannot go. Returns whether any
+   * went. The queue is read again after each answer, so a run queued meanwhile goes too.
+   */
   async function flush(): Promise<boolean> {
     if (flushing) return false;
     flushing = true;
     let sent = false;
+    const tried: QueuedRun[] = [];
     try {
-      for (const queued of loadRecord().queue) {
-        const reply = await send(queued);
+      for (;;) {
+        const next = loadRecord().queue.find((queued) => !goes(queued) && !tried.some((done) => sameRun(done, queued)));
+        if (!next) break;
+        tried.push(next);
+        const reply = await send(next);
         if (!reply.ok && isTransient(reply.error.code)) break;
         sent ||= reply.ok;
       }
