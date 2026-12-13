@@ -15,6 +15,8 @@ let started: Promise<Standings> | undefined;
 /**
  * The pepper the key hashes rest on. The one written here, which everyone can read, serves only a local `file:`
  * database in development, off Vercel. Anywhere else an unset `STANDINGS_PEPPER` gives none, and the server stops.
+ * Never change it once deployed: every stored key hash rests on it, and a client whose key the server no longer knows
+ * forgets that key, so a new pepper would cost every player their name and keep-my-name code.
  */
 export function pepperOf(env: Env): string | undefined {
   if (env.STANDINGS_PEPPER) return env.STANDINGS_PEPPER;
