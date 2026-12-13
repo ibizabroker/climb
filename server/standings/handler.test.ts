@@ -173,6 +173,15 @@ describe('the one-row rule', () => {
     expect((await server.db.execute('SELECT total FROM runs')).rows).toMatchObject([{ total: 850 }]);
   });
 
+  it('weighs a run still being checked, but not one whose check stalled', async () => {
+    const server = await testServer();
+    await server.submit(ANN, 'Ann', server.runOf(500, { outcome: 'throws' }));
+    await server.drain();
+    expect((await value<SubmitOutcome>(await server.submit(ANN, 'Ann', server.runOf(800)))).kept).toBe(false);
+    server.advance(61_000);
+    expect((await value<SubmitOutcome>(await server.submit(ANN, 'Ann', server.runOf(800)))).kept).toBe(true);
+  });
+
   it('orders the board by time, deaths, collectibles and then the earlier submission', async () => {
     const server = await testServer();
     const keys = [ANN, BEA, CAL];
