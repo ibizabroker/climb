@@ -725,10 +725,10 @@ if (__DEV_SERVER__ && query.has('perf')) {
 }
 
 if (arrivalSlot && arrivalFilm) beginFilm(arrivalSlot, arrivalFilm, 'cut', true, openTitleCard);
-// The biome's end film loads once the world has had its first seconds, and its first film for a New Climb from the title.
+// The biome's end film loads once the world has had its first seconds, and the first film only where a New Climb starts.
 window.setTimeout(() => {
   preloadFilm(slotOf(worldId, 'end'));
-  if (!boot.arrive) preloadFilm(slotOf(worldId, 'start'));
+  if (!boot.arrive && worldId === boot.home) preloadFilm(slotOf(worldId, 'start'));
 }, 2000);
 
 stage.compileAll();
