@@ -1,11 +1,22 @@
 import type { MenuCue } from '../../audio/cues';
 import type { StandingsClient } from '../../standings/client';
-import type { RunUpload } from '../../standings/contract';
+import { BOARDS, type Board, type Device, type PlayerKey, type RunUpload, type StandingsView } from '../../standings/contract';
+import { newPlayerKey, parseName, parsePlayerKey } from '../../standings/identity';
+import { loadClimbs } from '../../store/climbs';
+import { loadRecord, queueRun, updateRecord, withoutBoard, type Player } from '../../store/standings';
+import { viewBody } from './board';
+import { facts, formDialog, type Dialog } from './dialog';
+import { createFullBoard } from './full';
+import { BOARD_NAMES, isTransient, reasonText, totalText } from './format';
+import { createLayer, el } from './layer';
+import { timesBody } from './times';
 
 export interface StandingsScreensDeps {
   readonly root: HTMLElement;
   readonly client: StandingsClient;
   readonly sound: (cue: MenuCue) => void;
+  /** Milliseconds between asks for the view while the player's run is being checked. */
+  readonly pollMs?: number;
 }
 
 /** The Global Standings as one layer over the game: the name dialog, the standings, the full board and the personal times. */
@@ -20,7 +31,308 @@ export interface StandingsScreens {
   readonly open: () => void;
 }
 
-export function createStandingsScreens(deps: StandingsScreensDeps): StandingsScreens {
-  void deps;
-  return { afterEndCard: (_run, done) => done(), open: () => {} };
+type Tab = Board | 'times';
+const TAB_NAMES: Readonly<Record<Tab, string>> = {
+  ...BOARD_NAMES,
+  times: 'My times',
+};
+const QUEUED = 'Your climb is waiting. It will be sent when you are back online.';
+const REJECTED = 'Your last climb did not check out, so it is not on the board.';
+const SLOWER = 'This climb is not faster than your best, so the board keeps your best.';
+const NAME_HELP = 'Only your best time is kept. You can change your name later.';
+
+export function createStandingsScreens({ root, client, sound, pollMs = 4000 }: StandingsScreensDeps): StandingsScreens {
+  const layer = createLayer(root, sound);
+  const coarse = window.matchMedia('(pointer: coarse)');
+  const compact = (): boolean => coarse.matches;
+  const device = (): Device => (compact() ? 'phone' : 'desktop');
+  let leave: () => void = () => {};
+  let timer: number | undefined;
+  /** Moves on with each screen, so an answer that arrives after its screen went does nothing. */
+  let epoch = 0;
+  let flushing = false;
+  let current: Tab = 'normal';
+  /** The player's rank on `current`, for "Jump to me". */
+  let myRank: number | null = null;
+
+  function turn(): number {
+    window.clearTimeout(timer);
+    return ++epoch;
+  }
+
+  function exit(): void {
+    turn();
+    layer.close();
+    const done = leave;
+    leave = () => {};
+    done();
+  }
+
+  /** Sends the queued runs once the browser is back. A run the server will never take is dropped. Returns whether any went. */
+  async function flush(): Promise<boolean> {
+    if (flushing) return false;
+    flushing = true;
+    let sent = false;
+    try {
+      for (const queued of loadRecord().queue) {
+        const reply = await client.submit(queued);
+        if (!reply.ok && isTransient(reply.error.code)) break;
+        updateRecord((record) => ({
+          ...record,
+          queue: withoutBoard(record.queue, queued.run.chain.mode),
+        }));
+        sent ||= reply.ok;
+      }
+    } finally {
+      flushing = false;
+    }
+    return sent;
+  }
+  window.addEventListener('online', () => void flush().then((sent) => sent && layer.isOpen() && refreshBoard()));
+  if (navigator.onLine) void flush();
+
+  function remember(player: Player): void {
+    updateRecord((record) => ({ ...record, player }));
+  }
+
+  function queue(player: Player, run: RunUpload): void {
+    updateRecord((record) => ({
+      ...record,
+      player,
+      queue: queueRun(record.queue, { ...player, device: device(), run }),
+    }));
+  }
+
+  function askName(run: RunUpload): void {
+    const mine = turn();
+    const key = newPlayerKey();
+    const { claimed } = run;
+    const dialog = formDialog({
+      title: 'Add your climb to the Global Standings?',
+      extra: [
+        facts([
+          ['Time', totalText(claimed)],
+          ['Deaths', String(claimed.deaths)],
+          ['Seeds', String(claimed.collectibles)],
+        ]),
+      ],
+      label: 'Your name',
+      submit: 'Add my climb',
+      cancel: 'Not now',
+      small: NAME_HELP,
+      onCancel: exit,
+      onSubmit: async (raw) => {
+        const name = parseName(raw);
+        if (!name) return dialog.say(reasonText({ code: 'name-invalid' }), true);
+        dialog.lock(true);
+        dialog.say('Adding your climb...');
+        const reply = await client.submit({ key, name, device: device(), run });
+        if (mine !== epoch) return;
+        dialog.lock(false);
+        if (reply.ok) {
+          remember({ key, name });
+          return showBoard(run.chain.mode, {
+            view: reply.value.view,
+            notice: reply.value.kept ? undefined : SLOWER,
+          });
+        }
+        if (isTransient(reply.error.code)) {
+          queue({ key, name }, run);
+          return showBoard(run.chain.mode);
+        }
+        dialog.say(reasonText(reply.error), true);
+        if (reply.error.code !== 'name-taken' && reply.error.code !== 'name-invalid') dialog.submit.hidden = true;
+      },
+    });
+    layer.show(dialog.element, exit, compact() ? dialog.submit : dialog.input);
+  }
+
+  async function sendAsReturning(run: RunUpload, player: Player): Promise<void> {
+    showBoard(run.chain.mode, { notice: 'Sending your climb...', wait: true });
+    const mine = epoch;
+    const reply = await client.submit({ ...player, device: device(), run });
+    if (mine !== epoch) return;
+    if (reply.ok)
+      return showBoard(run.chain.mode, {
+        view: reply.value.view,
+        notice: reply.value.kept ? undefined : SLOWER,
+      });
+    if (isTransient(reply.error.code)) {
+      queue(player, run);
+      return showBoard(run.chain.mode);
+    }
+    showBoard(run.chain.mode, {
+      notice: `Your climb was not added. ${reasonText(reply.error)}`,
+    });
+  }
+
+  function refreshBoard(): void {
+    showBoard(current);
+  }
+
+  function showBoard(tab: Tab, opts: { view?: StandingsView; notice?: string; wait?: boolean } = {}): void {
+    const mine = turn();
+    current = tab;
+    myRank = null;
+    const record = loadRecord();
+    const small = compact();
+    const player = record.player;
+    const screen = el('section', 'st-screen st-board');
+    const head = el('header', 'menu-head');
+    head.append(el('h1', 'menu-title st-title', 'Global Standings'));
+    const tabs = el('div', 'st-tabs');
+    tabs.dataset['line'] = '';
+    tabs.setAttribute('role', 'tablist');
+    const names: Tab[] = player ? [...BOARDS, 'times'] : [...BOARDS];
+    const buttons = names.map((name) => {
+      const button = el('button', 'menu-button menu-pill st-tab', TAB_NAMES[name]);
+      button.type = 'button';
+      button.dataset['tab'] = name;
+      button.setAttribute('role', 'tab');
+      button.setAttribute('aria-selected', String(name === tab));
+      button.addEventListener('click', () => name !== tab && showBoard(name));
+      return button;
+    });
+    tabs.append(...buttons);
+    const notice = el('p', 'st-notice');
+    notice.setAttribute('role', 'status');
+    const content = el('div', 'st-content');
+    const actions = el('div', 'st-actions');
+    actions.dataset['line'] = '';
+    const action = (label: string, run: () => void): HTMLButtonElement => {
+      const button = el('button', 'menu-button menu-pill', label);
+      button.type = 'button';
+      button.addEventListener('click', run);
+      return button;
+    };
+    const full = action('Full board', () => tab !== 'times' && showFull(tab));
+    full.hidden = tab === 'times';
+    actions.append(
+      full,
+      action('Keep my name', () => showCode(tab)),
+      ...(player ? [action('Change name', () => showRename(tab, player))] : []),
+      action('Close', exit),
+    );
+    screen.append(head, tabs, notice, content, actions);
+    layer.show(screen, exit, buttons[names.indexOf(tab)]);
+
+    const waiting = (extra?: string): void => {
+      notice.textContent = [extra, loadRecord().queue.length > 0 ? QUEUED : ''].filter(Boolean).join(' ');
+    };
+    waiting(opts.notice);
+    if (tab === 'times') {
+      content.replaceChildren(timesBody(loadClimbs(), small));
+      return;
+    }
+
+    const apply = (view: StandingsView): void => {
+      content.replaceChildren(viewBody(view, { compact: small, focusable: false }));
+      const rejected = view.you?.latest === 'rejected';
+      const told = loadRecord().told.includes(tab);
+      if (rejected !== told)
+        updateRecord((r) => ({
+          ...r,
+          told: rejected ? [...r.told, tab] : r.told.filter((board) => board !== tab),
+        }));
+      waiting(rejected && !told ? REJECTED : opts.notice);
+      myRank = view.you?.around.find((row) => row.mine)?.rank ?? null;
+      if (view.you?.latest === 'checking') timer = window.setTimeout(() => void load(), pollMs);
+    };
+    const load = async (): Promise<void> => {
+      const reply = await client.view(tab, player?.key ?? null);
+      if (mine !== epoch) return;
+      if (reply.ok) return apply(reply.value);
+      content.replaceChildren(el('p', 'st-empty', reasonText(reply.error)));
+      const retry = action('Try again', () => void load());
+      content.append(retry);
+      if (player && isTransient(reply.error.code)) timer = window.setTimeout(() => void load(), pollMs * 2);
+    };
+    if (opts.view) apply(opts.view);
+    else if (!opts.wait) void load();
+  }
+
+  function showFull(board: Board): void {
+    turn();
+    const view = createFullBoard({
+      client,
+      board,
+      key: loadRecord().player?.key ?? null,
+      compact: compact(),
+      myRank,
+      back: () => showBoard(board),
+    });
+    layer.show(view.element, () => showBoard(board), view.start);
+  }
+
+  function showRename(tab: Tab, player: Player): void {
+    const mine = turn();
+    const dialog: Dialog = formDialog({
+      title: 'Change your name',
+      lines: ['Your times stay. Only the name on the board changes.'],
+      label: 'Your name',
+      value: player.name,
+      submit: 'Save name',
+      cancel: 'Cancel',
+      onCancel: () => showBoard(tab),
+      onSubmit: async (raw) => {
+        const name = parseName(raw);
+        if (!name) return dialog.say(reasonText({ code: 'name-invalid' }), true);
+        dialog.lock(true);
+        const reply = await client.rename(player.key, name);
+        if (mine !== epoch) return;
+        dialog.lock(false);
+        if (!reply.ok) return dialog.say(reasonText(reply.error), true);
+        remember({ key: player.key, name: reply.value.name });
+        showBoard(tab, { notice: `Your name is now ${reply.value.name}.` });
+      },
+    });
+    layer.show(dialog.element, () => showBoard(tab), compact() ? dialog.submit : dialog.input);
+  }
+
+  function showCode(tab: Tab): void {
+    const mine = turn();
+    const player = loadRecord().player;
+    const code = el('p', 'st-code', player?.key ?? 'No code yet');
+    const dialog: Dialog = formDialog({
+      title: 'Keep my name',
+      lines: player
+        ? ['This code keeps your name. It shows only on this device. Type it on another device to get your name back.']
+        : ['Played on another device? Type the code you saw there to get your name back.'],
+      extra: player ? [code] : [],
+      label: 'Code from another device',
+      submit: 'Use this code',
+      cancel: 'Back',
+      onCancel: () => showBoard(tab),
+      onSubmit: async (raw) => {
+        const key: PlayerKey | null = parsePlayerKey(raw);
+        if (!key) return dialog.say('That is not a keep-my-name code. It looks like UMBO-7QK2-M9XF.', true);
+        dialog.lock(true);
+        const reply = await client.view('normal', key);
+        if (mine !== epoch) return;
+        dialog.lock(false);
+        if (!reply.ok) return dialog.say(reasonText(reply.error), true);
+        if (!reply.value.you) return dialog.say('No name goes with that code.', true);
+        remember({ key, name: reply.value.you.name });
+        showBoard(tab, { notice: `Welcome back, ${reply.value.you.name}.` });
+      },
+    });
+    layer.show(dialog.element, () => showBoard(tab), compact() ? dialog.submit : dialog.input);
+  }
+
+  return {
+    afterEndCard(run, done) {
+      if (layer.isOpen()) return;
+      const player = loadRecord().player;
+      if (!run && !player) return done();
+      leave = done;
+      if (!run) return showBoard('normal');
+      if (player) void sendAsReturning(run, player);
+      else askName(run);
+    },
+    open() {
+      if (layer.isOpen()) return;
+      leave = () => {};
+      showBoard('normal');
+    },
+  };
 }
