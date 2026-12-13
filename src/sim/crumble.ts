@@ -1,9 +1,9 @@
-import type { Crumbler } from '../level/entities';
-import { overlapsSolid, touchedAt } from './collide';
-import { PLAYER_BODY } from './player';
-import { stateAt, withStateAt, type CrumblerState, type SystemStep } from './run-types';
-import { msToSteps } from './tuning';
-import type { Player } from './types';
+import type { Crumbler } from '../level/entities.js';
+import { overlapsSolid, touchedAt } from './collide.js';
+import { PLAYER_BODY } from './player.js';
+import { stateAt, withStateAt, type CrumblerState, type SystemStep } from './run-types.js';
+import { msToSteps } from './tuning.js';
+import type { Player } from './types.js';
 
 /** A crumbler holds for this long once the player stands or wall-slides on it, then falls. */
 export const SHAKE_STEPS = msToSteps(450);

@@ -1,4 +1,4 @@
-import type { Chunk } from '../chunk';
+import type { Chunk } from '../chunk.js';
 
 /** A standing surface: the top face of the solid tiles in columns `left` to `right`. */
 export interface Ledge {

@@ -1,4 +1,4 @@
-import type { Chunk } from '../chunk';
+import type { Chunk } from '../chunk.js';
 
 const WIDTH = 18;
 /** Under Biome 1's 837, the tallest world the level check has measured, and 96 tiles into Biome 2's top band. */

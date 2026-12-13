@@ -1,11 +1,11 @@
-import { contactsAt } from './collide';
-import { fallStart, isInLedgeGrace, isInputLocked, PLAYER_BODY } from './player';
-import { DASH_CHARGES, type Powers, type RunState, type SystemStep } from './run-types';
-import { activeWorld } from './solids';
-import { touchesReach } from './triggers';
-import { msToSteps, type Tuning } from './tuning';
-import type { InputFrame, Player, Rect, Side } from './types';
-import type { World } from './world';
+import { contactsAt } from './collide.js';
+import { fallStart, isInLedgeGrace, isInputLocked, PLAYER_BODY } from './player.js';
+import { DASH_CHARGES, type Powers, type RunState, type SystemStep } from './run-types.js';
+import { activeWorld } from './solids.js';
+import { touchesReach } from './triggers.js';
+import { msToSteps, type Tuning } from './tuning.js';
+import type { InputFrame, Player, Rect, Side } from './types.js';
+import type { World } from './world.js';
 
 /**
  * The power shrine as `drawnShrine` in src/render/shrine.ts draws it, in tiles from its base: the stalk under a bell

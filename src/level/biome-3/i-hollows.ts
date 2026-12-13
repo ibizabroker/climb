@@ -1,4 +1,4 @@
-import type { Chunk } from '../chunk';
+import type { Chunk } from '../chunk.js';
 
 /**
  * Cracked rock and dashed ledges in the same trip: what breaks behind Umbo builds what he climbs next. Heights count from

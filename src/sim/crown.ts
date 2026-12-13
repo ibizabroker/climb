@@ -1,6 +1,6 @@
-import type { SystemStep } from './run-types';
-import { touchesReach } from './triggers';
-import type { Rect } from './types';
+import type { SystemStep } from './run-types.js';
+import { touchesReach } from './triggers.js';
+import type { Rect } from './types.js';
 
 /**
  * The gate as `drawnGate` in src/render/gate.ts draws it, in tiles from its base: two stalks that

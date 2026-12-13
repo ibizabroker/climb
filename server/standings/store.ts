@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { Client, InStatement } from '@libsql/client';
-import { compareScores, scoreSteps, type Board, type Device, type PlayerKey, type PlayerName, type RunChain, type Score } from '../../src/standings/contract';
+import { compareScores, scoreSteps, type Board, type Device, type PlayerKey, type PlayerName, type RunChain, type Score } from '../../src/standings/contract.js';
 
 export interface Player {
   readonly id: number;

@@ -1,10 +1,10 @@
-import { POWERS, sectionAt, type EntityIndex, type EntityKind, type PotionKind, type Power } from '../level/entities';
-import { touchedAt } from './collide';
-import { PLAYER_BODY } from './player';
-import { POTION_ENDING_STEPS, stateAt, type PerEntity, type RunState } from './run-types';
-import { activeWorldCopy } from './solids';
-import type { DeathCause, Player } from './types';
-import type { World } from './world';
+import { POWERS, sectionAt, type EntityIndex, type EntityKind, type PotionKind, type Power } from '../level/entities.js';
+import { touchedAt } from './collide.js';
+import { PLAYER_BODY } from './player.js';
+import { POTION_ENDING_STEPS, stateAt, type PerEntity, type RunState } from './run-types.js';
+import { activeWorldCopy } from './solids.js';
+import type { DeathCause, Player } from './types.js';
+import type { World } from './world.js';
 
 export type RunEvent =
   | { readonly kind: 'jumped' }

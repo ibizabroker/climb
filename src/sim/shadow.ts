@@ -1,12 +1,12 @@
-import type { HiddenPlatform } from '../level/entities';
-import { overlapsSolid } from './collide';
-import { LANTERN_REACH } from './lanterns';
-import { PLAYER_BODY } from './player';
-import { withStateAt, type RunState, type SystemStep } from './run-types';
-import { touchesReach } from './triggers';
-import { msToSteps } from './tuning';
-import type { Rect, Vec2 } from './types';
-import type { World } from './world';
+import type { HiddenPlatform } from '../level/entities.js';
+import { overlapsSolid } from './collide.js';
+import { LANTERN_REACH } from './lanterns.js';
+import { PLAYER_BODY } from './player.js';
+import { withStateAt, type RunState, type SystemStep } from './run-types.js';
+import { touchesReach } from './triggers.js';
+import { msToSteps } from './tuning.js';
+import type { Rect, Vec2 } from './types.js';
+import type { World } from './world.js';
 
 /** How far behind Umbo the shadow runs, counted only while Umbo moves. It cannot kill until it has started to walk. */
 export const SHADOW_DELAY = msToSteps(1200);

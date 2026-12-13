@@ -1,20 +1,20 @@
-import { stepCrown } from './crown';
-import { stepCrumblers } from './crumble';
-import { refillOnLaunch, stepDash } from './dash';
-import { glideTuning } from './glide';
-import { stepHazards } from './hazards';
-import { stepLanterns } from './lanterns';
-import { stepPickups } from './pickups';
-import { stepPlayer } from './player';
-import { effectiveTuning, stepPotions } from './potions';
-import { GAMER_START, startRun, type RunPhase, type RunState, type StepContext, type SystemStep } from './run-types';
-import { activeWorld } from './solids';
-import { stepShadow } from './shadow';
-import { stepSparks } from './sparks';
-import { msToSteps, type Tuning } from './tuning';
-import type { InputFrame } from './types';
-import { stepWind } from './wind';
-import type { World } from './world';
+import { stepCrown } from './crown.js';
+import { stepCrumblers } from './crumble.js';
+import { refillOnLaunch, stepDash } from './dash.js';
+import { glideTuning } from './glide.js';
+import { stepHazards } from './hazards.js';
+import { stepLanterns } from './lanterns.js';
+import { stepPickups } from './pickups.js';
+import { stepPlayer } from './player.js';
+import { effectiveTuning, stepPotions } from './potions.js';
+import { GAMER_START, startRun, type RunPhase, type RunState, type StepContext, type SystemStep } from './run-types.js';
+import { activeWorld } from './solids.js';
+import { stepShadow } from './shadow.js';
+import { stepSparks } from './sparks.js';
+import { msToSteps, type Tuning } from './tuning.js';
+import type { InputFrame } from './types.js';
+import { stepWind } from './wind.js';
+import type { World } from './world.js';
 
 /** The screen fades out for this long after a death, then the player respawns. */
 export const DYING_STEPS = msToSteps(400);

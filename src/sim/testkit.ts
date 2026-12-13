@@ -1,11 +1,11 @@
-import { entitiesOf } from '../level/entities';
-import { stepPlayer } from './player';
-import { stepRun } from './run';
-import { NO_POWERS, type RunState } from './run-types';
-import { DEFAULT_TUNING, type Tuning } from './tuning';
-import type { InputFrame, Player } from './types';
-import { TEST_TOWER } from '../level/chunks/test-tower';
-import { FALL_LIMIT_TILES, TEST_ROOM, worldOf, type World } from './world';
+import { entitiesOf } from '../level/entities.js';
+import { stepPlayer } from './player.js';
+import { stepRun } from './run.js';
+import { NO_POWERS, type RunState } from './run-types.js';
+import { DEFAULT_TUNING, type Tuning } from './tuning.js';
+import type { InputFrame, Player } from './types.js';
+import { TEST_TOWER } from '../level/chunks/test-tower.js';
+import { FALL_LIMIT_TILES, TEST_ROOM, worldOf, type World } from './world.js';
 
 /** A stretch of constant input. `jump` and `dash` are the physical buttons. */
 export interface Segment {

@@ -1,4 +1,4 @@
-import type { Chunk } from '../chunk';
+import type { Chunk } from '../chunk.js';
 
 /**
  * Where Umbo comes to need the shadow: every room's way up is a ledge it wakes. Bottom first, each room's one idea:

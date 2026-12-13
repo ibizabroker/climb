@@ -1,5 +1,5 @@
-import { contactsAt, isBesideWall, moveAndCollide } from './collide';
-import { msToSteps, type Tuning } from './tuning';
+import { contactsAt, isBesideWall, moveAndCollide } from './collide.js';
+import { msToSteps, type Tuning } from './tuning.js';
 import {
   STEP_HZ,
   STEP_SECONDS,
@@ -10,8 +10,8 @@ import {
   type PlayerMode,
   type Side,
   type Vec2,
-} from './types';
-import type { World } from './world';
+} from './types.js';
+import type { World } from './world.js';
 
 export const PLAYER_BODY: Body = { halfWidth: 0.375, height: 0.875 };
 

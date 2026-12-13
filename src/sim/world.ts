@@ -1,7 +1,7 @@
-import { parseBiome, type ChunkStack } from '../level/biome';
-import { NO_ENTITIES, type Entities } from '../level/entities';
-import { NO_POWERS, type Powers } from './run-types';
-import type { Player, Rect, Vec2 } from './types';
+import { parseBiome, type ChunkStack } from '../level/biome.js';
+import { NO_ENTITIES, type Entities } from '../level/entities.js';
+import { NO_POWERS, type Powers } from './run-types.js';
+import type { Player, Rect, Vec2 } from './types.js';
 
 export const FALL_LIMIT_TILES = 32;
 export const SKY_TILES = FALL_LIMIT_TILES;

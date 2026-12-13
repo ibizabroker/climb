@@ -1,4 +1,4 @@
-import type { Chunk } from '../chunk';
+import type { Chunk } from '../chunk.js';
 
 /**
  * Echoes: big rooms that take several trips, each on what the shadow built on the trip before. Heights count from the

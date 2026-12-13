@@ -1,4 +1,4 @@
-import type { Chunk } from '../chunk';
+import type { Chunk } from '../chunk.js';
 
 /** A crumbling ledge one jump above the floor, and a pillar of one-row crumblers to wall-slide on. */
 export const PROVING_CRUMBLE: Chunk = {

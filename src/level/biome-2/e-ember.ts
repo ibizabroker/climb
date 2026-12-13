@@ -1,4 +1,4 @@
-import type { Chunk } from '../chunk';
+import type { Chunk } from '../chunk.js';
 
 /**
  * Biome 2 from height 720 to 900, the amber climb and the biome's finale. The rooms the operator likes, 736 to 772, keep

@@ -1,4 +1,4 @@
-import type { Body, Contacts, Player, Rect, Side, Vec2 } from './types';
+import type { Body, Contacts, Player, Rect, Side, Vec2 } from './types.js';
 
 export interface MoveResult {
   readonly pos: Vec2;

@@ -1,5 +1,5 @@
-import { stateAt, withStateAt, type SystemStep } from './run-types';
-import { touchesTile } from './triggers';
+import { stateAt, withStateAt, type SystemStep } from './run-types.js';
+import { touchesTile } from './triggers.js';
 
 /** The most sparks a run carries. */
 export const SPARK_SLOTS = 1;

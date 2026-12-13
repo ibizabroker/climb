@@ -1,4 +1,4 @@
-import { STEP_HZ, type InputFrame } from './types';
+import { STEP_HZ, type InputFrame } from './types.js';
 
 type Flag = 0 | 1;
 

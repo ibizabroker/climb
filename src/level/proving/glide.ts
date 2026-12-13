@@ -1,4 +1,4 @@
-import type { Chunk } from '../chunk';
+import type { Chunk } from '../chunk.js';
 
 /**
  * Three rooms, one above the next, each a thorn pit that only a glide crosses. The lowest has the glide shrine and

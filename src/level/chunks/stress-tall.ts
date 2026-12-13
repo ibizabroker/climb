@@ -1,5 +1,5 @@
-import type { Chunk } from '../chunk';
-import { TEST_TOWER } from './test-tower';
+import type { Chunk } from '../chunk.js';
+import { TEST_TOWER } from './test-tower.js';
 
 export const STRESS_TALL_COPIES = 3;
 export const STRESS_TALL_COPY_HEIGHT = TEST_TOWER.rows.length;

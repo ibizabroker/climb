@@ -1,7 +1,7 @@
-import { NO_POWERS, type Powers } from '../sim/run-types';
-import type { Rect, Vec2 } from '../sim/types';
-import { parseChunk, type Chunk } from './chunk';
-import { entitiesOf, type Entities, type EntityDrafts, type Section } from './entities';
+import { NO_POWERS, type Powers } from '../sim/run-types.js';
+import type { Rect, Vec2 } from '../sim/types.js';
+import { parseChunk, type Chunk } from './chunk.js';
+import { entitiesOf, type Entities, type EntityDrafts, type Section } from './entities.js';
 
 /** A stack of chunks parsed into one level, y up from the bottom of the first chunk. */
 export interface Level {

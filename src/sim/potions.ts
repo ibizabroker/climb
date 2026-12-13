@@ -1,8 +1,8 @@
-import type { HiddenPlatform, PotionKind } from '../level/entities';
-import { isOnTop, moveAcross, moveAndCollide } from './collide';
-import { glideTuning } from './glide';
-import { inThorns } from './hazards';
-import { PLAYER_BODY } from './player';
+import type { HiddenPlatform, PotionKind } from '../level/entities.js';
+import { isOnTop, moveAcross, moveAndCollide } from './collide.js';
+import { glideTuning } from './glide.js';
+import { inThorns } from './hazards.js';
+import { PLAYER_BODY } from './player.js';
 import {
   stateAt,
   withStateAt,
@@ -10,13 +10,13 @@ import {
   type PotionSpotState,
   type RunState,
   type SystemStep,
-} from './run-types';
-import { activeWorld } from './solids';
-import { touchesTile } from './triggers';
-import { msToSteps, type Tuning } from './tuning';
-import { STEP_SECONDS, type InputFrame, type Player, type Rect } from './types';
-import { WIND_DRIFT, windAt } from './wind';
-import type { World } from './world';
+} from './run-types.js';
+import { activeWorld } from './solids.js';
+import { touchesTile } from './triggers.js';
+import { msToSteps, type Tuning } from './tuning.js';
+import { STEP_SECONDS, type InputFrame, type Player, type Rect } from './types.js';
+import { WIND_DRIFT, windAt } from './wind.js';
+import type { World } from './world.js';
 
 interface PotionRule {
   /** How long the effect lasts. Wisp also ends when its jump is used. */

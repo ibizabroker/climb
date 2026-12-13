@@ -1,4 +1,4 @@
-import type { Chunk } from '../chunk';
+import type { Chunk } from '../chunk.js';
 
 /**
  * The last climb. One lantern at its foot, and from there to 55 almost nowhere to stand. Heights are the section's own.

@@ -1,4 +1,4 @@
-import type { Chunk } from '../chunk';
+import type { Chunk } from '../chunk.js';
 
 /**
  * Two sparks on the floor and two sockets on a step at the left, near enough that a body falling between them touches

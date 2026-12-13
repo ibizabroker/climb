@@ -1,7 +1,7 @@
-import { worldOf, type World } from '../sim/world';
-import type { ChunkStack } from './biome';
-import { isTileChar, TILES, type Chunk, type Tile } from './chunk';
-import type { WorldSource } from './worlds';
+import { worldOf, type World } from '../sim/world.js';
+import type { ChunkStack } from './biome.js';
+import { isTileChar, TILES, type Chunk, type Tile } from './chunk.js';
+import type { WorldSource } from './worlds.js';
 
 /** Most tiles of climb from one checkpoint (the spawn or a fixed lantern) to the next, or to the top. A socket may go unlit, so it does not count. */
 export const LANTERN_GAP_TILES = 90;

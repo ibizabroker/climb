@@ -1,4 +1,4 @@
-import type { Chunk } from '../chunk';
+import type { Chunk } from '../chunk.js';
 
 /**
  * Biome 2 from height 340 to 520, the Gill Vault, where Umbo gains the glide. Below 408 each room teaches it. Above, he

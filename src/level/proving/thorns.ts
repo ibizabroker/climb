@@ -1,4 +1,4 @@
-import type { Chunk } from '../chunk';
+import type { Chunk } from '../chunk.js';
 
 /** A thorn bed on the floor to walk into or jump, thorns on the right wall, and thorns hanging under a ledge. */
 export const PROVING_THORNS: Chunk = {

@@ -1,9 +1,9 @@
-import type { Wind } from '../level/entities';
-import { moveAcross } from './collide';
-import { PLAYER_BODY } from './player';
-import type { SystemStep } from './run-types';
-import { activeWorld } from './solids';
-import { STEP_SECONDS, type Side, type Vec2 } from './types';
+import type { Wind } from '../level/entities.js';
+import { moveAcross } from './collide.js';
+import { PLAYER_BODY } from './player.js';
+import type { SystemStep } from './run-types.js';
+import { activeWorld } from './solids.js';
+import { STEP_SECONDS, type Side, type Vec2 } from './types.js';
 
 /** Tiles per second that a zone of wind moves an airborne body the way it blows. */
 export const WIND_DRIFT = 5;

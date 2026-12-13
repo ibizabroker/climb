@@ -1,4 +1,4 @@
-import type { Chunk } from '../chunk';
+import type { Chunk } from '../chunk.js';
 
 /**
  * The root floor, the player's first minute. The spawn wakes beside the entry lantern; a bump and a block teach the

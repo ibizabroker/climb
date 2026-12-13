@@ -24,6 +24,15 @@ const pureLayerPatterns = [
   },
 ];
 
+const noDynamicImport = { selector: 'ImportExpression', message: `${pureLayerMessage} Dynamic import() is banned here.` };
+
+/** Vercel runs the standings function's files under plain Node ESM, which finds a relative import only by its full name. */
+const fullNames = ['ImportDeclaration', 'ExportNamedDeclaration', 'ExportAllDeclaration'].map((node) => ({
+  selector: `${node}[source.value=/^[.]/]:not([source.value=/[.]js$/])`,
+  message: 'The standings function loads this file under plain Node ESM: end a relative import in .js, or /index.js for a folder.',
+}));
+const functionFiles = ['api/**/*.ts', 'server/**/*.ts', 'src/standings/{contract,identity,verify}.ts', 'src/store/{save,climbs}.ts'];
+
 const browserOnly = ['window', 'document', 'navigator', 'localStorage', 'requestAnimationFrame', 'performance'];
 
 const serverMessage =
@@ -44,13 +53,7 @@ export default tseslint.config(
   {
     files: ['src/{sim,level,rig,art}/**/*.{ts,mts,cts,js,mjs}'],
     rules: {
-      'no-restricted-syntax': [
-        'error',
-        {
-          selector: 'ImportExpression',
-          message: `${pureLayerMessage} Dynamic import() is banned here.`,
-        },
-      ],
+      'no-restricted-syntax': ['error', noDynamicImport],
       'no-restricted-imports': ['error', { patterns: pureLayerPatterns }],
       'no-restricted-globals': [
         'error',
@@ -85,5 +88,15 @@ export default tseslint.config(
         },
       ],
     },
+  },
+  {
+    files: functionFiles,
+    ignores: ['**/*.test.ts'],
+    rules: { 'no-restricted-syntax': ['error', ...fullNames] },
+  },
+  {
+    files: ['src/{sim,level}/**/*.ts'],
+    ignores: ['**/*.test.ts'],
+    rules: { 'no-restricted-syntax': ['error', noDynamicImport, ...fullNames] },
   },
 );

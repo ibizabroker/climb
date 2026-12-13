@@ -1,6 +1,6 @@
-import type { Powers } from '../sim/run-types';
-import type { Rect, Side, Vec2 } from '../sim/types';
-import type { EntityDrafts, PotionKind, Power } from './entities';
+import type { Powers } from '../sim/run-types.js';
+import type { Rect, Side, Vec2 } from '../sim/types.js';
+import type { EntityDrafts, PotionKind, Power } from './entities.js';
 
 export interface Chunk {
   readonly id: string;

@@ -1,7 +1,7 @@
 import type { Client } from '@libsql/client';
-import type { Score, RunChain } from '../../src/standings/contract';
-import type { Verification } from '../../src/standings/verify';
-import * as store from './store';
+import type { Score, RunChain } from '../../src/standings/contract.js';
+import type { Verification } from '../../src/standings/verify.js';
+import * as store from './store.js';
 
 /** Replays a chain against its claim. The real one is `verifyRun` from `src/standings/verify.ts`, and a test passes a fake. */
 export type Verifier = (chain: RunChain, claimed: Score) => Verification;

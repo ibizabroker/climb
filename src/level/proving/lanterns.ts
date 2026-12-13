@@ -1,4 +1,4 @@
-import type { Chunk } from '../chunk';
+import type { Chunk } from '../chunk.js';
 
 /**
  * The spawn ledge holds the lower lantern, and a drop beside it falls 38 tiles to the floor, past the fall limit.
