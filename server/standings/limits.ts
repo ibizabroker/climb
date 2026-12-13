@@ -24,6 +24,8 @@ export const DEFAULT_LIMITS: Limits = {
 };
 
 const windowOf = (limit: Limit, nowMs: number): number => Math.floor(nowMs / (limit.windowS * 1000));
+/** Whether the `n`th hit in a window is refused: the first `max` go through. */
+const refused = (n: number, limit: Limit): boolean => n > limit.max;
 const retryAfterS = (limit: Limit, nowMs: number): number => Math.max(1, Math.ceil(((windowOf(limit, nowMs) + 1) * limit.windowS * 1000 - nowMs) / 1000));
 
 /** Counts a hit. Null when it is within the limit, and otherwise the seconds until the next window. */
@@ -36,11 +38,11 @@ export async function hit(db: Client, limit: Limit, nowMs: number): Promise<numb
   });
   const n = Number(rows[0]?.n);
   if (n === 1) await db.execute({ sql: 'DELETE FROM hits WHERE expires < ?', args: [nowMs] });
-  return n > limit.max ? retryAfterS(limit, nowMs) : null;
+  return refused(n, limit) ? retryAfterS(limit, nowMs) : null;
 }
 
-/** The same answer as `hit`, without counting. */
+/** What `hit` would answer for the next hit, without counting it. */
 export async function exhausted(db: Client, limit: Limit, nowMs: number): Promise<number | null> {
   const { rows } = await db.execute({ sql: 'SELECT n FROM hits WHERE bucket = ? AND window = ?', args: [limit.bucket, windowOf(limit, nowMs)] });
-  return Number(rows[0]?.n ?? 0) >= limit.max ? retryAfterS(limit, nowMs) : null;
+  return refused(Number(rows[0]?.n ?? 0) + 1, limit) ? retryAfterS(limit, nowMs) : null;
 }
