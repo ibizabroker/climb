@@ -80,6 +80,35 @@ export function formDialog(spec: FormSpec): Dialog {
   };
 }
 
+export interface ConfirmSpec {
+  readonly title: string;
+  readonly lines: readonly string[];
+  readonly ok: string;
+  readonly back: string;
+  readonly onOk: () => void;
+  readonly onBack: () => void;
+}
+
+/** A question with two buttons. `back` is the safe one and takes focus first, so a stray Enter changes nothing. */
+export function confirmDialog(spec: ConfirmSpec): { readonly element: HTMLElement; readonly back: HTMLButtonElement } {
+  const element = el('section', 'st-screen st-dialog');
+  const head = el('header', 'menu-head');
+  head.append(el('h1', 'menu-title st-dialog-title', spec.title));
+  const ok = el('button', 'menu-button menu-pill', spec.ok);
+  const back = el('button', 'menu-button menu-pill', spec.back);
+  ok.type = 'button';
+  back.type = 'button';
+  ok.addEventListener('click', spec.onOk);
+  back.addEventListener('click', spec.onBack);
+  const buttons = el('div', 'st-actions');
+  buttons.dataset['line'] = '';
+  buttons.append(ok, back);
+  const form = el('div', 'st-form');
+  form.append(...spec.lines.map((line) => el('p', 'st-line', line)), buttons);
+  element.append(head, form);
+  return { element, back };
+}
+
 /** A run's numbers as a short line of labelled figures. */
 export function facts(items: readonly (readonly [label: string, value: string])[]): HTMLElement {
   const list = el('dl', 'st-facts');
