@@ -13,11 +13,7 @@
   justify-content: center;
   font-family: Fredoka, ui-rounded, system-ui, sans-serif;
   color: var(--shelf-text);
-  background: radial-gradient(
-    ellipse 60% 70% at 50% 50%,
-    rgb(5 12 20 / 0.55),
-    rgb(5 8 14 / 0.94) 85%
-  );
+  background: radial-gradient(ellipse 60% 70% at 50% 50%, rgb(8 18 26 / 0.98), rgb(4 7 12 / 0.99) 85%);
   user-select: none;
   -webkit-user-select: none;
   -webkit-tap-highlight-color: transparent;
@@ -71,7 +67,7 @@
   margin: 0;
   font:
     500 max(13px, calc(var(--u) * 15)) / 1.35 ui-monospace,
-    "SF Mono",
+    'SF Mono',
     Menlo,
     monospace;
   color: var(--shelf-note);
@@ -118,7 +114,7 @@
 .st-facts dt {
   font:
     500 12px ui-monospace,
-    "SF Mono",
+    'SF Mono',
     Menlo,
     monospace;
   color: var(--shelf-note);
@@ -140,7 +136,7 @@
 .st-label {
   font:
     500 13px ui-monospace,
-    "SF Mono",
+    'SF Mono',
     Menlo,
     monospace;
   color: var(--shelf-note);
@@ -176,7 +172,7 @@
   margin: 0;
   font:
     700 max(26px, calc(var(--u) * 34)) ui-monospace,
-    "SF Mono",
+    'SF Mono',
     Menlo,
     monospace;
   letter-spacing: 0.06em;
@@ -190,7 +186,7 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 10px;
+  gap: 14px;
 }
 
 .st-actions .menu-pill,
@@ -200,7 +196,7 @@
   min-height: 44px;
 }
 
-.st-tab[aria-selected="true"] {
+.st-tab[aria-selected='true'] {
   background: #1d4f4a;
   box-shadow: inset 0 0 0 2px #52ffc6;
   color: #eafff8;
@@ -226,12 +222,12 @@
 .st-row {
   display: grid;
   align-items: center;
-  column-gap: 10px;
+  column-gap: 8px;
   box-sizing: border-box;
   min-height: 40px;
   padding: 0 14px;
   border-bottom: 1px solid var(--st-line);
-  font-size: max(15px, calc(var(--u) * 17));
+  font-size: max(15px, calc(var(--u) * 15));
   outline: none;
 }
 
@@ -241,12 +237,13 @@
   top: 0;
   z-index: 1;
   background: #08141a;
-  font:
-    600 12px ui-monospace,
-    "SF Mono",
-    Menlo,
-    monospace;
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-weight: 600;
   color: var(--shelf-note);
+}
+
+.st-head .st-cell {
+  font-size: 12px;
 }
 
 .st-cell {
@@ -283,7 +280,7 @@
   border-radius: 10px;
   font:
     600 11px ui-monospace,
-    "SF Mono",
+    'SF Mono',
     Menlo,
     monospace;
   color: #ffd9a0;
@@ -304,7 +301,7 @@
   padding: 6px 14px 10px;
   font:
     500 13px ui-monospace,
-    "SF Mono",
+    'SF Mono',
     Menlo,
     monospace;
   color: var(--shelf-note);
