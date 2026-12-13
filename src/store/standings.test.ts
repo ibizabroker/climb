@@ -1,0 +1,95 @@
+// @vitest-environment happy-dom
+import { beforeEach, expect, it } from 'vitest';
+import { UPLOAD_VERSION, type Board, type PlayerKey, type PlayerName, type RunUpload } from '../standings/contract';
+import {
+  EMPTY_RECORD,
+  loadRecord,
+  parseRecord,
+  queueRun,
+  saveRecord,
+  STANDINGS_STORAGE_KEY,
+  updateRecord,
+  withoutBoard,
+  type QueuedRun,
+} from './standings';
+
+const KEY = 'UMBO-7QK2-M9XF' as PlayerKey;
+const NAME = 'Mossy' as PlayerName;
+const upload = (board: Board, total: number): RunUpload => ({
+  v: UPLOAD_VERSION,
+  sim: 1,
+  claimed: { splits: [total, 0, 0], deaths: 0, collectibles: 0 },
+  chain: { mode: board, first: [], rest: [] },
+});
+const queued = (board: Board, total: number): QueuedRun => ({
+  key: KEY,
+  name: NAME,
+  device: 'desktop',
+  run: upload(board, total),
+});
+
+beforeEach(() => localStorage.clear());
+
+it('starts empty and survives a round trip', () => {
+  expect(loadRecord()).toEqual(EMPTY_RECORD);
+  const record = {
+    player: { key: KEY, name: NAME },
+    queue: [queued('gamer', 500)],
+    told: ['normal' as const],
+  };
+  expect(saveRecord(record)).toBe(true);
+  expect(loadRecord()).toEqual(record);
+});
+
+it.each([['not json'], ['{"player":{"key":"nope","name":"Mossy"}}'], ['null'], ['[]']])('reads %s as no player', (raw) => {
+  expect(parseRecord(raw).player).toBeNull();
+});
+
+it('drops a queued run it cannot read and keeps the others', () => {
+  const raw = JSON.stringify({
+    player: null,
+    queue: [{ key: 'bad' }, queued('normal', 9), 4],
+    told: ['normal', 'nowhere'],
+  });
+  expect(parseRecord(raw)).toEqual({
+    player: null,
+    queue: [queued('normal', 9)],
+    told: ['normal'],
+  });
+});
+
+it('keeps one queued run for each board, the faster one', () => {
+  const slow = queued('normal', 900);
+  const fast = queued('normal', 800);
+  expect(queueRun([slow], fast)).toEqual([fast]);
+  expect(queueRun([fast], slow)).toEqual([fast]);
+  expect(queueRun([fast], queued('gamer', 1))).toHaveLength(2);
+  expect(withoutBoard([fast, queued('gamer', 1)], 'normal')).toEqual([queued('gamer', 1)]);
+});
+
+it('updates the stored record in one step', () => {
+  updateRecord((record) => ({ ...record, told: ['gamer'] }));
+  expect(JSON.parse(localStorage.getItem(STANDINGS_STORAGE_KEY) ?? '').told).toEqual(['gamer']);
+});
+
+it('reports a failed write as false and a blocked read as empty', () => {
+  const broken = {
+    getItem: () => {
+      throw new Error('blocked');
+    },
+    setItem: () => {
+      throw new Error('full');
+    },
+  };
+  const real = Object.getOwnPropertyDescriptor(window, 'localStorage');
+  Object.defineProperty(window, 'localStorage', {
+    value: broken,
+    configurable: true,
+  });
+  try {
+    expect(saveRecord(EMPTY_RECORD)).toBe(false);
+    expect(loadRecord()).toEqual(EMPTY_RECORD);
+  } finally {
+    if (real) Object.defineProperty(window, 'localStorage', real);
+  }
+});
