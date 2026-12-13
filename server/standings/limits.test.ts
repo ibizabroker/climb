@@ -33,6 +33,14 @@ describe('hit', () => {
 });
 
 describe('exhausted', () => {
+  it('answers what the next hit would, at every count', async () => {
+    const db = await fresh();
+    for (let i = 0; i <= limit.max + 1; i++) {
+      const before = await exhausted(db, limit, 120_000);
+      expect(await hit(db, limit, 120_000)).toBe(before);
+    }
+  });
+
   it('reads the count without adding to it', async () => {
     const db = await fresh();
     await hit(db, limit, 120_000);
