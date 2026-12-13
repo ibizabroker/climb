@@ -5,7 +5,7 @@ import { newPlayerKey, parseName, parsePlayerKey } from '../../standings/identit
 import { loadClimbs } from '../../store/climbs';
 import { loadRecord, queueRun, updateRecord, withoutBoard, type Player } from '../../store/standings';
 import { viewBody } from './board';
-import { facts, formDialog, type Dialog } from './dialog';
+import { confirmDialog, facts, formDialog, type Dialog } from './dialog';
 import { createFullBoard } from './full';
 import { BOARD_NAMES, isTransient, reasonText, totalText } from './format';
 import { createLayer, el } from './layer';
@@ -117,9 +117,27 @@ export function createStandingsScreens({ root, client, sound, pollMs = 4000 }: S
     return reply;
   }
 
-  function askName(run: RunUpload): void {
+  /** The run is not recorded: not sent, not queued, not kept. Its time stays in My times. */
+  const discard = (): void => {
+    updateRecord((record) => ({ ...record, pending: null }));
+    exit();
+  };
+
+  function confirmDiscard(run: RunUpload, key: PlayerKey, typed: string): void {
+    turn();
+    const dialog = confirmDialog({
+      title: 'Are you sure?',
+      lines: ['This run will not be recorded.'],
+      ok: 'OK',
+      back: 'Back',
+      onOk: discard,
+      onBack: () => askName(run, key, typed),
+    });
+    layer.show(dialog.element, () => askName(run, key, typed), dialog.back);
+  }
+
+  function askName(run: RunUpload, key: PlayerKey = newPlayerKey(), typed = ''): void {
     const mine = turn();
-    const key = newPlayerKey();
     const { claimed } = run;
     const dialog = formDialog({
       title: 'Add your climb to the Global Standings?',
@@ -131,10 +149,11 @@ export function createStandingsScreens({ root, client, sound, pollMs = 4000 }: S
         ]),
       ],
       label: 'Your name',
+      value: typed,
       submit: 'Add my climb',
       cancel: 'Not now',
       small: NAME_HELP,
-      onCancel: exit,
+      onCancel: () => confirmDiscard(run, key, dialog.input.value),
       onSubmit: async (raw) => {
         const name = parseName(raw);
         if (!name) return dialog.say(reasonText({ code: 'name-invalid' }), true);
@@ -153,7 +172,7 @@ export function createStandingsScreens({ root, client, sound, pollMs = 4000 }: S
         if (reply.error.code !== 'name-taken' && reply.error.code !== 'name-invalid') dialog.submit.hidden = true;
       },
     });
-    layer.show(dialog.element, exit, compact() ? dialog.submit : dialog.input);
+    layer.show(dialog.element, () => confirmDiscard(run, key, dialog.input.value), compact() ? dialog.submit : dialog.input);
   }
 
   async function sendAsReturning(run: RunUpload, player: Player): Promise<void> {
