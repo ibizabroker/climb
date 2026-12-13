@@ -43,6 +43,7 @@ jobs:
       slow: ${{ steps.jobs.outputs.slow }}
       biome-2: ${{ steps.jobs.outputs.biome-2 }}
       biome-3: ${{ steps.jobs.outputs.biome-3 }}
+      determinism: ${{ steps.jobs.outputs.determinism }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -122,11 +123,27 @@ jobs:
       - run: npm ci
       - run: npm run test:biome-3
 
+  # The Global Standings verifier runs in Node and the game records in a browser, so their replays must agree to the bit.
+  determinism:
+    needs: changes
+    if: needs.changes.outputs.determinism == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium webkit
+      - run: node scripts/standings-determinism.mjs
+
   # The one check to require: it fails when a job above failed or was cancelled, and passes when each passed or skipped.
   # A title or body edit skips them all, so its run reports under another name and cannot turn a red ci green.
   ci:
     name: ${{ github.event.action == 'edited' && !github.event.changes.base && 'title or body edit' || 'ci' }}
-    needs: [check, changes, slow, biome-2, biome-2-slow, biome-3]
+    needs: [check, changes, slow, biome-2, biome-2-slow, biome-3, determinism]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

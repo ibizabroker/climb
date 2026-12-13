@@ -24,12 +24,22 @@ const BIOME_3 = ['**/biome-3/**', 'scripts/{replays,routes}/biome-3-*'];
 
 // `slow` runs the slow vitest project: Biome 1's searches and any slow test outside a biome-2 folder.
 // `biome-3` runs the one biome-3 project, fast and slow tests together.
+// `determinism` replays the Global Standings chains in Node, Chromium and WebKit: anything the verifier's verdict reads.
 // `biome-2` runs the biome-2 and biome-2-slow projects. Its level-route test hops a Biome 1 replay to prove a route
 // refuses another world's, so that replay starts both jobs.
 export const JOBS = {
   slow: ['src/level/biome-1/**', 'scripts/{replays,routes}/biome-1-*', 'scripts/lib/{e-crown-gates,dash-gaps}.mjs', '**/*.slow.test.{ts,mjs}'],
   'biome-2': [...BIOME_2, 'scripts/replays/biome-1-a-floor-clear.json'],
   'biome-3': BIOME_3,
+  determinism: [
+    'src/sim/**',
+    'src/level/**',
+    'src/standings/**',
+    'src/store/{save,climbs}.ts',
+    'scripts/standings-determinism.mjs',
+    'scripts/replays/biome-{1,2,3}-clear.json',
+    'scripts/replays/biome-1-e-crown-secrets.json',
+  ],
 };
 
 const matches = (file, globs) => globs.some((glob) => matchesGlob(file, glob));
@@ -43,6 +53,7 @@ export function jobsFor(files) {
     // A slow test in a biome folder matches slow's paths too, and runs only in that biome's job.
     const slow = matches(file, JOBS.slow) && !biome2 && !biome3;
     if (!biome2 && !biome3 && !slow && matches(file, SHARED)) return new Set(Object.keys(JOBS));
+    if (matches(file, JOBS.determinism)) jobs.add('determinism');
     if (biome2) jobs.add('biome-2');
     if (biome3) jobs.add('biome-3');
     if (slow) jobs.add('slow');
