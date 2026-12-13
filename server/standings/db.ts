@@ -44,8 +44,10 @@ const MIGRATIONS: readonly string[] = [
     bucket TEXT NOT NULL,
     window INTEGER NOT NULL,
     n INTEGER NOT NULL,
+    expires INTEGER NOT NULL,
     PRIMARY KEY (bucket, window)
   );
+  CREATE INDEX hits_expires ON hits (expires);
   `,
 ];
 
