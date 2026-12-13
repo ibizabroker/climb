@@ -49,6 +49,8 @@ export function createLayer(root: HTMLElement, sound: (cue: MenuCue) => void): L
   overlay.setAttribute('aria-modal', 'true');
   root.append(overlay);
   let back: () => void = () => {};
+  /** What had focus before the layer opened, so a menu under it gets its place back. */
+  let before: Element | null = null;
 
   const controls = (): HTMLElement[] => [...overlay.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((node) => !node.closest('[hidden]'));
   const mark = (): void => {
@@ -122,6 +124,7 @@ export function createLayer(root: HTMLElement, sound: (cue: MenuCue) => void): L
     isOpen: () => !overlay.hidden,
     show(screen, onBack, focus) {
       back = onBack;
+      if (overlay.hidden) before = document.activeElement;
       overlay.hidden = false;
       overlay.replaceChildren(screen);
       focusOn(focus === undefined ? controls()[0] : (focus ?? undefined), false);
@@ -129,6 +132,8 @@ export function createLayer(root: HTMLElement, sound: (cue: MenuCue) => void): L
     close() {
       overlay.hidden = true;
       overlay.replaceChildren();
+      if (before instanceof HTMLElement) before.focus({ preventScroll: true });
+      before = null;
     },
     controls,
   };
