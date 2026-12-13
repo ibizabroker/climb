@@ -14,7 +14,7 @@ export type AppState =
   | { readonly kind: 'learning'; readonly power: Power }
   /** A scene plays with no control: the crown's leads to the end card, and the shadow's to the crossing. */
   | { readonly kind: 'scene' }
-  /** A pre-rendered film plays over the game, with no control and no clock, the sim and the score stopped. It leads to play, the end card, or the crossing. */
+  /** A pre-rendered film plays over the game, with no control and no clock, the sim and the score stopped. It leads to play, the end card, the crossing, or the scene a failed film was to replace. */
   | { readonly kind: 'film' }
   /** The end card, over the gate or the ending's last picture. */
   | { readonly kind: 'finished' }
@@ -101,6 +101,7 @@ export function transition(state: AppState, action: AppAction): Transition {
       return action.kind === 'cross' ? { state: { kind: 'crossing' } } : stay;
     case 'film':
       if (action.kind === 'filmed') return { state: PLAYING };
+      if (action.kind === 'scene') return { state: { kind: 'scene' } };
       if (action.kind === 'finish') return { state: { kind: 'finished' } };
       return action.kind === 'cross' ? { state: { kind: 'crossing' } } : stay;
     case 'crossing':

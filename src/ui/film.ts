@@ -179,7 +179,8 @@ export function createFilmPlayer(root: HTMLElement, doc: Document = document): F
         current = null;
       }
       if (after === 'cut') overlay.hidden = true;
-      else if (after === 'fade') {
+      // A failed film clears the screen whatever it was asked to hold, so the game goes on as if no film had played.
+      else if (after === 'fade' || end === 'failed') {
         fade(overlay, 0, FILM_FADE_MS);
         await wait(FILM_FADE_MS);
         overlay.hidden = true;
