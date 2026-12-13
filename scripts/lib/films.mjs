@@ -110,9 +110,10 @@ const isColumn = (box, device) =>
     : Math.abs(box.width - box.screenWidth) <= 1 && Math.abs(box.height - box.screenHeight) <= 1);
 
 /**
- * Crosses Biome 1's gate three times on `?god`: the first showing, which cannot be skipped; a second, which a hold skips;
- * and a third with every film file broken, which must not hang. The samples show that no step and no clock time passed
- * while a film played, on the page that ends Biome 1 and on the page that boots Biome 2.
+ * Crosses Biome 1's gate four times on `?god`: the first showing, which cannot be skipped; a second, which a hold skips;
+ * a third with every film file broken, which must not hang; and a fourth paused from outside the game, which must end
+ * on its own. The samples show that no step and no clock time passed while a film played, on the page that ends Biome 1
+ * and on the page that boots Biome 2.
  */
 async function filmGate({ page }, { outDir, device, port }) {
   await page.addInitScript(SAMPLER);
@@ -158,6 +159,16 @@ async function filmGate({ page }, { outDir, device, port }) {
   await page.unroute(clip);
   const endRefused = phaseOf(refused.rows, 'biome-1');
 
+  const paused = await crossOnce(page, device, port, {
+    during: async () => {
+      await waitFor(page, () => window.__climb.getState().film.currentTime > 0.5);
+      await page.evaluate(() => document.querySelector('.film video').pause());
+      const endedAlone = await page.waitForFunction(() => window.__climb.getState().app !== 'film', undefined, { timeout: 12_000 }).then(() => true, () => false);
+      if (!endedAlone) await hold(page, device);
+      return endedAlone;
+    },
+  });
+
   const afterArrival = first.rows.filter((row) => row.world === BIOME_2 && row.app === 'playing');
   const arrivalRows = first.rows.filter((row) => row.world === BIOME_2);
   const frozen = (phase) => phase.samples > 20 && phase.ticks.length === 1 && phase.steps.length === 1 && phase.clock.length === 1;
@@ -171,6 +182,7 @@ async function filmGate({ page }, { outDir, device, port }) {
     playAfterFilmSteps: afterArrival.length > 0 && afterArrival.at(-1).tick > 0,
     heldFilmSkips: endSecond.seconds > 0 && endSecond.seconds < 3.2 && endSecond.pictureTo < 2.5,
     heldClockFrozen: frozen(endSecond),
+    pausedFilmEnds: paused.held,
     refusedFilmDoesNotHang: endRefused.seconds < 3 && refused.rows.some((row) => row.world === BIOME_2 && row.app === 'playing'),
   };
   return { screenshot: first.shot, column: first.column, resume: first.held.resume, endFirst, arriveFirst, endSecond, endRefused, checks, pass: Object.values(checks).every(Boolean) };
