@@ -157,7 +157,7 @@ it('keeps the run at the crown, sends it silently at the next launch for a named
   open(rows(5));
   screens.keep(run());
   expect(loadRecord().pending).toEqual(run());
-  saveRecord({ ...loadRecord(), player: { key: KEY, name: 'Mossy' as PlayerName } });
+  saveRecord({ ...loadRecord(), player: { key: KEY, name: 'Mossy' as PlayerName, known: true } });
   const reopened = createMockClient(rows(5));
   const submit = vi.spyOn(reopened, 'submit');
   createStandingsScreens({ root, client: reopened, sound: () => {}, pollMs: POLL_MS });
@@ -241,6 +241,7 @@ it('tells the player once when the run was rejected', async () => {
   client.settle('rejected');
   await vi.advanceTimersByTimeAsync(POLL_MS);
   expect(text('.st-notice')).toBe('Your last climb did not check out, so it is not on the board.');
+  expect(loadRecord().player).toBeNull();
   button('Close').click();
   screens.open();
   await settle();
@@ -249,7 +250,7 @@ it('tells the player once when the run was rejected', async () => {
 
 it("sends a returning player's run without a dialog and shows the standings", async () => {
   open(rows(5));
-  saveRecord({ player: { key: KEY, name: 'Mossy' as PlayerName }, queue: [], pending: null, told: [] });
+  saveRecord({ player: { key: KEY, name: 'Mossy' as PlayerName, known: true }, queue: [], pending: null, told: [] });
   screens.afterEndCard(run(), () => {});
   await settle();
   expect(q('.st-dialog')).toBeNull();
@@ -262,7 +263,7 @@ it('shows nothing and calls done at once for a null run from a player with no na
   screens.afterEndCard(null, done);
   expect(done).toHaveBeenCalledTimes(1);
   expect(q('#standings')?.hidden).toBe(true);
-  saveRecord({ player: { key: KEY, name: 'Mossy' as PlayerName }, queue: [], pending: null, told: [] });
+  saveRecord({ player: { key: KEY, name: 'Mossy' as PlayerName, known: true }, queue: [], pending: null, told: [] });
   const later = vi.fn();
   screens.afterEndCard(null, later);
   await settle();
@@ -272,7 +273,7 @@ it('shows nothing and calls done at once for a null run from a player with no na
 
 it('ignores a call while the screens are open', async () => {
   open(rows(5));
-  saveRecord({ player: { key: KEY, name: 'Mossy' as PlayerName }, queue: [], pending: null, told: [] });
+  saveRecord({ player: { key: KEY, name: 'Mossy' as PlayerName, known: true }, queue: [], pending: null, told: [] });
   const first = vi.fn();
   const second = vi.fn();
   screens.afterEndCard(null, first);
@@ -289,7 +290,7 @@ it('keeps keys and presses from the end card and the menu while open, and Escape
   window.addEventListener('keydown', behind);
   window.addEventListener('pointerdown', behind);
   const done = vi.fn();
-  saveRecord({ player: { key: KEY, name: 'Mossy' as PlayerName }, queue: [], pending: null, told: [] });
+  saveRecord({ player: { key: KEY, name: 'Mossy' as PlayerName, known: true }, queue: [], pending: null, told: [] });
   screens.afterEndCard(null, done);
   await settle();
   press('ArrowDown');
@@ -329,7 +330,7 @@ it('shows a small board as its rows, and a large board as the top 3, a gap, and 
   await client.submit({ key: KEY, name: 'Mossy' as PlayerName, device: 'desktop', run: run('normal', 1884) });
   client.settle('confirmed');
   const big = createStandingsScreens({ root, client, sound: () => {}, pollMs: POLL_MS });
-  saveRecord({ player: { key: KEY, name: 'Mossy' as PlayerName }, queue: [], pending: null, told: [] });
+  saveRecord({ player: { key: KEY, name: 'Mossy' as PlayerName, known: true }, queue: [], pending: null, told: [] });
   big.open();
   await settle();
   const ranks = all('.st-row:not(.st-head) .st-rank').map((node) => node.textContent);
@@ -372,7 +373,7 @@ it("loads the full board 50 rows at a time and jumps to the player's row", async
   open(rows(120));
   await client.submit({ key: KEY, name: 'Mossy' as PlayerName, device: 'desktop', run: run('normal', 900) });
   client.settle('confirmed');
-  saveRecord({ player: { key: KEY, name: 'Mossy' as PlayerName }, queue: [], pending: null, told: [] });
+  saveRecord({ player: { key: KEY, name: 'Mossy' as PlayerName, known: true }, queue: [], pending: null, told: [] });
   screens.open();
   await settle();
   button('Full board').click();
@@ -395,7 +396,7 @@ it("jumps to the player's batch without loading the ones between, and marks the 
   open(rows(150));
   await client.submit({ key: KEY, name: 'Mossy' as PlayerName, device: 'desktop', run: run('normal', 900) });
   client.settle('confirmed');
-  saveRecord({ player: { key: KEY, name: 'Mossy' as PlayerName }, queue: [], pending: null, told: [] });
+  saveRecord({ player: { key: KEY, name: 'Mossy' as PlayerName, known: true }, queue: [], pending: null, told: [] });
   screens.open();
   await settle();
   button('Full board').click();
@@ -454,7 +455,7 @@ it('shows the keep-my-name code on this device and restores a name from a code t
   type(code.toLowerCase().replace(/-/g, ' '));
   button('Use this code').click();
   await settle();
-  expect(loadRecord().player).toEqual({ key: code, name: 'Mossy' });
+  expect(loadRecord().player).toEqual({ key: code, name: 'Mossy', known: true });
   expect(text('.st-notice')).toContain('Welcome back, Mossy.');
   expect(button('Change name')).toBeTruthy();
 });
@@ -478,7 +479,7 @@ it('queues a run when the browser is offline, says so, and sends it when the bro
 
 it.each(['unavailable', 'rate-limited'] as const)('queues a run on %s too, and keeps the queue while it still fails', async (code) => {
   open(rows(5));
-  saveRecord({ player: { key: KEY, name: 'Mossy' as PlayerName }, queue: [], pending: null, told: [] });
+  saveRecord({ player: { key: KEY, name: 'Mossy' as PlayerName, known: true }, queue: [], pending: null, told: [] });
   client.fail(code);
   screens.afterEndCard(run(), () => {});
   await settle();
@@ -495,20 +496,21 @@ const holdSubmits = (): { answer: () => void } => {
   return { answer: () => held.splice(0).forEach((go) => go()) };
 };
 
-it("keeps a returning player's run in the queue while it goes, and after the screens close before the answer", async () => {
+it("keeps a returning player's run while it goes, and queues it when it fails after the screens closed", async () => {
   open(rows(5));
-  saveRecord({ player: { key: KEY, name: 'Mossy' as PlayerName }, queue: [], pending: null, told: [] });
+  saveRecord({ player: { key: KEY, name: 'Mossy' as PlayerName, known: true }, queue: [], pending: null, told: [] });
   const { answer } = holdSubmits();
   client.fail('unavailable');
   const done = vi.fn();
+  screens.keep(run());
   screens.afterEndCard(run(), done);
   await settle();
-  expect(loadRecord().queue).toHaveLength(1);
+  expect(loadRecord().pending).toEqual(run());
   button('Close').click();
   expect(done).toHaveBeenCalledTimes(1);
   answer();
   await settle();
-  expect(loadRecord().queue).toHaveLength(1);
+  expect(loadRecord()).toMatchObject({ pending: null, queue: [{ run: run() }] });
 });
 
 it('keeps the key of a first name the server took after the player left the dialog', async () => {
@@ -526,16 +528,76 @@ it('keeps the key of a first name the server took after the player left the dial
   expect(view.ok && view.value.you?.name).toBe('Mossy');
 });
 
-it('forgets a first name the server refused, so the dialog asks again', async () => {
+it('forgets a first name the server refused, so the dialog asks again, and keeps the run', async () => {
   open(rows(5));
+  screens.keep(run());
   screens.afterEndCard(run(), () => {});
   await addMyClimb('Climber 001');
-  expect(loadRecord()).toMatchObject({ player: null, queue: [] });
+  expect(loadRecord()).toMatchObject({ player: null, queue: [], pending: run() });
+});
+
+it('keeps a first name only asked for while its run waits, and reads the board without its key', async () => {
+  open(rows(5));
+  client.fail('offline');
+  screens.afterEndCard(run(), () => {});
+  await addMyClimb('Mossy');
+  expect(loadRecord().player).toMatchObject({ name: 'Mossy', known: false });
+  client.fail(null);
+  const view = vi.spyOn(client, 'view');
+  button('Close').click();
+  screens.open();
+  await settle();
+  expect(view).toHaveBeenCalledWith('normal', null);
+  expect(all('button').some((node) => node.textContent === 'Change name')).toBe(false);
+});
+
+it('offers the run again in the dialog when a waiting first name turns out to be taken', async () => {
+  open(rows(5));
+  client.fail('offline');
+  screens.keep(run());
+  screens.afterEndCard(run(), () => {});
+  await addMyClimb('Climber 001');
+  button('Close').click();
+  client.fail(null);
+  window.dispatchEvent(new Event('online'));
+  await settle();
+  expect(loadRecord()).toMatchObject({ player: null, queue: [], pending: run() });
+  screens.open();
+  expect(text('.st-dialog-title')).toBe('Add your climb to the Global Standings?');
+  await addMyClimb('Mossy');
+  expect(loadRecord()).toMatchObject({ player: { name: 'Mossy', known: true }, pending: null });
+});
+
+it('sends the dialog back for the run when a name only asked for is taken by the time it goes', async () => {
+  open(rows(5));
+  saveRecord({ player: { key: KEY, name: 'Climber 001' as PlayerName, known: false }, queue: [], pending: run(), told: [] });
+  screens.afterEndCard(run(), () => {});
+  await settle();
+  expect(text('.st-message')).toBe('That name is taken. Try another.');
+  expect(loadRecord()).toMatchObject({ player: null, pending: run() });
+});
+
+it('sends one submit at a time, so the queue and the end card never race one key', async () => {
+  open(rows(5));
+  saveRecord({ player: { key: KEY, name: 'Mossy' as PlayerName, known: true }, queue: [{ key: KEY, name: 'Mossy' as PlayerName, device: 'desktop', run: run('gamer') }], pending: null, told: [] });
+  const { answer } = holdSubmits();
+  const submit = vi.mocked(client.submit);
+  window.dispatchEvent(new Event('online'));
+  screens.afterEndCard(run(), () => {});
+  await settle();
+  expect(submit).toHaveBeenCalledTimes(1);
+  answer();
+  await settle();
+  expect(submit).toHaveBeenCalledTimes(2);
+  answer();
+  await settle();
+  expect(loadRecord()).toMatchObject({ queue: [], pending: null });
 });
 
 it('drops a run the server will never take, and says why', async () => {
   open(rows(5));
-  saveRecord({ player: { key: KEY, name: 'Mossy' as PlayerName }, queue: [], pending: null, told: [] });
+  await client.submit({ key: KEY, name: 'Mossy' as PlayerName, device: 'desktop', run: run('normal', 1884) });
+  saveRecord({ player: { key: KEY, name: 'Mossy' as PlayerName, known: true }, queue: [], pending: null, told: [] });
   screens.afterEndCard({ ...run(), sim: SIM_VERSION + 1 }, () => {});
   await settle();
   expect(loadRecord().queue).toHaveLength(0);
@@ -561,7 +623,7 @@ it('lists every whole climb on this device in both modes after a name, with blan
   );
   open(rows(5));
   expect(all('[data-tab]').map((node) => node.textContent)).toEqual([]);
-  saveRecord({ player: { key: KEY, name: 'Mossy' as PlayerName }, queue: [], pending: null, told: [] });
+  saveRecord({ player: { key: KEY, name: 'Mossy' as PlayerName, known: true }, queue: [], pending: null, told: [] });
   screens.open();
   await settle();
   expect(all('[data-tab]').map((node) => node.textContent)).toEqual(['Normal', 'Gamer', 'My times']);
