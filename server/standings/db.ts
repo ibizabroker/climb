@@ -2,7 +2,8 @@ import { createClient, type Client } from '@libsql/client';
 
 /**
  * A run's id is never reused (AUTOINCREMENT): a background check holds an id, and the run it was started for may be
- * replaced by a better one before the check ends.
+ * replaced by a better one before the check ends. Nor is a player's, since a rejected first run deletes its player and
+ * anything still holding the old id must not reach a stranger.
  *
  * One migration per entry, run in order and recorded in `user_version`, so a database that is behind catches up and one
  * that is current is left alone.
@@ -10,7 +11,7 @@ import { createClient, type Client } from '@libsql/client';
 const MIGRATIONS: readonly string[] = [
   `
   CREATE TABLE players (
-    id INTEGER PRIMARY KEY,
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL,
     name_key TEXT NOT NULL UNIQUE,
     key_hash TEXT NOT NULL UNIQUE,
