@@ -120,7 +120,7 @@ export function queueRun(queue: readonly QueuedRun[], run: QueuedRun): QueuedRun
 export type SubmitResult = 'sent' | 'waiting' | 'name-refused' | 'refused';
 
 /** Whether two queued runs are the same submit: one key, one board, one score. */
-const sameRun = (a: QueuedRun, b: QueuedRun): boolean =>
+export const sameRun = (a: QueuedRun, b: QueuedRun): boolean =>
   a.key === b.key && a.run.chain.mode === b.run.chain.mode && compareScores(a.run.claimed, b.run.claimed) === 0;
 
 /**

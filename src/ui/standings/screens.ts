@@ -3,7 +3,7 @@ import type { Reply, StandingsClient } from '../../standings/client';
 import { BOARDS, type Board, type Device, type PlayerKey, type RunUpload, type StandingsView, type SubmitCode, type SubmitOutcome } from '../../standings/contract';
 import { newPlayerKey, parseName, parsePlayerKey } from '../../standings/identity';
 import { loadClimbs } from '../../store/climbs';
-import { afterSubmit, loadRecord, queueRun, updateRecord, type Player, type QueuedRun, type SubmitResult } from '../../store/standings';
+import { afterSubmit, loadRecord, queueRun, sameRun, updateRecord, type Player, type QueuedRun, type SubmitResult } from '../../store/standings';
 import { viewBody } from './board';
 import { confirmDialog, facts, formDialog, type Dialog } from './dialog';
 import { createFullBoard } from './full';
@@ -73,8 +73,9 @@ export function createStandingsScreens({ root, client, sound, pollMs = 4000 }: S
   let flushing = false;
   /** The submit in flight. Every submit waits for the one before it, so one key never races itself. */
   let sending: Promise<unknown> = Promise.resolve();
-  /** Queued runs sent and not yet answered, which are not waiting for the browser to be back. */
-  let unanswered = 0;
+  /** Runs sent and not yet answered. A queued run among them is not waiting for the browser to be back. */
+  const inFlight: QueuedRun[] = [];
+  const goes = (entry: QueuedRun): boolean => inFlight.some((sent) => sameRun(sent, entry));
   let current: Tab = 'normal';
   /** The player's rank on `current`, for "Jump to me". */
   let myRank: number | null = null;
@@ -96,9 +97,9 @@ export function createStandingsScreens({ root, client, sound, pollMs = 4000 }: S
   async function send(entry: QueuedRun): Promise<Reply<SubmitOutcome, SubmitCode>> {
     const reply = sending.then(() => client.submit(entry)).catch((): Reply<SubmitOutcome, SubmitCode> => ({ ok: false, error: { code: 'unavailable' } }));
     sending = reply;
-    unanswered++;
+    inFlight.push(entry);
     const answer = await reply;
-    unanswered--;
+    inFlight.splice(inFlight.indexOf(entry), 1);
     updateRecord((record) => afterSubmit(record, entry, resultOf(answer)));
     return answer;
   }
@@ -270,7 +271,7 @@ export function createStandingsScreens({ root, client, sound, pollMs = 4000 }: S
     layer.show(screen, exit, buttons[names.indexOf(tab)]);
 
     const waiting = (extra?: string): void => {
-      notice.textContent = [extra, loadRecord().queue.length > unanswered ? QUEUED : ''].filter(Boolean).join(' ');
+      notice.textContent = [extra, loadRecord().queue.some((queued) => !goes(queued)) ? QUEUED : ''].filter(Boolean).join(' ');
     };
     waiting(opts.notice);
     if (tab === 'times') {
