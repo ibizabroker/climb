@@ -505,7 +505,7 @@ it("keeps a returning player's run while it goes, and queues it when it fails af
   screens.keep(run());
   screens.afterEndCard(run(), done);
   await settle();
-  expect(loadRecord().pending).toEqual(run());
+  expect(loadRecord()).toMatchObject({ pending: null, queue: [{ run: run() }] });
   button('Close').click();
   expect(done).toHaveBeenCalledTimes(1);
   answer();
@@ -648,4 +648,56 @@ it('shows an error with a way to try again when the standings cannot be reached'
   button('Try again').click();
   await settle();
   expect(q('.st-table')).not.toBeNull();
+});
+
+const reload = (): MockClient => {
+  const reopened = createMockClient(rows(5));
+  root.replaceChildren();
+  screens = createStandingsScreens({ root, client: reopened, sound: () => {}, pollMs: POLL_MS });
+  return reopened;
+};
+
+it("sends a returning player's run again after the tab closed before the answer", async () => {
+  open(rows(5));
+  saveRecord({ player: { key: KEY, name: 'Mossy' as PlayerName, known: true }, queue: [], pending: null, told: [] });
+  holdSubmits();
+  screens.keep(run());
+  screens.afterEndCard(run(), () => {});
+  await settle();
+  expect(text('.st-notice')).toBe('Sending your climb...');
+  const reopened = reload();
+  await settle();
+  expect(loadRecord()).toMatchObject({ pending: null, queue: [] });
+  const view = await reopened.view('normal', KEY);
+  expect(view.ok && view.value.you?.name).toBe('Mossy');
+});
+
+it('sends a new player\'s run again after the tab closed before the answer, and the name becomes known', async () => {
+  open(rows(5));
+  holdSubmits();
+  screens.keep(run());
+  screens.afterEndCard(run(), () => {});
+  await addMyClimb('Mossy');
+  const reopened = reload();
+  await settle();
+  const { player, pending, queue } = loadRecord();
+  expect({ pending, queue, player: player && { name: player.name, known: player.known } }).toEqual({ pending: null, queue: [], player: { name: 'Mossy', known: true } });
+  const view = await reopened.view('normal', player?.key ?? null);
+  expect(view.ok && view.value.you?.name).toBe('Mossy');
+});
+
+it('keeps a run unanswered behind an earlier queued one, and sends it after a reload', async () => {
+  saveRecord({ player: { key: KEY, name: 'Mossy' as PlayerName, known: true }, queue: [{ key: KEY, name: 'Mossy' as PlayerName, device: 'desktop', run: run('gamer') }], pending: null, told: [] });
+  open(rows(5));
+  const { answer } = holdSubmits();
+  screens.keep(run());
+  screens.afterEndCard(run(), () => {});
+  await settle();
+  answer();
+  await settle();
+  const reopened = reload();
+  await settle();
+  expect(loadRecord()).toMatchObject({ pending: null, queue: [] });
+  const view = await reopened.view('normal', KEY);
+  expect(view.ok && view.value.you?.name).toBe('Mossy');
 });

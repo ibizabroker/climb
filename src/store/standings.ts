@@ -116,28 +116,32 @@ export function queueRun(queue: readonly QueuedRun[], run: QueuedRun): QueuedRun
   return !same || compareScores(run.run.claimed, same.run.claimed) < 0 ? [...rest, run] : [...queue];
 }
 
-export const withoutBoard = (queue: readonly QueuedRun[], board: Board): QueuedRun[] =>
-  queue.filter((queued) => queued.run.chain.mode !== board);
-
 /** How the server answered a submit, as the record cares: the name it refused is the one case the player must act on. */
 export type SubmitResult = 'sent' | 'waiting' | 'name-refused' | 'refused';
 
+/** Whether two queued runs are the same submit: one key, one board, one score. */
+const sameRun = (a: QueuedRun, b: QueuedRun): boolean =>
+  a.key === b.key && a.run.chain.mode === b.run.chain.mode && compareScores(a.run.claimed, b.run.claimed) === 0;
+
 /**
- * The record after a submit of `entry`. A sent run makes its key known. A run that waits goes in the queue under a key
- * the server may not know yet. A refused name forgets that key and keeps the run, so the dialog can offer it again.
- * Any other refusal drops the run, which the server will never take.
+ * The record after a submit of `entry`, which waits in the queue until answered. Only that entry settles: a sent run
+ * makes its key known, a run that waits stays queued, and any other refusal drops it, since the server will never take
+ * it. A refused name forgets the key and makes the run the kept one, so the dialog offers it again. When another run is
+ * already kept, it stays queued and is offered once that one is decided.
  */
 export function afterSubmit(record: StandingsRecord, entry: QueuedRun, result: SubmitResult): StandingsRecord {
-  const queue = withoutBoard(record.queue, entry.run.chain.mode);
+  const queue = record.queue.filter((queued) => !sameRun(queued, entry));
   const mine = record.player?.key === entry.key;
   switch (result) {
     case 'sent':
-      return { ...record, queue, pending: null, player: mine && record.player ? { ...record.player, known: true } : (record.player ?? { key: entry.key, name: entry.name, known: true }) };
+      return { ...record, queue, player: mine && record.player ? { ...record.player, known: true } : (record.player ?? { key: entry.key, name: entry.name, known: true }) };
     case 'waiting':
-      return { ...record, queue: queueRun(record.queue, entry), pending: null, player: record.player ?? { key: entry.key, name: entry.name, known: false } };
-    case 'name-refused':
-      return { ...record, queue, pending: record.pending ?? entry.run, player: mine ? null : record.player };
+      return { ...record, queue: queueRun(record.queue, entry), player: record.player ?? { key: entry.key, name: entry.name, known: false } };
+    case 'name-refused': {
+      const player = mine ? null : record.player;
+      return record.pending ? { ...record, player } : { ...record, queue, pending: entry.run, player };
+    }
     case 'refused':
-      return { ...record, queue, pending: null };
+      return { ...record, queue };
   }
 }

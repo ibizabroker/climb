@@ -10,7 +10,6 @@ import {
   saveRecord,
   STANDINGS_STORAGE_KEY,
   updateRecord,
-  withoutBoard,
   type QueuedRun,
 } from './standings';
 
@@ -75,16 +74,27 @@ it('keeps one queued run for each board, the faster one', () => {
   expect(queueRun([slow], fast)).toEqual([fast]);
   expect(queueRun([fast], slow)).toEqual([fast]);
   expect(queueRun([fast], queued('gamer', 1))).toHaveLength(2);
-  expect(withoutBoard([fast, queued('gamer', 1)], 'normal')).toEqual([queued('gamer', 1)]);
 });
 
 it('settles a submit: sent makes the key known, waiting queues it unknown, a refused name forgets it and keeps the run', () => {
   const entry = queued('normal', 700);
-  const asked = { ...EMPTY_RECORD, player: { key: KEY, name: NAME, known: false }, pending: entry.run };
+  const asked = { ...EMPTY_RECORD, player: { key: KEY, name: NAME, known: false }, queue: [entry] };
   expect(afterSubmit(asked, entry, 'sent')).toEqual({ ...EMPTY_RECORD, player: { key: KEY, name: NAME, known: true } });
   expect(afterSubmit(EMPTY_RECORD, entry, 'waiting')).toEqual({ ...EMPTY_RECORD, player: { key: KEY, name: NAME, known: false }, queue: [entry] });
-  expect(afterSubmit({ ...asked, pending: null, queue: [entry] }, entry, 'name-refused')).toEqual({ ...EMPTY_RECORD, pending: entry.run });
-  expect(afterSubmit(asked, entry, 'refused')).toEqual({ ...asked, pending: null });
+  expect(afterSubmit(asked, entry, 'name-refused')).toEqual({ ...EMPTY_RECORD, pending: entry.run });
+  expect(afterSubmit(asked, entry, 'refused')).toEqual({ ...asked, queue: [] });
+});
+
+it('settles only the answered run, and never drops another', () => {
+  const player = { key: KEY, name: NAME, known: true };
+  const normal = queued('normal', 700);
+  const gamer = queued('gamer', 500);
+  const kept = upload('normal', 650);
+  expect(afterSubmit({ ...EMPTY_RECORD, player, queue: [gamer], pending: kept }, gamer, 'sent')).toEqual({ ...EMPTY_RECORD, player, pending: kept });
+  expect(afterSubmit({ ...EMPTY_RECORD, player, queue: [queued('gamer', 400)] }, gamer, 'sent').queue).toEqual([queued('gamer', 400)]);
+  const asked = { ...EMPTY_RECORD, player: { ...player, known: false }, queue: [gamer, normal] };
+  const twice = afterSubmit(afterSubmit(asked, gamer, 'name-refused'), normal, 'name-refused');
+  expect([twice.pending, ...twice.queue.map((entry) => entry.run)]).toEqual(expect.arrayContaining([gamer.run, normal.run]));
 });
 
 it('reads a stored player as known only when it says so', () => {
