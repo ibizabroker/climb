@@ -26,6 +26,8 @@ export interface MenuDeps {
   readonly onSettings: (settings: Settings) => void;
   /** A quality pick rebuilds the renderer, so the page reloads. */
   readonly onQuality: (quality: QualitySetting) => void;
+  /** Opens the Global Standings from the title. */
+  readonly onStandings?: () => void;
 }
 
 export interface Menu {

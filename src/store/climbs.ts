@@ -14,6 +14,10 @@ export interface FinishedClimb {
   readonly steps: number;
   /** When it finished, in ISO 8601. */
   readonly at: string;
+  /** Absent on a climb stored before the Global Standings. */
+  readonly deaths?: number;
+  /** Seeds held at each biome's finish, summed. Absent as `deaths` is. */
+  readonly collectibles?: number;
 }
 
 /** The biomes in the order a climb meets them. */

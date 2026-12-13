@@ -21,12 +21,15 @@ import { loadWorld, WORLD_ABOVE, worldIdOf, type WorldId } from './level/worlds'
 import { arrivalSave, bestSteps, changesSave, clearSave, loadBests, loadSave, savedWorld, saveOf, withFinish, writeBests, writeSave, type Resume } from './store/save';
 import { clockOutlivesDeath, isBestClimb, isWhole, LADDER, loadClimbs, recordClimb, totalSteps, type Splits } from './store/climbs';
 import { loadSettings, saveSettings } from './store/settings';
+import { createFetchClient } from './standings/client';
+import type { RunUpload } from './standings/contract';
 import { atTitle, bootOf, FILM, handoffOf, PLAYING, quitWorld, savesOnLeave, scorePlays, simSteps, TITLE, transition, type AppAction, type AppState, type Handoff } from './ui/app';
 import { createAbilityCard, powerToTeach } from './ui/ability-card';
 import { createCards } from './ui/cards';
 import { createFilmPlayer, type FilmAfter, type FilmEnd } from './ui/film';
 import { loadSeen, markSeen } from './store/films';
 import { createMenu } from './ui/menu';
+import { createStandingsScreens } from './ui/standings/screens';
 import { createTitleScene } from './ui/title-scene';
 import { biomeName, climbOf } from './ui/menu-model';
 import { createCracked } from './render/cracked';
@@ -334,7 +337,14 @@ function dispatch(action: AppAction): void {
   if (opening && openingSlot) beginFilm(openingSlot, opening, 'fade', false, openTitleCard);
 }
 
-const cards = createCards(container, () => dispatch({ kind: 'quit' }));
+const standings = createStandingsScreens({ root: container, client: createFetchClient(), sound: audio.playMenu });
+/** The recording of the whole run the end card shows, or null for a whole run that cannot be sent. Undefined when the end card shows less than a whole run. */
+let endedRun: RunUpload | null | undefined;
+const cards = createCards(container, () => {
+  const quit = (): void => dispatch({ kind: 'quit' });
+  if (endedRun === undefined) quit();
+  else standings.afterEndCard(endedRun, quit);
+});
 const abilityCard = createAbilityCard(container, () => settings.bindings, () => dispatch({ kind: 'learned' }));
 
 const filmPlayer = createFilmPlayer(container);
@@ -427,6 +437,7 @@ const menu = createMenu({
     audio.setVolumes(settings);
   },
   onQuality: () => location.reload(),
+  onStandings: standings.open,
 });
 menu.show(app);
 document.addEventListener('visibilitychange', () => {
@@ -529,6 +540,7 @@ function keepProgress(events: readonly RunEvent[]): void {
     const total = whole ? totalSteps(splits) : steps;
     const best = timesCount() && (whole ? isBestClimb(loadClimbs(), current.mode, total) : bestSteps(bests, worldId, current.mode) === steps);
     if (whole) recordClimb({ mode: current.mode, splits, steps: total, at: new Date().toISOString() });
+    endedRun = whole ? null : undefined;
     const biomes = whole ? LADDER.map((id) => ({ name: biomeName(id), steps: splits[id] ?? 0 })) : [];
     const card = { steps: total, biomes, seeds: [...current.taken], best, crowned: ending !== null };
     endBiome(() => {
