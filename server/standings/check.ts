@@ -1,5 +1,5 @@
 import type { Client } from '@libsql/client';
-import type { Score, RunChain } from '../../src/standings/contract.js';
+import { needsReplay, type RunChain, type Score } from '../../src/standings/contract.js';
 import type { Verification } from '../../src/standings/verify.js';
 import * as store from './store.js';
 
@@ -25,7 +25,7 @@ const yieldToOthers = (): Promise<void> => new Promise((resolve) => setTimeout(r
 
 /**
  * Replays a run in the background and settles it: confirmed with the verifier's score when the replay matches the
- * claim in every field, and removed otherwise. Does nothing when another check has the run, or it is already settled.
+ * claim in every field, and removed otherwise. A claim of `REPLAY_BELOW_STEPS` or more is confirmed unreplayed. Does nothing when another check has the run, or it is already settled.
  * A replay of any length is safe: it runs in slices, it beats while it works so no other request takes the run over,
  * and a run whose checks keep dying, as when the host stops a long one, is removed on the try after `maxAttempts`.
  */
@@ -36,6 +36,7 @@ export async function checkRun(checking: Checking, run: number): Promise<void> {
   if (attempts > checking.maxAttempts) return void (await store.reject(db, run));
   const pending = await store.checking(db, run);
   if (!pending) return;
+  if (!needsReplay(pending.claimed)) return void (await store.confirm(db, run, pending.claimed, false));
   try {
     const verification = checking.verify(pending.chain, pending.claimed);
     let verdict = verification.advance(checking.sliceSteps);

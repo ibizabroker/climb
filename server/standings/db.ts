@@ -33,6 +33,8 @@ const MIGRATIONS: readonly string[] = [
     submitted_at INTEGER NOT NULL,
     check_started_at INTEGER NOT NULL,
     attempts INTEGER NOT NULL DEFAULT 0,
+    -- 0 for a run confirmed as claimed without a replay, so it can be checked later.
+    verified INTEGER NOT NULL DEFAULT 1,
     recording TEXT NOT NULL
   );
   CREATE UNIQUE INDEX runs_one_confirmed ON runs (player_id, board) WHERE state = 'confirmed';

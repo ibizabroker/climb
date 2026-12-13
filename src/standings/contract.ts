@@ -15,6 +15,12 @@ export const SIM_VERSION = 1;
 export const UPLOAD_VERSION = 1;
 
 /**
+ * The shortest claim the server takes without a replay: 4 hours of play. Nobody cheats to a slower time, so a run this
+ * long is confirmed as claimed and marked unverified, and every replay the server does stays well inside one call.
+ */
+export const REPLAY_BELOW_STEPS = 4 * 3600 * 120;
+
+/**
  * A run has no length limit. Only bytes bound an upload. The numbers come from measuring the route replays
  * (0.08 gzipped and 1.1 inflated bytes a step) and a recording whose input changes every 2 to 3 steps, far beyond
  * a person (3.0 gzipped and 24.8 inflated MB for 10 hours). These two cover a 10-hour run at that density.
@@ -46,6 +52,9 @@ export interface Score {
 }
 
 export const scoreSteps = (score: Score): number => score.splits[0] + score.splits[1] + score.splits[2];
+
+/** Whether the server replays a run with this claim before it confirms it. */
+export const needsReplay = (claimed: Score): boolean => scoreSteps(claimed) < REPLAY_BELOW_STEPS;
 
 /** Negative when `a` ranks above `b`: less time, then fewer deaths, then more collectibles. The earlier submission breaks a tie. */
 export function compareScores(a: Score, b: Score): number {

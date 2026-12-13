@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_UPLOAD_BYTES, type StandingsView, type SubmitOutcome, type WireReply } from '../../src/standings/contract';
+import { MAX_UPLOAD_BYTES, REPLAY_BELOW_STEPS, type PlayerKey, type PlayerName, type StandingsView, type SubmitOutcome, type WireReply } from '../../src/standings/contract';
 import { DEFAULT_LIMITS } from './limits';
 import { addressBlock } from './handler';
+import * as store from './store';
 import { idOf, testServer, type TestServer } from './test-support';
 
 const ANN = 'UMBO-7QK2-M9XF';
@@ -225,6 +226,38 @@ describe('verification', () => {
     expect(view.you?.latest).toBe('rejected');
     expect(view.top[0]).toMatchObject({ mine: 'confirmed' });
     expect(view.top[0]?.score.splits.reduce((a, b) => a + b)).toBe(900);
+  });
+
+  const verifiedOf = async (server: TestServer): Promise<number[]> => (await server.db.execute("SELECT verified FROM runs WHERE state = 'confirmed'")).rows.map((row) => Number(row.verified));
+
+  it('replays a run that claims just under 4 hours', async () => {
+    const server = await testServer();
+    const reply = await value<SubmitOutcome>(await server.submit(ANN, 'Ann', server.runOf(REPLAY_BELOW_STEPS - 1)));
+    expect(reply.view.you?.latest).toBe('checking');
+    await server.drain();
+    expect(server.replayed).toHaveLength(1);
+    expect(await verifiedOf(server)).toEqual([1]);
+  });
+
+  it('confirms a run that claims 4 hours or more without a replay, marked unverified, and it holds the name', async () => {
+    const server = await testServer();
+    const reply = await value<SubmitOutcome>(await server.submit(ANN, 'Ann', server.runOf(REPLAY_BELOW_STEPS, { outcome: 'slow-by-one' })));
+    expect(reply.view.you?.latest).toBe('confirmed');
+    await server.drain();
+    expect(server.replayed).toEqual([]);
+    expect(await verifiedOf(server)).toEqual([0]);
+    expect(await code(await server.submit(BEA, 'Ann', server.runOf(900), '3.3.3.3'))).toBe('name-taken');
+  });
+
+  it('never replays a 4-hour claim the sweep finds still checking', async () => {
+    const server = await testServer();
+    const run = server.runOf(REPLAY_BELOW_STEPS);
+    await store.addPlayerWithRun(server.db, store.hashKey('test-pepper', ANN as PlayerKey), 'Ann' as PlayerName, 'ann', { board: 'normal', claimed: run.claimed, device: 'desktop', sim: run.sim, chain: run.chain, now: 0 });
+    server.advance(60_000);
+    const { sweep } = await import('./check');
+    await sweep(server.standings);
+    expect(server.replayed).toEqual([]);
+    expect((await value<StandingsView>(await server.get({ op: 'view', board: 'normal' }, ANN))).you?.latest).toBe('confirmed');
   });
 
   it("checks a stalled run again on anyone's request, and gives up after the attempts", async () => {
