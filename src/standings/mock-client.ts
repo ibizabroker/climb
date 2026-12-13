@@ -1,8 +1,6 @@
 import type { StandingsClient } from './client';
 import {
-  chainSteps,
   compareScores,
-  MAX_RUN_STEPS,
   NEIGHBOURS,
   PAGE_SIZE,
   SIM_VERSION,
@@ -91,7 +89,6 @@ export function createMockClient(seed: readonly SeedRow[] = [], now: () => strin
     submit({ key, name, device, run }) {
       if (failing) return no(failing);
       if (run.sim !== SIM_VERSION) return no('sim-mismatch');
-      if (chainSteps(run.chain) > MAX_RUN_STEPS) return no('too-long');
       let player = players.get(key);
       if (!player) {
         if (taken(name, null)) return no('name-taken');

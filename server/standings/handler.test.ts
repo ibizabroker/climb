@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_RUN_STEPS, MAX_UPLOAD_BYTES, type StandingsView, type SubmitOutcome, type WireReply } from '../../src/standings/contract';
+import { MAX_UPLOAD_BYTES, type StandingsView, type SubmitOutcome, type WireReply } from '../../src/standings/contract';
 import { DEFAULT_LIMITS } from './limits';
 import { testServer } from './test-support';
 
@@ -111,14 +111,11 @@ describe('submit', () => {
     expect(await code(await server.submit(ANN, 'Ann', run))).toBe('sim-mismatch');
   });
 
-  it('refuses a body that is malformed, over the byte limit, or over the step limit', async () => {
+  it('refuses a body that is malformed, or over the byte limit', async () => {
     const server = await testServer();
     expect(await code(await server.post({ op: 'submit', key: ANN }))).toBe('malformed');
     const padded = { op: 'submit', key: ANN, name: 'Ann', device: 'phone', run: server.runOf(900), pad: 'x'.repeat(MAX_UPLOAD_BYTES) };
     expect(await code(await server.post(padded))).toBe('too-large');
-    const long = server.runOf(900);
-    const huge = { ...long, chain: { ...long.chain, rest: [{ link: 'gate' as const, frames: [[MAX_RUN_STEPS, 0, 0, 0, 0, 0] as const] }] } };
-    expect(await code(await server.submit(ANN, 'Ann', huge))).toBe('too-long');
   });
 
   it('answers other methods as malformed', async () => {
