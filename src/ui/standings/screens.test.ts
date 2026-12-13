@@ -750,3 +750,29 @@ it('says a faster run is waiting while a slower one goes', async () => {
   expect(text('.st-notice')).toBe('Your climb is waiting. It will be sent when you are back online.');
 });
 
+it('sends a faster queued run once a slower one is answered, with no wait for the browser to come back', async () => {
+  await launchWithWaiting(run('normal', 600));
+  const submit = vi.spyOn(client, 'submit');
+  screens.afterEndCard(run('normal', 900), () => {});
+  await settle();
+  expect(submit).toHaveBeenCalledTimes(2);
+  expect(loadRecord().queue).toEqual([]);
+  const view = await client.view('normal', KEY);
+  expect(view.ok && view.value.you?.around.find((row) => row.mine)?.score).toEqual(run('normal', 600).claimed);
+});
+
+it('never sends a run in flight again when the browser comes back', async () => {
+  await launchWithWaiting(run('gamer'));
+  const { answer } = holdSubmits();
+  const submit = vi.mocked(client.submit);
+  screens.afterEndCard(run(), () => {});
+  await settle();
+  window.dispatchEvent(new Event('online'));
+  for (let i = 0; i < 3; i++) {
+    await settle();
+    answer();
+  }
+  await settle();
+  expect(submit).toHaveBeenCalledTimes(2);
+  expect(loadRecord().queue).toEqual([]);
+});
