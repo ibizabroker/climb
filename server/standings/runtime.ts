@@ -1,9 +1,9 @@
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { verifyRun } from '../../src/standings/verify';
-import { migrate, openDatabase } from './db';
-import type { Standings } from './handler';
-import { DEFAULT_LIMITS } from './limits';
+import { verifyRun } from '../../src/standings/verify.js';
+import { migrate, openDatabase } from './db.js';
+import type { Standings } from './handler.js';
+import { DEFAULT_LIMITS } from './limits.js';
 
 type Env = Readonly<Record<string, string | undefined>>;
 

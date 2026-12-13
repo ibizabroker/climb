@@ -1,4 +1,4 @@
-import type { Chunk } from '../chunk';
+import type { Chunk } from '../chunk.js';
 
 /**
  * The veil's skin, where the player learns the shadow. It follows Umbo from his first step. Bottom first, each room's

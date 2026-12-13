@@ -1,17 +1,17 @@
-import type { ChunkStack } from '../biome';
-import type { Chunk } from '../chunk';
-import { A_SKIN } from './a-skin';
-import { B_FOLDS } from './b-folds';
-import { C_ECHOES } from './c-echoes';
-import { D_THREADS } from './d-threads';
-import { E_EMBERS } from './e-embers';
-import { F_STORM } from './f-storm';
-import { G_CRACKS } from './g-cracks';
-import { H_VEINS } from './h-veins';
-import { I_HOLLOWS } from './i-hollows';
-import { J_GALE } from './j-gale';
-import { K_RUIN } from './k-ruin';
-import { L_CAP } from './l-cap';
+import type { ChunkStack } from '../biome.js';
+import type { Chunk } from '../chunk.js';
+import { A_SKIN } from './a-skin.js';
+import { B_FOLDS } from './b-folds.js';
+import { C_ECHOES } from './c-echoes.js';
+import { D_THREADS } from './d-threads.js';
+import { E_EMBERS } from './e-embers.js';
+import { F_STORM } from './f-storm.js';
+import { G_CRACKS } from './g-cracks.js';
+import { H_VEINS } from './h-veins.js';
+import { I_HOLLOWS } from './i-hollows.js';
+import { J_GALE } from './j-gale.js';
+import { K_RUIN } from './k-ruin.js';
+import { L_CAP } from './l-cap.js';
 
 /** Umbo arrives through Biome 2's gate with both powers. */
 const ENTRY = { dash: true, glide: true };

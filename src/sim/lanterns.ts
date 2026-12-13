@@ -1,9 +1,9 @@
-import type { EntityIndex, Lantern } from '../level/entities';
-import { stateAt, withStateAt, type PerEntity, type RunStart, type SystemStep } from './run-types';
-import { sparkCount } from './sparks';
-import { touchesReach } from './triggers';
-import type { Rect } from './types';
-import type { World } from './world';
+import type { EntityIndex, Lantern } from '../level/entities.js';
+import { stateAt, withStateAt, type PerEntity, type RunStart, type SystemStep } from './run-types.js';
+import { sparkCount } from './sparks.js';
+import { touchesReach } from './triggers.js';
+import type { Rect } from './types.js';
+import type { World } from './world.js';
 
 /**
  * The lantern as `drawnLantern` in src/render/lanterns.ts draws it, in tiles from its base: the stalk left of the base,

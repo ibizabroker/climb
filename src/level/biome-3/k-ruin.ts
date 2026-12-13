@@ -1,4 +1,4 @@
-import type { Chunk } from '../chunk';
+import type { Chunk } from '../chunk.js';
 
 /**
  * The ruin, the exam before the last climb. Almost all the footing is cracked, so a room can be crossed once. Heights are

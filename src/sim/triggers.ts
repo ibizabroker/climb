@@ -1,5 +1,5 @@
-import { PLAYER_BODY } from './player';
-import type { Player, Rect, Vec2 } from './types';
+import { PLAYER_BODY } from './player.js';
+import type { Player, Rect, Vec2 } from './types.js';
 
 const HALF_WIDTH = 0.5;
 /** The tile at a standing thing's base and the tile above it, in tiles from the base: what a touch must not need. */

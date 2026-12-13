@@ -1,4 +1,4 @@
-import type { Chunk } from '../chunk';
+import type { Chunk } from '../chunk.js';
 
 /**
  * The gale: cracked walls in the wind, some to lose and some to keep. Bottom first, each room's one idea:

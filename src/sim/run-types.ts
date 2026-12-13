@@ -1,9 +1,9 @@
-import { POWERS, type EntityIndex, type EntityKind, type PotionKind, type Power } from '../level/entities';
-import { spawnPlayer } from './player';
-import { msToSteps, type Tuning } from './tuning';
-import { NO_SPARKS, type SparkCount } from './sparks';
-import type { InputFrame, Player, Side, Vec2 } from './types';
-import type { World } from './world';
+import { POWERS, type EntityIndex, type EntityKind, type PotionKind, type Power } from '../level/entities.js';
+import { spawnPlayer } from './player.js';
+import { msToSteps, type Tuning } from './tuning.js';
+import { NO_SPARKS, type SparkCount } from './sparks.js';
+import type { InputFrame, Player, Side, Vec2 } from './types.js';
+import type { World } from './world.js';
 
 /** One state per entity of kind `K`, in the order of the world's list. Read it with `stateAt` and change it with `withStateAt`. */
 export type PerEntity<K extends EntityKind, T> = readonly T[] & { readonly __per: K };

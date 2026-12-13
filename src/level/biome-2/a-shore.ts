@@ -1,4 +1,4 @@
-import type { Chunk } from '../chunk';
+import type { Chunk } from '../chunk.js';
 
 /**
  * Biome 2 from height 0 to 150, the shore at dusk. Umbo arrives from the gate with the dash and climbs a calm

@@ -1,10 +1,10 @@
-import { POWERS, type EntityIndex, type EntityKind, type Lantern } from '../level/entities';
-import { NEW_CLIMB, NO_POWERS, type Powers, type RunMode, type RunStart, type RunState } from '../sim/run-types';
-import type { RunEvent } from '../sim/events';
-import { SPARK_SLOTS, sparkCount } from '../sim/sparks';
-import type { Vec2 } from '../sim/types';
-import type { World } from '../sim/world';
-import { parseSplits, type Splits } from './climbs';
+import { POWERS, type EntityIndex, type EntityKind, type Lantern } from '../level/entities.js';
+import { NEW_CLIMB, NO_POWERS, type Powers, type RunMode, type RunStart, type RunState } from '../sim/run-types.js';
+import type { RunEvent } from '../sim/events.js';
+import { SPARK_SLOTS, sparkCount } from '../sim/sparks.js';
+import type { Vec2 } from '../sim/types.js';
+import type { World } from '../sim/world.js';
+import { parseSplits, type Splits } from './climbs.js';
 
 export const SAVE_STORAGE_KEY = 'climb.save.v1';
 export const BEST_STORAGE_KEY = 'climb.best.v1';

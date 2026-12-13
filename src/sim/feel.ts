@@ -1,6 +1,6 @@
-import { PLAYER_BODY } from './player';
-import { DEFAULT_TUNING, TUNING_RANGES, type Tuning } from './tuning';
-import { STEP_SECONDS } from './types';
+import { PLAYER_BODY } from './player.js';
+import { DEFAULT_TUNING, TUNING_RANGES, type Tuning } from './tuning.js';
+import { STEP_SECONDS } from './types.js';
 
 export interface DerivedFeel {
   /** Height of a full held jump above the launch point, in tiles. */

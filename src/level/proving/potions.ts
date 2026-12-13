@@ -1,4 +1,4 @@
-import type { Chunk } from '../chunk';
+import type { Chunk } from '../chunk.js';
 
 /**
  * A floor with each potion pod floating one tile up, so walking takes none and a jump under one takes it. Ember is

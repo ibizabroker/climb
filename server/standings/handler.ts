@@ -10,13 +10,13 @@ import {
   type PlayerKey,
   type SubmitOutcome,
   type WireReply,
-} from '../../src/standings/contract';
-import { nameKey, parseName } from '../../src/standings/identity';
-import { NOBODY, pageOf, viewOf } from './board';
-import { checkRun, sweep, type Checking } from './check';
-import { exhausted, hit, type Limit, type Limits } from './limits';
-import * as store from './store';
-import { decodeJson, parseBoard, parseKey, parsePost, readBody, type RawPost } from './wire';
+} from '../../src/standings/contract.js';
+import { nameKey, parseName } from '../../src/standings/identity.js';
+import { NOBODY, pageOf, viewOf } from './board.js';
+import { checkRun, sweep, type Checking } from './check.js';
+import { exhausted, hit, type Limit, type Limits } from './limits.js';
+import * as store from './store.js';
+import { decodeJson, parseBoard, parseKey, parsePost, readBody, type RawPost } from './wire.js';
 
 /** Everything the handler leans on, so a test or a host can swap any of it. */
 export interface Standings extends Checking {

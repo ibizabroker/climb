@@ -1,4 +1,4 @@
-import type { Chunk } from '../chunk';
+import type { Chunk } from '../chunk.js';
 
 /** The gate on the floor, a short walk from the spawn. */
 export const PROVING_GATE: Chunk = {

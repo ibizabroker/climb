@@ -1,8 +1,8 @@
-import { isCrumblerSolid } from './crumble';
-import { isHiddenSolid } from './potions';
-import { stateAt, type RunState } from './run-types';
-import type { Rect } from './types';
-import type { World } from './world';
+import { isCrumblerSolid } from './crumble.js';
+import { isHiddenSolid } from './potions.js';
+import { stateAt, type RunState } from './run-types.js';
+import type { Rect } from './types.js';
+import type { World } from './world.js';
 
 interface Active {
   readonly world: World;

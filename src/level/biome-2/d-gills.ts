@@ -1,4 +1,4 @@
-import type { Chunk } from '../chunk';
+import type { Chunk } from '../chunk.js';
 
 /**
  * Biome 2 from height 520 to 720, the gills, in the honey band above the Gill Vault. The wind bends every jump and

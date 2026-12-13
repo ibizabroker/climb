@@ -1,4 +1,4 @@
-import type { Chunk } from '../chunk';
+import type { Chunk } from '../chunk.js';
 
 /**
  * The storm. Wind everywhere, and from here most of the footing is what the shadow builds. Heights count from the

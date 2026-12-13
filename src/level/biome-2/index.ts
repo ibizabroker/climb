@@ -1,9 +1,9 @@
-import type { ChunkStack } from '../biome';
-import { A_SHORE } from './a-shore';
-import { B_SEA } from './b-sea';
-import { C_VAULT } from './c-vault';
-import { D_GILLS } from './d-gills';
-import { E_EMBER } from './e-ember';
+import type { ChunkStack } from '../biome.js';
+import { A_SHORE } from './a-shore.js';
+import { B_SEA } from './b-sea.js';
+import { C_VAULT } from './c-vault.js';
+import { D_GILLS } from './d-gills.js';
+import { E_EMBER } from './e-ember.js';
 
 /**
  * Biome 2's sections, bottom first, 900 tiles. Every run starts with the dash, as Umbo arrives through the gate with it. Each section's bottom is the sum of the heights below it, and

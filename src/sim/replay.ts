@@ -1,8 +1,8 @@
-import { stepRun } from './run';
-import { startRun, type RunStart, type RunState } from './run-types';
-import type { Tuning } from './tuning';
-import type { InputFrame } from './types';
-import type { World } from './world';
+import { stepRun } from './run.js';
+import { startRun, type RunStart, type RunState } from './run-types.js';
+import type { Tuning } from './tuning.js';
+import type { InputFrame } from './types.js';
+import type { World } from './world.js';
 
 /** Everything `stepRun` reads besides the world itself, so the same replay always yields the same run. */
 export interface Replay {

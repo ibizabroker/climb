@@ -1,4 +1,4 @@
-import type { Chunk } from '../chunk';
+import type { Chunk } from '../chunk.js';
 
 /**
  * The top of the last giant: up two ledges, and through an opening onto one calm flat ledge with the

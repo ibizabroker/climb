@@ -1,4 +1,4 @@
-import type { Chunk } from '../chunk';
+import type { Chunk } from '../chunk.js';
 
 /**
  * Four rooms where the shadow stops being only a threat and starts to build. Bottom first, each room's one idea:

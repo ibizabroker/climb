@@ -1,4 +1,4 @@
-import type { Chunk } from '../chunk';
+import type { Chunk } from '../chunk.js';
 
 /**
  * Biome 1's last 277 tiles: the gauntlet, the potion rooms, the finale. The gauntlet climbs from the base lantern up

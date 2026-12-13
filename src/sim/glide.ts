@@ -1,6 +1,6 @@
-import type { RunState } from './run-types';
-import type { Tuning } from './tuning';
-import type { InputFrame } from './types';
+import type { RunState } from './run-types.js';
+import type { Tuning } from './tuning.js';
+import type { InputFrame } from './types.js';
 
 /** What gliding scales `maxFallSpeed` by. */
 export const GLIDE_FALL = 0.3;

@@ -2,11 +2,11 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
-import { SIM_VERSION, type Board, type RunChain, type RunUpload, type Score, type Verdict } from '../../src/standings/contract';
-import type { FrameRow } from '../../src/sim/replay-frames';
-import { migrate, openDatabase } from './db';
-import { handleStandings, type Standings } from './handler';
-import { DEFAULT_LIMITS } from './limits';
+import { SIM_VERSION, type Board, type RunChain, type RunUpload, type Score, type Verdict } from '../../src/standings/contract.js';
+import type { FrameRow } from '../../src/sim/replay-frames.js';
+import { migrate, openDatabase } from './db.js';
+import { handleStandings, type Standings } from './handler.js';
+import { DEFAULT_LIMITS } from './limits.js';
 
 export type Outcome = 'match' | 'slow-by-one' | 'unfinished' | 'throws';
 

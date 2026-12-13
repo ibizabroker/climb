@@ -1,4 +1,4 @@
-import type { Chunk } from '../chunk';
+import type { Chunk } from '../chunk.js';
 
 /**
  * Section c, the dash shrine, biome heights 270 to 400. The bottom row's ledge at columns 1 to 7 and the top row's at

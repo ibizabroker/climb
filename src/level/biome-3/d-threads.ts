@@ -1,4 +1,4 @@
-import type { Chunk } from '../chunk';
+import type { Chunk } from '../chunk.js';
 
 /**
  * Biome 3's third section, where the shadow's work is what Umbo climbs. Bottom first, each room's one idea:

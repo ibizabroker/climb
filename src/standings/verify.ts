@@ -1,13 +1,13 @@
-import { loadWorld, WORLD_ABOVE, type WorldId } from '../level/worlds';
-import type { FrameRow } from '../sim/replay-frames';
-import { respawned, stepRun } from '../sim/run';
-import { GAMER_START, NEW_CLIMB, startRun, type RunState } from '../sim/run-types';
-import { DEFAULT_TUNING } from '../sim/tuning';
-import type { InputFrame } from '../sim/types';
-import type { World } from '../sim/world';
-import { clockOutlivesDeath, LADDER } from '../store/climbs';
-import { arrivalSave, parseSave, saveOf } from '../store/save';
-import type { PieceLink, RejectReason, RunChain, Score, Verdict } from './contract';
+import { loadWorld, WORLD_ABOVE, type WorldId } from '../level/worlds.js';
+import type { FrameRow } from '../sim/replay-frames.js';
+import { respawned, stepRun } from '../sim/run.js';
+import { GAMER_START, NEW_CLIMB, startRun, type RunState } from '../sim/run-types.js';
+import { DEFAULT_TUNING } from '../sim/tuning.js';
+import type { InputFrame } from '../sim/types.js';
+import type { World } from '../sim/world.js';
+import { clockOutlivesDeath, LADDER } from '../store/climbs.js';
+import { arrivalSave, parseSave, saveOf } from '../store/save.js';
+import type { PieceLink, RejectReason, RunChain, Score, Verdict } from './contract.js';
 
 /** A replay in progress, so a server can let other requests in between slices of it. */
 export interface Verification {

@@ -1,5 +1,5 @@
-import type { FrameRow } from '../sim/replay-frames';
-import type { RunMode } from '../sim/run-types';
+import type { FrameRow } from '../sim/replay-frames.js';
+import type { RunMode } from '../sim/run-types.js';
 
 /**
  * The Global Standings contract: what the game records, what it uploads, what the server answers, and what a board

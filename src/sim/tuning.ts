@@ -1,4 +1,4 @@
-import { STEP_HZ } from './types';
+import { STEP_HZ } from './types.js';
 
 /** Speeds are tiles/s, accelerations tiles/s^2, and times milliseconds. */
 export interface Tuning {

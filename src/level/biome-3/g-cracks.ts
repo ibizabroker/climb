@@ -1,4 +1,4 @@
-import type { Chunk } from '../chunk';
+import type { Chunk } from '../chunk.js';
 
 /**
  * Cracked rock, which breaks when the shadow touches what Umbo touched. Bottom first, each room's one idea:

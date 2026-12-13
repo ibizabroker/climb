@@ -1,4 +1,4 @@
-import type { Chunk } from '../chunk';
+import type { Chunk } from '../chunk.js';
 
 /**
  * Biome 1 from height 130 to 270. The bottom rows and the top ledge keep the placeholder's seam: section a ends on a

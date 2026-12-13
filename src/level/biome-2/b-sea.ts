@@ -1,4 +1,4 @@
-import type { Chunk } from '../chunk';
+import type { Chunk } from '../chunk.js';
 
 /**
  * Biome 2 from height 150 to 340, the Cap Sea, where wind meets Biome 1's pods. Each room's pod is its key. Each

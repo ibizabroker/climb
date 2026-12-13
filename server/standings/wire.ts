@@ -13,9 +13,9 @@ import {
   type RunChain,
   type RunUpload,
   type Score,
-} from '../../src/standings/contract';
-import { parsePlayerKey } from '../../src/standings/identity';
-import type { FrameRow } from '../../src/sim/replay-frames';
+} from '../../src/standings/contract.js';
+import { parsePlayerKey } from '../../src/standings/identity.js';
+import type { FrameRow } from '../../src/sim/replay-frames.js';
 
 /** What a request can be refused for before the server looks at what it says. */
 export type WireFault = 'malformed' | 'too-large';

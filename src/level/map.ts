@@ -1,5 +1,5 @@
-import type { Rect, Vec2 } from '../sim/types';
-import type { World } from '../sim/world';
+import type { Rect, Vec2 } from '../sim/types.js';
+import type { World } from '../sim/world.js';
 
 /** Pixels per tile in a level map. */
 export const MAP_SCALE = 4;

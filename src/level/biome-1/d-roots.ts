@@ -1,4 +1,4 @@
-import type { Chunk } from '../chunk';
+import type { Chunk } from '../chunk.js';
 
 /**
  * Biome 1, section d, the upper roots: the twist. The dash meets crumbling ledges and thorns. A plain jump rising 3

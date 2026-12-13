@@ -1,4 +1,4 @@
-import type { PlayerKey, PlayerName } from './contract';
+import type { PlayerKey, PlayerName } from './contract.js';
 
 export const NAME_MIN = 3;
 export const NAME_MAX = 16;

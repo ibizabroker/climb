@@ -11,7 +11,7 @@ import {
   type Standing,
   type StandingsView,
   type You,
-} from '../../src/standings/contract';
+} from '../../src/standings/contract.js';
 
 /** A player id that no player has, for a viewer with no name. */
 export const NOBODY = 0;

@@ -1,21 +1,21 @@
-import { TEST_ROOM, worldOf, type World } from '../sim/world';
-import type { ChunkStack } from './biome';
-import { BIOME_1 } from './biome-1';
-import { BIOME_2 } from './biome-2';
-import { BIOME_3, BIOME_3_SECTIONS } from './biome-3';
-import { STRESS_TALL } from './chunks/stress-tall';
-import { TEST_TOWER } from './chunks/test-tower';
-import { PROVING_CRUMBLE } from './proving/crumble';
-import { PROVING_CANOPY } from './proving/canopy';
-import { PROVING_CROWN } from './proving/crown';
-import { PROVING_DASH } from './proving/dash';
-import { PROVING_GATE } from './proving/gate';
-import { PROVING_GLIDE } from './proving/glide';
-import { PROVING_LANTERNS } from './proving/lanterns';
-import { PROVING_POTIONS } from './proving/potions';
-import { PROVING_SPARKS } from './proving/sparks';
-import { PROVING_THORNS } from './proving/thorns';
-import { PROVING_WIND } from './proving/wind';
+import { TEST_ROOM, worldOf, type World } from '../sim/world.js';
+import type { ChunkStack } from './biome.js';
+import { BIOME_1 } from './biome-1/index.js';
+import { BIOME_2 } from './biome-2/index.js';
+import { BIOME_3, BIOME_3_SECTIONS } from './biome-3/index.js';
+import { STRESS_TALL } from './chunks/stress-tall.js';
+import { TEST_TOWER } from './chunks/test-tower.js';
+import { PROVING_CRUMBLE } from './proving/crumble.js';
+import { PROVING_CANOPY } from './proving/canopy.js';
+import { PROVING_CROWN } from './proving/crown.js';
+import { PROVING_DASH } from './proving/dash.js';
+import { PROVING_GATE } from './proving/gate.js';
+import { PROVING_GLIDE } from './proving/glide.js';
+import { PROVING_LANTERNS } from './proving/lanterns.js';
+import { PROVING_POTIONS } from './proving/potions.js';
+import { PROVING_SPARKS } from './proving/sparks.js';
+import { PROVING_THORNS } from './proving/thorns.js';
+import { PROVING_WIND } from './proving/wind.js';
 
 /**
  * A biome gets every `level-check` rule. A fixture is a dev world that skips the pacing rules, so the test tower needs

@@ -1,4 +1,4 @@
-import type { Rect, Side, Vec2 } from '../sim/types';
+import type { Rect, Side, Vec2 } from '../sim/types.js';
 
 /** The entity lists whose members each carry one state in a run. */
 export type EntityKind = 'lantern' | 'crumbler' | 'hidden' | 'potionSpot' | 'seed' | 'spark';

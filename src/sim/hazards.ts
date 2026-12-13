@@ -1,7 +1,7 @@
-import { PLAYER_BODY } from './player';
-import type { SystemStep } from './run-types';
-import type { Hazard } from '../level/entities';
-import type { Rect, Vec2 } from './types';
+import { PLAYER_BODY } from './player.js';
+import type { SystemStep } from './run-types.js';
+import type { Hazard } from '../level/entities.js';
+import type { Rect, Vec2 } from './types.js';
 
 /**
  * Each side of a thorn rectangle that does not kill, in tiles, so a graze that looks safe is safe. A check

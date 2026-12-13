@@ -1,5 +1,5 @@
-import { DEFAULT_WORLD, WORLD_ABOVE, type WorldId } from '../level/worlds';
-import type { RunMode } from '../sim/run-types';
+import { DEFAULT_WORLD, WORLD_ABOVE, type WorldId } from '../level/worlds.js';
+import type { RunMode } from '../sim/run-types.js';
 
 export const CLIMBS_STORAGE_KEY = 'climb.climbs.v1';
 

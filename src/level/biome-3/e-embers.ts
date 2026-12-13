@@ -1,4 +1,4 @@
-import type { Chunk } from '../chunk';
+import type { Chunk } from '../chunk.js';
 
 /**
  * Crumblers and the shadow. A fallen crumbler grows back on its own clock, and the shadow only walks while Umbo does.

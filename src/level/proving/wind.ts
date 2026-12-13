@@ -1,4 +1,4 @@
-import type { Chunk } from '../chunk';
+import type { Chunk } from '../chunk.js';
 
 /**
  * Three rooms, each a floor of its own, bottom first. A gap one tile too wide for a jump, crossed with a tailwind, over
