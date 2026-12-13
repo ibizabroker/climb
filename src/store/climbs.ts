@@ -36,6 +36,7 @@ export const totalSteps = (splits: Splits): number => Object.values(splits).redu
 /** Whether a climb timed every biome, so its total is the whole climb's. */
 export const isWhole = (splits: Splits): boolean => LADDER.every((world) => splits[world] !== undefined);
 
+/** A count of steps, deaths or seeds. */
 const isSteps = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 
 /** The splits in stored data. A biome with a bad count is dropped, which leaves the climb short of whole. */
@@ -56,10 +57,11 @@ export function parseClimbs(raw: string | null): FinishedClimb[] {
   if (!Array.isArray(climbs)) return [];
   return climbs.flatMap((climb: unknown) => {
     if (typeof climb !== 'object' || climb === null) return [];
-    const { mode, splits: rawSplits, at } = climb as Partial<Record<keyof FinishedClimb, unknown>>;
+    const { mode, splits: rawSplits, at, deaths, collectibles } = climb as Partial<Record<keyof FinishedClimb, unknown>>;
     const splits = parseSplits(rawSplits);
     if ((mode !== 'normal' && mode !== 'gamer') || typeof at !== 'string' || !isWhole(splits)) return [];
-    return [{ mode, splits, steps: totalSteps(splits), at }];
+    const tally = isSteps(deaths) && isSteps(collectibles) ? { deaths, collectibles } : {};
+    return [{ mode, splits, steps: totalSteps(splits), at, ...tally }];
   });
 }
 

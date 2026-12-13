@@ -29,6 +29,12 @@ describe('the finished climbs', () => {
     for (const bad of [null, '{', '3', '{"climbs":4}']) expect(parseClimbs(bad)).toEqual([]);
   });
 
+  it('reads the deaths and seeds a climb stored, and leaves them out of one stored before them', () => {
+    const counted = { ...climb, deaths: 4, collectibles: 9 };
+    const raw = JSON.stringify({ version: 1, climbs: [counted, climb, { ...climb, deaths: -1, collectibles: 9 }] });
+    expect(parseClimbs(raw)).toEqual([counted, climb, climb]);
+  });
+
   it('marks a best against the same mode only', () => {
     expect(isBestClimb([climb], 'gamer', 751)).toBe(false);
     expect(isBestClimb([climb], 'gamer', 749)).toBe(true);

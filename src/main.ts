@@ -17,12 +17,14 @@ import { bindKeyboard } from './input/keyboard';
 import { createInputScript } from './input/script';
 import { createTouchControls } from './input/touch';
 import { filmAt, skippable, slotOf, type Film, type FilmSlot } from './films/films';
-import { loadWorld, WORLD_ABOVE, worldIdOf, type WorldId } from './level/worlds';
+import { DEFAULT_WORLD, loadWorld, WORLD_ABOVE, worldIdOf, type WorldId } from './level/worlds';
 import { arrivalSave, bestSteps, changesSave, clearSave, loadBests, loadSave, savedWorld, saveOf, withFinish, writeBests, writeSave, type Resume } from './store/save';
 import { clockOutlivesDeath, isBestClimb, isWhole, LADDER, loadClimbs, recordClimb, totalSteps, type Splits } from './store/climbs';
 import { loadSettings, saveSettings } from './store/settings';
 import { createFetchClient } from './standings/client';
 import type { RunUpload } from './standings/contract';
+import { arrives, biomeSplits, followChain, newChain, saveLink, type ChainRecorder } from './standings/record';
+import { clearRecording, loadRecording, writeRecording } from './store/recording';
 import { atTitle, bootOf, FILM, handoffOf, PLAYING, quitWorld, savesOnLeave, scorePlays, simSteps, TITLE, transition, type AppAction, type AppState, type Handoff } from './ui/app';
 import { createAbilityCard, powerToTeach } from './ui/ability-card';
 import { createCards } from './ui/cards';
@@ -79,7 +81,7 @@ import { PLAYER_BODY } from './sim/player';
 import { recordReplay, type Replay, type ReplayRecorder } from './sim/replay';
 import { respawned, stepRun } from './sim/run';
 import { startAtLantern } from './sim/lanterns';
-import { GAMER_START, NEW_CLIMB, startRun, type RunStart, type RunState } from './sim/run-types';
+import { GAMER_START, NEW_CLIMB, startRun, type RunMode, type RunStart, type RunState } from './sim/run-types';
 import { DEFAULT_TUNING, type Tuning } from './sim/tuning';
 import { meterHeight } from './sim/world';
 
@@ -201,6 +203,38 @@ function keepClock(lost: RunState): void {
   if (lost.mode === 'gamer' && clockOutlivesDeath(worldId)) stepOffset += lost.step;
 }
 
+/**
+ * The recording of the climb for the Global Standings, or null when this climb cannot be sent: one begun on the dev
+ * server's debug terms, one whose chain lost a piece, and one from before the recording.
+ */
+let chain: ChainRecorder | null = null;
+
+/** New Climb starts the recording over. */
+function beginChain(mode: RunMode): void {
+  clearRecording();
+  chain = newChain(mode);
+}
+
+function dropChain(): void {
+  clearRecording();
+  chain = null;
+}
+
+/** Stores the chain cut at this step, beside a save at `steps` or at a biome's finish. A write that fails breaks the chain. */
+function keepChain(steps: number): void {
+  const recording = chain?.recording(steps);
+  if (chain && !(recording && writeRecording(recording))) dropChain();
+}
+
+if (boot.arrive === null) {
+  // A Gamer climb writes no save, so a page loaded on its own has lost it.
+  if (loadRecording()?.chain.mode === 'gamer') clearRecording();
+} else if (worldId === DEFAULT_WORLD) beginChain(boot.arrive);
+else {
+  const recording = loadRecording();
+  chain = recording && arrives(recording, worldId, boot.arrive) ? followChain(recording, 'gate', worldId) : null;
+}
+
 /** Loads the page again into `handoff`'s run, or with none, which boots the saved climb's world to its title. */
 function reboot(handoff: Handoff | null = null): void {
   for (const key of ['world', 'start', 'play']) query.delete(key);
@@ -236,6 +270,7 @@ const place = (run: RunState): void => {
 };
 
 function startRecording(): void {
+  dropChain();
   place(startRun(world, start));
   session = { kind: 'recording', recorder: recordReplay(worldId, start, tuning) };
   panel?.setStatus('recording');
@@ -249,6 +284,7 @@ function stopRecording(): void {
 }
 
 function play(replay: Replay): void {
+  dropChain();
   stepOffset = 0;
   earlier = {};
   place(startRun(world, replay.start));
@@ -305,17 +341,22 @@ function dispatch(action: AppAction): void {
     if (effect.kind === 'restart') {
       keepClock(current);
       place(respawned(current, world));
+      chain?.restart();
     }
     else {
       if (effect.kind === 'start') {
         start = effect.mode === 'gamer' ? GAMER_START : devStart;
         stepOffset = 0;
         earlier = {};
+        beginChain(effect.mode);
       } else if (effect.kind === 'continue' && resume) {
         start = resume.start;
         stepOffset = resume.steps;
         earlier = resume.earlier;
-      }
+        const recording = loadRecording();
+        const link = recording && saveLink(recording, worldId, resume.steps);
+        chain = recording && link ? followChain(recording, link, worldId) : null;
+      } else if (effect.kind === 'continue') chain = null;
       place(startRun(world, start));
     }
     session = { kind: 'live' };
@@ -504,7 +545,10 @@ function persist(): void {
   const save =
     saveOf(current, world, worldId, stepOffset, earlier) ??
     (throughGate ? arrivalSave(world, worldId, earlier, stepOffset + current.step) : null);
-  if (save && writeSave(save)) resume = loadSave(world, worldId);
+  if (save && writeSave(save)) {
+    resume = loadSave(world, worldId);
+    keepChain(save.steps);
+  }
 }
 
 /** Leaving a live climb keeps its clock, so Continue does not rewind the best time. */
@@ -514,6 +558,9 @@ function persistIfClimbing(): void {
 
 /** A run begun by `?start=` skips the climb up to its lantern, so its time says nothing about the climb. Nor does one in god mode. */
 const timesCount = (): boolean => !god && session.kind !== 'playing' && (start !== devStart || devStart === NEW_CLIMB);
+/** A climb the board could take: no debug term of the dev server ever touched it, and it runs under the tuning the server replays. */
+const recordable = (): boolean =>
+  timesCount() && !boot.named && devStart === NEW_CLIMB && (Object.keys(DEFAULT_TUNING) as (keyof Tuning)[]).every((key) => tuning[key] === DEFAULT_TUNING[key]);
 
 /** Progress saves the climb, and a finish keeps its time if it is the best. */
 function keepProgress(events: readonly RunEvent[]): void {
@@ -528,6 +575,7 @@ function keepProgress(events: readonly RunEvent[]): void {
     // A biome whose time does not count stays out, so the climb never counts as whole.
     const splits: Splits = timesCount() ? { ...earlier, [worldId]: steps } : earlier;
     const above = WORLD_ABOVE[worldId];
+    if (above) keepChain(steps);
     // A Normal crossing saves the next world's spawn before the fade, so a tab closed during it keeps the climb.
     if (current.mode === 'normal' && session.kind !== 'playing') {
       if (above ? writeSave(arrivalSave(loadWorld(above), above, splits)) : clearSave()) resume = null;
@@ -539,8 +587,9 @@ function keepProgress(events: readonly RunEvent[]): void {
     const whole = timesCount() && isWhole(splits);
     const total = whole ? totalSteps(splits) : steps;
     const best = timesCount() && (whole ? isBestClimb(loadClimbs(), current.mode, total) : bestSteps(bests, worldId, current.mode) === steps);
-    if (whole) recordClimb({ mode: current.mode, splits, steps: total, at: new Date().toISOString() });
-    endedRun = whole ? null : undefined;
+    if (whole) recordClimb({ mode: current.mode, splits, steps: total, at: new Date().toISOString(), ...chain?.tally() });
+    endedRun = whole ? (chain?.upload(biomeSplits(splits)) ?? null) : undefined;
+    dropChain();
     const biomes = whole ? LADDER.map((id) => ({ name: biomeName(id), steps: splits[id] ?? 0 })) : [];
     const card = { steps: total, biomes, seeds: [...current.taken], best, crowned: ending !== null };
     endBiome(() => {
@@ -622,6 +671,8 @@ const loop = createLoop({
     if (god && session.kind === 'live') current = god.after(previous, current, input, stepTuning);
     const events = runEvents(previous, current, world);
     recorder?.recordEvents(tick, events);
+    if (chain && !recordable()) dropChain();
+    chain?.step(input, current, events);
     audio.play(ending ? events.filter((event) => event.kind !== 'biomeFinished') : events, current.player.pos.y / world.height);
     keepProgress(events);
     const unlocked = cardOff || session.kind !== 'live' ? null : powerToTeach(events, taught);
