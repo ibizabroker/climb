@@ -7,7 +7,12 @@ export type FilmSlot = (typeof FILM_SLOTS)[number];
 
 export type Edge = 'start' | 'end';
 
-/** One encoding of a film. The browser plays the first source it can decode, so list MP4 first. */
+/** Which cut of a film a screen gets: the portrait cut for a phone held upright, the landscape cut for a window as wide as it is high. */
+export type Shape = 'tall' | 'wide';
+
+export const shapeOf = (width: number, height: number): Shape => (width >= height ? 'wide' : 'tall');
+
+/** One file of a film. */
 export interface FilmSource {
   readonly src: string;
   /** The MIME type with its codecs, which `canPlayType` needs to tell a decoder that has H.264 from one that has not. */
@@ -15,20 +20,24 @@ export interface FilmSource {
 }
 
 export interface Film {
-  readonly sources: readonly FilmSource[];
+  /** One cut for each shape of screen, so a desktop fills its window and a phone keeps the portrait film. */
+  readonly sources: Readonly<Record<Shape, FilmSource>>;
   /** Whether the film stands in for the in-engine scene that ends the biome. Otherwise the scene plays first and the film after it. */
   readonly replacesScene: boolean;
   /** Whether the first showing in a save must play through. Every later showing can be skipped. */
   readonly lockedFirstTime: boolean;
 }
 
-const mp4 = (slot: FilmSlot): FilmSource => ({ src: `/films/${slot}.mp4`, type: 'video/mp4; codecs="avc1.64002A, mp4a.40.2"' });
-const webm = (slot: FilmSlot): FilmSource => ({ src: `/films/${slot}.webm`, type: 'video/webm; codecs="vp9, opus"' });
-const film = (slot: FilmSlot, replacesScene = false): Film => ({ sources: [mp4(slot), webm(slot)], replacesScene, lockedFirstTime: true });
+const TYPE = 'video/mp4; codecs="avc1.640032, mp4a.40.2"';
+const film = (slot: FilmSlot, replacesScene = false): Film => ({
+  sources: { tall: { src: `/films/tall/${slot}.mp4`, type: TYPE }, wide: { src: `/films/wide/${slot}.mp4`, type: TYPE } },
+  replacesScene,
+  lockedFirstTime: true,
+});
 
 /**
- * Every film the game knows, by slot. A slot with no entry plays nothing. The files stand in `public/films/`, outside the JS
- * bundle, so a film that is not there yet is skipped silently.
+ * Every film the game knows, by slot. A slot with no entry plays nothing. The files stand in `public/films/tall/` and
+ * `public/films/wide/`, outside the JS bundle.
  */
 export const FILMS: Readonly<Partial<Record<FilmSlot, Film>>> = {
   'biome1-start': film('biome1-start'),

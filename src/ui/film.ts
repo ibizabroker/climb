@@ -1,4 +1,4 @@
-import type { Film, FilmSlot } from '../films/films';
+import { shapeOf, type Film, type FilmSlot, type Shape } from '../films/films';
 import './film.css';
 
 export const FILM_FADE_MS = 600;
@@ -42,10 +42,13 @@ export interface FilmPlayer {
 
 const wait = (ms: number): Promise<void> => new Promise((resolve) => window.setTimeout(resolve, ms));
 
-function loaded(film: Film): HTMLVideoElement | null {
+/** The cut that fits the window now. A resize during a film keeps the cut it began with. */
+const shapeNow = (): Shape => shapeOf(window.innerWidth, window.innerHeight);
+
+function loaded(film: Film, shape: Shape): HTMLVideoElement | null {
   const video = document.createElement('video');
-  const source = film.sources.find(({ type }) => video.canPlayType(type) !== '');
-  if (!source) return null;
+  const source = film.sources[shape];
+  if (video.canPlayType(source.type) === '') return null;
   video.preload = 'auto';
   video.playsInline = true;
   video.setAttribute('playsinline', '');
@@ -58,7 +61,8 @@ export function createFilmPlayer(root: HTMLElement, doc: Document = document): F
   overlay.className = 'film';
   overlay.hidden = true;
   root.append(overlay);
-  const ready = new Map<FilmSlot, HTMLVideoElement>();
+  const ready = new Map<string, HTMLVideoElement>();
+  const keyOf = (slot: FilmSlot, shape: Shape): string => `${shape}/${slot}`;
   let skipNow: (() => void) | null = null;
   let current: { slot: FilmSlot; video: HTMLVideoElement } | null = null;
 
@@ -140,13 +144,16 @@ export function createFilmPlayer(root: HTMLElement, doc: Document = document): F
 
   return {
     preload(slot, film) {
-      if (ready.has(slot) || current?.slot === slot) return;
-      const video = loaded(film);
-      if (video) ready.set(slot, video);
+      const key = keyOf(slot, shapeNow());
+      if (ready.has(key) || current?.slot === slot) return;
+      const video = loaded(film, shapeNow());
+      if (video) ready.set(key, video);
     },
     async play(slot, film, { after, fromBlack, volume }) {
-      const video = ready.get(slot) ?? loaded(film);
-      ready.delete(slot);
+      const shape = shapeNow();
+      const video = ready.get(keyOf(slot, shape)) ?? loaded(film, shape);
+      ready.delete(keyOf(slot, shape));
+      overlay.classList.toggle('film--wide', shape === 'wide');
       overlay.hidden = false;
       void overlay.offsetWidth;
       fade(overlay, 1, fromBlack ? 0 : FILM_FADE_MS);
