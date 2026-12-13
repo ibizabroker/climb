@@ -1,6 +1,6 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { script } from '../sim/testkit';
+import { script } from './testkit';
+import towerClear from '../../scripts/replays/test-tower-clear.json';
 import { encodeFrames, MAX_REPLAY_STEPS, parseFrameRows, unpressableStep } from './replay-frames';
 
 const frames = script({ steps: 300, move: 1 }, { steps: 40, move: 1, jump: true }, { steps: 2, dash: true }, { steps: 500, move: -1 });
@@ -24,8 +24,8 @@ describe('replay frame rows', () => {
   });
 
   it('hold the 68-second tower clear in a fiftieth of its one-object-per-step file', () => {
-    const text = readFileSync('scripts/replays/test-tower-clear.json', 'utf8');
-    const clear = (JSON.parse(text) as { frames: { move: -1 | 0 | 1; jumpHeld: boolean; jumpPressed: boolean }[] }).frames;
+    const text = JSON.stringify(towerClear);
+    const clear = towerClear.frames as { move: -1 | 0 | 1; jumpHeld: boolean; jumpPressed: boolean }[];
     const rows = JSON.stringify(encodeFrames(clear.map((frame) => ({ ...frame, dashHeld: false, dashPressed: false }))));
     expect(rows.length * 50).toBeLessThan(text.length);
   });

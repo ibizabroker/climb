@@ -1,4 +1,4 @@
-import { STEP_HZ, type InputFrame } from '../sim/types';
+import { STEP_HZ, type InputFrame } from './types';
 
 type Flag = 0 | 1;
 

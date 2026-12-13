@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { unpressableStep } from '../debug/replay-frames';
+import { unpressableStep } from '../sim/replay-frames';
 import { spawnPlayer, stepPlayer } from '../sim/player';
 import { DEFAULT_TUNING } from '../sim/tuning';
 import { IDLE_FRAME, STEP_SECONDS, type InputFrame } from '../sim/types';

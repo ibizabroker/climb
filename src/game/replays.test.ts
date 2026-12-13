@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import goldens from '../../scripts/replays/goldens.json';
-import { unpressableStep } from '../debug/replay-frames';
+import { unpressableStep } from '../sim/replay-frames';
 import { parseReplay } from '../debug/replay-json';
 import { DEFAULT_TUNING, TUNING_RANGES } from '../sim/tuning';
 import { floatBits, goldenDrift } from './replay-golden';

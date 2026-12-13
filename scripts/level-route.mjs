@@ -22,7 +22,7 @@ import { createSearch, dead, frame, kind, nearWorlds } from './lib/route-search.
 
 const root = new URL('..', import.meta.url).pathname;
 const load = async (path) => (await runnerImport(`${root}${path}`, { root, logLevel: 'error' })).module;
-const { unpressableStep } = await load('src/debug/replay-frames.ts');
+const { unpressableStep } = await load('src/sim/replay-frames.ts');
 const [{ loadWorld, worldIdOf }, { stepRun }, { startRun, NEW_CLIMB, GAMER_START }, { startAtLantern }, { DEFAULT_TUNING }, { parseReplay, stringifyReplay }, { playReplay }, { worldNamed }, { activeWorldCopy }, { shadowStirs }, { PLAYER_BODY }, { STEP_HZ }] =
   await Promise.all([
     load('src/level/worlds.ts'),
