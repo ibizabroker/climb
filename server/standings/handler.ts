@@ -5,9 +5,11 @@ import {
   KEY_HEADER,
   SIM_VERSION,
   compareScores,
+  needsReplay,
   type Board,
   type ErrorCode,
   type PlayerKey,
+  type Score,
   type SubmitOutcome,
   type WireReply,
 } from '../../src/standings/contract.js';
@@ -116,7 +118,7 @@ async function submit(standings: Standings, who: string, post: Extract<RawPost, 
   if (!player) {
     const name = parseName(post.name);
     if (!name) return fail('name-invalid');
-    if ((await store.addPlayerWithRun(db, hash, name, nameKey(name), run)) === 'added') return checked(standings, board, hash);
+    if ((await store.addPlayerWithRun(db, hash, name, nameKey(name), run)) === 'added') return checked(standings, board, hash, upload.claimed);
     // A submit with the same key may have claimed it a moment ago.
     player = await store.playerByKeyHash(db, hash);
     if (!player) return fail('name-taken');
@@ -124,15 +126,16 @@ async function submit(standings: Standings, who: string, post: Extract<RawPost, 
   const best = await store.bestScore(db, player.id, board, run.now - standings.timeoutMs);
   if (best && compareScores(upload.claimed, best) >= 0) return ok({ kept: false, view: await viewOf(db, board, player) } satisfies SubmitOutcome);
   await store.addRun(db, hash, run);
-  return checked(standings, board, hash);
+  return checked(standings, board, hash, upload.claimed);
 }
 
-/** Starts the check of the run just stored for the key, and answers with its board. */
-async function checked(standings: Standings, board: Board, hash: string): Promise<Response> {
+/** Starts the check of the run just stored for the key, and answers with its board. A run taken unreplayed settles first. */
+async function checked(standings: Standings, board: Board, hash: string, claimed: Score): Promise<Response> {
   const player = await store.playerByKeyHash(standings.db, hash);
   if (!player) return fail('unavailable');
   const id = await store.checkingRun(standings.db, player.id, board);
-  if (id !== null) standings.waitUntil(checkRun(standings, id));
+  if (id !== null && !needsReplay(claimed)) await checkRun(standings, id);
+  else if (id !== null) standings.waitUntil(checkRun(standings, id));
   return ok({ kept: true, view: await viewOf(standings.db, board, player) } satisfies SubmitOutcome);
 }
 

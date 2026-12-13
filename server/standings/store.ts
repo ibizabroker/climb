@@ -141,8 +141,11 @@ export async function checking(db: Client, run: number): Promise<Checked | null>
   return { chain: JSON.parse(String(row.recording)) as RunChain, claimed };
 }
 
-/** Makes a checking run the player's confirmed one with the verifier's score, unless the player has a better one. */
-export async function confirm(db: Client, run: number, score: Score): Promise<void> {
+/**
+ * Makes a checking run the player's confirmed one with `score`, unless the player has a better one. `verified` is false
+ * for a run confirmed as claimed without a replay.
+ */
+export async function confirm(db: Client, run: number, score: Score, verified = true): Promise<void> {
   const tx = await db.transaction('write');
   try {
     const found = (await tx.execute({ sql: "SELECT player_id, board FROM runs WHERE id = ? AND state = 'checking'", args: [run] })).rows[0];
@@ -155,8 +158,8 @@ export async function confirm(db: Client, run: number, score: Score): Promise<vo
       } else {
         await tx.execute({ sql: "DELETE FROM runs WHERE player_id = ? AND board = ? AND state = 'confirmed'", args: [player, board] });
         await tx.execute({
-          sql: "UPDATE runs SET state = 'confirmed', split1 = ?, split2 = ?, split3 = ?, total = ?, deaths = ?, collectibles = ? WHERE id = ?",
-          args: [score.splits[0], score.splits[1], score.splits[2], scoreSteps(score), score.deaths, score.collectibles, run],
+          sql: "UPDATE runs SET state = 'confirmed', split1 = ?, split2 = ?, split3 = ?, total = ?, deaths = ?, collectibles = ?, verified = ? WHERE id = ?",
+          args: [score.splits[0], score.splits[1], score.splits[2], scoreSteps(score), score.deaths, score.collectibles, verified ? 1 : 0, run],
         });
       }
       await tx.execute({ sql: "UPDATE latest SET state = 'confirmed' WHERE player_id = ? AND board = ?", args: [player, board] });
