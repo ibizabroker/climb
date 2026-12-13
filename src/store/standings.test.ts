@@ -2,6 +2,7 @@
 import { beforeEach, expect, it } from 'vitest';
 import { UPLOAD_VERSION, type Board, type PlayerKey, type PlayerName, type RunUpload } from '../standings/contract';
 import {
+  afterSubmit,
   EMPTY_RECORD,
   loadRecord,
   parseRecord,
@@ -33,7 +34,7 @@ beforeEach(() => localStorage.clear());
 it('starts empty and survives a round trip', () => {
   expect(loadRecord()).toEqual(EMPTY_RECORD);
   const record = {
-    player: { key: KEY, name: NAME },
+    player: { key: KEY, name: NAME, known: true },
     queue: [queued('gamer', 500)],
     pending: upload('normal', 700),
     told: ['normal' as const],
@@ -75,6 +76,19 @@ it('keeps one queued run for each board, the faster one', () => {
   expect(queueRun([fast], slow)).toEqual([fast]);
   expect(queueRun([fast], queued('gamer', 1))).toHaveLength(2);
   expect(withoutBoard([fast, queued('gamer', 1)], 'normal')).toEqual([queued('gamer', 1)]);
+});
+
+it('settles a submit: sent makes the key known, waiting queues it unknown, a refused name forgets it and keeps the run', () => {
+  const entry = queued('normal', 700);
+  const asked = { ...EMPTY_RECORD, player: { key: KEY, name: NAME, known: false }, pending: entry.run };
+  expect(afterSubmit(asked, entry, 'sent')).toEqual({ ...EMPTY_RECORD, player: { key: KEY, name: NAME, known: true } });
+  expect(afterSubmit(EMPTY_RECORD, entry, 'waiting')).toEqual({ ...EMPTY_RECORD, player: { key: KEY, name: NAME, known: false }, queue: [entry] });
+  expect(afterSubmit({ ...asked, pending: null, queue: [entry] }, entry, 'name-refused')).toEqual({ ...EMPTY_RECORD, pending: entry.run });
+  expect(afterSubmit(asked, entry, 'refused')).toEqual({ ...asked, pending: null });
+});
+
+it('reads a stored player as known only when it says so', () => {
+  expect(parseRecord(JSON.stringify({ player: { key: KEY, name: NAME } })).player).toEqual({ key: KEY, name: NAME, known: false });
 });
 
 it('updates the stored record in one step', () => {

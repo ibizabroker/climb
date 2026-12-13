@@ -16,6 +16,11 @@ export const STANDINGS_STORAGE_KEY = 'climb.standings.v1';
 export interface Player {
   readonly key: PlayerKey;
   readonly name: PlayerName;
+  /**
+   * Whether the server knows the key: a submit under it went through, or a code restored it. Until then the name is
+   * only asked for, so the board is read without the key and a refused name sends the player back to the dialog.
+   */
+  readonly known: boolean;
 }
 
 /** A whole run that could not be sent yet, with what it needs to go. */
@@ -67,10 +72,11 @@ export function parseRecord(raw: string | null): StandingsRecord {
   }
   if (typeof stored !== 'object' || stored === null) return EMPTY_RECORD;
   const { player, queue, pending, told } = stored as Record<string, unknown>;
-  const key = typeof player === 'object' && player !== null ? parsePlayerKey(String((player as Record<string, unknown>)['key'])) : null;
-  const name = typeof player === 'object' && player !== null ? parseName(String((player as Record<string, unknown>)['name'])) : null;
+  const fields = typeof player === 'object' && player !== null ? (player as Record<string, unknown>) : {};
+  const key = parsePlayerKey(String(fields['key']));
+  const name = parseName(String(fields['name']));
   return {
-    player: key && name ? { key, name } : null,
+    player: key && name ? { key, name, known: fields['known'] === true } : null,
     queue: Array.isArray(queue) ? queue.flatMap(parseQueued) : [],
     pending: parseUpload(pending),
     told: Array.isArray(told) ? told.filter(isBoard) : [],
@@ -112,3 +118,26 @@ export function queueRun(queue: readonly QueuedRun[], run: QueuedRun): QueuedRun
 
 export const withoutBoard = (queue: readonly QueuedRun[], board: Board): QueuedRun[] =>
   queue.filter((queued) => queued.run.chain.mode !== board);
+
+/** How the server answered a submit, as the record cares: the name it refused is the one case the player must act on. */
+export type SubmitResult = 'sent' | 'waiting' | 'name-refused' | 'refused';
+
+/**
+ * The record after a submit of `entry`. A sent run makes its key known. A run that waits goes in the queue under a key
+ * the server may not know yet. A refused name forgets that key and keeps the run, so the dialog can offer it again.
+ * Any other refusal drops the run, which the server will never take.
+ */
+export function afterSubmit(record: StandingsRecord, entry: QueuedRun, result: SubmitResult): StandingsRecord {
+  const queue = withoutBoard(record.queue, entry.run.chain.mode);
+  const mine = record.player?.key === entry.key;
+  switch (result) {
+    case 'sent':
+      return { ...record, queue, pending: null, player: mine && record.player ? { ...record.player, known: true } : (record.player ?? { key: entry.key, name: entry.name, known: true }) };
+    case 'waiting':
+      return { ...record, queue: queueRun(record.queue, entry), pending: null, player: record.player ?? { key: entry.key, name: entry.name, known: false } };
+    case 'name-refused':
+      return { ...record, queue, pending: record.pending ?? entry.run, player: mine ? null : record.player };
+    case 'refused':
+      return { ...record, queue, pending: null };
+  }
+}
