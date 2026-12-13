@@ -13,6 +13,16 @@ describe('migrate', () => {
     expect((await db.execute('SELECT COUNT(*) FROM players')).rows[0]?.[0]).toBe(1);
   });
 
+  it('never gives a new player the id of one that was deleted', async () => {
+    const db = openDatabase(`file:${join(mkdtempSync(join(tmpdir(), 'umbo-db-')), 'c.db')}`);
+    await migrate(db);
+    const add = async (name: string) =>
+      Number((await db.execute({ sql: 'INSERT INTO players (name, name_key, key_hash, created_at) VALUES (?, ?, ?, 1) RETURNING id', args: [name, name, name] })).rows[0]?.[0]);
+    const first = await add('ann');
+    await db.execute({ sql: 'DELETE FROM players WHERE id = ?', args: [first] });
+    expect(await add('bea')).not.toBe(first);
+  });
+
   it('keeps one confirmed and one checking row for each player and board', async () => {
     const db = openDatabase(`file:${join(mkdtempSync(join(tmpdir(), 'umbo-db-')), 'b.db')}`);
     await migrate(db);
