@@ -27,6 +27,13 @@ export interface StandingsScreens {
    * The end card stays under the screens and may hear the same press, so a call while the screens are open does nothing.
    */
   readonly afterEndCard: (run: RunUpload | null, done: () => void) => void;
+  /**
+   * The run reached the crown. Saves it so a tab closed on the end card loses nothing: the next launch sends it for a
+   * player with a name and offers it to one without. The flow after the end card takes it from there.
+   */
+  readonly keep: (run: RunUpload) => void;
+  /** Offers the run `keep` saved to a player with no name yet, when none of the screens is open. A player with a name sends it silently at launch. */
+  readonly offerKept: () => void;
   /** Opens the standings from the title menu. While they are open, no input reaches the menu under them. */
   readonly open: () => void;
 }
@@ -89,6 +96,11 @@ export function createStandingsScreens({ root, client, sound, pollMs = 4000 }: S
     return sent;
   }
   window.addEventListener('online', () => void flush().then((sent) => sent && layer.isOpen() && refreshBoard()));
+  const kept = loadRecord();
+  if (kept.player && kept.pending) {
+    const entry = { ...kept.player, device: device(), run: kept.pending };
+    updateRecord((record) => ({ ...record, queue: queueRun(record.queue, entry), pending: null }));
+  }
   if (navigator.onLine) void flush();
 
   function remember(player: Player): void {
@@ -98,7 +110,7 @@ export function createStandingsScreens({ root, client, sound, pollMs = 4000 }: S
   async function queueAndSend(player: Player, run: RunUpload) {
     const before = loadRecord().player;
     const entry = { ...player, device: device(), run };
-    updateRecord((record) => ({ ...record, player, queue: queueRun(record.queue, entry) }));
+    updateRecord((record) => ({ ...record, player, queue: queueRun(record.queue, entry), pending: null }));
     const reply = await client.submit(entry);
     if (reply.ok || !isTransient(reply.error.code))
       updateRecord((record) => ({ ...record, player: reply.ok ? player : before, queue: withoutBoard(record.queue, run.chain.mode) }));
@@ -314,6 +326,15 @@ export function createStandingsScreens({ root, client, sound, pollMs = 4000 }: S
   }
 
   return {
+    keep(run) {
+      updateRecord((record) => ({ ...record, pending: run }));
+    },
+    offerKept() {
+      const { player, pending } = loadRecord();
+      if (layer.isOpen() || player || !pending) return;
+      leave = () => {};
+      askName(pending);
+    },
     afterEndCard(run, done) {
       if (layer.isOpen()) return;
       const player = loadRecord().player;

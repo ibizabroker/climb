@@ -481,6 +481,7 @@ const menu = createMenu({
   onStandings: standings.open,
 });
 menu.show(app);
+standings.offerKept();
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'hidden') return;
   persistIfClimbing();
@@ -589,6 +590,7 @@ function keepProgress(events: readonly RunEvent[]): void {
     const best = timesCount() && (whole ? isBestClimb(loadClimbs(), current.mode, total) : bestSteps(bests, worldId, current.mode) === steps);
     if (whole) recordClimb({ mode: current.mode, splits, steps: total, at: new Date().toISOString(), ...chain?.tally() });
     endedRun = whole ? (chain?.upload(biomeSplits(splits)) ?? null) : undefined;
+    if (endedRun) standings.keep(endedRun);
     dropChain();
     const biomes = whole ? LADDER.map((id) => ({ name: biomeName(id), steps: splits[id] ?? 0 })) : [];
     const card = { steps: total, biomes, seeds: [...current.taken], best, crowned: ending !== null };

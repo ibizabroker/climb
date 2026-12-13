@@ -35,6 +35,7 @@ it('starts empty and survives a round trip', () => {
   const record = {
     player: { key: KEY, name: NAME },
     queue: [queued('gamer', 500)],
+    pending: upload('normal', 700),
     told: ['normal' as const],
   };
   expect(saveRecord(record)).toBe(true);
@@ -54,8 +55,17 @@ it('drops a queued run it cannot read and keeps the others', () => {
   expect(parseRecord(raw)).toEqual({
     player: null,
     queue: [queued('normal', 9)],
+    pending: null,
     told: ['normal'],
   });
+});
+
+it('reads a kept run only when it is a whole upload of this version', () => {
+  const read = (pending: unknown) => parseRecord(JSON.stringify({ pending })).pending;
+  expect(read(upload('gamer', 5))).toEqual(upload('gamer', 5));
+  expect(read({ ...upload('gamer', 5), v: 99 })).toBeNull();
+  expect(read({ v: UPLOAD_VERSION })).toBeNull();
+  expect(read('x')).toBeNull();
 });
 
 it('keeps one queued run for each board, the faster one', () => {
