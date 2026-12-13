@@ -117,9 +117,9 @@ export async function heartbeat(db: Client, run: number, now: number): Promise<v
   await db.execute({ sql: "UPDATE runs SET check_started_at = ? WHERE id = ? AND state = 'checking'", args: [now, run] });
 }
 
-/** The player's checking runs that have gone `timeoutMs` without a verdict. */
-export async function stalled(db: Client, player: number, now: number, timeoutMs: number): Promise<number[]> {
-  const { rows } = await db.execute({ sql: "SELECT id FROM runs WHERE player_id = ? AND state = 'checking' AND check_started_at <= ?", args: [player, now - timeoutMs] });
+/** Up to `limit` checking runs, of any player, that have gone `timeoutMs` without a verdict or a heartbeat. */
+export async function stalled(db: Client, now: number, timeoutMs: number, limit: number): Promise<number[]> {
+  const { rows } = await db.execute({ sql: "SELECT id FROM runs WHERE state = 'checking' AND check_started_at <= ? ORDER BY check_started_at LIMIT ?", args: [now - timeoutMs, limit] });
   return rows.map((row) => Number(row.id));
 }
 

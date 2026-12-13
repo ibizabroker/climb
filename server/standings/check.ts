@@ -56,8 +56,18 @@ export async function checkRun(checking: Checking, run: number): Promise<void> {
   }
 }
 
-/** Starts again on the player's runs that went too long without a verdict. */
-export async function recheck(checking: Checking, player: number): Promise<void> {
-  const ids = await store.stalled(checking.db, player, checking.now(), checking.timeoutMs);
-  await Promise.all(ids.map((id) => checkRun(checking, id)));
+/** Runs swept up by one request: enough to drain a backlog, few enough that one request does not take them all on. */
+const SWEEP = 2;
+
+/**
+ * Starts again on runs, of any player, that went too long without a verdict: a check the host cut off, or one that never
+ * began. Any request sweeps, so no run waits on its owner, and each try counts toward `maxAttempts`.
+ */
+export async function sweep(checking: Checking): Promise<void> {
+  try {
+    const ids = await store.stalled(checking.db, checking.now(), checking.timeoutMs, SWEEP);
+    await Promise.all(ids.map((id) => checkRun(checking, id)));
+  } catch (error) {
+    console.error('standings: sweep failed', error);
+  }
 }
