@@ -714,3 +714,15 @@ it('sends the next run after a submit that threw', async () => {
   expect(submit).toHaveBeenCalledTimes(2);
   expect(loadRecord().queue).toHaveLength(0);
 });
+
+it('does not call a run in flight a waiting one', async () => {
+  saveRecord({ player: { key: KEY, name: 'Mossy' as PlayerName, known: true }, queue: [], pending: null, told: [] });
+  open(rows(5));
+  await client.submit({ key: KEY, name: 'Mossy' as PlayerName, device: 'desktop', run: run('gamer', 1884) });
+  holdSubmits();
+  screens.afterEndCard(run(), () => {});
+  await settle();
+  button('Gamer').click();
+  await settle();
+  expect(text('.st-notice')).toBe('');
+});

@@ -73,6 +73,8 @@ export function createStandingsScreens({ root, client, sound, pollMs = 4000 }: S
   let flushing = false;
   /** The submit in flight. Every submit waits for the one before it, so one key never races itself. */
   let sending: Promise<unknown> = Promise.resolve();
+  /** Queued runs sent and not yet answered, which are not waiting for the browser to be back. */
+  let unanswered = 0;
   let current: Tab = 'normal';
   /** The player's rank on `current`, for "Jump to me". */
   let myRank: number | null = null;
@@ -94,7 +96,9 @@ export function createStandingsScreens({ root, client, sound, pollMs = 4000 }: S
   async function send(entry: QueuedRun): Promise<Reply<SubmitOutcome, SubmitCode>> {
     const reply = sending.then(() => client.submit(entry)).catch((): Reply<SubmitOutcome, SubmitCode> => ({ ok: false, error: { code: 'unavailable' } }));
     sending = reply;
+    unanswered++;
     const answer = await reply;
+    unanswered--;
     updateRecord((record) => afterSubmit(record, entry, resultOf(answer)));
     return answer;
   }
@@ -266,7 +270,7 @@ export function createStandingsScreens({ root, client, sound, pollMs = 4000 }: S
     layer.show(screen, exit, buttons[names.indexOf(tab)]);
 
     const waiting = (extra?: string): void => {
-      notice.textContent = [extra, loadRecord().queue.length > 0 ? QUEUED : ''].filter(Boolean).join(' ');
+      notice.textContent = [extra, loadRecord().queue.length > unanswered ? QUEUED : ''].filter(Boolean).join(' ');
     };
     waiting(opts.notice);
     if (tab === 'times') {
