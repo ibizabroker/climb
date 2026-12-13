@@ -415,7 +415,6 @@ it.each(['unavailable', 'rate-limited'] as const)('queues a run on %s too, and k
   expect(loadRecord().queue).toHaveLength(1);
 });
 
-/** Holds each submit until `answer` lets it through, as a slow network does. */
 const holdSubmits = (): { answer: () => void } => {
   const submit = client.submit;
   const held: (() => void)[] = [];
