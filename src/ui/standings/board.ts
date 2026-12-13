@@ -60,9 +60,10 @@ export const STANDING_COLUMNS: readonly Column<Standing>[] = [
     cell: (row) => String(row.score.deaths),
   },
   {
-    head: 'Seeds',
+    head: 'Collectibles',
     kind: 'num',
     always: false,
+    wide: true,
     cell: (row) => String(row.score.collectibles),
   },
   {

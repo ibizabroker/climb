@@ -5,6 +5,8 @@ export interface Column<T> {
   readonly head: string;
   readonly kind: 'rank' | 'name' | 'num' | 'text';
   readonly always: boolean;
+  /** A number column whose heading is longer than a time, so it takes more room. */
+  readonly wide?: boolean;
   readonly cell: (item: T) => string;
   /** Adds to the cell after its text, such as a mark beside a name. */
   readonly decorate?: (item: T, cell: HTMLElement) => void;
@@ -27,7 +29,7 @@ function grid<T>(columns: readonly Column<T>[], compact: boolean): string {
         ({
           rank: '4.2em',
           name: 'minmax(0, 1fr)',
-          num: '5.2em',
+          num: column.wide ? '7.4em' : '5.2em',
           text: '6.4em',
         })[column.kind],
     )
