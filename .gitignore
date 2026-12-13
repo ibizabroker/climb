@@ -9,3 +9,6 @@ playwright-report/
 *.local
 .env*
 .claude/worktrees/
+
+# the local standings database
+.data/

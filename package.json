@@ -30,6 +30,8 @@
     "level:fairness": "node scripts/route-fairness.mjs"
   },
   "dependencies": {
+    "@libsql/client": "^0.18.0",
+    "@vercel/functions": "^4.0.0",
     "lil-gui": "^0.21.0",
     "three": "^0.187.0"
   },
