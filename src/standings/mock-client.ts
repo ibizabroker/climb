@@ -29,7 +29,10 @@ export interface SeedRow {
 
 /** A server in memory, for the screens' tests and for the game with no server running. It checks no recording. */
 export interface MockClient extends StandingsClient {
-  /** Ends every check as the server's replay would: a confirmed run takes its player's row, a rejected one is removed. */
+  /**
+   * Ends every check as the server's replay would: a confirmed run takes its player's row, a rejected one is removed,
+   * and so is a player left with no run.
+   */
   readonly settle: (outcome: 'confirmed' | 'rejected') => void;
   /** While a code is set, every call fails with it. `offline` fails as a browser with no network does. */
   readonly fail: (code: TransientCode | 'offline' | null) => void;
@@ -126,6 +129,7 @@ export function createMockClient(seed: readonly SeedRow[] = [], now: () => strin
         rows = rows.filter((each) => (outcome === 'confirmed' ? !replaced(each) : each !== row));
         if (outcome === 'confirmed') row.state = 'confirmed';
       }
+      for (const [key, player] of players) if (!rows.some((row) => row.player === player)) players.delete(key);
     },
     fail(code) {
       failing = code;
