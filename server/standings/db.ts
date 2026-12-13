@@ -1,6 +1,9 @@
 import { createClient, type Client } from '@libsql/client';
 
 /**
+ * A run's id is never reused (AUTOINCREMENT): a background check holds an id, and the run it was started for may be
+ * replaced by a better one before the check ends.
+ *
  * One migration per entry, run in order and recorded in `user_version`, so a database that is behind catches up and one
  * that is current is left alone.
  */
@@ -14,7 +17,7 @@ const MIGRATIONS: readonly string[] = [
     created_at INTEGER NOT NULL
   );
   CREATE TABLE runs (
-    id INTEGER PRIMARY KEY,
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
     player_id INTEGER NOT NULL REFERENCES players(id),
     board TEXT NOT NULL,
     state TEXT NOT NULL CHECK (state IN ('checking', 'confirmed')),
@@ -28,7 +31,7 @@ const MIGRATIONS: readonly string[] = [
     sim INTEGER NOT NULL,
     submitted_at INTEGER NOT NULL,
     check_started_at INTEGER NOT NULL,
-    attempts INTEGER NOT NULL DEFAULT 1,
+    attempts INTEGER NOT NULL DEFAULT 0,
     recording TEXT NOT NULL
   );
   CREATE UNIQUE INDEX runs_one_confirmed ON runs (player_id, board) WHERE state = 'confirmed';
