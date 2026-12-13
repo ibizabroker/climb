@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_UPLOAD_BYTES, type StandingsView, type SubmitOutcome, type WireReply } from '../../src/standings/contract';
 import { DEFAULT_LIMITS } from './limits';
-import { testServer } from './test-support';
+import { testServer, type TestServer } from './test-support';
 
 const ANN = 'UMBO-7QK2-M9XF';
 const BEA = 'UMBO-AAAA-BBBB';
@@ -217,6 +217,45 @@ describe('verification', () => {
       await server.get({ op: 'view', board: 'normal' }, ANN);
       await server.drain();
     }
+    expect((await value<StandingsView>(await server.get({ op: 'view', board: 'normal' }, ANN))).you?.latest).toBe('rejected');
+  });
+
+  it('does not take a long check over while it is still replaying', async () => {
+    const held: { server?: TestServer } = {};
+    let calls = 0;
+    const server = await testServer({
+      verify: () => {
+        calls++;
+        let slices = 0;
+        return { advance: () => (slices++ < 6 ? (held.server?.advance(30_000), null) : { ok: true as const, score: ran.claimed }) };
+      },
+    });
+    held.server = server;
+    const ran = server.runOf(900);
+    await server.submit(ANN, 'Ann', ran);
+    const { recheck } = await import('./check');
+    for (let i = 0; i < 12; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      await recheck(server.standings, 1);
+    }
+    await server.drain();
+    expect(calls).toBe(1);
+    expect((await value<StandingsView>(await server.get({ op: 'view', board: 'normal' }, ANN))).you?.latest).toBe('confirmed');
+  });
+
+  it('removes a run whose checks were cut off each time, instead of leaving it checking', async () => {
+    const server = await testServer({ verify: () => ({ advance: () => ({ ok: false as const, reason: 'unfinished' as const }) }) });
+    await server.submit(ANN, 'Ann', server.runOf(900));
+    await server.drain();
+    const { claimCheck } = await import('./store');
+    const { recheck } = await import('./check');
+    await server.db.execute("UPDATE runs SET state = 'checking'");
+    for (let i = 0; i < 3; i++) {
+      server.advance(61_000);
+      await claimCheck(server.db, 1, server.standings.now(), 60_000);
+    }
+    server.advance(61_000);
+    await recheck(server.standings, 1);
     expect((await value<StandingsView>(await server.get({ op: 'view', board: 'normal' }, ANN))).you?.latest).toBe('rejected');
   });
 
