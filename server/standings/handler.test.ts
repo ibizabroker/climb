@@ -360,6 +360,8 @@ describe('abuse limits', () => {
     expect(addressBlock('2001:db8:1:2:aaaa::1')).toBe('2001:db8:1:2::/64');
     expect(addressBlock('2001:0db8:0001:0002:ffff:ffff:ffff:ffff')).toBe('2001:db8:1:2::/64');
     expect(addressBlock('2001:db8::7')).toBe('2001:db8:0:0::/64');
+    expect(addressBlock('2001::1:2:3:4:5')).toBe(addressBlock('2001:0:0:1:2:3:4:5'));
+    expect(addressBlock('2001::1:2:3:4:5')).toBe('2001:0:0:1::/64');
     expect(addressBlock('::ffff:203.0.113.7')).toBe('203.0.113.7');
     expect(addressBlock('203.0.113.7')).toBe('203.0.113.7');
   });
