@@ -127,10 +127,14 @@ export function createStandingsScreens({ root, client, sound, pollMs = 4000 }: S
     updateRecord((record) => ({ ...record, player: { ...player, known: true } }));
   }
 
-  /** Sends the run under `player`, whose key stays on this device as asked for until the server takes it. */
+  /**
+   * Queues the run under `player`, whose key stays on this device as asked for until the server takes it, then sends it.
+   * The run waits in the queue until its answer, so a tab closed before then sends it again at the next launch.
+   */
   function queueAndSend(player: Omit<Player, 'known'>, run: RunUpload) {
-    updateRecord((record) => ({ ...record, player: record.player ?? { ...player, known: false } }));
-    return send({ key: player.key, name: player.name, device: device(), run });
+    const entry = { key: player.key, name: player.name, device: device(), run };
+    updateRecord((record) => ({ ...record, player: record.player ?? { ...player, known: false }, queue: queueRun(record.queue, entry), pending: null }));
+    return send(entry);
   }
 
   /** The run is not recorded: not sent, not queued, not kept. Its time stays in My times. */
