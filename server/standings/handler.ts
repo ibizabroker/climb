@@ -57,7 +57,8 @@ export function addressBlock(address: string): string {
   if (mapped) return mapped[1]!;
   const [head = '', tail] = address.split('::');
   const left = head ? head.split(':') : [];
-  const groups = tail === undefined ? left : [...left, ...Array<string>(8 - left.length - (tail ? tail.split(':').length : 0)).fill('0')];
+  const right = tail ? tail.split(':') : [];
+  const groups = tail === undefined ? left : [...left, ...Array<string>(8 - left.length - right.length).fill('0'), ...right];
   return `${groups.slice(0, 4).map((group) => parseInt(group, 16).toString(16)).join(':')}::/64`;
 }
 
