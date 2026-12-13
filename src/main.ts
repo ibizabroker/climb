@@ -24,7 +24,7 @@ import { loadSettings, saveSettings } from './store/settings';
 import { atTitle, bootOf, FILM, handoffOf, PLAYING, quitWorld, savesOnLeave, scorePlays, simSteps, TITLE, transition, type AppAction, type AppState, type Handoff } from './ui/app';
 import { createAbilityCard, powerToTeach } from './ui/ability-card';
 import { createCards } from './ui/cards';
-import { createFilmPlayer, type FilmAfter } from './ui/film';
+import { createFilmPlayer, type FilmAfter, type FilmEnd } from './ui/film';
 import { loadSeen, markSeen } from './store/films';
 import { createMenu } from './ui/menu';
 import { createTitleScene } from './ui/title-scene';
@@ -358,7 +358,7 @@ function preloadFilm(slot: FilmSlot | null): void {
  * Plays a film with the game in its film state, where the sim, the clock and the score stand still, and then runs `next`.
  * A film that fails to load or play ends at once, so the game never waits on one.
  */
-function beginFilm(slot: FilmSlot, film: Film, after: FilmAfter, fromBlack: boolean, next: () => void): void {
+function beginFilm(slot: FilmSlot, film: Film, after: FilmAfter, fromBlack: boolean, next: (end: FilmEnd) => void): void {
   filmSkippable = skippable(film, seen.has(slot));
   audio.hush(true);
   cards.hideTitleCard();
@@ -366,7 +366,7 @@ function beginFilm(slot: FilmSlot, film: Film, after: FilmAfter, fromBlack: bool
   void filmPlayer.play(slot, film, { after, fromBlack, volume: Math.max(settings.music, settings.sfx) }).then((end) => {
     if (end !== 'failed') seen = markSeen(seen, slot);
     audio.hush(false);
-    next();
+    next(end);
   });
 }
 
@@ -376,7 +376,9 @@ function endBiome(next: () => void, leaves: boolean): void {
   const film = session.kind === 'playing' ? null : filmIn(slot);
   // The next biome's film loads under this one, which a crossing then plays with no wait.
   if (leaves) preloadFilm(slotOf(WORLD_ABOVE[worldId] ?? worldId, 'start'));
-  const withFilm = slot && film ? () => beginFilm(slot, film, leaves ? 'hold' : 'fade', false, next) : next;
+  // A film that replaces the scene and fails to play hands back to the scene, so the parting and the ending are never lost.
+  const afterFilm = (end: FilmEnd): void => (scene && film?.replacesScene && end === 'failed' ? playScene(next) : next());
+  const withFilm = slot && film ? () => beginFilm(slot, film, leaves ? 'hold' : 'fade', false, afterFilm) : next;
   if (scene && !film?.replacesScene) playScene(withFilm);
   else withFilm();
 }

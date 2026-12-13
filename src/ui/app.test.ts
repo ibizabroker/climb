@@ -55,7 +55,7 @@ const EXPECTED: Record<string, Partial<Record<string, string>>> = {
   playing: { pause: 'paused', learn: 'learning', finish: 'finished', cross: 'crossing', scene: 'scene', film: 'film' },
   learning: { learned: 'playing' },
   scene: { finish: 'finished', cross: 'crossing', film: 'film' },
-  film: { filmed: 'playing', finish: 'finished', cross: 'crossing' },
+  film: { filmed: 'playing', finish: 'finished', cross: 'crossing', scene: 'scene' },
   finished: { quit: 'title +quit' },
   paused: {
     resume: 'playing',
