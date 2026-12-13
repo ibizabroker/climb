@@ -7,7 +7,6 @@ import {
   type Board,
   type ErrorCode,
   type PlayerKey,
-  type StandingsView,
   type SubmitOutcome,
   type WireReply,
 } from '../../src/standings/contract';
@@ -96,22 +95,29 @@ async function submit(standings: Standings, who: string, post: Extract<RawPost, 
   const hash = store.hashKey(standings.pepper, post.key);
   const run = { board, claimed: upload.claimed, device: post.device, sim: upload.sim, chain: upload.chain, now: standings.now() };
 
-  let player = await store.playerByKeyHash(db, hash);
+  let player = await playerOf(standings, who, post.key);
+  if (player instanceof Response) return player;
   if (!player) {
     const name = parseName(post.name);
     if (!name) return fail('name-invalid');
-    if ((await store.addPlayerWithRun(db, hash, name, nameKey(name), run)) === 'name-taken') return fail('name-taken');
+    if ((await store.addPlayerWithRun(db, hash, name, nameKey(name), run)) === 'added') return checked(standings, board, hash);
+    // A submit with the same key may have claimed it a moment ago.
     player = await store.playerByKeyHash(db, hash);
-  } else {
-    const best = await store.bestScore(db, player.id, board);
-    if (best && compareScores(upload.claimed, best) >= 0) return ok({ kept: false, view: await viewOf(db, board, player) } satisfies SubmitOutcome);
-    await store.addRun(db, hash, run);
+    if (!player) return fail('name-taken');
   }
+  const best = await store.bestScore(db, player.id, board);
+  if (best && compareScores(upload.claimed, best) >= 0) return ok({ kept: false, view: await viewOf(db, board, player) } satisfies SubmitOutcome);
+  await store.addRun(db, hash, run);
+  return checked(standings, board, hash);
+}
+
+/** Starts the check of the run just stored for the key, and answers with its board. */
+async function checked(standings: Standings, board: Board, hash: string): Promise<Response> {
+  const player = await store.playerByKeyHash(standings.db, hash);
   if (!player) return fail('unavailable');
-  const id = await store.checkingRun(db, player.id, board);
+  const id = await store.checkingRun(standings.db, player.id, board);
   if (id !== null) standings.waitUntil(checkRun(standings, id));
-  const view: StandingsView = await viewOf(db, board, player);
-  return ok({ kept: true, view } satisfies SubmitOutcome);
+  return ok({ kept: true, view: await viewOf(standings.db, board, player) } satisfies SubmitOutcome);
 }
 
 async function rename(standings: Standings, who: string, post: Extract<RawPost, { op: 'rename' }>): Promise<Response> {
