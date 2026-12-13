@@ -1,4 +1,5 @@
 import { defineConfig, type Plugin } from 'vite';
+import { standingsDevServer } from './server/standings/dev-plugin';
 
 const DEBUG_MODULE = /\/src\/debug\/|\/node_modules\/lil-gui\//;
 const READS_URL = /location\.(search|href|hash)|URLSearchParams\(location/;
@@ -22,5 +23,5 @@ const noDebugInBuild: Plugin = {
 export default defineConfig(({ command, isPreview }) => ({
   build: { target: 'es2022' },
   define: { __DEV_SERVER__: JSON.stringify(command === 'serve' && !isPreview) },
-  plugins: [noDebugInBuild],
+  plugins: [noDebugInBuild, standingsDevServer()],
 }));
