@@ -5,7 +5,7 @@ import type { RunMode, RunState } from '../sim/run-types';
 import type { InputFrame } from '../sim/types';
 import { clockOutlivesDeath, LADDER, type Splits } from '../store/climbs';
 import type { Recording } from '../store/recording';
-import { chainSteps, MAX_RUN_STEPS, SIM_VERSION, UPLOAD_VERSION, type BiomeSplits, type PieceLink, type RunChain, type RunUpload } from './contract';
+import { SIM_VERSION, UPLOAD_VERSION, type BiomeSplits, type PieceLink, type RunChain, type RunUpload } from './contract';
 
 /** What the board counts besides the time, across every piece of the chain. */
 export interface Tally {
@@ -25,7 +25,7 @@ export interface ChainRecorder {
   /** The chain to store with a save at `steps` on the biome's clock, or null once a frame followed the biome's finish. */
   readonly recording: (steps: number) => Recording | null;
   readonly tally: () => Tally;
-  /** The whole run, or null when the chain did not reach the crown or is longer than the board takes. */
+  /** The whole run, or null when the chain did not reach the crown or has a frame after it. */
   readonly upload: (splits: BiomeSplits) => RunUpload | null;
 }
 
@@ -110,9 +110,8 @@ function createRecorder(world: WorldId, chain: RunChain, tally: Tally): ChainRec
     recording: (steps) => (broken ? null : { chain: snapshot(), world, steps, finished, deaths, collectibles }),
     tally: () => ({ deaths, collectibles }),
     upload: (splits) => {
-      const whole = snapshot();
-      if (broken || !finished || chainSteps(whole) > MAX_RUN_STEPS) return null;
-      return { v: UPLOAD_VERSION, sim: SIM_VERSION, claimed: { splits, deaths, collectibles }, chain: whole };
+      if (broken || !finished) return null;
+      return { v: UPLOAD_VERSION, sim: SIM_VERSION, claimed: { splits, deaths, collectibles }, chain: snapshot() };
     },
   };
 }

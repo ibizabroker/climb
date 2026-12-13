@@ -4,7 +4,7 @@ import type { RunEvent } from '../sim/events';
 import { GAMER_START, NEW_CLIMB, startRun } from '../sim/run-types';
 import type { InputFrame } from '../sim/types';
 import type { Recording } from '../store/recording';
-import { chainSteps, MAX_RUN_STEPS } from './contract';
+import { chainSteps } from './contract';
 import { arrives, biomeSplits, followChain, newChain, saveLink, type ChainRecorder } from './record';
 
 const IDLE: InputFrame = { move: 0, jumpHeld: false, jumpPressed: false, dashHeld: false, dashPressed: false };
@@ -124,7 +124,7 @@ describe('the whole run', () => {
     });
   });
 
-  it('is null before a finish, after a frame past it, and over the longest run the board takes', () => {
+  it('is null before a finish, or after a frame past it', () => {
     const unfinished = newChain('normal');
     feed(unfinished, [RIGHT]);
     expect(unfinished.upload([1, 0, 0])).toBeNull();
@@ -134,12 +134,15 @@ describe('the whole run', () => {
     feed(overrun, [RIGHT]);
     expect(overrun.recording(2)).toBeNull();
     expect(overrun.upload([1, 0, 0])).toBeNull();
+  });
 
+  it('sends a run of any length', () => {
+    const tenHours = 10 * 3600 * 120;
     const long = newChain('normal');
-    for (let i = 0; i < MAX_RUN_STEPS; i++) long.step(RIGHT, run, []);
+    for (let i = 0; i < tenHours - 1; i++) long.step(i % 2 ? RIGHT : { ...RIGHT, jumpHeld: true }, run, []);
     long.step(RIGHT, run, finish);
-    expect(chainSteps(long.recording(0)?.chain ?? { mode: 'normal', first: [], rest: [] })).toBe(MAX_RUN_STEPS + 1);
-    expect(long.upload([MAX_RUN_STEPS + 1, 0, 0])).toBeNull();
+    const upload = long.upload([tenHours, 0, 0]);
+    expect(upload && chainSteps(upload.chain)).toBe(tenHours);
   });
 
   it('orders the splits up the ladder', () => {

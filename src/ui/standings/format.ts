@@ -30,7 +30,6 @@ const REASONS: Readonly<Record<ErrorCode | 'offline', string>> = {
   'name-invalid': 'A name has 3 to 16 letters, numbers, spaces, - or _.',
   'name-taken': 'That name is taken. Try another.',
   'too-large': 'This climb is too big for the standings.',
-  'too-long': 'This climb is too long for the standings.',
   'sim-mismatch': 'This climb was played on an older version of the game.',
   'unknown-player': 'The standings do not know this name. Enter your keep-my-name code.',
 };

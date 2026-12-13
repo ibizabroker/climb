@@ -35,7 +35,6 @@ const STATUS: Record<ErrorCode, number> = {
   'name-invalid': 422,
   'name-taken': 409,
   'too-large': 413,
-  'too-long': 413,
   'sim-mismatch': 409,
   'unknown-player': 404,
 };
