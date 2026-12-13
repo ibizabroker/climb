@@ -101,17 +101,56 @@ it('asks a first-time player with a run to add the climb, with its time, deaths 
   expect(text('.st-small')).toBe('Only your best time is kept. You can change your name later.');
 });
 
-it('"Not now" leaves, keeps the run off the board, and asks again after the next run', async () => {
+it('"Not now" asks first, and OK discards the run for good: not sent, not queued, not kept', async () => {
+  open(rows(5));
+  const done = vi.fn();
+  screens.keep(run());
+  screens.afterEndCard(run(), done);
+  button('Not now').click();
+  expect(text('.st-dialog-title')).toBe('Are you sure?');
+  expect(text('.st-line')).toBe('This run will not be recorded.');
+  expect(all('button').map((node) => node.textContent)).toEqual(['OK', 'Back']);
+  expect(done).not.toHaveBeenCalled();
+  button('OK').click();
+  expect(done).toHaveBeenCalledTimes(1);
+  expect(loadRecord()).toMatchObject({ player: null, queue: [], pending: null });
+  const board = await client.view('normal', null);
+  expect(board.ok && board.value.count).toBe(5);
+  screens.offerKept();
+  expect(q('.st-dialog-title')).toBeNull();
+  screens.afterEndCard(run(), () => {});
+  expect(text('.st-dialog-title')).toBe('Add your climb to the Global Standings?');
+});
+
+it('Back on the confirmation returns to the name dialog with the typed name, and the run stays kept', () => {
+  open(rows(5));
+  screens.keep(run());
+  screens.afterEndCard(run(), () => {});
+  type('Mossy');
+  button('Not now').click();
+  button('Back').click();
+  expect(text('.st-dialog-title')).toBe('Add your climb to the Global Standings?');
+  expect(q<HTMLInputElement>('.st-input')?.value).toBe('Mossy');
+  expect(loadRecord().pending).not.toBeNull();
+});
+
+it('Escape on the name dialog asks the same question, and Escape on the question is Back', () => {
   open(rows(5));
   const done = vi.fn();
   screens.afterEndCard(run(), done);
-  button('Not now').click();
+  type('Mossy');
+  press('Escape');
+  expect(text('.st-dialog-title')).toBe('Are you sure?');
+  press('Escape');
+  expect(text('.st-dialog-title')).toBe('Add your climb to the Global Standings?');
+  expect(q<HTMLInputElement>('.st-input')?.value).toBe('Mossy');
+  press('Escape');
+  expect(done).not.toHaveBeenCalled();
+  expect(text('.focused')).toBe('Back');
+  press('ArrowUp');
+  expect(text('.focused')).toBe('OK');
+  press('Enter', button('OK'));
   expect(done).toHaveBeenCalledTimes(1);
-  expect(loadRecord().player).toBeNull();
-  const board = await client.view('normal', null);
-  expect(board.ok && board.value.count).toBe(5);
-  screens.afterEndCard(run(), () => {});
-  expect(q('.st-dialog-title')).not.toBeNull();
 });
 
 it('keeps the run at the crown, sends it silently at the next launch for a named player, and never twice', async () => {
