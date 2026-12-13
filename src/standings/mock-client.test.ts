@@ -54,14 +54,18 @@ describe('the mock server', () => {
     expect((await valueOf(client.view('normal', null))).top[0]?.name).toBe('Umbo');
   });
 
-  it('removes a run the replay rejects, and says so to its player', async () => {
+  it('removes a run the replay rejects, says so to a player with a confirmed run, and forgets one with none', async () => {
     const client = createMockClient(SEVEN);
-    const key = newPlayerKey();
+    const [key, first] = [newPlayerKey(), newPlayerKey()];
     await client.submit({ key, name: named('Umbo'), device: 'phone', run: run(score(500)) });
+    client.settle('confirmed');
+    await client.submit({ key, name: named('Umbo'), device: 'phone', run: run(score(400)) });
+    await client.submit({ key: first, name: named('Stipe'), device: 'phone', run: run(score(300)) });
     client.settle('rejected');
     const view = await valueOf(client.view('normal', key));
-    expect(view.count).toBe(7);
-    expect(view.you).toEqual({ name: 'Umbo', latest: 'rejected', around: [] });
+    expect(view.count).toBe(8);
+    expect(view.you).toMatchObject({ name: 'Umbo', latest: 'rejected' });
+    expect((await valueOf(client.view('normal', first))).you).toBeNull();
   });
 
   it('keeps a player to one row, their best', async () => {
