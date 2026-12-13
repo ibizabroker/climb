@@ -2,7 +2,11 @@ import type { Film, FilmSlot } from '../films/films';
 import './film.css';
 
 export const FILM_FADE_MS = 600;
-/** How long a film gets to start, and how long its picture may stand still, before the game gives up on it. */
+/**
+ * How long a film gets to start, and how long its picture may stand still, before the game gives up on it. A pause from
+ * outside the game, such as a media key or unplugged headphones, counts as standing still: the game never resumes it
+ * against the player's wish, and never waits on it forever.
+ */
 const START_TIMEOUT_MS = 8000;
 const STALL_MS = 6000;
 
@@ -122,7 +126,7 @@ export function createFilmPlayer(root: HTMLElement, doc: Document = document): F
       };
       const poll = window.setInterval(() => {
         const at = video.currentTime;
-        if (at !== last || video.paused || doc.visibilityState === 'hidden') {
+        if (at !== last || doc.visibilityState === 'hidden') {
           last = at;
           since = performance.now();
         } else if (performance.now() - since > STALL_MS) finish('failed');
