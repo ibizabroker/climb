@@ -15,7 +15,15 @@ export const SIM_VERSION = 1;
 export const UPLOAD_VERSION = 1;
 
 /**
- * A run has no length limit. Only bytes bound an upload. The numbers come from measuring the route replays
+ * The longest run the server takes: 24 hours of play. The server must replay a run inside one function call, which
+ * Vercel stops at 300 s. One core replays about 105,000 steps a second (measured on a desktop), so 24 hours, 10.4
+ * million steps, takes about 100 s there and leaves room for a host core twice as slow. A longer run could never be
+ * confirmed, so it is refused as it arrives.
+ */
+export const MAX_RUN_STEPS = 24 * 3600 * 120;
+
+/**
+ * Bytes bound an upload as well. The numbers come from measuring the route replays
  * (0.08 gzipped and 1.1 inflated bytes a step) and a recording whose input changes every 2 to 3 steps, far beyond
  * a person (3.0 gzipped and 24.8 inflated MB for 10 hours). These two cover a 10-hour run at that density.
  */

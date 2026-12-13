@@ -1,6 +1,6 @@
 import { gzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { MAX_INFLATED_BYTES, MAX_UPLOAD_BYTES, type RunUpload } from '../../src/standings/contract';
+import { MAX_INFLATED_BYTES, MAX_RUN_STEPS, MAX_UPLOAD_BYTES, type RunUpload } from '../../src/standings/contract';
 import { decodeJson, parsePost, parseUpload, readBody } from './wire';
 
 const upload = (steps = 10): RunUpload => ({
@@ -45,6 +45,11 @@ describe('parseUpload', () => {
 
   it('takes a long run whose chain fits its claim', () => {
     expect(parseUpload(upload(10 * 3600 * 120)).ok).toBe(true);
+  });
+
+  it('refuses a run longer than the server can replay in one call as too large', () => {
+    expect(parseUpload(upload(MAX_RUN_STEPS - 5)).ok).toBe(true);
+    expect(parseUpload(upload(MAX_RUN_STEPS - 4))).toEqual({ ok: false, fault: 'too-large' });
   });
 
   it('refuses a tiny upload whose chain is longer than its claim', () => {

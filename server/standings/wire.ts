@@ -3,6 +3,7 @@ import {
   BOARDS,
   chainFits,
   MAX_INFLATED_BYTES,
+  MAX_RUN_STEPS,
   MAX_UPLOAD_BYTES,
   UPLOAD_VERSION,
   type Board,
@@ -13,6 +14,7 @@ import {
   type RunChain,
   type RunUpload,
   type Score,
+  scoreSteps,
 } from '../../src/standings/contract.js';
 import { parsePlayerKey } from '../../src/standings/identity.js';
 import type { FrameRow } from '../../src/sim/replay-frames.js';
@@ -102,12 +104,13 @@ function parseChain(value: unknown): RunChain | null {
   return { mode: value.mode, first, rest };
 }
 
-/** A whole run as the game sends it, or why it is refused. A chain longer than its claim allows is refused unread. */
+/** A whole run as the game sends it, or why it is refused: a chain longer than its claim allows, or a claim past `MAX_RUN_STEPS`. */
 export function parseUpload(value: unknown): Parsed<RunUpload> {
   if (!isObject(value) || value.v !== UPLOAD_VERSION || !isCount(value.sim)) return fault('malformed');
   const claimed = parseScore(value.claimed);
   const chain = parseChain(value.chain);
   if (!claimed || !chain || !chainFits(chain, claimed)) return fault('malformed');
+  if (scoreSteps(claimed) > MAX_RUN_STEPS) return fault('too-large');
   return parsed({ v: UPLOAD_VERSION, sim: value.sim, claimed, chain });
 }
 
