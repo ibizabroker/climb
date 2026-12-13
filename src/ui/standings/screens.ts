@@ -115,7 +115,7 @@ export function createStandingsScreens({ root, client, sound, pollMs = 4000 }: S
         facts([
           ['Time', totalText(claimed)],
           ['Deaths', String(claimed.deaths)],
-          ['Seeds', String(claimed.collectibles)],
+          ['Collectibles', String(claimed.collectibles)],
         ]),
       ],
       label: 'Your name',

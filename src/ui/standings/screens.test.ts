@@ -92,11 +92,11 @@ afterEach(() => {
   root.remove();
 });
 
-it('asks a first-time player with a run to add the climb, with its time, deaths and seeds', () => {
+it('asks a first-time player with a run to add the climb, with its time, deaths and collectibles', () => {
   open(rows(5));
   screens.afterEndCard(run(), () => {});
   expect(text('.st-dialog-title')).toBe('Add your climb to the Global Standings?');
-  expect(text('.st-facts')).toBe('Time15:00.0Deaths4Seeds12');
+  expect(text('.st-facts')).toBe('Time15:00.0Deaths4Collectibles12');
   expect(all('button').map((node) => node.textContent)).toEqual(['Add my climb', 'Not now']);
   expect(text('.st-small')).toBe('Only your best time is kept. You can change your name later.');
 });
@@ -267,7 +267,7 @@ it('shows a small board as its rows, and a large board as the top 3, a gap, and 
   expect(text('.st-place')).toBe('#1,286 of 2,001');
   expect(all('.st-you')).toHaveLength(1);
   const cells = all('.st-head .st-cell').map((node) => node.textContent);
-  expect(cells).toEqual(['Rank', 'Name', 'Total', 'Biome 1', 'Biome 2', 'Biome 3', 'Deaths', 'Seeds', 'Device', 'Date']);
+  expect(cells).toEqual(['Rank', 'Name', 'Total', 'Biome 1', 'Biome 2', 'Biome 3', 'Deaths', 'Collectibles', 'Device', 'Date']);
 });
 
 it('on a phone shows only rank, name and total, and a tap shows the rest', async () => {
@@ -282,6 +282,7 @@ it('on a phone shows only rank, name and total, and a tap shows the rest', async
   row.click();
   expect(detail.hidden).toBe(false);
   expect(detail.textContent).toContain('Biome 1');
+  expect(detail.textContent).toContain('Collectibles');
   expect(detail.textContent).toContain('Device');
   expect(detail.textContent).not.toContain('Country');
 });
