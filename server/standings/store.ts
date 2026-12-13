@@ -112,6 +112,11 @@ export async function claimCheck(db: Client, run: number, now: number, timeoutMs
   return rows[0] ? Number(rows[0].attempts) : null;
 }
 
+/** Tells the other requests a check is still running, so a long replay is not taken over while it works. */
+export async function heartbeat(db: Client, run: number, now: number): Promise<void> {
+  await db.execute({ sql: "UPDATE runs SET check_started_at = ? WHERE id = ? AND state = 'checking'", args: [now, run] });
+}
+
 /** The player's checking runs that have gone `timeoutMs` without a verdict. */
 export async function stalled(db: Client, player: number, now: number, timeoutMs: number): Promise<number[]> {
   const { rows } = await db.execute({ sql: "SELECT id FROM runs WHERE player_id = ? AND state = 'checking' AND check_started_at <= ?", args: [player, now - timeoutMs] });
