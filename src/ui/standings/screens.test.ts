@@ -701,3 +701,16 @@ it('keeps a run unanswered behind an earlier queued one, and sends it after a re
   const view = await reopened.view('normal', KEY);
   expect(view.ok && view.value.you?.name).toBe('Mossy');
 });
+
+it('sends the next run after a submit that threw', async () => {
+  saveRecord({ player: { key: KEY, name: 'Mossy' as PlayerName, known: true }, queue: [], pending: null, told: [] });
+  open(rows(5));
+  const submit = vi.spyOn(client, 'submit').mockRejectedValueOnce(new Error('gzip failed'));
+  screens.afterEndCard(run(), () => {});
+  await settle();
+  expect(loadRecord().queue).toHaveLength(1);
+  window.dispatchEvent(new Event('online'));
+  await settle();
+  expect(submit).toHaveBeenCalledTimes(2);
+  expect(loadRecord().queue).toHaveLength(0);
+});

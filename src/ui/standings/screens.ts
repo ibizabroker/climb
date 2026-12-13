@@ -92,7 +92,7 @@ export function createStandingsScreens({ root, client, sound, pollMs = 4000 }: S
 
   /** Sends one run, after any submit still in flight, and settles the record by the answer. */
   async function send(entry: QueuedRun): Promise<Reply<SubmitOutcome, SubmitCode>> {
-    const reply = sending.then(() => client.submit(entry));
+    const reply = sending.then(() => client.submit(entry)).catch((): Reply<SubmitOutcome, SubmitCode> => ({ ok: false, error: { code: 'unavailable' } }));
     sending = reply;
     const answer = await reply;
     updateRecord((record) => afterSubmit(record, entry, resultOf(answer)));
