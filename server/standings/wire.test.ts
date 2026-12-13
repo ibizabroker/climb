@@ -1,6 +1,6 @@
 import { gzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { MAX_RUN_STEPS, MAX_UPLOAD_BYTES, type RunUpload } from '../../src/standings/contract';
+import { MAX_INFLATED_BYTES, MAX_UPLOAD_BYTES, type RunUpload } from '../../src/standings/contract';
 import { decodeJson, parsePost, parseUpload, readBody } from './wire';
 
 const upload = (steps = 10): RunUpload => ({
@@ -32,7 +32,7 @@ describe('decodeJson', () => {
   });
 
   it('refuses a body that inflates past the limit and one that is not JSON', () => {
-    expect(decodeJson(gzipSync(Buffer.alloc(2 * 1024 * 1024, 32)))).toEqual({ ok: false, fault: 'too-large' });
+    expect(decodeJson(gzipSync(Buffer.alloc(MAX_INFLATED_BYTES + 1, 32)))).toEqual({ ok: false, fault: 'too-large' });
     expect(decodeJson(Buffer.from('{nope'))).toEqual({ ok: false, fault: 'malformed' });
     expect(decodeJson(Buffer.from([0x1f, 0x8b, 1, 2, 3]))).toEqual({ ok: false, fault: 'malformed' });
   });
@@ -43,8 +43,8 @@ describe('parseUpload', () => {
     expect(parseUpload(upload())).toEqual({ ok: true, value: upload() });
   });
 
-  it('refuses a chain over the step cap as too long', () => {
-    expect(parseUpload(upload(MAX_RUN_STEPS))).toEqual({ ok: false, fault: 'too-long' });
+  it('takes a run of any length, since only bytes limit an upload', () => {
+    expect(parseUpload(upload(10 * 3600 * 120)).ok).toBe(true);
   });
 
   it.each([

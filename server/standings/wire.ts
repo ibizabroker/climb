@@ -2,10 +2,8 @@ import { gunzipSync } from 'node:zlib';
 import {
   BOARDS,
   MAX_INFLATED_BYTES,
-  MAX_RUN_STEPS,
   MAX_UPLOAD_BYTES,
   UPLOAD_VERSION,
-  chainSteps,
   type Board,
   type Device,
   type LinkedPiece,
@@ -19,7 +17,7 @@ import { parsePlayerKey } from '../../src/standings/identity';
 import type { FrameRow } from '../../src/sim/replay-frames';
 
 /** What a request can be refused for before the server looks at what it says. */
-export type WireFault = 'malformed' | 'too-large' | 'too-long';
+export type WireFault = 'malformed' | 'too-large';
 
 export type Parsed<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly fault: WireFault };
 
@@ -103,13 +101,12 @@ function parseChain(value: unknown): RunChain | null {
   return { mode: value.mode, first, rest };
 }
 
-/** A whole run as the game sends it, or why it is refused. A chain over `MAX_RUN_STEPS` is `too-long`. */
+/** A whole run as the game sends it, or why it is refused. */
 export function parseUpload(value: unknown): Parsed<RunUpload> {
   if (!isObject(value) || value.v !== UPLOAD_VERSION || !isCount(value.sim)) return fault('malformed');
   const claimed = parseScore(value.claimed);
   const chain = parseChain(value.chain);
   if (!claimed || !chain) return fault('malformed');
-  if (chainSteps(chain) > MAX_RUN_STEPS) return fault('too-long');
   return parsed({ v: UPLOAD_VERSION, sim: value.sim, claimed, chain });
 }
 

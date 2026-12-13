@@ -14,12 +14,15 @@ import type { RunMode } from '../sim/run-types';
 export const SIM_VERSION = 1;
 export const UPLOAD_VERSION = 1;
 
-/** The longest run the board takes, over all its pieces: 41 minutes 40 seconds. */
-export const MAX_RUN_STEPS = 300_000;
-/** The largest request body the server reads, as it arrives. */
-export const MAX_UPLOAD_BYTES = 64 * 1024;
-/** The largest request body after the server inflates it. */
-export const MAX_INFLATED_BYTES = 1024 * 1024;
+/**
+ * A run has no length limit. Only bytes bound an upload. The numbers come from measuring the route replays
+ * (0.08 gzipped and 1.1 inflated bytes a step) and a recording whose input changes every 2 to 3 steps, far beyond
+ * a person (3.0 gzipped and 24.8 inflated MB for 10 hours). These two cover a 10-hour run at that density.
+ */
+/** The largest request body the server reads, as it arrives: 4 MiB. */
+export const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
+/** The largest request body after the server inflates it: 32 MiB. */
+export const MAX_INFLATED_BYTES = 32 * 1024 * 1024;
 /** Rows in one batch of the full board. */
 export const PAGE_SIZE = 50;
 /** Rows at the head of the standings screen. */
@@ -164,7 +167,7 @@ export interface SubmitOutcome {
 export type TransientCode = 'rate-limited' | 'unavailable';
 export type ReadCode = TransientCode | 'malformed';
 export type NameCode = 'name-invalid' | 'name-taken';
-export type SubmitCode = ReadCode | NameCode | 'too-large' | 'too-long' | 'sim-mismatch';
+export type SubmitCode = ReadCode | NameCode | 'too-large' | 'sim-mismatch';
 export type RenameCode = ReadCode | NameCode | 'unknown-player';
 export type ErrorCode = SubmitCode | RenameCode;
 
