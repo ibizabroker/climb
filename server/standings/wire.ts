@@ -13,8 +13,10 @@ import {
   type RunChain,
   type RunUpload,
   type Score,
+  scoreSteps,
 } from '../../src/standings/contract.js';
 import { parsePlayerKey } from '../../src/standings/identity.js';
+import { seedsInClimb } from '../../src/standings/verify.js';
 import type { FrameRow } from '../../src/sim/replay-frames.js';
 
 /** What a request can be refused for before the server looks at what it says. */
@@ -79,10 +81,15 @@ function parseRows(value: unknown): FrameRow[] | null {
   return rows;
 }
 
+/**
+ * A score the game could have counted: every biome takes a step, a death takes one too, and no run holds more seeds
+ * than the climb. A claim of 4 hours or more goes on the board as sent, so these bounds are all that keep its row sane.
+ */
 function parseScore(value: unknown): Score | null {
   if (!isObject(value) || !Array.isArray(value.splits) || value.splits.length !== 3) return null;
-  if (!value.splits.every(isCount) || !isCount(value.deaths) || !isCount(value.collectibles)) return null;
-  return { splits: value.splits as unknown as Score['splits'], deaths: value.deaths, collectibles: value.collectibles };
+  if (!value.splits.every((steps) => isCount(steps) && steps > 0) || !isCount(value.deaths) || !isCount(value.collectibles)) return null;
+  const score: Score = { splits: value.splits as unknown as Score['splits'], deaths: value.deaths, collectibles: value.collectibles };
+  return score.deaths <= scoreSteps(score) && score.collectibles <= seedsInClimb() ? score : null;
 }
 
 const LINKS: readonly PieceLink[] = ['continue', 'restart', 'gate'];

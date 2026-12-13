@@ -1,12 +1,13 @@
 import { gzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { MAX_INFLATED_BYTES, MAX_UPLOAD_BYTES, type RunUpload } from '../../src/standings/contract';
+import { seedsInClimb } from '../../src/standings/verify';
 import { decodeJson, parsePost, parseUpload, readBody } from './wire';
 
 const upload = (steps = 10): RunUpload => ({
   v: 1,
   sim: 1,
-  claimed: { splits: [steps, 5, 0], deaths: 0, collectibles: 4 },
+  claimed: { splits: [steps, 5, 1], deaths: 0, collectibles: 4 },
   chain: { mode: 'normal', first: [[steps, 1, 0, 0, 0, 0]], rest: [{ link: 'gate', frames: [[5, 0, 1, 1, 0, 0]] }] },
 });
 
@@ -51,6 +52,10 @@ describe('parseUpload', () => {
     expect(parseUpload(upload(25 * 3600 * 120)).ok).toBe(true);
   });
 
+  it('takes a claim of every seed in the climb', () => {
+    expect(parseUpload({ ...upload(), claimed: { ...upload().claimed, collectibles: seedsInClimb() } }).ok).toBe(true);
+  });
+
   it('refuses a tiny upload whose chain is longer than its claim', () => {
     const endless = { ...upload(), chain: { ...upload().chain, first: [[Number.MAX_SAFE_INTEGER, 0, 0, 0, 0, 0]] } };
     expect(parseUpload(endless)).toEqual({ ok: false, fault: 'malformed' });
@@ -61,6 +66,9 @@ describe('parseUpload', () => {
     ['a wrong version', { ...upload(), v: 2 }],
     ['a negative death count', { ...upload(), claimed: { splits: [1, 2, 3], deaths: -1, collectibles: 0 } }],
     ['a fractional split', { ...upload(), claimed: { splits: [1.5, 2, 3], deaths: 0, collectibles: 0 } }],
+    ['more collectibles than the climb holds', { ...upload(), claimed: { ...upload().claimed, collectibles: seedsInClimb() + 1 } }],
+    ['a biome of no steps', { ...upload(), claimed: { splits: [10, 0, 5], deaths: 0, collectibles: 0 } }],
+    ['more deaths than steps', { ...upload(), claimed: { ...upload().claimed, deaths: 17 } }],
     ['two splits', { ...upload(), claimed: { splits: [1, 2], deaths: 0, collectibles: 0 } }],
     ['an unknown mode', { ...upload(), chain: { ...upload().chain, mode: 'easy' } }],
     ['an unknown link', { ...upload(), chain: { ...upload().chain, rest: [{ link: 'warp', frames: [] }] } }],

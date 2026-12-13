@@ -32,6 +32,9 @@ function worldFor(id: WorldId): World {
   return world;
 }
 
+/** Seeds in the whole climb: the most collectibles a run can hold. */
+export const seedsInClimb = (): number => LADDER.reduce((sum, id) => sum + worldFor(id).entities.seeds.length, 0);
+
 const inputOf = ([, move, jumpHeld, jumpPressed, dashHeld, dashPressed]: FrameRow): InputFrame => ({
   move,
   jumpHeld: jumpHeld === 1,
