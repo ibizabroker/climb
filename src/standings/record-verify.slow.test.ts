@@ -28,7 +28,6 @@ function play(chain: ChainRecorder, id: WorldId, run: RunState, frames: readonly
   return run;
 }
 
-/** Climbs `ids` on their route replays through the gates, after `chain`'s own start. */
 function climb(chain: ChainRecorder, mode: 'normal' | 'gamer', ids: WorldId[], suffix: string) {
   const splits: number[] = [];
   for (const [i, id] of ids.entries()) {

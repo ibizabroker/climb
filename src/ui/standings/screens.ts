@@ -95,11 +95,7 @@ export function createStandingsScreens({ root, client, sound, pollMs = 4000 }: S
     updateRecord((record) => ({ ...record, player }));
   }
 
-  /**
-   * Sends a run that waits in the queue until the server answers, so a screen or a tab closed while it goes loses
-   * neither the run nor the key that owns the name. A refusal takes it out again, and a first name with it.
-   */
-  async function send(player: Player, run: RunUpload) {
+  async function queueAndSend(player: Player, run: RunUpload) {
     const before = loadRecord().player;
     const entry = { ...player, device: device(), run };
     updateRecord((record) => ({ ...record, player, queue: queueRun(record.queue, entry) }));
@@ -132,7 +128,7 @@ export function createStandingsScreens({ root, client, sound, pollMs = 4000 }: S
         if (!name) return dialog.say(reasonText({ code: 'name-invalid' }), true);
         dialog.lock(true);
         dialog.say('Adding your climb...');
-        const reply = await send({ key, name }, run);
+        const reply = await queueAndSend({ key, name }, run);
         if (mine !== epoch) return;
         dialog.lock(false);
         if (reply.ok)
@@ -151,7 +147,7 @@ export function createStandingsScreens({ root, client, sound, pollMs = 4000 }: S
   async function sendAsReturning(run: RunUpload, player: Player): Promise<void> {
     showBoard(run.chain.mode, { notice: 'Sending your climb...', wait: true });
     const mine = epoch;
-    const reply = await send(player, run);
+    const reply = await queueAndSend(player, run);
     if (mine !== epoch) return;
     if (reply.ok)
       return showBoard(run.chain.mode, {
