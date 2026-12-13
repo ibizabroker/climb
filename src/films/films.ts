@@ -43,9 +43,9 @@ export const FILMS: Readonly<Partial<Record<FilmSlot, Film>>> = {
   'biome1-start': film('biome1-start'),
   'biome1-end': film('biome1-end'),
   'biome2-start': film('biome2-start'),
-  'biome2-end': film('biome2-end'),
+  'biome2-end': film('biome2-end', true),
   'biome3-start': film('biome3-start'),
-  'biome3-end': film('biome3-end'),
+  'biome3-end': film('biome3-end', true),
 };
 
 /** The slot at one edge of a biome, or none for a world outside the climb. */
