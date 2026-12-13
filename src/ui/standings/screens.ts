@@ -95,12 +95,18 @@ export function createStandingsScreens({ root, client, sound, pollMs = 4000 }: S
     updateRecord((record) => ({ ...record, player }));
   }
 
-  function queue(player: Player, run: RunUpload): void {
-    updateRecord((record) => ({
-      ...record,
-      player,
-      queue: queueRun(record.queue, { ...player, device: device(), run }),
-    }));
+  /**
+   * Sends a run that waits in the queue until the server answers, so a screen or a tab closed while it goes loses
+   * neither the run nor the key that owns the name. A refusal takes it out again, and a first name with it.
+   */
+  async function send(player: Player, run: RunUpload) {
+    const before = loadRecord().player;
+    const entry = { ...player, device: device(), run };
+    updateRecord((record) => ({ ...record, player, queue: queueRun(record.queue, entry) }));
+    const reply = await client.submit(entry);
+    if (reply.ok || !isTransient(reply.error.code))
+      updateRecord((record) => ({ ...record, player: reply.ok ? player : before, queue: withoutBoard(record.queue, run.chain.mode) }));
+    return reply;
   }
 
   function askName(run: RunUpload): void {
@@ -126,20 +132,15 @@ export function createStandingsScreens({ root, client, sound, pollMs = 4000 }: S
         if (!name) return dialog.say(reasonText({ code: 'name-invalid' }), true);
         dialog.lock(true);
         dialog.say('Adding your climb...');
-        const reply = await client.submit({ key, name, device: device(), run });
+        const reply = await send({ key, name }, run);
         if (mine !== epoch) return;
         dialog.lock(false);
-        if (reply.ok) {
-          remember({ key, name });
+        if (reply.ok)
           return showBoard(run.chain.mode, {
             view: reply.value.view,
             notice: reply.value.kept ? undefined : SLOWER,
           });
-        }
-        if (isTransient(reply.error.code)) {
-          queue({ key, name }, run);
-          return showBoard(run.chain.mode);
-        }
+        if (isTransient(reply.error.code)) return showBoard(run.chain.mode);
         dialog.say(reasonText(reply.error), true);
         if (reply.error.code !== 'name-taken' && reply.error.code !== 'name-invalid') dialog.submit.hidden = true;
       },
@@ -150,17 +151,14 @@ export function createStandingsScreens({ root, client, sound, pollMs = 4000 }: S
   async function sendAsReturning(run: RunUpload, player: Player): Promise<void> {
     showBoard(run.chain.mode, { notice: 'Sending your climb...', wait: true });
     const mine = epoch;
-    const reply = await client.submit({ ...player, device: device(), run });
+    const reply = await send(player, run);
     if (mine !== epoch) return;
     if (reply.ok)
       return showBoard(run.chain.mode, {
         view: reply.value.view,
         notice: reply.value.kept ? undefined : SLOWER,
       });
-    if (isTransient(reply.error.code)) {
-      queue(player, run);
-      return showBoard(run.chain.mode);
-    }
+    if (isTransient(reply.error.code)) return showBoard(run.chain.mode);
     showBoard(run.chain.mode, {
       notice: `Your climb was not added. ${reasonText(reply.error)}`,
     });
