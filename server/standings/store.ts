@@ -172,7 +172,8 @@ export async function confirm(db: Client, run: number, score: Score, verified = 
 
 /**
  * Removes a checking run the replay does not bear out. The player's confirmed run stays. A player left with no run at
- * all is removed too, so a name is only held for good by a run the replay confirmed.
+ * all is removed too, so a name is only held for good by a confirmed run: one the replay bore out, or a claim of
+ * `REPLAY_BELOW_STEPS` or more, taken unreplayed.
  */
 export async function reject(db: Client, run: number): Promise<void> {
   const tx = await db.transaction('write');
