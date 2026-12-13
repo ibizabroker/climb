@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { parseSeen } from '../store/films';
-import { filmAt, FILM_SLOTS, FILMS, skippable, slotOf, type Film } from './films';
+import { filmAt, FILM_SLOTS, FILMS, shapeOf, skippable, slotOf, type Film } from './films';
 
-const locked: Film = { sources: [{ src: '/a.mp4', type: 'video/mp4' }], replacesScene: false, lockedFirstTime: true };
+const source = { src: '/a.mp4', type: 'video/mp4' };
+const locked: Film = { sources: { tall: source, wide: source }, replacesScene: false, lockedFirstTime: true };
 
 describe('film slots', () => {
   it('names the start and the end of each biome, and nothing else', () => {
@@ -18,8 +19,21 @@ describe('film slots', () => {
     expect(filmAt('biome2-start', {})).toBeNull();
   });
 
-  it('holds a film with a source for every slot, MP4 first', () => {
-    for (const slot of FILM_SLOTS) expect(FILMS[slot]?.sources[0]?.type).toMatch(/^video\/mp4/);
+  it('holds a tall and a wide MP4 for every slot, each under its own folder', () => {
+    for (const slot of FILM_SLOTS) {
+      expect(FILMS[slot]?.sources.tall).toMatchObject({ src: `/films/tall/${slot}.mp4`, type: expect.stringMatching(/^video\/mp4/) });
+      expect(FILMS[slot]?.sources.wide).toMatchObject({ src: `/films/wide/${slot}.mp4`, type: expect.stringMatching(/^video\/mp4/) });
+    }
+  });
+});
+
+describe('film shape', () => {
+  it('picks wide for a window as wide as it is high, and tall otherwise', () => {
+    expect(shapeOf(1440, 900)).toBe('wide');
+    expect(shapeOf(2560, 1080)).toBe('wide');
+    expect(shapeOf(900, 900)).toBe('wide');
+    expect(shapeOf(390, 844)).toBe('tall');
+    expect(shapeOf(800, 1200)).toBe('tall');
   });
 });
 

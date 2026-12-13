@@ -1,4 +1,4 @@
-/* Exactly the game column: --column-left and --column-width are set on #app as the stage places it. */
+/* A tall film fills exactly the game column: --column-left and --column-width are set on #app as the stage places it. */
 .film {
   position: absolute;
   top: 0;
@@ -11,6 +11,14 @@
   opacity: 0;
   transition: opacity var(--film-fade, 600ms) linear;
   touch-action: none;
+}
+
+/* A wide film fills the whole window, and crops what its 16:9 picture overflows. */
+.film--wide {
+  position: fixed;
+  inset: 0;
+  left: 0;
+  width: auto;
 }
 
 .film[hidden] {
@@ -26,4 +34,8 @@
   opacity: 0;
   transition: opacity var(--film-fade, 600ms) linear;
   pointer-events: none;
+}
+
+.film--wide video {
+  object-fit: cover;
 }
