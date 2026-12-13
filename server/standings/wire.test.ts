@@ -6,7 +6,7 @@ import { decodeJson, parsePost, parseUpload, readBody } from './wire';
 const upload = (steps = 10): RunUpload => ({
   v: 1,
   sim: 1,
-  claimed: { splits: [1, 2, 3], deaths: 0, collectibles: 4 },
+  claimed: { splits: [steps, 5, 0], deaths: 0, collectibles: 4 },
   chain: { mode: 'normal', first: [[steps, 1, 0, 0, 0, 0]], rest: [{ link: 'gate', frames: [[5, 0, 1, 1, 0, 0]] }] },
 });
 
@@ -43,8 +43,13 @@ describe('parseUpload', () => {
     expect(parseUpload(upload())).toEqual({ ok: true, value: upload() });
   });
 
-  it('takes a run of any length, since only bytes limit an upload', () => {
+  it('takes a long run whose chain fits its claim', () => {
     expect(parseUpload(upload(10 * 3600 * 120)).ok).toBe(true);
+  });
+
+  it('refuses a tiny upload whose chain is longer than its claim', () => {
+    const endless = { ...upload(), chain: { ...upload().chain, first: [[Number.MAX_SAFE_INTEGER, 0, 0, 0, 0, 0]] } };
+    expect(parseUpload(endless)).toEqual({ ok: false, fault: 'malformed' });
   });
 
   it.each([

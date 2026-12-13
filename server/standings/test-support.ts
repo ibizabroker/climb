@@ -3,11 +3,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { SIM_VERSION, type Board, type RunChain, type RunUpload, type Score, type Verdict } from '../../src/standings/contract';
+import type { FrameRow } from '../../src/sim/replay-frames';
 import { migrate, openDatabase } from './db';
 import { handleStandings, type Standings } from './handler';
 import { DEFAULT_LIMITS } from './limits';
 
 export type Outcome = 'match' | 'slow-by-one' | 'unfinished' | 'throws';
+
+/** A run's id in the moves of one-step rows, its bits, so the chain stays far shorter than any claim a test makes. */
+const rowsOf = (id: number): FrameRow[] => [...id.toString(2)].map((bit) => [1, bit === '1' ? 1 : 0, 0, 0, 0, 0]);
+export const idOf = (chain: RunChain): number => parseInt(chain.first.map((row) => (row[1] === 1 ? '1' : '0')).join(''), 2);
 
 /**
  * A server on a temporary database, with a fake verifier. Each run built by `runOf` has a first row of its own, and the
@@ -32,7 +37,7 @@ export async function testServer(overrides: Partial<Standings> = {}) {
     sliceSteps: 2,
     maxAttempts: 3,
     verify: (chain: RunChain) => {
-      const id = chain.first[0]?.[0] ?? 0;
+      const id = idOf(chain);
       const plan = plans.get(id);
       let slices = 0;
       return {
@@ -56,7 +61,7 @@ export async function testServer(overrides: Partial<Standings> = {}) {
     const score: Score = { splits: [total - 2, 1, 1], deaths: options.deaths ?? 0, collectibles: options.collectibles ?? 0 };
     const id = nonce++;
     plans.set(id, { score, outcome: options.outcome ?? 'match' });
-    return { v: 1, sim: SIM_VERSION, claimed: score, chain: { mode: options.mode ?? 'normal', first: [[id, 1, 0, 0, 0, 0]], rest: [] } };
+    return { v: 1, sim: SIM_VERSION, claimed: score, chain: { mode: options.mode ?? 'normal', first: rowsOf(id), rest: [] } };
   };
 
   const url = (query: Record<string, string>) => `http://local/api/standings?${new URLSearchParams(query)}`;

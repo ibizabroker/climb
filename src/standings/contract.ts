@@ -89,6 +89,13 @@ export interface RunChain {
 export const chainSteps = (chain: RunChain): number =>
   [chain.first, ...chain.rest.map((piece) => piece.frames)].reduce((sum, rows) => rows.reduce((steps, row) => steps + row[0], sum), 0);
 
+/**
+ * Whether a chain is no longer than its claimed score allows. The biome clocks count one step for each step the chain
+ * holds, with two exceptions: a Normal Restart counts a step the chain does not hold, and a Gamer respawn above Biome 1
+ * holds a step the clock does not count. So an honest chain holds at most the claimed time plus one step for each death.
+ */
+export const chainFits = (chain: RunChain, claimed: Score): boolean => chainSteps(chain) <= scoreSteps(claimed) + claimed.deaths;
+
 /** A whole run as the game sends it. */
 export interface RunUpload {
   readonly v: typeof UPLOAD_VERSION;
@@ -103,7 +110,9 @@ export type RejectReason =
   /** A link the game could not have made, or frames after the step that finished a biome. */
   | 'broken-chain'
   /** The chain ends before the crown. */
-  | 'unfinished';
+  | 'unfinished'
+  /** The replay's clock in a biome passed the time the upload claims for it, so the replay stopped there. */
+  | 'past-claim';
 
 /** What replaying a chain under the canonical tuning and start found. */
 export type Verdict = { readonly ok: true; readonly score: Score } | { readonly ok: false; readonly reason: RejectReason };

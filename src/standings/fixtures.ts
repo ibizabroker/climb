@@ -4,7 +4,7 @@ import biome2 from '../../scripts/replays/biome-2-clear.json';
 import biome3 from '../../scripts/replays/biome-3-clear.json';
 import { encodeFrames, parseFrameRows, type FrameRow } from '../sim/replay-frames';
 import type { RunState } from '../sim/run-types';
-import type { RunChain, Verdict } from './contract';
+import type { RunChain, Score, Verdict } from './contract';
 import { replayChain } from './verify';
 
 /** The first `steps` steps of `rows`, the last row cut short where it runs past them. */
@@ -117,8 +117,8 @@ export function runDigest(run: RunState): string {
 }
 
 /** A chain's verdict and the digest of the run it ends on, replayed in slices of `slice` steps. */
-export function replayDigest(chain: RunChain, slice = Infinity): { readonly verdict: Verdict; readonly digest: string } {
-  const replaying = replayChain(chain);
+export function replayDigest(chain: RunChain, slice = Infinity, claimed?: Score): { readonly verdict: Verdict; readonly digest: string } {
+  const replaying = replayChain(chain, claimed);
   let verdict = replaying.advance(slice);
   while (!verdict) verdict = replaying.advance(slice);
   return { verdict, digest: runDigest(replaying.run()) };

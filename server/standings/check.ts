@@ -3,8 +3,8 @@ import type { Score, RunChain } from '../../src/standings/contract';
 import type { Verification } from '../../src/standings/verify';
 import * as store from './store';
 
-/** Replays a chain. The real one is `verifyRun` from `src/standings/verify.ts`, and a test passes a fake. */
-export type Verifier = (chain: RunChain) => Verification;
+/** Replays a chain against its claim. The real one is `verifyRun` from `src/standings/verify.ts`, and a test passes a fake. */
+export type Verifier = (chain: RunChain, claimed: Score) => Verification;
 
 export interface Checking {
   readonly db: Client;
@@ -37,7 +37,7 @@ export async function checkRun(checking: Checking, run: number): Promise<void> {
   const pending = await store.checking(db, run);
   if (!pending) return;
   try {
-    const verification = checking.verify(pending.chain);
+    const verification = checking.verify(pending.chain, pending.claimed);
     let verdict = verification.advance(checking.sliceSteps);
     let beat = checking.now();
     while (!verdict) {

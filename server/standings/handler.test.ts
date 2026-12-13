@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_UPLOAD_BYTES, type StandingsView, type SubmitOutcome, type WireReply } from '../../src/standings/contract';
 import { DEFAULT_LIMITS } from './limits';
-import { testServer, type TestServer } from './test-support';
+import { idOf, testServer, type TestServer } from './test-support';
 
 const ANN = 'UMBO-7QK2-M9XF';
 const BEA = 'UMBO-AAAA-BBBB';
@@ -264,9 +264,8 @@ describe('verification', () => {
     const run = server.runOf(900, { outcome: 'throws' });
     await server.submit(ANN, 'Ann', run);
     await server.drain();
-    const id = run.chain.first[0]![0];
     const real = server.standings.verify;
-    const flaky = { ...server.standings, verify: (chain: typeof run.chain) => (chain.first[0]![0] === id ? { advance: () => ({ ok: true as const, score: run.claimed }) } : real(chain)) };
+    const flaky = { ...server.standings, verify: (chain: typeof run.chain, claimed: typeof run.claimed) => (idOf(chain) === idOf(run.chain) ? { advance: () => ({ ok: true as const, score: run.claimed }) } : real(chain, claimed)) };
     server.advance(61_000);
     const { recheck } = await import('./check');
     await recheck(flaky, 1);
