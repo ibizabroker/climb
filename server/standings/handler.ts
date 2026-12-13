@@ -13,7 +13,7 @@ import {
 } from '../../src/standings/contract';
 import { nameKey, parseName } from '../../src/standings/identity';
 import { NOBODY, pageOf, viewOf } from './board';
-import { checkRun, recheck, type Checking } from './check';
+import { checkRun, sweep, type Checking } from './check';
 import { exhausted, hit, type Limit, type Limits } from './limits';
 import * as store from './store';
 import { decodeJson, parseBoard, parseKey, parsePost, readBody, type RawPost } from './wire';
@@ -80,7 +80,6 @@ async function read(standings: Standings, request: Request, who: string): Promis
   if (!board || (op !== 'view' && op !== 'page') || (header !== null && !key)) return fail('malformed');
   const player = await playerOf(standings, who, key);
   if (player instanceof Response) return player;
-  if (player) standings.waitUntil(recheck(standings, player.id));
   if (op === 'view') return ok(await viewOf(standings.db, board, player));
   const from = Number(query.get('from') ?? 0);
   if (!Number.isSafeInteger(from) || from < 0) return fail('malformed');
@@ -146,6 +145,7 @@ export async function handleStandings(request: Request, standings: Standings): P
     const who = caller(request, standings.pepper);
     const slow = await throttled(standings, `any:${who}`, standings.limits.any);
     if (slow) return slow;
+    standings.waitUntil(sweep(standings));
     if (request.method === 'GET') return await read(standings, request, who);
     if (request.method === 'POST') return await write(standings, request, who);
     return fail('malformed');

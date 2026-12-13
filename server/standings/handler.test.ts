@@ -200,7 +200,7 @@ describe('verification', () => {
     expect(view.top[0]?.score.splits.reduce((a, b) => a + b)).toBe(900);
   });
 
-  it('checks a stalled run again when its player next asks, and gives up after the attempts', async () => {
+  it("checks a stalled run again on anyone's request, and gives up after the attempts", async () => {
     const server = await testServer();
     const run = server.runOf(900, { outcome: 'throws' });
     await server.submit(ANN, 'Ann', run);
@@ -208,13 +208,13 @@ describe('verification', () => {
     expect((await value<StandingsView>(await server.get({ op: 'view', board: 'normal' }, ANN))).you?.latest).toBe('checking');
 
     server.advance(30_000);
-    await server.get({ op: 'view', board: 'normal' }, ANN);
+    await server.get({ op: 'view', board: 'normal' }, undefined, '7.7.7.7');
     await server.drain();
     expect(server.replayed).toHaveLength(1);
 
     for (let i = 0; i < 2; i++) {
       server.advance(61_000);
-      await server.get({ op: 'view', board: 'normal' }, ANN);
+      await server.get({ op: 'view', board: 'gamer' }, undefined, '7.7.7.7');
       await server.drain();
     }
     expect((await value<StandingsView>(await server.get({ op: 'view', board: 'normal' }, ANN))).you?.latest).toBe('rejected');
@@ -233,10 +233,10 @@ describe('verification', () => {
     held.server = server;
     const ran = server.runOf(900);
     await server.submit(ANN, 'Ann', ran);
-    const { recheck } = await import('./check');
+    const { sweep } = await import('./check');
     for (let i = 0; i < 12; i++) {
       await new Promise((resolve) => setTimeout(resolve, 0));
-      await recheck(server.standings, 1);
+      await sweep(server.standings);
     }
     await server.drain();
     expect(calls).toBe(1);
@@ -248,14 +248,14 @@ describe('verification', () => {
     await server.submit(ANN, 'Ann', server.runOf(900));
     await server.drain();
     const { claimCheck } = await import('./store');
-    const { recheck } = await import('./check');
+    const { sweep } = await import('./check');
     await server.db.execute("UPDATE runs SET state = 'checking'");
     for (let i = 0; i < 3; i++) {
       server.advance(61_000);
       await claimCheck(server.db, 1, server.standings.now(), 60_000);
     }
     server.advance(61_000);
-    await recheck(server.standings, 1);
+    await sweep(server.standings);
     expect((await value<StandingsView>(await server.get({ op: 'view', board: 'normal' }, ANN))).you?.latest).toBe('rejected');
   });
 
@@ -267,8 +267,8 @@ describe('verification', () => {
     const real = server.standings.verify;
     const flaky = { ...server.standings, verify: (chain: typeof run.chain, claimed: typeof run.claimed) => (idOf(chain) === idOf(run.chain) ? { advance: () => ({ ok: true as const, score: run.claimed }) } : real(chain, claimed)) };
     server.advance(61_000);
-    const { recheck } = await import('./check');
-    await recheck(flaky, 1);
+    const { sweep } = await import('./check');
+    await sweep(flaky);
     expect((await value<StandingsView>(await server.get({ op: 'view', board: 'normal' }))).count).toBe(1);
   });
 });
