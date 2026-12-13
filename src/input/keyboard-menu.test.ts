@@ -4,7 +4,9 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { IDLE_FRAME } from '../sim/types';
 import { DEFAULT_SETTINGS } from '../store/settings';
 import { PLAYING } from '../ui/app';
+import { createMockClient } from '../standings/mock-client';
 import { createMenu } from '../ui/menu';
+import { createStandingsScreens } from '../ui/standings/screens';
 import { DEFAULT_BINDINGS } from './bindings';
 import { createIntents, KEPT_THROUGH_MENUS, type Intents } from './intents';
 import { bindKeyboard } from './keyboard';
@@ -90,4 +92,24 @@ it('walks with a key pressed while a debug-panel checkbox has focus, and stops w
   box.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyA', bubbles: true, cancelable: true }));
   expect(intents.sampleFrame(LATER).move).toBe(0);
   gui.destroy();
+});
+
+it('gives the standings screens every key while they are open, so the title under them does not act', () => {
+  menu.show(PLAYING);
+  const screens = createStandingsScreens({ root, client: createMockClient(), sound: () => {} });
+  const dispatched: unknown[] = [];
+  const title = createMenu({ root, settings: DEFAULT_SETTINGS, dispatch: (action) => void dispatched.push(action), hasSave: () => false, climb: () => ({ biome: 'Biome 1', mode: 'normal', lanterns: [], umbo: 0 }), sound: () => {}, onSettings: () => {}, onQuality: () => {}, onStandings: screens.open });
+  title.show({ kind: 'title' });
+  key('keydown', 'ArrowDown');
+  key('keydown', 'Enter');
+  expect(dispatched).toEqual([]);
+  expect(root.querySelector<HTMLElement>('#standings')?.hidden).toBe(false);
+  key('keydown', 'Enter');
+  expect(dispatched).toEqual([]);
+  key('keydown', 'Escape');
+  expect(root.querySelector<HTMLElement>('#standings')?.hidden).toBe(true);
+  expect(dispatched).toEqual([]);
+  key('keydown', 'ArrowDown');
+  key('keydown', 'Enter');
+  expect(dispatched).toEqual([{ kind: 'settings' }]);
 });
