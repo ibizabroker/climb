@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { isIPv6 } from 'node:net';
 import type { Client } from '@libsql/client';
 import {
   KEY_HEADER,
@@ -46,10 +47,24 @@ function fail(code: ErrorCode, retryAfterS?: number): Response {
   return Response.json({ ok: false, error } satisfies WireReply<never, ErrorCode>, { status: STATUS[code], headers });
 }
 
-/** The caller's address, hashed, so the database holds no address. */
+/**
+ * The block a caller's limits count against: an IPv4 address, or the /64 of an IPv6 one, since one home or phone is
+ * given a whole /64 and could take a new address for each request.
+ */
+export function addressBlock(address: string): string {
+  if (!isIPv6(address)) return address;
+  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(address);
+  if (mapped) return mapped[1]!;
+  const [head = '', tail] = address.split('::');
+  const left = head ? head.split(':') : [];
+  const groups = tail === undefined ? left : [...left, ...Array<string>(8 - left.length - (tail ? tail.split(':').length : 0)).fill('0')];
+  return `${groups.slice(0, 4).map((group) => parseInt(group, 16).toString(16)).join(':')}::/64`;
+}
+
+/** The caller's address block, hashed, so the database holds no address. */
 function caller(request: Request, pepper: string): string {
   const address = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || request.headers.get('x-real-ip') || 'unknown';
-  return createHash('sha256').update(`${pepper}:ip:${address}`).digest('hex').slice(0, 24);
+  return createHash('sha256').update(`${pepper}:ip:${addressBlock(address)}`).digest('hex').slice(0, 24);
 }
 
 /** A rate-limit answer, or null when the caller may go on. */

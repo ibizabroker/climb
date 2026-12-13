@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_UPLOAD_BYTES, type StandingsView, type SubmitOutcome, type WireReply } from '../../src/standings/contract';
 import { DEFAULT_LIMITS } from './limits';
+import { addressBlock } from './handler';
 import { idOf, testServer, type TestServer } from './test-support';
 
 const ANN = 'UMBO-7QK2-M9XF';
@@ -344,6 +345,14 @@ describe('abuse limits', () => {
     await server.submit(ANN, 'Ann', server.runOf(900));
     expect(await code(await server.submit(BEA, 'Ann', server.runOf(900)))).toBe('name-taken');
     expect(await code(await server.submit(ANN, 'Ann', server.runOf(800)))).toBe('rate-limited');
+  });
+
+  it('counts an IPv6 caller by its /64, and an IPv4 caller by its address', () => {
+    expect(addressBlock('2001:db8:1:2:aaaa::1')).toBe('2001:db8:1:2::/64');
+    expect(addressBlock('2001:0db8:0001:0002:ffff:ffff:ffff:ffff')).toBe('2001:db8:1:2::/64');
+    expect(addressBlock('2001:db8::7')).toBe('2001:db8:0:0::/64');
+    expect(addressBlock('::ffff:203.0.113.7')).toBe('203.0.113.7');
+    expect(addressBlock('203.0.113.7')).toBe('203.0.113.7');
   });
 
   it('answers unavailable when the database fails', async () => {
