@@ -26,12 +26,16 @@ export async function rename(db: Client, player: number, name: PlayerName, nameK
   await db.execute({ sql: 'UPDATE players SET name = ?, name_key = ? WHERE id = ?', args: [name, nameKey, player] });
 }
 
-/** The player's best run on `board`, stored or still checking. */
-export async function bestScore(db: Client, player: number, board: Board): Promise<Score | null> {
+/**
+ * The player's best run on `board`: confirmed, or checking with a sign of life since `staleBefore`. A run whose check
+ * stalled does not count, so a later run can take its place instead of being turned away by a claim nobody is checking.
+ */
+export async function bestScore(db: Client, player: number, board: Board, staleBefore: number): Promise<Score | null> {
   const { rows } = await db.execute({
     sql: `SELECT split1, split2, split3, deaths, collectibles FROM runs WHERE player_id = ? AND board = ?
+          AND (state = 'confirmed' OR check_started_at > ? OR submitted_at > ?)
           ORDER BY total, deaths, collectibles DESC LIMIT 1`,
-    args: [player, board],
+    args: [player, board, staleBefore, staleBefore],
   });
   const row = rows[0];
   return row ? { splits: [Number(row.split1), Number(row.split2), Number(row.split3)], deaths: Number(row.deaths), collectibles: Number(row.collectibles) } : null;

@@ -120,7 +120,7 @@ async function submit(standings: Standings, who: string, post: Extract<RawPost, 
     player = await store.playerByKeyHash(db, hash);
     if (!player) return fail('name-taken');
   }
-  const best = await store.bestScore(db, player.id, board);
+  const best = await store.bestScore(db, player.id, board, run.now - standings.timeoutMs);
   if (best && compareScores(upload.claimed, best) >= 0) return ok({ kept: false, view: await viewOf(db, board, player) } satisfies SubmitOutcome);
   await store.addRun(db, hash, run);
   return checked(standings, board, hash);
@@ -166,10 +166,10 @@ export async function handleStandings(request: Request, standings: Standings): P
     const who = caller(request, standings.pepper);
     const slow = await throttled(standings, `any:${who}`, standings.limits.any);
     if (slow) return slow;
+    const response = request.method === 'GET' ? await read(standings, request, who) : request.method === 'POST' ? await write(standings, request, who) : fail('malformed');
+    // After the answer, so the sweep never revives a stalled check this request has just weighed.
     standings.waitUntil(sweep(standings));
-    if (request.method === 'GET') return await read(standings, request, who);
-    if (request.method === 'POST') return await write(standings, request, who);
-    return fail('malformed');
+    return response;
   } catch (error) {
     console.error('standings: request failed', error);
     return fail('unavailable');
