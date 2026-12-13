@@ -1,0 +1,470 @@
+// @vitest-environment happy-dom
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { createMockClient, type MockClient, type SeedRow } from '../../standings/mock-client';
+import { SIM_VERSION, UPLOAD_VERSION, type Board, type PlayerKey, type PlayerName, type RunUpload } from '../../standings/contract';
+import { CLIMBS_STORAGE_KEY } from '../../store/climbs';
+import { loadRecord, saveRecord } from '../../store/standings';
+import { createStandingsScreens, type StandingsScreens } from './screens';
+
+const KEY = 'UMBO-7QK2-M9XF' as PlayerKey;
+const POLL_MS = 1000;
+const STEPS = 120;
+
+let root: HTMLElement;
+let client: MockClient;
+let screens: StandingsScreens;
+let coarse = false;
+let listeners: [string, EventListener, AddEventListenerOptions | boolean | undefined][];
+
+const rows = (count: number, board: Board = 'normal'): SeedRow[] =>
+  Array.from({ length: count }, (_, i) => ({
+    board,
+    name: `Climber ${String(i + 1).padStart(3, '0')}` as PlayerName,
+    score: { splits: [(100 + i) * STEPS, 200 * STEPS, 300 * STEPS] as const, deaths: i % 7, collectibles: 10 },
+    device: i % 2 ? 'phone' : 'desktop',
+    at: `2026-12-${String((i % 28) + 1).padStart(2, '0')}T10:00:00.000Z`,
+  }));
+
+/** A run that is slower than every seeded row, unless `seconds` says otherwise. */
+const run = (mode: Board = 'normal', seconds = 900): RunUpload => ({
+  v: UPLOAD_VERSION,
+  sim: SIM_VERSION,
+  claimed: { splits: [(seconds / 3) * STEPS, (seconds / 3) * STEPS, (seconds / 3) * STEPS], deaths: 4, collectibles: 12 },
+  chain: { mode, first: [], rest: [] },
+});
+
+const open = (seed: SeedRow[] = [], pollMs = POLL_MS): void => {
+  client = createMockClient(seed);
+  screens = createStandingsScreens({ root, client, sound: () => {}, pollMs });
+};
+const q = <T extends Element = HTMLElement>(selector: string): T | null => root.querySelector<T>(selector);
+const all = (selector: string): HTMLElement[] => [...root.querySelectorAll<HTMLElement>(selector)];
+const text = (selector: string): string => q(selector)?.textContent ?? '';
+const button = (label: string): HTMLElement => {
+  const found = all('button').find((node) => node.textContent === label && !node.hidden);
+  if (!found) throw new Error(`no button "${label}" in ${all('button').map((node) => node.textContent)}`);
+  return found;
+};
+const settle = async (): Promise<void> => {
+  for (let i = 0; i < 6; i++) await Promise.resolve();
+  await vi.advanceTimersByTimeAsync(0);
+};
+const press = (code: string, target: EventTarget = document.body): KeyboardEvent => {
+  const event = new KeyboardEvent('keydown', { code, bubbles: true, cancelable: true });
+  target.dispatchEvent(event);
+  return event;
+};
+const type = (name: string): void => {
+  const input = q<HTMLInputElement>('.st-input');
+  if (!input) throw new Error('no name field');
+  input.value = name;
+};
+const addMyClimb = async (name: string): Promise<void> => {
+  type(name);
+  button('Add my climb').click();
+  await settle();
+};
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  listeners = [];
+  const add = window.addEventListener.bind(window);
+  vi.spyOn(window, 'addEventListener').mockImplementation((type, listener, options) => {
+    listeners.push([type, listener as EventListener, options]);
+    add(type, listener, options);
+  });
+  coarse = false;
+  window.matchMedia = ((query: string) => ({
+    matches: query.includes('coarse') && coarse,
+    media: query,
+    addEventListener() {},
+    removeEventListener() {},
+  })) as unknown as typeof window.matchMedia;
+  localStorage.clear();
+  root = document.createElement('div');
+  document.body.append(root);
+});
+
+afterEach(() => {
+  for (const [type, listener, options] of listeners) window.removeEventListener(type, listener, options);
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+  root.remove();
+});
+
+it('asks a first-time player with a run to add the climb, with its time, deaths and seeds', () => {
+  open(rows(5));
+  screens.afterEndCard(run(), () => {});
+  expect(text('.st-dialog-title')).toBe('Add your climb to the Global Standings?');
+  expect(text('.st-facts')).toBe('Time15:00.0Deaths4Seeds12');
+  expect(all('button').map((node) => node.textContent)).toEqual(['Add my climb', 'Not now']);
+  expect(text('.st-small')).toBe('Only your best time is kept. You can change your name later.');
+});
+
+it('"Not now" leaves, keeps the run off the board, and asks again after the next run', async () => {
+  open(rows(5));
+  const done = vi.fn();
+  screens.afterEndCard(run(), done);
+  button('Not now').click();
+  expect(done).toHaveBeenCalledTimes(1);
+  expect(loadRecord().player).toBeNull();
+  const board = await client.view('normal', null);
+  expect(board.ok && board.value.count).toBe(5);
+  screens.afterEndCard(run(), () => {});
+  expect(q('.st-dialog-title')).not.toBeNull();
+});
+
+it('"Add my climb" stores the name and key, shows the board with your row marked checking, and calls done only on leaving', async () => {
+  open(rows(5));
+  const done = vi.fn();
+  screens.afterEndCard(run(), done);
+  await addMyClimb('  Mossy  ');
+  expect(loadRecord().player).toMatchObject({ name: 'Mossy' });
+  expect(text('.st-title')).toBe('Global Standings');
+  expect(text('.st-place')).toBe('#6 of 6');
+  expect(text('.st-you .st-checking')).toBe('checking');
+  expect(done).not.toHaveBeenCalled();
+  button('Close').click();
+  expect(done).toHaveBeenCalledTimes(1);
+});
+
+it('refuses a bad name in the dialog and says a taken name is taken, then takes another', async () => {
+  open(rows(5));
+  screens.afterEndCard(run(), () => {});
+  await addMyClimb('ab');
+  expect(text('.st-message')).toContain('3 to 16');
+  await addMyClimb('climber 001');
+  expect(text('.st-message')).toBe('That name is taken. Try another.');
+  expect(loadRecord().player).toBeNull();
+  await addMyClimb('Fresh Name');
+  expect(loadRecord().player?.name).toBe('Fresh Name');
+});
+
+it('asks for the view again while the run is checking and drops the mark once it is confirmed', async () => {
+  open(rows(5));
+  screens.afterEndCard(run(), () => {});
+  await addMyClimb('Mossy');
+  expect(q('.st-checking')).not.toBeNull();
+  client.settle('confirmed');
+  await vi.advanceTimersByTimeAsync(POLL_MS);
+  expect(q('.st-checking')).toBeNull();
+  expect(text('.st-you .st-name')).toBe('Mossy');
+});
+
+it('stops asking when the screens close', async () => {
+  open(rows(5));
+  screens.afterEndCard(run(), () => {});
+  await addMyClimb('Mossy');
+  const view = vi.spyOn(client, 'view');
+  button('Close').click();
+  await vi.advanceTimersByTimeAsync(POLL_MS * 5);
+  expect(view).not.toHaveBeenCalled();
+});
+
+it('tells the player once when the run was rejected', async () => {
+  open(rows(5));
+  screens.afterEndCard(run(), () => {});
+  await addMyClimb('Mossy');
+  client.settle('rejected');
+  await vi.advanceTimersByTimeAsync(POLL_MS);
+  expect(text('.st-notice')).toBe('Your last climb did not check out, so it is not on the board.');
+  button('Close').click();
+  screens.open();
+  await settle();
+  expect(text('.st-notice')).toBe('');
+});
+
+it("sends a returning player's run without a dialog and shows the standings", async () => {
+  open(rows(5));
+  saveRecord({ player: { key: KEY, name: 'Mossy' as PlayerName }, queue: [], told: [] });
+  screens.afterEndCard(run(), () => {});
+  await settle();
+  expect(q('.st-dialog')).toBeNull();
+  expect(text('.st-you .st-name')).toContain('Mossy');
+});
+
+it('shows nothing and calls done at once for a null run from a player with no name, and the standings for one with a name', async () => {
+  open(rows(5));
+  const done = vi.fn();
+  screens.afterEndCard(null, done);
+  expect(done).toHaveBeenCalledTimes(1);
+  expect(q('#standings')?.hidden).toBe(true);
+  saveRecord({ player: { key: KEY, name: 'Mossy' as PlayerName }, queue: [], told: [] });
+  const later = vi.fn();
+  screens.afterEndCard(null, later);
+  await settle();
+  expect(text('.st-title')).toBe('Global Standings');
+  expect(later).not.toHaveBeenCalled();
+});
+
+it('ignores a call while the screens are open', async () => {
+  open(rows(5));
+  saveRecord({ player: { key: KEY, name: 'Mossy' as PlayerName }, queue: [], told: [] });
+  const first = vi.fn();
+  const second = vi.fn();
+  screens.afterEndCard(null, first);
+  screens.afterEndCard(null, second);
+  screens.open();
+  button('Close').click();
+  expect(first).toHaveBeenCalledTimes(1);
+  expect(second).not.toHaveBeenCalled();
+});
+
+it('keeps keys and presses from the end card and the menu while open, and Escape leaves', async () => {
+  open(rows(5));
+  const behind = vi.fn();
+  window.addEventListener('keydown', behind);
+  window.addEventListener('pointerdown', behind);
+  const done = vi.fn();
+  saveRecord({ player: { key: KEY, name: 'Mossy' as PlayerName }, queue: [], told: [] });
+  screens.afterEndCard(null, done);
+  await settle();
+  press('ArrowDown');
+  press('Enter');
+  document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+  expect(behind).not.toHaveBeenCalled();
+  press('Escape');
+  expect(done).toHaveBeenCalledTimes(1);
+  press('Enter');
+  expect(behind).toHaveBeenCalledTimes(1);
+});
+
+it('walks the controls with the arrow keys and switches tabs with left and right', async () => {
+  open(rows(5));
+  screens.open();
+  await settle();
+  expect(document.activeElement?.textContent).toBe('Normal');
+  press('ArrowRight');
+  expect(document.activeElement?.textContent).toBe('Gamer');
+  press('Enter');
+  await settle();
+  expect(q('[aria-selected="true"]')?.textContent).toBe('Gamer');
+  press('ArrowDown');
+  expect(document.activeElement?.textContent).toBe('Full board');
+  press('ArrowRight');
+  expect(document.activeElement?.textContent).toBe('Keep my name');
+});
+
+it('shows a small board as its rows, and a large board as the top 3, a gap, and your row with two neighbours each side', async () => {
+  open(rows(3));
+  screens.open();
+  await settle();
+  expect(all('.st-row:not(.st-head) .st-rank').map((node) => node.textContent)).toEqual(['#1', '#2', '#3']);
+  expect(q('.st-gap')).toBeNull();
+  root.replaceChildren();
+  client = createMockClient(rows(2000));
+  await client.submit({ key: KEY, name: 'Mossy' as PlayerName, device: 'desktop', run: run('normal', 1884) });
+  client.settle('confirmed');
+  const big = createStandingsScreens({ root, client, sound: () => {}, pollMs: POLL_MS });
+  saveRecord({ player: { key: KEY, name: 'Mossy' as PlayerName }, queue: [], told: [] });
+  big.open();
+  await settle();
+  const ranks = all('.st-row:not(.st-head) .st-rank').map((node) => node.textContent);
+  expect(ranks).toHaveLength(8);
+  expect(ranks.slice(0, 3)).toEqual(['#1', '#2', '#3']);
+  expect(q('.st-gap')).not.toBeNull();
+  expect(text('.st-place')).toBe('#1,286 of 2,001');
+  expect(all('.st-you')).toHaveLength(1);
+  const cells = all('.st-head .st-cell').map((node) => node.textContent);
+  expect(cells).toEqual(['Rank', 'Name', 'Total', 'Biome 1', 'Biome 2', 'Biome 3', 'Deaths', 'Seeds', 'Device', 'Date']);
+});
+
+it('on a phone shows only rank, name and total, and a tap shows the rest', async () => {
+  coarse = true;
+  open(rows(3));
+  screens.open();
+  await settle();
+  expect(all('.st-head .st-cell').map((node) => node.textContent)).toEqual(['Rank', 'Name', 'Total']);
+  const row = all('.st-row[role="button"]')[0] as HTMLElement;
+  const detail = row.nextElementSibling as HTMLElement;
+  expect(detail.hidden).toBe(true);
+  row.click();
+  expect(detail.hidden).toBe(false);
+  expect(detail.textContent).toContain('Biome 1');
+  expect(detail.textContent).toContain('Device');
+  expect(detail.textContent).not.toContain('Country');
+});
+
+it('reads the device from the pointer: phone when coarse, desktop otherwise', async () => {
+  coarse = true;
+  open();
+  screens.afterEndCard(run(), () => {});
+  await addMyClimb('Mossy');
+  const view = await client.view('normal', loadRecord().player?.key ?? null);
+  expect(view.ok && view.value.top[0]?.device).toBe('phone');
+});
+
+it("loads the full board 50 rows at a time and jumps to the player's row", async () => {
+  open(rows(120));
+  await client.submit({ key: KEY, name: 'Mossy' as PlayerName, device: 'desktop', run: run('normal', 900) });
+  client.settle('confirmed');
+  saveRecord({ player: { key: KEY, name: 'Mossy' as PlayerName }, queue: [], told: [] });
+  screens.open();
+  await settle();
+  button('Full board').click();
+  await settle();
+  const count = (): number => all('.st-row:not(.st-head)').length;
+  expect(count()).toBe(50);
+  button('Show more').click();
+  await settle();
+  expect(count()).toBe(100);
+  button('Show more').click();
+  await settle();
+  expect(count()).toBe(121);
+  expect(q('.st-more')).toBeNull();
+  button('Back').click();
+  await settle();
+  screens.open();
+});
+
+it("jumps to the player's batch without loading the ones between, and marks the gap", async () => {
+  open(rows(150));
+  await client.submit({ key: KEY, name: 'Mossy' as PlayerName, device: 'desktop', run: run('normal', 900) });
+  client.settle('confirmed');
+  saveRecord({ player: { key: KEY, name: 'Mossy' as PlayerName }, queue: [], told: [] });
+  screens.open();
+  await settle();
+  button('Full board').click();
+  await settle();
+  button('Jump to me').click();
+  await settle();
+  expect(q('.st-you')).not.toBeNull();
+  expect(all('.st-row:not(.st-head)')).toHaveLength(51);
+  expect(all('.st-gap')).toHaveLength(1);
+  button('Show more').click();
+  await settle();
+  expect(all('.st-row:not(.st-head)')).toHaveLength(101);
+});
+
+it('changes the name, and keeps the old one when the new one is taken', async () => {
+  open(rows(5));
+  screens.afterEndCard(run(), () => {});
+  await addMyClimb('Mossy');
+  button('Change name').click();
+  type('Climber 002');
+  button('Save name').click();
+  await settle();
+  expect(text('.st-message')).toBe('That name is taken. Try another.');
+  expect(loadRecord().player?.name).toBe('Mossy');
+  type('Lichen');
+  button('Save name').click();
+  await settle();
+  expect(loadRecord().player?.name).toBe('Lichen');
+  expect(text('.st-notice')).toContain('Your name is now Lichen.');
+});
+
+it('shows the keep-my-name code on this device and restores a name from a code typed on another', async () => {
+  open(rows(5));
+  screens.afterEndCard(run(), () => {});
+  await addMyClimb('Mossy');
+  const code = loadRecord().player?.key ?? '';
+  button('Keep my name').click();
+  expect(text('.st-code')).toBe(code);
+  button('Back').click();
+  button('Close').click();
+
+  localStorage.clear();
+  screens.open();
+  await settle();
+  expect(all('button').some((node) => node.textContent === 'Change name')).toBe(false);
+  button('Keep my name').click();
+  expect(q('.st-code')).toBeNull();
+  type('nope');
+  button('Use this code').click();
+  await settle();
+  expect(text('.st-message')).toContain('not a keep-my-name code');
+  type('UMBO-AAAA-BBBB');
+  button('Use this code').click();
+  await settle();
+  expect(text('.st-message')).toBe('No name goes with that code.');
+  type(code.toLowerCase().replace(/-/g, ' '));
+  button('Use this code').click();
+  await settle();
+  expect(loadRecord().player).toEqual({ key: code, name: 'Mossy' });
+  expect(text('.st-notice')).toContain('Welcome back, Mossy.');
+  expect(button('Change name')).toBeTruthy();
+});
+
+it('queues a run when the browser is offline, says so, and sends it when the browser is back', async () => {
+  open(rows(5));
+  client.fail('offline');
+  screens.afterEndCard(run(), () => {});
+  await addMyClimb('Mossy');
+  expect(loadRecord().queue).toHaveLength(1);
+  expect(loadRecord().player?.name).toBe('Mossy');
+  expect(text('.st-notice')).toBe('Your climb is waiting. It will be sent when you are back online.');
+  button('Close').click();
+  client.fail(null);
+  window.dispatchEvent(new Event('online'));
+  await settle();
+  expect(loadRecord().queue).toHaveLength(0);
+  const view = await client.view('normal', loadRecord().player?.key ?? null);
+  expect(view.ok && view.value.count).toBe(6);
+});
+
+it.each(['unavailable', 'rate-limited'] as const)('queues a run on %s too, and keeps the queue while it still fails', async (code) => {
+  open(rows(5));
+  saveRecord({ player: { key: KEY, name: 'Mossy' as PlayerName }, queue: [], told: [] });
+  client.fail(code);
+  screens.afterEndCard(run(), () => {});
+  await settle();
+  expect(loadRecord().queue).toHaveLength(1);
+  window.dispatchEvent(new Event('online'));
+  await settle();
+  expect(loadRecord().queue).toHaveLength(1);
+});
+
+it('drops a run the server will never take, and says why', async () => {
+  open(rows(5));
+  saveRecord({ player: { key: KEY, name: 'Mossy' as PlayerName }, queue: [], told: [] });
+  screens.afterEndCard({ ...run(), sim: SIM_VERSION + 1 }, () => {});
+  await settle();
+  expect(loadRecord().queue).toHaveLength(0);
+  expect(text('.st-notice')).toContain('Your climb was not added. This climb was played on an older version of the game.');
+});
+
+it('lists every whole climb on this device in both modes after a name, with blanks for what an old climb lacks', async () => {
+  localStorage.setItem(
+    CLIMBS_STORAGE_KEY,
+    JSON.stringify({
+      version: 1,
+      climbs: [
+        { mode: 'normal', at: '2026-12-01T10:00:00.000Z', splits: { 'biome-1': 1200, 'biome-2': 2400, 'biome-3': 3600 } },
+        {
+          mode: 'gamer',
+          at: '2026-12-02T10:00:00.000Z',
+          splits: { 'biome-1': 1200, 'biome-2': 2400, 'biome-3': 3600 },
+          deaths: 3,
+          collectibles: 9,
+        },
+      ],
+    }),
+  );
+  open(rows(5));
+  expect(all('[data-tab]').map((node) => node.textContent)).toEqual([]);
+  saveRecord({ player: { key: KEY, name: 'Mossy' as PlayerName }, queue: [], told: [] });
+  screens.open();
+  await settle();
+  expect(all('[data-tab]').map((node) => node.textContent)).toEqual(['Normal', 'Gamer', 'My times']);
+  button('My times').click();
+  const table = all('.st-times .st-row:not(.st-head)').map((row) => [...row.querySelectorAll('.st-cell')].map((cell) => cell.textContent));
+  expect(table).toEqual([
+    ['Gamer', '2026-12-02', '1:00.0', '0:10.0', '0:20.0', '0:30.0', '', ''],
+    ['Normal', '2026-12-01', '1:00.0', '0:10.0', '0:20.0', '0:30.0', '', ''],
+  ]);
+  const old = all('.st-times .st-row:not(.st-head)')[1];
+  expect([...(old?.querySelectorAll('.st-cell') ?? [])].slice(6).map((cell) => cell.textContent)).toEqual(['', '']);
+  expect(all('button').find((node) => node.textContent === 'Full board')?.hidden).toBe(true);
+});
+
+it('shows an error with a way to try again when the standings cannot be reached', async () => {
+  open(rows(5));
+  client.fail('unavailable');
+  screens.open();
+  await settle();
+  expect(text('.st-content')).toContain('cannot be reached');
+  client.fail(null);
+  button('Try again').click();
+  await settle();
+  expect(q('.st-table')).not.toBeNull();
+});
