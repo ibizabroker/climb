@@ -449,7 +449,7 @@ it('lists every whole climb on this device in both modes after a name, with blan
   button('My times').click();
   const table = all('.st-times .st-row:not(.st-head)').map((row) => [...row.querySelectorAll('.st-cell')].map((cell) => cell.textContent));
   expect(table).toEqual([
-    ['Gamer', '2026-12-02', '1:00.0', '0:10.0', '0:20.0', '0:30.0', '', ''],
+    ['Gamer', '2026-12-02', '1:00.0', '0:10.0', '0:20.0', '0:30.0', '3', '9'],
     ['Normal', '2026-12-01', '1:00.0', '0:10.0', '0:20.0', '0:30.0', '', ''],
   ]);
   const old = all('.st-times .st-row:not(.st-head)')[1];
