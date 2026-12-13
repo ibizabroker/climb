@@ -33,7 +33,7 @@ const MIGRATIONS: readonly string[] = [
   );
   CREATE UNIQUE INDEX runs_one_confirmed ON runs (player_id, board) WHERE state = 'confirmed';
   CREATE UNIQUE INDEX runs_one_checking ON runs (player_id, board) WHERE state = 'checking';
-  CREATE INDEX runs_rank ON runs (board, total, deaths, collectibles DESC, id);
+  CREATE INDEX runs_rank ON runs (board, total, deaths, collectibles DESC, submitted_at, id);
   CREATE TABLE latest (
     player_id INTEGER NOT NULL REFERENCES players(id),
     board TEXT NOT NULL,
