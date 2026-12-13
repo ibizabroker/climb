@@ -12,6 +12,9 @@ const chain = (mode: RunChain['mode'], first: readonly FrameRow[], ...rest: RunC
 const NORMAL_SCORE: Score = { splits: [12 + 1 + 15_095 + 10_608, 120 + 31_175, 200 + 47_376], deaths: 1, collectibles: 2 };
 const GAMER_SCORE: Score = { splits: [24_546, 120 + 31_175, 199 + 47_376], deaths: 1, collectibles: 0 };
 
+/** A whole run replays about 100,000 steps, which a busy CI runner takes past the default 5 s over. */
+const WHOLE_RUN_MS = 20_000;
+
 describe('a whole run', () => {
   it('scores a Normal run across a Restart, two Continues, two gates and a death, as the game counts it and claims it', () => {
     // Biome 1: 12 steps, the Restart's own step, the route to e-crown:0, then the secrets route from that save.
@@ -22,13 +25,13 @@ describe('a whole run', () => {
       sim: 1,
       digest: '47576:4024920fedcba986:4086a00000000000:4020000000000000:0000000000000000',
     });
-  });
+  }, WHOLE_RUN_MS);
 
   it("scores a Gamer run in slices, keeping the steps of the try a Restart or a death ended above Biome 1", () => {
     // The respawn step itself starts the new try at 0, so a death keeps 199 of its 200 steps.
     const { verdict } = replayDigest(linkedGamerChain(), 997, GAMER_SCORE);
     expect(verdict).toEqual({ ok: true, score: GAMER_SCORE });
-  });
+  }, WHOLE_RUN_MS);
 });
 
 describe('advance', () => {

@@ -63,6 +63,8 @@ export function replayChain(chain: RunChain, claimed?: Score): Replaying {
   let worldId: WorldId = 'biome-1';
   let world = worldFor(worldId);
   let run: RunState = startRun(world, gamer ? GAMER_START : NEW_CLIMB);
+  /** The claimed split of the biome being replayed: its clock may not pass it. */
+  let limit = claimed?.splits[0] ?? Infinity;
   /** Steps of this biome's clock that `run.step` no longer holds: earlier sittings, and Gamer tries lost above Biome 1. */
   let offset = 0;
   let finished = false;
@@ -82,6 +84,7 @@ export function replayChain(chain: RunChain, claimed?: Score): Replaying {
       if (!finished || !above) return false;
       worldId = above;
       world = worldFor(above);
+      limit = claimed?.splits[LADDER.indexOf(above)] ?? Infinity;
       run = startRun(world, gamer ? GAMER_START : NEW_CLIMB);
       offset = 0;
       finished = false;
@@ -143,7 +146,7 @@ export function replayChain(chain: RunChain, claimed?: Score): Replaying {
       if (left <= 0) return null;
       input ??= inputOf(current);
       if (!step(input)) return reject('broken-chain');
-      if (claimed && offset + run.step > claimed.splits[LADDER.indexOf(worldId)]!) return reject('past-claim');
+      if (offset + run.step > limit) return reject('past-claim');
       left--;
       if (++stepsInRow === count) {
         row++;
