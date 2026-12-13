@@ -25,12 +25,13 @@ interface Opts {
   hasSave?: boolean;
   climb?: ClimbView;
   settings?: Settings;
+  onStandings?: () => void;
 }
 
 let root: HTMLElement;
 let listeners: [string, EventListener, AddEventListenerOptions | boolean | undefined][] = [];
 
-function mount(state: AppState, { touch = false, room = false, hasSave = false, climb = CLIMB, settings = DEFAULT_SETTINGS }: Opts = {}) {
+function mount(state: AppState, { touch = false, room = false, hasSave = false, climb = CLIMB, settings = DEFAULT_SETTINGS, onStandings }: Opts = {}) {
   if (!vi.isMockFunction(window.addEventListener)) {
     const add = window.addEventListener.bind(window);
     vi.spyOn(window, 'addEventListener').mockImplementation((type, listener, options) => {
@@ -54,6 +55,7 @@ function mount(state: AppState, { touch = false, room = false, hasSave = false, 
     sound: () => {},
     onSettings: (next) => void saved.push(next),
     onQuality: (quality) => void qualities.push(quality),
+    onStandings,
   });
   if (room) menu.place(DESKTOP);
   menu.show(state);
@@ -85,6 +87,24 @@ describe('the title', () => {
     expect(focused()).toBe('settings');
     press('ArrowUp');
     expect(focused()).toBe('new-climb');
+  });
+
+  it('lists Global Standings between New Climb and Settings, opens it from Enter or a tap without a menu action, and keeps the Enter hint', () => {
+    const onStandings = vi.fn();
+    const { dispatched } = mount(TITLE, { onStandings });
+    expect(words('.menu-shelf .menu-label')).toEqual(['New Climb', 'Global Standings', 'Settings']);
+    expect(words('.menu-hintgroup')).toEqual(['↑↓choose', 'Enterselect']);
+    press('ArrowDown');
+    expect(focused()).toBe('standings');
+    expect(press('Enter').defaultPrevented).toBe(true);
+    byId('standings')?.click();
+    expect(onStandings).toHaveBeenCalledTimes(2);
+    expect(dispatched).toEqual([]);
+  });
+
+  it('shows no Global Standings item when the game cannot open it', () => {
+    mount(TITLE);
+    expect(byId('standings')).toBeNull();
   });
 
   it('draws no Umbo on a shelf and no description under a button', () => {

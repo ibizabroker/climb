@@ -70,7 +70,7 @@ const fraction = (v: number, { min, max }: Range) => (v - min) / (max - min);
 const notch = (f: number, { min, max }: Range) =>
   min + (Math.min(SLIDER_STEPS, Math.max(0, Math.round(f * SLIDER_STEPS))) / SLIDER_STEPS) * (max - min);
 
-export function createMenu({ root, settings: initial, dispatch, hasSave, climb, sound, onSettings, onQuality }: MenuDeps): Menu {
+export function createMenu({ root, settings: initial, dispatch, hasSave, climb, sound, onSettings, onQuality, onStandings }: MenuDeps): Menu {
   const coarse = window.matchMedia('(pointer: coarse)');
   const overlay = el('div', '');
   overlay.id = 'menu';
@@ -132,8 +132,11 @@ export function createMenu({ root, settings: initial, dispatch, hasSave, climb, 
       changeSettings({ ...settings, bindings: DEFAULT_BINDINGS });
       render('controls', 'controls', { ...at });
       announce('Controls reset.');
-    } else if (item.kind === 'shelf' || item.kind === 'card' || item.kind === 'pill') dispatch(item.action);
-    else if (item.kind === 'choice' && item.value !== settings.quality) {
+    } else if (item.kind === 'shelf' || item.kind === 'card' || item.kind === 'pill') {
+      const { action } = item;
+      if (action.kind === 'standings') onStandings?.();
+      else dispatch(action);
+    } else if (item.kind === 'choice' && item.value !== settings.quality) {
       changeSettings({ ...settings, quality: item.value });
       onQuality(item.value);
     }
@@ -289,7 +292,7 @@ export function createMenu({ root, settings: initial, dispatch, hasSave, climb, 
   function render(kind: MenuKind, from: AppState['kind'], focusAt?: { row: number; col: number }): void {
     const touch = coarse.matches;
     const view = climb();
-    const model = SCREENS[kind]({ touch, room, save: hasSave(), climb: view, bindings: settings.bindings });
+    const model = SCREENS[kind]({ touch, room, save: hasSave(), standings: onStandings !== undefined, climb: view, bindings: settings.bindings });
     items = model.rows.map((row) => row.items);
     capturing = null;
     refreshers = [];
