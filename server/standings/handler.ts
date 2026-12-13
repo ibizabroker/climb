@@ -1,11 +1,157 @@
-import type { ErrorCode, WireReply } from '../../src/standings/contract';
+import { createHash } from 'node:crypto';
+import type { Client } from '@libsql/client';
+import {
+  KEY_HEADER,
+  SIM_VERSION,
+  compareScores,
+  type Board,
+  type ErrorCode,
+  type PlayerKey,
+  type StandingsView,
+  type SubmitOutcome,
+  type WireReply,
+} from '../../src/standings/contract';
+import { nameKey, parseName } from '../../src/standings/identity';
+import { NOBODY, pageOf, viewOf } from './board';
+import { checkRun, recheck, type Checking } from './check';
+import { exhausted, hit, type Limit, type Limits } from './limits';
+import * as store from './store';
+import { decodeJson, parseBoard, parseKey, parsePost, readBody, type RawPost } from './wire';
+
+/** Everything the handler leans on, so a test or a host can swap any of it. */
+export interface Standings extends Checking {
+  readonly db: Client;
+  /** Mixed into every hash the database keeps: the keys and the callers' addresses. */
+  readonly pepper: string;
+  readonly limits: Limits;
+  /** Lets work go on after the answer is sent. */
+  readonly waitUntil: (work: Promise<unknown>) => void;
+}
+
+const STATUS: Record<ErrorCode, number> = {
+  'rate-limited': 429,
+  unavailable: 503,
+  malformed: 400,
+  'name-invalid': 422,
+  'name-taken': 409,
+  'too-large': 413,
+  'too-long': 413,
+  'sim-mismatch': 409,
+  'unknown-player': 404,
+};
+
+const ok = (value: unknown): Response => Response.json({ ok: true, value } satisfies WireReply<unknown, ErrorCode>);
+
+function fail(code: ErrorCode, retryAfterS?: number): Response {
+  const error = retryAfterS === undefined ? { code } : { code, retryAfterS };
+  const headers = retryAfterS === undefined ? undefined : { 'retry-after': String(retryAfterS) };
+  return Response.json({ ok: false, error } satisfies WireReply<never, ErrorCode>, { status: STATUS[code], headers });
+}
+
+/** The caller's address, hashed, so the database holds no address. */
+function caller(request: Request, pepper: string): string {
+  const address = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || request.headers.get('x-real-ip') || 'unknown';
+  return createHash('sha256').update(`${pepper}:ip:${address}`).digest('hex').slice(0, 24);
+}
+
+/** A rate-limit answer, or null when the caller may go on. */
+async function throttled(standings: Standings, bucket: string, limit: Limits[keyof Limits]): Promise<Response | null> {
+  const wait = await hit(standings.db, { bucket, ...limit }, standings.now());
+  return wait === null ? null : fail('rate-limited', wait);
+}
+
+/** Looks the key up. A key the server does not know counts as a guess, and a caller out of guesses is stopped before the lookup. */
+async function playerOf(standings: Standings, who: string, key: PlayerKey | null): Promise<store.Player | null | Response> {
+  if (!key) return null;
+  const guess: Limit = { bucket: `guess:${who}`, ...standings.limits.guess };
+  const waiting = await exhausted(standings.db, guess, standings.now());
+  if (waiting !== null) return fail('rate-limited', waiting);
+  const player = await store.playerByKeyHash(standings.db, store.hashKey(standings.pepper, key));
+  if (player) return player;
+  const wait = await hit(standings.db, guess, standings.now());
+  return wait === null ? null : fail('rate-limited', wait);
+}
+
+async function read(standings: Standings, request: Request, who: string): Promise<Response> {
+  const query = new URL(request.url).searchParams;
+  const board = parseBoard(query.get('board'));
+  const op = query.get('op');
+  const header = request.headers.get(KEY_HEADER);
+  const key = header === null ? null : parseKey(header);
+  if (!board || (op !== 'view' && op !== 'page') || (header !== null && !key)) return fail('malformed');
+  const player = await playerOf(standings, who, key);
+  if (player instanceof Response) return player;
+  if (player) standings.waitUntil(recheck(standings, player.id));
+  if (op === 'view') return ok(await viewOf(standings.db, board, player));
+  const from = Number(query.get('from') ?? 0);
+  if (!Number.isSafeInteger(from) || from < 0) return fail('malformed');
+  return ok(await pageOf(standings.db, board, from, player?.id ?? NOBODY));
+}
+
+async function submit(standings: Standings, who: string, post: Extract<RawPost, { op: 'submit' }>): Promise<Response> {
+  const { db } = standings;
+  const { upload } = post;
+  const slow = await throttled(standings, `submit:${who}`, standings.limits.submit);
+  if (slow) return slow;
+  if (upload.sim !== SIM_VERSION) return fail('sim-mismatch');
+  const board: Board = upload.chain.mode;
+  const hash = store.hashKey(standings.pepper, post.key);
+  const run = { board, claimed: upload.claimed, device: post.device, sim: upload.sim, chain: upload.chain, now: standings.now() };
+
+  let player = await store.playerByKeyHash(db, hash);
+  if (!player) {
+    const name = parseName(post.name);
+    if (!name) return fail('name-invalid');
+    if ((await store.addPlayerWithRun(db, hash, name, nameKey(name), run)) === 'name-taken') return fail('name-taken');
+    player = await store.playerByKeyHash(db, hash);
+  } else {
+    const best = await store.bestScore(db, player.id, board);
+    if (best && compareScores(upload.claimed, best) >= 0) return ok({ kept: false, view: await viewOf(db, board, player) } satisfies SubmitOutcome);
+    await store.addRun(db, hash, run);
+  }
+  if (!player) return fail('unavailable');
+  const id = await store.checkingRun(db, player.id, board);
+  if (id !== null) standings.waitUntil(checkRun(standings, id));
+  const view: StandingsView = await viewOf(db, board, player);
+  return ok({ kept: true, view } satisfies SubmitOutcome);
+}
+
+async function rename(standings: Standings, who: string, post: Extract<RawPost, { op: 'rename' }>): Promise<Response> {
+  const player = await playerOf(standings, who, post.key);
+  if (player instanceof Response) return player;
+  if (!player) return fail('unknown-player');
+  const name = parseName(post.name);
+  if (!name) return fail('name-invalid');
+  const owner = await store.playerByNameKey(standings.db, nameKey(name));
+  if (owner !== null && owner !== player.id) return fail('name-taken');
+  await store.rename(standings.db, player.id, name, nameKey(name));
+  return ok({ name });
+}
+
+async function write(standings: Standings, request: Request, who: string): Promise<Response> {
+  const body = await readBody(request);
+  if (!body.ok) return fail(body.fault);
+  const json = decodeJson(body.value);
+  if (!json.ok) return fail(json.fault);
+  const post = parsePost(json.value);
+  if (!post.ok) return fail(post.fault);
+  return post.value.op === 'submit' ? submit(standings, who, post.value) : rename(standings, who, post.value);
+}
 
 /**
  * Answers one request to `STANDINGS_PATH`, as `src/standings/contract.ts` lays the wire out. The Vercel function in
  * `api/` and the dev server's middleware both call it, so neither holds any logic of its own.
  */
-export function handleStandings(request: Request): Promise<Response> {
-  void request;
-  const reply: WireReply<never, ErrorCode> = { ok: false, error: { code: 'unavailable' } };
-  return Promise.resolve(Response.json(reply, { status: 503 }));
+export async function handleStandings(request: Request, standings: Standings): Promise<Response> {
+  try {
+    const who = caller(request, standings.pepper);
+    const slow = await throttled(standings, `any:${who}`, standings.limits.any);
+    if (slow) return slow;
+    if (request.method === 'GET') return await read(standings, request, who);
+    if (request.method === 'POST') return await write(standings, request, who);
+    return fail('malformed');
+  } catch (error) {
+    console.error('standings: request failed', error);
+    return fail('unavailable');
+  }
 }
