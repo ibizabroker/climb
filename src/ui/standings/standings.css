@@ -274,10 +274,25 @@
   box-shadow: inset 0 0 0 2px #52ffc6;
 }
 
+/* The label goes under the name, so a narrow name column clips neither. */
+.st-pending {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 4px 0;
+}
+
+.st-pending-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .st-checking {
-  margin-left: 8px;
   padding: 1px 8px;
   border-radius: 10px;
+  white-space: nowrap;
   font:
     600 11px ui-monospace,
     'SF Mono',

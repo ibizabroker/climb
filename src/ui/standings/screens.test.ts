@@ -122,7 +122,8 @@ it('"Add my climb" stores the name and key, shows the board with your row marked
   expect(loadRecord().player).toMatchObject({ name: 'Mossy' });
   expect(text('.st-title')).toBe('Global Standings');
   expect(text('.st-place')).toBe('#6 of 6');
-  expect(text('.st-you .st-checking')).toBe('checking');
+  expect(text('.st-you .st-checking')).toBe('checking…');
+  expect(text('.st-you .st-pending-name')).toBe('Mossy');
   expect(done).not.toHaveBeenCalled();
   button('Close').click();
   expect(done).toHaveBeenCalledTimes(1);
