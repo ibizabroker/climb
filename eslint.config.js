@@ -24,6 +24,11 @@ const pureLayerPatterns = [
   },
 ];
 
+const browserOnly = ['window', 'document', 'navigator', 'localStorage', 'requestAnimationFrame', 'performance'];
+
+const serverMessage =
+  'The standings server, and the standings modules it shares with the game, run in Node: no three and no browser globals.';
+
 export default tseslint.config(
   { ignores: ['dist/', 'node_modules/', 'test-results/', 'playwright-report/'] },
   js.configs.recommended,
@@ -49,15 +54,19 @@ export default tseslint.config(
       'no-restricted-imports': ['error', { patterns: pureLayerPatterns }],
       'no-restricted-globals': [
         'error',
-        ...[
-          'window',
-          'document',
-          'navigator',
-          'localStorage',
-          'requestAnimationFrame',
-          'performance',
-        ].map((name) => ({ name, message: pureLayerMessage })),
+        ...browserOnly.map((name) => ({ name, message: pureLayerMessage })),
       ],
+    },
+  },
+  {
+    files: ['server/**/*.ts', 'api/**/*.ts'],
+    languageOptions: { globals: globals.node },
+  },
+  {
+    files: ['server/**/*.ts', 'api/**/*.ts', 'src/standings/{contract,identity,verify}.ts'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [{ group: ['three', 'three/*'], message: serverMessage }] }],
+      'no-restricted-globals': ['error', ...browserOnly.map((name) => ({ name, message: serverMessage }))],
     },
   },
   {
