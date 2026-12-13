@@ -180,12 +180,22 @@ describe('the one-row rule', () => {
 });
 
 describe('verification', () => {
-  it('removes a run whose replay differs from the claim, and tells its owner', async () => {
+  it('removes a first run whose replay differs from the claim, and its player, so the name is free again', async () => {
     const server = await testServer();
     await server.submit(ANN, 'Ann', server.runOf(900, { outcome: 'slow-by-one' }));
     await server.drain();
     const view = await value<StandingsView>(await server.get({ op: 'view', board: 'normal' }, ANN));
-    expect(view).toMatchObject({ count: 0, you: { latest: 'rejected', around: [] } });
+    expect(view).toMatchObject({ count: 0, you: null });
+    expect(await code(await server.submit(BEA, 'Ann', server.runOf(900)))).toBe('ok');
+  });
+
+  it('keeps a player whose other board still has a run when one run is rejected', async () => {
+    const server = await testServer();
+    await server.submit(ANN, 'Ann', server.runOf(900, { mode: 'gamer' }));
+    await server.submit(ANN, 'Ann', server.runOf(900, { outcome: 'slow-by-one' }));
+    await server.drain();
+    const view = await value<StandingsView>(await server.get({ op: 'view', board: 'normal' }, ANN));
+    expect(view.you).toMatchObject({ name: 'Ann', latest: 'rejected' });
   });
 
   it('removes a run the verifier calls unfinished, and keeps the confirmed run it would have replaced', async () => {
@@ -217,7 +227,8 @@ describe('verification', () => {
       await server.get({ op: 'view', board: 'gamer' }, undefined, '7.7.7.7');
       await server.drain();
     }
-    expect((await value<StandingsView>(await server.get({ op: 'view', board: 'normal' }, ANN))).you?.latest).toBe('rejected');
+    expect(server.replayed).toHaveLength(3);
+    expect((await server.db.execute('SELECT COUNT(*) FROM runs')).rows[0]?.[0]).toBe(0);
   });
 
   it('does not take a long check over while it is still replaying', async () => {
@@ -244,19 +255,18 @@ describe('verification', () => {
   });
 
   it('removes a run whose checks were cut off each time, instead of leaving it checking', async () => {
-    const server = await testServer({ verify: () => ({ advance: () => ({ ok: false as const, reason: 'unfinished' as const }) }) });
+    const server = await testServer({ waitUntil: () => {} });
     await server.submit(ANN, 'Ann', server.runOf(900));
-    await server.drain();
     const { claimCheck } = await import('./store');
     const { sweep } = await import('./check');
-    await server.db.execute("UPDATE runs SET state = 'checking'");
     for (let i = 0; i < 3; i++) {
       server.advance(61_000);
       await claimCheck(server.db, 1, server.standings.now(), 60_000);
     }
     server.advance(61_000);
     await sweep(server.standings);
-    expect((await value<StandingsView>(await server.get({ op: 'view', board: 'normal' }, ANN))).you?.latest).toBe('rejected');
+    expect(server.replayed).toHaveLength(0);
+    expect((await server.db.execute('SELECT (SELECT COUNT(*) FROM runs) + (SELECT COUNT(*) FROM players)')).rows[0]?.[0]).toBe(0);
   });
 
   it('confirms a stalled run on a later try when the verifier recovers', async () => {

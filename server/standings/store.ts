@@ -163,15 +163,28 @@ export async function confirm(db: Client, run: number, score: Score): Promise<vo
   }
 }
 
-/** Removes a checking run the replay does not bear out. The player's confirmed run stays. */
+/**
+ * Removes a checking run the replay does not bear out. The player's confirmed run stays. A player left with no run at
+ * all is removed too, so a name is only held for good by a run the replay confirmed.
+ */
 export async function reject(db: Client, run: number): Promise<void> {
-  await db.batch(
-    [
-      { sql: "UPDATE latest SET state = 'rejected' WHERE (player_id, board) = (SELECT player_id, board FROM runs WHERE id = ? AND state = 'checking')", args: [run] },
-      { sql: "DELETE FROM runs WHERE id = ? AND state = 'checking'", args: [run] },
-    ],
-    'write',
-  );
+  const tx = await db.transaction('write');
+  try {
+    const found = (await tx.execute({ sql: "SELECT player_id, board FROM runs WHERE id = ? AND state = 'checking'", args: [run] })).rows[0];
+    if (found) {
+      const player = Number(found.player_id);
+      await tx.execute({ sql: "UPDATE latest SET state = 'rejected' WHERE player_id = ? AND board = ?", args: [player, String(found.board)] });
+      await tx.execute({ sql: 'DELETE FROM runs WHERE id = ?', args: [run] });
+      const left = (await tx.execute({ sql: 'SELECT 1 FROM runs WHERE player_id = ? LIMIT 1', args: [player] })).rows.length;
+      if (left === 0) {
+        await tx.execute({ sql: 'DELETE FROM latest WHERE player_id = ?', args: [player] });
+        await tx.execute({ sql: 'DELETE FROM players WHERE id = ?', args: [player] });
+      }
+    }
+    await tx.commit();
+  } finally {
+    tx.close();
+  }
 }
 
 /** The id of the player's checking run on `board`. */
