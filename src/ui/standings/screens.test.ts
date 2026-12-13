@@ -414,6 +414,52 @@ it.each(['unavailable', 'rate-limited'] as const)('queues a run on %s too, and k
   expect(loadRecord().queue).toHaveLength(1);
 });
 
+/** Holds each submit until `answer` lets it through, as a slow network does. */
+const holdSubmits = (): { answer: () => void } => {
+  const submit = client.submit;
+  const held: (() => void)[] = [];
+  vi.spyOn(client, 'submit').mockImplementation((request) => new Promise((resolve) => held.push(() => resolve(submit(request)))));
+  return { answer: () => held.splice(0).forEach((go) => go()) };
+};
+
+it("keeps a returning player's run in the queue while it goes, and after the screens close before the answer", async () => {
+  open(rows(5));
+  saveRecord({ player: { key: KEY, name: 'Mossy' as PlayerName }, queue: [], told: [] });
+  const { answer } = holdSubmits();
+  client.fail('unavailable');
+  const done = vi.fn();
+  screens.afterEndCard(run(), done);
+  await settle();
+  expect(loadRecord().queue).toHaveLength(1);
+  button('Close').click();
+  expect(done).toHaveBeenCalledTimes(1);
+  answer();
+  await settle();
+  expect(loadRecord().queue).toHaveLength(1);
+});
+
+it('keeps the key of a first name the server took after the player left the dialog', async () => {
+  open(rows(5));
+  const { answer } = holdSubmits();
+  screens.afterEndCard(run(), () => {});
+  await addMyClimb('Mossy');
+  press('Escape');
+  answer();
+  await settle();
+  const { player, queue } = loadRecord();
+  expect(player?.name).toBe('Mossy');
+  expect(queue).toHaveLength(0);
+  const view = await client.view('normal', player?.key ?? null);
+  expect(view.ok && view.value.you?.name).toBe('Mossy');
+});
+
+it('forgets a first name the server refused, so the dialog asks again', async () => {
+  open(rows(5));
+  screens.afterEndCard(run(), () => {});
+  await addMyClimb('Climber 001');
+  expect(loadRecord()).toMatchObject({ player: null, queue: [] });
+});
+
 it('drops a run the server will never take, and says why', async () => {
   open(rows(5));
   saveRecord({ player: { key: KEY, name: 'Mossy' as PlayerName }, queue: [], told: [] });
