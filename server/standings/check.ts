@@ -26,17 +26,25 @@ const yieldToOthers = (): Promise<void> => new Promise((resolve) => setTimeout(r
 /**
  * Replays a run in the background and settles it: confirmed with the verifier's score when the replay matches the
  * claim in every field, and removed otherwise. Does nothing when another check has the run, or it is already settled.
+ * A replay of any length is safe: it runs in slices, it beats while it works so no other request takes the run over,
+ * and a run whose checks keep dying, as when the host stops a long one, is removed on the try after `maxAttempts`.
  */
 export async function checkRun(checking: Checking, run: number): Promise<void> {
   const { db } = checking;
   const attempts = await store.claimCheck(db, run, checking.now(), checking.timeoutMs);
   if (attempts === null) return;
+  if (attempts > checking.maxAttempts) return void (await store.reject(db, run));
   const pending = await store.checking(db, run);
   if (!pending) return;
   try {
     const verification = checking.verify(pending.chain);
     let verdict = verification.advance(checking.sliceSteps);
+    let beat = checking.now();
     while (!verdict) {
+      if (checking.now() - beat >= checking.timeoutMs / 3) {
+        beat = checking.now();
+        await store.heartbeat(db, run, beat);
+      }
       await yieldToOthers();
       verdict = verification.advance(checking.sliceSteps);
     }
