@@ -7,7 +7,7 @@ import { DEFAULT_TUNING, inTuningRange, type Tuning } from '../sim/tuning';
 import { SPARK_SLOTS, sparkCount, type SparkCount } from '../sim/sparks';
 import type { InputFrame, Vec2 } from '../sim/types';
 import type { World } from '../sim/world';
-import { encodeFrames, parseFrameRows } from './replay-frames';
+import { encodeFrames, parseFrameRows } from '../sim/replay-frames';
 
 export type WorldLookup = (id: string) => World | undefined;
 
