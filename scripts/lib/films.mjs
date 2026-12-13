@@ -63,7 +63,18 @@ async function hold(page, device) {
 const columnOf = (page) =>
   page.evaluate(() => {
     const box = document.querySelector('.film')?.getBoundingClientRect();
-    return box ? { left: box.left, width: box.width, height: box.height, screenWidth: innerWidth, screenHeight: innerHeight } : null;
+    const video = document.querySelector('.film video');
+    if (!box) return null;
+    return {
+      left: box.left,
+      top: box.top,
+      width: box.width,
+      height: box.height,
+      screenWidth: innerWidth,
+      screenHeight: innerHeight,
+      fit: video ? getComputedStyle(video).objectFit : null,
+      source: window.__climb.getState().film.source,
+    };
   });
 
 /** What one phase of the page's samples says: its length in seconds, and every distinct step count and clock value in it. */
@@ -93,8 +104,8 @@ async function crossOnce(page, device, port, { during, screenshot }) {
   const gate = world.entities.shrines.find((shrine) => shrine.kind === 'gate');
   await flyTo(page, { x: gate.base.x, y: gate.base.y + 1 });
   await waitFor(page, () => window.__climb.getState().app === 'film');
-  const column = await columnOf(page);
   if (screenshot) await waitFor(page, () => window.__climb.getState().film.currentTime > 1);
+  const column = await columnOf(page);
   const shot = screenshot ? await shoot(page, screenshot.dir, `${screenshot.name}-${device}`) : null;
   const held = await during?.();
   await waitFor(page, (arrival) => window.__climb?.getState().world.entities.sections[0].id === arrival && window.__climb.getState().app === 'playing', BIOME_2);
@@ -102,12 +113,15 @@ async function crossOnce(page, device, port, { during, screenshot }) {
   return { rows: await rowsOf(page), column, shot, held };
 }
 
-/** Whether a rectangle is the game column: 9:16 and centered on a desktop, the full width on a phone. */
-const isColumn = (box, device) =>
-  box !== null &&
-  (device === 'desktop'
-    ? Math.abs(box.width / box.height / (9 / 16) - 1) <= 0.01 && Math.abs(box.left * 2 + box.width - box.screenWidth) <= 2
-    : Math.abs(box.width - box.screenWidth) <= 1 && Math.abs(box.height - box.screenHeight) <= 1);
+const close = (a, b) => Math.abs(a - b) <= 1;
+
+/** Whether the overlay fills the whole window, crops its picture to do it, and plays the wide file. */
+const fillsWindow = (box) =>
+  box !== null && close(box.left, 0) && close(box.top, 0) && close(box.width, box.screenWidth) && close(box.height, box.screenHeight) && box.fit === 'cover' && /\/films\/wide\/[^/]+\.mp4$/.test(box.source);
+
+/** Whether the overlay is the game column, which is the full width of a phone, and plays the tall file. */
+const coversColumn = (box) =>
+  box !== null && close(box.width, box.screenWidth) && close(box.height, box.screenHeight) && /\/films\/tall\/[^/]+\.mp4$/.test(box.source);
 
 /**
  * Crosses Biome 1's gate four times on `?god`: the first showing, which cannot be skipped; a second, which a hold skips;
@@ -123,6 +137,14 @@ async function filmGate({ page }, { outDir, device, port }) {
   const first = await crossOnce(page, device, port, {
     screenshot: { dir: outDir, name: 'film-end' },
     during: async () => {
+      let ultrawide = null;
+      if (device === 'desktop') {
+        await page.setViewportSize({ width: 2560, height: 1080 });
+        await page.waitForTimeout(300);
+        ultrawide = { box: await columnOf(page), shot: await shoot(page, outDir, 'film-end-ultrawide-desktop') };
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await page.waitForTimeout(300);
+      }
       const before = await getState(page);
       const hide = (hidden) =>
         page.evaluate((value) => {
@@ -138,6 +160,7 @@ async function filmGate({ page }, { outDir, device, port }) {
       await hold(page, device);
       return {
         app: (await getState(page)).app,
+        ultrawide,
         resume: { pausedWhileHidden: away.film.paused, playsAgain: !back.film.paused && back.film.currentTime > away.film.currentTime, stillFilm: back.app === 'film', stepsHeld: back.tick === before.tick },
       };
     },
@@ -153,8 +176,8 @@ async function filmGate({ page }, { outDir, device, port }) {
   });
   const endSecond = phaseOf(second.rows, 'biome-1');
 
-  const clip = /\/films\/[^/]+\.(mp4|webm)$/;
-  await page.route(clip, (route) => route.fulfill({ status: 200, contentType: route.request().url().endsWith('.webm') ? 'video/webm' : 'video/mp4', body: 'not a film' }));
+  const clip = /\/films\/(tall|wide)\/[^/]+\.mp4$/;
+  await page.route(clip, (route) => route.fulfill({ status: 200, contentType: 'video/mp4', body: 'not a film' }));
   const refused = await crossOnce(page, device, port, {});
   await page.unroute(clip);
   const endRefused = phaseOf(refused.rows, 'biome-1');
@@ -173,7 +196,8 @@ async function filmGate({ page }, { outDir, device, port }) {
   const arrivalRows = first.rows.filter((row) => row.world === BIOME_2);
   const frozen = (phase) => phase.samples > 20 && phase.ticks.length === 1 && phase.steps.length === 1 && phase.clock.length === 1;
   const checks = {
-    columnSized: isColumn(first.column, device),
+    overlayFitsScreen: device === 'desktop' ? fillsWindow(first.column) : coversColumn(first.column),
+    overlayFillsUltrawide: device !== 'desktop' || fillsWindow(first.held.ultrawide?.box ?? null),
     endFilmClockFrozen: frozen(endFirst) && endFirst.clock[0] > 0,
     endFilmPlayedThrough: endFirst.pictureTo > 2.5 && first.held.app === 'film',
     arrivalFilmBeforeAnyStep: arrivalRows[0]?.app === 'film' && arrivalRows[0].tick === 0,
@@ -185,7 +209,7 @@ async function filmGate({ page }, { outDir, device, port }) {
     pausedFilmEnds: paused.held,
     refusedFilmDoesNotHang: endRefused.seconds < 3 && refused.rows.some((row) => row.world === BIOME_2 && row.app === 'playing'),
   };
-  return { screenshot: first.shot, column: first.column, resume: first.held.resume, endFirst, arriveFirst, endSecond, endRefused, checks, pass: Object.values(checks).every(Boolean) };
+  return { screenshot: first.shot, ultrawideScreenshot: first.held.ultrawide?.shot, column: first.column, ultrawide: first.held.ultrawide?.box, resume: first.held.resume, endFirst, arriveFirst, endSecond, endRefused, checks, pass: Object.values(checks).every(Boolean) };
 }
 
 export const filmScenarios = { 'film-gate': filmGate };
