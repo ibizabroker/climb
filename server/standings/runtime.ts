@@ -13,14 +13,23 @@ const DEV_PEPPER = 'umbo-local-pepper';
 let started: Promise<Standings> | undefined;
 
 /**
+ * The pepper the key hashes rest on. The one written here, which everyone can read, serves only a local `file:`
+ * database in development, off Vercel. Anywhere else an unset `STANDINGS_PEPPER` gives none, and the server stops.
+ */
+export function pepperOf(env: Env): string | undefined {
+  if (env.STANDINGS_PEPPER) return env.STANDINGS_PEPPER;
+  const local = (env.STANDINGS_DB_URL ?? DEV_DATABASE).startsWith('file:') && !env.VERCEL && env.NODE_ENV !== 'production';
+  return local ? DEV_PEPPER : undefined;
+}
+
+/**
  * The server as the environment configures it: a `file:` database in the git-ignored `.data/` folder when nothing is
- * set, and the Turso URL and token from `STANDINGS_DB_URL` and `STANDINGS_DB_TOKEN` later. A production run with no
- * `STANDINGS_PEPPER` stops, since the key hashes would rest on a pepper everyone can read here. Built once for each process.
+ * set, and the Turso URL and token from `STANDINGS_DB_URL` and `STANDINGS_DB_TOKEN` later. Built once for each process.
  */
 export function standingsFromEnv(env: Env, waitUntil: Standings['waitUntil']): Promise<Standings> {
   started ??= (async () => {
     const url = env.STANDINGS_DB_URL ?? DEV_DATABASE;
-    const pepper = env.STANDINGS_PEPPER ?? (env.NODE_ENV === 'production' ? undefined : DEV_PEPPER);
+    const pepper = pepperOf(env);
     if (!pepper) throw new Error('STANDINGS_PEPPER is not set');
     if (url.startsWith('file:')) mkdirSync(dirname(url.slice('file:'.length)), { recursive: true });
     const db = openDatabase(url, env.STANDINGS_DB_TOKEN);
