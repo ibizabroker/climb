@@ -73,6 +73,15 @@ export function createCards(root: HTMLElement, onDismiss: () => void, now: () =>
   let shownAt = Infinity;
   /** A press that began on the end card and has not lifted yet. */
   let pressed = false;
+  const hideEnd = (): void => {
+    end.hidden = true;
+    shownAt = Infinity;
+  };
+  /** The card hides as it closes, so a screen opened after it does not show it through its backdrop. */
+  const dismiss = (): void => {
+    hideEnd();
+    onDismiss();
+  };
   const open = (): boolean => !end.hidden && now() - shownAt >= END_CARD_LOCK_MS;
   /** The input that leaves the end card is spent on it, so the title it opens does not also hear it. */
   const spend = (event: Event): void => {
@@ -84,7 +93,7 @@ export function createCards(root: HTMLElement, onDismiss: () => void, now: () =>
     // A held key or a bare modifier is not a request to leave.
     if (event.repeat || MODIFIER_KEYS.has(event.key)) return spend(event);
     spend(event);
-    onDismiss();
+    dismiss();
   };
   const onDown = (event: Event): void => {
     if (!open()) return;
@@ -103,7 +112,7 @@ export function createCards(root: HTMLElement, onDismiss: () => void, now: () =>
     };
     const timer = window.setTimeout(() => window.removeEventListener('click', swallow, true), CLICK_GRACE_MS);
     window.addEventListener('click', swallow, true);
-    onDismiss();
+    dismiss();
   };
   window.addEventListener('keydown', onKey, { capture: true });
   window.addEventListener('pointerdown', onDown, { capture: true });
@@ -131,9 +140,6 @@ export function createCards(root: HTMLElement, onDismiss: () => void, now: () =>
       end.hidden = false;
       title.hidden = true;
     },
-    hideEndCard() {
-      end.hidden = true;
-      shownAt = Infinity;
-    },
+    hideEndCard: hideEnd,
   };
 }
