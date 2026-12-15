@@ -8,6 +8,8 @@ export const FILM_FADE_MS = 600;
  * against the player's wish, and never waits on it forever.
  */
 const START_TIMEOUT_MS = 8000;
+/** A skip waits this long for the last picture to load, then shows what it has rather than a long black screen. */
+const SEEK_TIMEOUT_MS = 1500;
 const STALL_MS = 6000;
 /** How far before the end a skip seeks, to land on the last picture: two frames at 60 fps. */
 const LAST_FRAME_S = 0.04;
@@ -56,7 +58,7 @@ const wait = (ms: number): Promise<void> => new Promise((resolve) => window.setT
 const seekToEnd = (video: HTMLVideoElement): Promise<void> =>
   new Promise((resolve) => {
     if (!Number.isFinite(video.duration)) return resolve();
-    const timer = window.setTimeout(done, START_TIMEOUT_MS);
+    const timer = window.setTimeout(done, SEEK_TIMEOUT_MS);
     function done(): void {
       window.clearTimeout(timer);
       video.removeEventListener('seeked', done);
