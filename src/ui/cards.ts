@@ -40,7 +40,7 @@ export interface EndCard {
   readonly seeds: readonly boolean[];
   /** The time is the fastest kept for this mode. */
   readonly best: boolean;
-  /** The climb ended at the crown, so the card shows the open giant and leaves the sprout under it in sight. */
+  /** The climb ended at the crown, so the card shows the open giant over the last picture of the crown's film, on a shade that keeps its text clear. */
   readonly crowned: boolean;
 }
 
@@ -134,9 +134,10 @@ export function createCards(root: HTMLElement, onDismiss: () => void, now: () =>
       const dots = seedDotsHtml(seeds);
       const shares = biomes.map(({ name, steps: share }) => `<div><span>${name}</span><span>${timerText(share)}</span></div>`).join('');
       end.innerHTML =
-        `${crowned ? CROWN_GLYPH : BIOME_GLYPH}<div class="card-time">${best ? BEST_GLYPH : ''}<span>${timerText(steps)}</span></div>` +
+        `<div class="card-end-body">${crowned ? CROWN_GLYPH : BIOME_GLYPH}<div class="card-time">${best ? BEST_GLYPH : ''}<span>${timerText(steps)}</span></div>` +
         (shares ? `<div class="card-biomes">${shares}</div>` : '') +
-        (dots ? `<div class="card-dots">${dots}</div>` : '');
+        (dots ? `<div class="card-dots">${dots}</div>` : '') +
+        '</div>';
       shownAt = now();
       end.hidden = false;
       title.hidden = true;
