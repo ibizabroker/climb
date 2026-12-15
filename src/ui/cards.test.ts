@@ -18,6 +18,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  // Its window listeners outlive the test, and an open card would take the next test's input first.
+  cards.hideEndCard();
   root.remove();
 });
 
@@ -32,9 +34,10 @@ describe('the end card', () => {
     expect([...root.querySelectorAll('.card-biomes div')].map((row) => row.textContent)).toEqual(['Biome 10:01.0', 'Biome 21:00:00.0']);
   });
 
-  it('closes on a key press after its lock', () => {
+  it('closes on a key press after its lock, so nothing opened after it shows it through', () => {
     key({ key: ' ' });
     expect(dismissed).toBe(1);
+    expect(root.querySelector<HTMLElement>('.card-end')!.hidden).toBe(true);
   });
 
   it('ignores a held key and bare modifier keys', () => {
@@ -52,6 +55,7 @@ describe('the end card', () => {
     expect(dismissed).toBe(0);
     pointer('pointerup');
     expect(dismissed).toBe(1);
+    expect(root.querySelector<HTMLElement>('.card-end')!.hidden).toBe(true);
     title.click();
     title.click();
     expect(pressed).toHaveBeenCalledTimes(1);
