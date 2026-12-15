@@ -58,12 +58,37 @@
   }
 }
 
-/* After the ending nothing has to open first, and the sprout under the card stays lit. */
+.card-end-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+}
+
+/*
+ * The crown's film leaves its last picture under the card, and nothing has to open first. The picture stays whole, and
+ * a soft shade sits only behind the text so the time and the rows read over Umbo and Stipe.
+ */
 .card-end.crowned {
   justify-content: flex-start;
   padding-top: 20vh;
-  background: linear-gradient(rgb(5 6 10 / 0.55), rgb(5 6 10 / 0.35) 60%, transparent 85%);
+  background: none;
   animation: card-end 1200ms ease-out backwards;
+}
+
+.card-end.crowned .card-end-body {
+  position: relative;
+  isolation: isolate;
+}
+
+.card-end.crowned .card-end-body::before {
+  content: '';
+  position: absolute;
+  inset: -28px -44px -12px;
+  z-index: -1;
+  border-radius: 56px;
+  background: rgb(5 6 10 / 0.72);
+  filter: blur(26px);
 }
 
 .card-end.crowned .card-glyph {
