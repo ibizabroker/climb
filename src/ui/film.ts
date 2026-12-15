@@ -9,11 +9,16 @@ export const FILM_FADE_MS = 600;
  */
 const START_TIMEOUT_MS = 8000;
 const STALL_MS = 6000;
+/** How far before the end a skip seeks, to land on the last picture: two frames at 60 fps. */
+const LAST_FRAME_S = 0.04;
 
 export type FilmEnd = 'ended' | 'skipped' | 'failed';
 
-/** What the screen shows once the film is over: it fades back to the game, cuts to a black the game fades in from, or stays black for a page about to be replaced. */
-export type FilmAfter = 'fade' | 'cut' | 'hold';
+/**
+ * What the screen shows once the film is over: it fades back to the game, cuts to a black the game fades in from, stays
+ * black for a page about to be replaced, or keeps the film's last picture until `clear`.
+ */
+export type FilmAfter = 'fade' | 'cut' | 'black' | 'still';
 
 export interface FilmRun {
   readonly after: FilmAfter;
@@ -35,12 +40,38 @@ export interface FilmPlayer {
   /** Starts loading a film so it plays at once later. A film that cannot be played here loads nothing. */
   preload: (slot: FilmSlot, film: Film) => void;
   play: (slot: FilmSlot, film: Film, run: FilmRun) => Promise<FilmEnd>;
-  /** Ends the film that is playing, with its fade. */
+  /** Ends the film that is playing, with its fade. A film that ends `still` dips to black and back on its last picture. */
   skip: () => void;
+  /** Takes away the last picture a `still` film left on screen, at once. */
+  clear: () => void;
   debug: () => FilmDebug;
 }
 
 const wait = (ms: number): Promise<void> => new Promise((resolve) => window.setTimeout(resolve, ms));
+
+/**
+ * Moves a skipped video to its last picture. WebKit draws no picture for a seek to the very end, so it stops a few
+ * frames short. A seek that never lands gives up, and shows what it has.
+ */
+const seekToEnd = (video: HTMLVideoElement): Promise<void> =>
+  new Promise((resolve) => {
+    if (!Number.isFinite(video.duration)) return resolve();
+    const timer = window.setTimeout(done, START_TIMEOUT_MS);
+    function done(): void {
+      window.clearTimeout(timer);
+      video.removeEventListener('seeked', done);
+      resolve();
+    }
+    video.addEventListener('seeked', done);
+    video.currentTime = Math.max(0, video.duration - LAST_FRAME_S);
+  });
+
+function unload(video: HTMLVideoElement): void {
+  video.pause();
+  video.remove();
+  video.removeAttribute('src');
+  video.load();
+}
 
 /** The cut that fits the window now. A resize during a film keeps the cut it began with. */
 const shapeNow = (): Shape => shapeOf(window.innerWidth, window.innerHeight);
@@ -65,6 +96,14 @@ export function createFilmPlayer(root: HTMLElement, doc: Document = document): F
   const keyOf = (slot: FilmSlot, shape: Shape): string => `${shape}/${slot}`;
   let skipNow: (() => void) | null = null;
   let current: { slot: FilmSlot; video: HTMLVideoElement } | null = null;
+  /** The video a `still` film left on its last picture. */
+  let still: HTMLVideoElement | null = null;
+
+  const clear = (): void => {
+    if (still) unload(still);
+    still = null;
+    overlay.hidden = true;
+  };
 
   const fade = (el: HTMLElement, to: number, ms: number): void => {
     el.style.setProperty('--film-fade', `${ms}ms`);
@@ -170,13 +209,22 @@ export function createFilmPlayer(root: HTMLElement, doc: Document = document): F
         } catch {
           end = 'failed';
         }
-        fade(video, 0, FILM_FADE_MS);
-        await wait(FILM_FADE_MS);
-        video.pause();
-        video.remove();
-        video.removeAttribute('src');
-        video.load();
+        const holds = after === 'still' && end !== 'failed';
+        if (!holds || end === 'skipped') {
+          fade(video, 0, FILM_FADE_MS);
+          await wait(FILM_FADE_MS);
+        }
         current = null;
+        if (holds) {
+          video.pause();
+          if (end === 'skipped') {
+            await seekToEnd(video);
+            fade(video, 1, FILM_FADE_MS);
+          }
+          still = video;
+          return end;
+        }
+        unload(video);
       }
       if (after === 'cut') overlay.hidden = true;
       // A failed film clears the screen whatever it was asked to hold, so the game goes on as if no film had played.
@@ -188,6 +236,7 @@ export function createFilmPlayer(root: HTMLElement, doc: Document = document): F
       return end;
     },
     skip: () => skipNow?.(),
+    clear,
     debug: () => ({
       slot: current?.slot ?? null,
       currentTime: current?.video.currentTime ?? 0,

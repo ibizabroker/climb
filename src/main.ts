@@ -429,7 +429,7 @@ function endBiome(next: () => void, leaves: boolean): void {
   if (leaves) preloadFilm(slotOf(WORLD_ABOVE[worldId] ?? worldId, 'start'));
   // A film that replaces the scene and fails to play hands back to the scene, so the parting and the ending are never lost.
   const afterFilm = (end: FilmEnd): void => (scene && film?.replacesScene && end === 'failed' ? playScene(next) : next());
-  const withFilm = slot && film ? () => beginFilm(slot, film, leaves ? 'hold' : 'fade', false, afterFilm) : next;
+  const withFilm = slot && film ? () => beginFilm(slot, film, leaves ? 'black' : 'fade', false, afterFilm) : next;
   if (scene && !film?.replacesScene) playScene(withFilm);
   else withFilm();
 }
