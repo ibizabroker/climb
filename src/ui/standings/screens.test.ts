@@ -101,6 +101,20 @@ it('asks a first-time player with a run to add the climb, with its time, deaths 
   expect(text('.st-small')).toBe('Only your best time is kept. You can change your name later.');
 });
 
+it('on a desktop opens the name dialog with the name field focused, ready to type', () => {
+  open(rows(5));
+  screens.afterEndCard(run(), () => {});
+  expect(document.activeElement).toBe(q('.st-input'));
+});
+
+it('on a phone opens the name dialog with nothing focused, so no keyboard pops up and no button looks pressed', () => {
+  coarse = true;
+  open(rows(5));
+  screens.afterEndCard(run(), () => {});
+  expect(root.contains(document.activeElement)).toBe(false);
+  expect(all('.focused')).toEqual([]);
+});
+
 it('"Not now" asks first, and OK discards the run for good: not sent, not queued, not kept', async () => {
   open(rows(5));
   const done = vi.fn();
