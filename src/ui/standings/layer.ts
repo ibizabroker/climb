@@ -17,7 +17,9 @@ const NAV: Readonly<Record<string, 'up' | 'down' | 'left' | 'right' | 'confirm' 
   KeyZ: 'confirm',
   Escape: 'back',
 };
-const FOCUSABLE = 'button:not(:disabled), input:not(:disabled), [data-focus]';
+/** The keys that still act while a field has focus. Every other key types, W and S included. */
+const LEAVE_FIELD: ReadonlySet<string> = new Set(['ArrowUp', 'ArrowDown', 'Escape']);
+const FOCUSABLE ='button:not(:disabled), input:not(:disabled), [data-focus]';
 
 export const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text?: string): HTMLElementTagNameMap[K] => {
   const node = document.createElement(tag);
@@ -84,7 +86,7 @@ export function createLayer(root: HTMLElement, sound: (cue: MenuCue) => void): L
     event.stopImmediatePropagation();
     if (MODIFIER_KEYS.has(event.key) || event.metaKey || event.ctrlKey || event.altKey) return;
     const nav = NAV[event.code];
-    if (!nav || (typing(event.target) && nav !== 'back' && nav !== 'up' && nav !== 'down')) return;
+    if (!nav || (typing(event.target) && !LEAVE_FIELD.has(event.code))) return;
     event.preventDefault();
     if (event.repeat && (nav === 'confirm' || nav === 'back')) return;
     if (nav === 'back') {

@@ -107,6 +107,16 @@ it('on a desktop opens the name dialog with the name field focused, ready to typ
   expect(document.activeElement).toBe(q('.st-input'));
 });
 
+it('types W and S into the name field, and only the arrows leave it', () => {
+  open(rows(5));
+  screens.afterEndCard(run(), () => {});
+  const input = q('.st-input') as HTMLElement;
+  for (const code of ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'Space']) expect(press(code, input).defaultPrevented).toBe(false);
+  expect(document.activeElement).toBe(input);
+  press('ArrowDown', input);
+  expect(document.activeElement?.textContent).toBe('Add my climb');
+});
+
 it('on a phone opens the name dialog with nothing focused, so no keyboard pops up and no button looks pressed', () => {
   coarse = true;
   open(rows(5));
