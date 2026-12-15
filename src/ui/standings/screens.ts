@@ -24,7 +24,7 @@ export interface StandingsScreens {
   /**
    * The player went on from the end card of a whole run. `run` is its recording, or null for a whole run that cannot
    * be sent. Calls `done` once, when the player leaves the screens, or at once when there is nothing to show.
-   * The end card stays under the screens and may hear the same press, so a call while the screens are open does nothing.
+   * A call while the screens are open does nothing.
    */
   readonly afterEndCard: (run: RunUpload | null, done: () => void) => void;
   /**

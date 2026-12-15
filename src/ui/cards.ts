@@ -76,6 +76,7 @@ export function createCards(root: HTMLElement, onDismiss: () => void, now: () =>
   const hideEnd = (): void => {
     end.hidden = true;
     shownAt = Infinity;
+    pressed = false;
   };
   /** The card hides as it closes, so a screen opened after it does not show it through its backdrop. */
   const dismiss = (): void => {
