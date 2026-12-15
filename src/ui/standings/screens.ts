@@ -208,7 +208,7 @@ export function createStandingsScreens({ root, client, sound, pollMs = 4000 }: S
         if (reply.error.code !== 'name-taken' && reply.error.code !== 'name-invalid') dialog.submit.hidden = true;
       },
     });
-    layer.show(dialog.element, () => confirmDiscard(run, key, dialog.input.value), compact() ? dialog.submit : dialog.input);
+    layer.show(dialog.element, () => confirmDiscard(run, key, dialog.input.value), compact() ? null : dialog.input);
     if (message) dialog.say(message, true);
   }
 
@@ -358,7 +358,7 @@ export function createStandingsScreens({ root, client, sound, pollMs = 4000 }: S
         showBoard(tab, { notice: `Your name is now ${reply.value.name}.` });
       },
     });
-    layer.show(dialog.element, () => showBoard(tab), compact() ? dialog.submit : dialog.input);
+    layer.show(dialog.element, () => showBoard(tab), compact() ? null : dialog.input);
   }
 
   function showCode(tab: Tab): void {
@@ -388,7 +388,7 @@ export function createStandingsScreens({ root, client, sound, pollMs = 4000 }: S
         showBoard(tab, { notice: `Welcome back, ${reply.value.you.name}.` });
       },
     });
-    layer.show(dialog.element, () => showBoard(tab), compact() ? dialog.submit : dialog.input);
+    layer.show(dialog.element, () => showBoard(tab), compact() ? null : dialog.input);
   }
 
   return {

@@ -162,7 +162,9 @@
   -webkit-user-select: text;
 }
 
-.st-input:focus {
+/* A phone opens the dialog with nothing focused, so its keyboard waits for a tap. Till then the field shows where to tap. */
+.st-input:focus,
+#standings:not(:focus-within) .st-input {
   box-shadow:
     inset 0 0 0 2px #52ffc6,
     0 0 18px rgb(82 255 198 / 0.3);
