@@ -102,6 +102,53 @@
   height: 96px;
 }
 
+/*
+ * A wide window shows the film's wide cut, which covers it centred and puts Umbo and Stipe in the middle. The card moves
+ * onto the empty wall left of Umbo, so neither of them is shaded. --room is the window's x where he begins, at 0.32 of
+ * the film's width whichever side the cover crops. The card centres on the wall above the floor, which starts at 0.73 of
+ * the height. Its sizes follow the window's height and shrink to fit the room.
+ */
+@media (orientation: landscape) {
+  .card-end.crowned {
+    --room: min(50vw - 32dvh, 32vw);
+    right: auto;
+    width: var(--room);
+    justify-content: center;
+    padding: 0 0 28dvh;
+  }
+
+  .card-end.crowned .card-end-body {
+    gap: min(2.4dvh, var(--room) * 0.05);
+  }
+
+  .card-end.crowned .card-end-body::before {
+    --soft: min(2.6dvh, var(--room) * 0.055);
+    inset: calc(var(--soft) * -0.4) calc(var(--soft) * -0.6);
+    border-radius: calc(var(--soft) * 3);
+    background: rgb(5 6 10 / 0.6);
+    filter: blur(var(--soft));
+  }
+
+  .card-end.crowned .card-glyph {
+    width: min(16dvh, var(--room) * 0.34);
+    height: min(16dvh, var(--room) * 0.34);
+  }
+
+  .card-end.crowned .card-time {
+    font-size: max(16px, min(5.4dvh, var(--room) * 0.1));
+  }
+
+  .card-end.crowned .card-biomes {
+    gap: 0.3em;
+    min-width: 0;
+    font-size: max(13px, min(3.6dvh, var(--room) * 0.068));
+  }
+
+  .card-end.crowned .card-biomes div {
+    gap: 1.4em;
+  }
+}
+
 .card-time {
   display: flex;
   align-items: center;
