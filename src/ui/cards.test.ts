@@ -62,6 +62,17 @@ describe('the end card', () => {
     title.remove();
   });
 
+  it('forgets a finger still down when a key closes it, so the next card does not close on that lift', () => {
+    pointer('pointerdown');
+    key({ key: ' ' });
+    expect(dismissed).toBe(1);
+    clock = 0;
+    cards.showEndCard({ steps: 120, biomes: [], seeds: [], best: false, crowned: false });
+    pointer('pointerup');
+    expect(dismissed).toBe(1);
+    expect(root.querySelector<HTMLElement>('.card-end')!.hidden).toBe(false);
+  });
+
   it('does not close on a tap that began before its lock ended', () => {
     clock = 0;
     pointer('pointerdown');
