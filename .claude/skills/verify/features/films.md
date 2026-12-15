@@ -4,6 +4,8 @@ Short wordless pre-rendered films play at the start or the end of a biome, never
 
 `getState().app` is `film` while one plays, and the sim, the clock and the score stand still: `tick`, `run.step` and `clock` (steps across every biome) hold. `getState().film` gives the slot, the picture time, `paused`, `muted` and the source. A film that fails to load or stalls ends at once and the game goes on.
 
+Biome 1's and Biome 2's end films cross to the next biome: the screen stays black and the next page boots. Biome 3's end film replaces the ending scene and keeps its last picture, paused, under the crowned end card; a skip dips to black and lands on that picture. Closing the card takes the picture away with it. If the film cannot play, the screen clears, the ending scene plays, and the card shows over the scene.
+
 The files stand in `public/films/tall/<slot>.mp4` (720x1280) and `public/films/wide/<slot>.mp4` (1920x1080), outside the JS bundle.
 
 The harness adds `?nofilm` so other scenarios do not wait on a film. `?film` keeps them.

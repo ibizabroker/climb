@@ -382,6 +382,7 @@ const standings = createStandingsScreens({ root: container, client: createFetchC
 /** The recording of the whole run the end card shows, or null for a whole run that cannot be sent. Undefined when the end card shows less than a whole run. */
 let endedRun: RunUpload | null | undefined;
 const cards = createCards(container, () => {
+  filmPlayer.clear();
   const quit = (): void => dispatch({ kind: 'quit' });
   if (endedRun === undefined) quit();
   else standings.afterEndCard(endedRun, quit);
@@ -421,7 +422,10 @@ function beginFilm(slot: FilmSlot, film: Film, after: FilmAfter, fromBlack: bool
   });
 }
 
-/** Ends a biome: the scene, unless the film replaces it, then the film, then `next`. `leaves` holds the screen black for the crossing. */
+/**
+ * Ends a biome: the scene, unless the film replaces it, then the film, then `next`. `leaves` holds the screen black for the
+ * crossing. Otherwise the film's last picture stays under the end card, in place of the world it left at the crown.
+ */
 function endBiome(next: () => void, leaves: boolean): void {
   const slot = slotOf(worldId, 'end');
   const film = session.kind === 'playing' ? null : filmIn(slot);
@@ -429,7 +433,7 @@ function endBiome(next: () => void, leaves: boolean): void {
   if (leaves) preloadFilm(slotOf(WORLD_ABOVE[worldId] ?? worldId, 'start'));
   // A film that replaces the scene and fails to play hands back to the scene, so the parting and the ending are never lost.
   const afterFilm = (end: FilmEnd): void => (scene && film?.replacesScene && end === 'failed' ? playScene(next) : next());
-  const withFilm = slot && film ? () => beginFilm(slot, film, leaves ? 'black' : 'fade', false, afterFilm) : next;
+  const withFilm = slot && film ? () => beginFilm(slot, film, leaves ? 'black' : 'still', false, afterFilm) : next;
   if (scene && !film?.replacesScene) playScene(withFilm);
   else withFilm();
 }
