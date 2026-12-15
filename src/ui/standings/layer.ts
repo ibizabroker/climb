@@ -19,7 +19,7 @@ const NAV: Readonly<Record<string, 'up' | 'down' | 'left' | 'right' | 'confirm' 
 };
 /** The keys that still act while a field has focus. Every other key types, W and S included. */
 const LEAVE_FIELD: ReadonlySet<string> = new Set(['ArrowUp', 'ArrowDown', 'Escape']);
-const FOCUSABLE ='button:not(:disabled), input:not(:disabled), [data-focus]';
+const FOCUSABLE = 'button:not(:disabled), input:not(:disabled), [data-focus]';
 
 export const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text?: string): HTMLElementTagNameMap[K] => {
   const node = document.createElement(tag);
