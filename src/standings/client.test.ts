@@ -1,5 +1,5 @@
 import { gunzipSync } from 'node:zlib';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { claimHeader, createFetchClient } from './client';
 import { CLAIM_HEADER, KEY_HEADER, MAX_RECORDING_BYTES, SIM_VERSION, type Claim, type PlayerName, type Submission } from './contract';
 import { newPlayerKey } from './identity';
@@ -54,6 +54,17 @@ describe('the fetch client', () => {
     const noise = Array.from({ length: MAX_RECORDING_BYTES / 2 }, (_, index) => [(index * 2654435761) >>> 0, index % 7, index % 5, 0, 0, 0]);
     const big: Submission = { ...submission, run: { ...submission.run, chain: { mode: 'gamer', first: noise as never, rest: [] } } };
     expect(await createFetchClient('/api/standings', fetcher).submit(big)).toEqual({ ok: false, error: { code: 'too-large' } });
+    expect(calls).toEqual([]);
+  });
+
+  it('refuses for good, without sending, in a browser that cannot compress', async () => {
+    const { calls, fetcher } = recording(() => Response.json({ ok: true, value: {} }));
+    vi.stubGlobal('CompressionStream', undefined);
+    try {
+      expect(await createFetchClient('/api/standings', fetcher).submit(submission)).toEqual({ ok: false, error: { code: 'unsupported' } });
+    } finally {
+      vi.unstubAllGlobals();
+    }
     expect(calls).toEqual([]);
   });
 

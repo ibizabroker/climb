@@ -21,8 +21,11 @@ import {
   type WireReply,
 } from './contract';
 
-/** `offline` is the browser's own: the request never reached the server. A run it stops is worth sending again. */
-export type Reply<T, C extends string> = WireReply<T, C | 'offline'>;
+/**
+ * `offline` and `unsupported` are the browser's own: the request never reached the server. A run `offline` stops is worth
+ * sending again. `unsupported` means this browser cannot compress a recording, so sending again would never work.
+ */
+export type Reply<T, C extends string> = WireReply<T, C | 'offline' | 'unsupported'>;
 
 /** Everything the screens ask the server. No call throws or rejects: each failure is a reply. */
 export interface StandingsClient {
@@ -84,7 +87,7 @@ export function createFetchClient(endpoint: string = STANDINGS_PATH, fetcher: ty
 
   async function submit(submission: Submission): Promise<Reply<SubmitOutcome, SubmitCode>> {
     const recording = await gzipChain(submission.run.chain);
-    if (!recording) return failed('unavailable');
+    if (!recording) return failed('unsupported');
     if (recording.size > MAX_RECORDING_BYTES) return failed('too-large');
     return call<SubmitOutcome, SubmitCode>(endpoint, {
       method: 'POST',

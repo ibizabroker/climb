@@ -15,10 +15,11 @@ export const SIM_VERSION = 1;
 export const UPLOAD_VERSION = 1;
 
 /**
- * The largest recording the server stores: 2 MiB gzipped, D1's limit for one value. A real run is under 10 KB a quarter
- * hour, so only a corrupted or hostile upload comes near. The game refuses to send more as `too-large`.
+ * The largest recording the server stores, gzipped: under D1's limit of 2,000,000 bytes for one value, with room for the
+ * row's other columns. A real run is under 10 KB a quarter hour, so only a corrupted or hostile upload comes near. The
+ * game refuses to send more as `too-large`.
  */
-export const MAX_RECORDING_BYTES = 2 * 1024 * 1024;
+export const MAX_RECORDING_BYTES = 1_900_000;
 /** Rows in one batch of the full board. */
 export const PAGE_SIZE = 50;
 /** Rows at the head of the standings screen. */
