@@ -82,7 +82,7 @@ class BoardWrite {
     for (const id of change.deleted) this.add(`DELETE FROM rank_chunk WHERE id = ? AND ${this.ifWon}`, id);
   }
 
-  /** Adds a statement whose SQL ends its conditions with `ifWon`. `values` are the ones bound before it. */
+  /** Adds a statement that ends its conditions with `ifWon`. `add` binds the board and nonce after `values`, so no placeholder may follow `ifWon`. */
   add(sql: string, ...values: unknown[]): void {
     this.statements.push(this.db.prepare(sql).bind(...values, this.board, this.nonce));
   }
@@ -98,7 +98,7 @@ const BEST_COLUMNS = 'board, score_key, seq, player_id, name, split1, split2, sp
 
 /**
  * Puts a run on its board with its recording, as one guarded write. A player's run that is not faster than their best
- * changes nothing. `busy` after `TRIES` lost races, or when the player was banned a moment ago.
+ * changes nothing. The read decides that: a write that wins finds the best it read, so the upsert needs no condition. `busy` after `TRIES` lost races, or when the player was banned a moment ago.
  */
 async function place(db: Db, who: Player | Claimant, run: NewRun): Promise<'kept' | 'slower' | 'busy'> {
   const key = sortKeyOf(run.score);
@@ -122,8 +122,7 @@ async function place(db: Db, who: Player | Claimant, run: NewRun): Promise<'kept
       `INSERT INTO best (${BEST_COLUMNS}) SELECT ?, ?, ?, p.id, p.name, ?, ?, ?, ?, ?, ?, ?, 0, ? FROM players p WHERE ${owner} AND ${write.ifWon}
        ON CONFLICT (player_id, board) DO UPDATE SET score_key = excluded.score_key, seq = excluded.seq, name = excluded.name,
          split1 = excluded.split1, split2 = excluded.split2, split3 = excluded.split3, deaths = excluded.deaths, collectibles = excluded.collectibles,
-         device = excluded.device, sim = excluded.sim, checked = 0, submitted_at = excluded.submitted_at
-       WHERE excluded.score_key < best.score_key`,
+         device = excluded.device, sim = excluded.sim, checked = 0, submitted_at = excluded.submitted_at`,
       ...[run.board, key, next.seq, splits[0], splits[1], splits[2], deaths, collectibles, run.device, run.sim, run.now, ownerValue],
     );
     write.add(
