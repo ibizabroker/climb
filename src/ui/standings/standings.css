@@ -226,11 +226,11 @@
 .st-table {
   display: flex;
   flex-direction: column;
-  min-width: min-content;
 }
 
 .st-row {
   display: grid;
+  min-width: min-content;
   align-items: center;
   column-gap: 14px;
   box-sizing: border-box;
