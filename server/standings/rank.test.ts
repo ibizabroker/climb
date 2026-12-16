@@ -13,10 +13,14 @@ import {
   copyOnWrite,
   entryAt,
   insert,
+  parseChunk,
+  parseIndex,
   rankOf,
   rebuild,
   remove,
   replace,
+  serialiseChunk,
+  serialiseChunkRefs,
   sortKeyOf,
   totalOfKey,
   writesNothing,
@@ -403,5 +407,59 @@ describe('rebuild and copy-on-write', () => {
     const rows = new Rows();
     rows.apply(rebuild(Array.from({ length: 100_000 }, (_, at) => entry(at * 2, at + 1)), rows.ids));
     for (let probe = 0; probe < 200; probe++) expect(rows.rank(entry(probe * 997, 1))).toBeGreaterThan(0);
+  });
+});
+
+describe('serialisation', () => {
+  const rows = new Rows();
+  rows.apply(rebuild(Array.from({ length: 900 }, (_, at) => entry(at * 5 + 1, at + 1)), rows.ids));
+
+  it('round-trips the index and each chunk', () => {
+    const json = serialiseChunkRefs(rows.index);
+    expect(parseIndex(rows.index.total, json)).toEqual(rows.index);
+    for (const ref of rows.index.chunks) {
+      expect(parseChunk(serialiseChunk(rows.chunks.get(ref.id)!), ref)).toEqual(rows.chunks.get(ref.id));
+    }
+    expect(parseIndex(0, '[]')).toEqual(EMPTY_INDEX);
+  });
+
+  it('writes the documented column shapes', () => {
+    expect(serialiseChunkRefs({ total: 2, chunks: [{ first: entry(7, 3), count: 2, id: 9 as ChunkId }] })).toBe('[[7,3,2,9]]');
+    expect(serialiseChunk([entry(7, 3), entry(8, 4)])).toBe('[7,3,8,4]');
+  });
+
+  it('rejects an index that is malformed, unsorted, mismatched or out of range', () => {
+    const bad = (total: unknown, json: string) => expect(parseIndex(total, json)).toBeNull();
+    bad(1, 'not json');
+    bad(1, '{}');
+    bad(1, '[[1,1,1]]');
+    bad(1, '[[1,1,1,"7"]]');
+    bad(1, '[[1.5,1,1,7]]');
+    bad(1, '[[-1,1,1,7]]');
+    bad(1, `[[${2 ** 48},1,1,7]]`);
+    bad(1, '[[1,0,1,7]]');
+    bad(0, '[[1,1,0,7]]');
+    bad(1, `[[1,1,${CHUNK_MAX + 1},7]]`);
+    bad(2, '[[1,1,1,7]]');
+    bad(2, '[[1,1,1,7],[1,1,1,8]]');
+    bad(2, '[[2,1,1,7],[1,1,1,8]]');
+    bad(2, '[[1,1,1,7],[2,1,1,7]]');
+    bad(1.5, '[[1,1,1,7]]');
+    bad('1', '[[1,1,1,7]]');
+  });
+
+  const ref = { first: entry(1, 1), count: 2, id: 1 as ChunkId };
+
+  it('rejects a chunk that is malformed, empty or unsorted', () => {
+    expect(parseChunk('[1,1,2,2]', ref)).toEqual([entry(1, 1), entry(2, 2)]);
+    for (const json of ['nope', '{}', '[]', '[1,1,2]', '[2,2,1,1]', '[1,1,1,1]', '[1,1,"2",2]', '[1,1,2,0]', `[${2 ** 48},1]`]) {
+      expect(parseChunk(json, ref)).toBeNull();
+    }
+    expect(parseChunk('[]', { ...ref, count: 0 })).toBeNull();
+    expect(parseChunk('[1,1]', { ...ref, count: 0 })).toBeNull();
+  });
+
+  it('calls a sound chunk that disagrees with its ref stale, as a writer between the two reads leaves it', () => {
+    for (const json of ['[1,1]', '[1,1,2,2,3,3]', '[2,1,3,1]', '[0,5,1,1]']) expect(parseChunk(json, ref)).toBe('stale');
   });
 });

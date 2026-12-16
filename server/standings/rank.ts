@@ -292,3 +292,67 @@ export function rebuild(sorted: readonly Entry[], ids: IdSource = randomChunkId)
   const chunks = added.map(({ id, chunk }) => ({ first: chunk[0]!, count: chunk.length, id }));
   return { index: { total: sorted.length, chunks }, changed: [], added, deleted: [] };
 }
+
+/** The `chunks` column of `rank_index`: `[[firstKey, firstSeq, count, chunkId], ...]`. */
+export const serialiseChunkRefs = (index: RankIndex): string => JSON.stringify(index.chunks.map((ref) => [ref.first.key, ref.first.seq, ref.count, ref.id]));
+
+/** The `keys` column of `rank_chunk`: `[key, seq, key, seq, ...]`. */
+export const serialiseChunk = (chunk: Chunk): string => JSON.stringify(chunk.flatMap((entry) => [entry.key, entry.seq]));
+
+const MAX_KEY = MAX_TOTAL_STEPS * KEY_TOTAL_SCALE;
+const isKey = (value: unknown): value is SortKey => Number.isSafeInteger(value) && (value as number) >= 0 && (value as number) < MAX_KEY;
+const isSeq = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) > 0;
+
+function parseJsonArray(text: string): unknown[] | null {
+  try {
+    const value: unknown = JSON.parse(text);
+    return Array.isArray(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Reads the two `rank_index` columns. Null when either is not exactly what `serialiseChunkRefs` writes, or when they disagree. */
+export function parseIndex(total: unknown, chunksJson: string): RankIndex | null {
+  const rows = parseJsonArray(chunksJson);
+  if (!rows || !Number.isSafeInteger(total)) return null;
+  const chunks: ChunkRef[] = [];
+  const seen = new Set<number>();
+  let sum = 0;
+  for (const row of rows) {
+    if (!Array.isArray(row) || row.length !== 4) return null;
+    const [key, seq, count, id] = row as unknown[];
+    if (!isKey(key) || !isSeq(seq) || !Number.isSafeInteger(count) || (count as number) < 1 || (count as number) > CHUNK_MAX) return null;
+    if (!Number.isSafeInteger(id) || (id as number) < 1 || seen.has(id as number)) return null;
+    const ref: ChunkRef = { first: { key, seq }, count: count as number, id: id as ChunkId };
+    const last = chunks[chunks.length - 1];
+    if (last && compareEntries(last.first, ref.first) >= 0) return null;
+    seen.add(ref.id);
+    chunks.push(ref);
+    sum += ref.count;
+  }
+  return sum === total ? { total: sum, chunks } : null;
+}
+
+/**
+ * Reads a `rank_chunk.keys` column against the index ref that points at it. Null when the column is corrupt:
+ * malformed, empty or unsorted, or when the ref counts no entries. `'stale'` when it is a sound chunk whose count or
+ * first entry differ from the ref. The store reads the index and the chunk in two queries, and a writer that edits the
+ * chunk in place between them leaves exactly that, so the caller reads both again rather than treating it as
+ * corruption. A chunk row that is missing is the same race.
+ */
+export function parseChunk(keysJson: string, ref: ChunkRef): Chunk | 'stale' | null {
+  const flat = parseJsonArray(keysJson);
+  if (ref.count < 1 || !flat || flat.length === 0 || flat.length % 2 !== 0 || flat.length > CHUNK_MAX * 2) return null;
+  const chunk: Entry[] = [];
+  for (let at = 0; at < flat.length; at += 2) {
+    const key = flat[at];
+    const seq = flat[at + 1];
+    if (!isKey(key) || !isSeq(seq)) return null;
+    const entry: Entry = { key, seq };
+    const last = chunk[chunk.length - 1];
+    if (last && compareEntries(last, entry) >= 0) return null;
+    chunk.push(entry);
+  }
+  return chunk.length === ref.count && compareEntries(chunk[0]!, ref.first) === 0 ? chunk : 'stale';
+}
