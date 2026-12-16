@@ -17,10 +17,14 @@ export const dayText = (iso: string): string => iso.slice(0, 10);
 export const deviceText = (device: Device): string => (device === 'phone' ? 'Phone' : 'Desktop');
 
 /** Whether a failed send is worth trying again later. */
-export const isTransient = (code: ErrorCode | 'offline'): boolean => code === 'offline' || code === 'unavailable' || code === 'rate-limited';
+/** The codes the browser gives itself, besides the server's. */
+export type LocalCode = 'offline' | 'unsupported';
 
-const REASONS: Readonly<Record<ErrorCode | 'offline', string>> = {
+export const isTransient = (code: ErrorCode | LocalCode): boolean => code === 'offline' || code === 'unavailable' || code === 'rate-limited';
+
+const REASONS: Readonly<Record<ErrorCode | LocalCode, string>> = {
   offline: 'You are offline.',
+  unsupported: 'This browser cannot send climbs to the standings. Try a newer one.',
   unavailable: 'The standings cannot be reached right now.',
   'rate-limited': 'Too many tries. Wait a moment.',
   malformed: 'The standings could not read this climb.',

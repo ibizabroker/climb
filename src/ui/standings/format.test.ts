@@ -16,3 +16,8 @@ it('keeps only the busy and offline answers as worth sending again', () => {
     false,
   ]);
 });
+
+it('tells a browser that cannot compress a climb to try a newer one, and does not keep the climb', () => {
+  expect(reasonText({ code: 'unsupported' })).toBe('This browser cannot send climbs to the standings. Try a newer one.');
+  expect(isTransient('unsupported')).toBe(false);
+});
