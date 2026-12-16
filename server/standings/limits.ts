@@ -8,8 +8,9 @@ export interface Limit {
 }
 
 /**
- * The limits for one caller, which the database keeps, since a function has no memory between requests. The key
- * limit counts only a key the server does not know, so a caller who guesses is stopped long before 40 bits are covered.
+ * The limits for one caller, which the database keeps, since a function has no memory between requests. The guess
+ * limit counts and refuses only keys the server does not know, so a known key is never locked out by its neighbours.
+ * A key's 40 bits, not this limit, keep guessing hopeless, since a guess that finds a key is answered as that player.
  */
 export interface Limits {
   readonly submit: Omit<Limit, 'bucket'>;
@@ -39,10 +40,4 @@ export async function hit(db: Db, limit: Limit, nowMs: number): Promise<number |
     db.prepare('DELETE FROM hits WHERE expires <= ?').bind(nowMs),
   ]);
   return refused(Number(rows[0]?.n), limit) ? retryAfterS(limit, nowMs) : null;
-}
-
-/** What `hit` would answer for the next hit, without counting it. */
-export async function exhausted(db: Db, limit: Limit, nowMs: number): Promise<number | null> {
-  const [rows = []] = await rowsOf(db, [db.prepare('SELECT n FROM hits WHERE expires = ? AND bucket = ?').bind(windowEnd(limit, nowMs), limit.bucket)]);
-  return refused(Number(rows[0]?.n ?? 0) + 1, limit) ? retryAfterS(limit, nowMs) : null;
 }

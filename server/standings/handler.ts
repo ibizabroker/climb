@@ -1,10 +1,10 @@
 import { createHash } from 'node:crypto';
-import { CLAIM_HEADER, KEY_HEADER, MAX_RECORDING_BYTES, type Board, type Claim, type ErrorCode, type PlayerKey, type StandingsView, type SubmitOutcome, type WireReply } from '../../src/standings/contract.js';
+import { CLAIM_HEADER, KEY_HEADER, MAX_RECORDING_BYTES, type Board, type Claim, type ErrorCode, type PlayerKey, type PlayerName, type StandingsView, type SubmitOutcome, type WireReply } from '../../src/standings/contract.js';
 import { nameKey, parseName } from '../../src/standings/identity.js';
 import { NOBODY, pageOf, viewOf } from './board.js';
 import { isPlausible } from './claim.js';
 import type { Db } from './db.js';
-import { exhausted, hit, type Limit, type Limits } from './limits.js';
+import { hit, type Limits } from './limits.js';
 import * as store from './store.js';
 import { bearerKey, looksGzipped, MAX_RENAME_BYTES, parseBoard, parseClaim, parseKey, parseRename, readBody } from './wire.js';
 
@@ -64,17 +64,13 @@ async function throttled(standings: Standings, bucket: string, limit: Limits[key
   return wait === null ? null : fail('rate-limited', wait);
 }
 
-/** Looks the key up. A key the server does not know counts as a guess, and a caller out of guesses is stopped before the lookup. */
-async function playerOf(standings: Standings, who: string, key: PlayerKey | null): Promise<store.Player | null | Response> {
-  if (!key) return null;
-  const guess: Limit = { bucket: `guess:${who}`, ...standings.limits.guess };
-  const waiting = await exhausted(standings.db, guess, standings.now());
-  if (waiting !== null) return fail('rate-limited', waiting);
-  const player = await store.playerByKeyHash(standings.db, store.hashKey(standings.pepper, key));
-  if (player) return player;
-  const wait = await hit(standings.db, guess, standings.now());
-  return wait === null ? null : fail('rate-limited', wait);
-}
+const playerOf = (standings: Standings, key: PlayerKey): Promise<store.Player | null> => store.playerByKeyHash(standings.db, store.hashKey(standings.pepper, key));
+
+/**
+ * Counts a key the server does not know as a guess. A known key never counts and is never stopped, so the players
+ * behind one shared address, as on a phone network, keep their names while someone there guesses.
+ */
+const guessed = (standings: Standings, who: string): Promise<Response | null> => throttled(standings, `guess:${who}`, standings.limits.guess);
 
 async function read(standings: Standings, request: Request, who: string): Promise<Response> {
   const query = new URL(request.url).searchParams;
@@ -85,8 +81,11 @@ async function read(standings: Standings, request: Request, who: string): Promis
   if (!board || (op !== 'view' && op !== 'page') || (header !== null && !key)) return fail('malformed');
   const from = Number(query.get('from') ?? 0);
   if (op === 'page' && (!Number.isSafeInteger(from) || from < 0)) return fail('malformed');
-  const player = await playerOf(standings, who, key);
-  if (player instanceof Response) return player;
+  const player = key ? await playerOf(standings, key) : null;
+  if (key && !player) {
+    const slow = await guessed(standings, who);
+    if (slow) return slow;
+  }
   if (op === 'page') return ok(await pageOf(standings.db, board, from, player?.id ?? NOBODY));
   if (!player) return ok(await standings.visitorView(board));
   // A banned player keeps a name on file, so the game keeps the key and the ban cannot be dodged with a new name.
@@ -95,29 +94,28 @@ async function read(standings: Standings, request: Request, who: string): Promis
 }
 
 /**
- * Puts the claim on the board for the key's player, who is claimed with the claim's name when the key is new. A
+ * Puts the claim on the board for the key's player, or claims `who` for the key with the run when the key is new. A
  * `Response` when the run is refused, and otherwise whether it beat the player's best, with the player.
  */
-async function place(standings: Standings, hash: string, known: store.Player | null, claim: Claim, recording: Uint8Array): Promise<Response | { player: store.Player; kept: boolean }> {
+async function place(standings: Standings, hash: string, who: store.Player | PlayerName, claim: Claim, recording: Uint8Array): Promise<Response | { player: store.Player; kept: boolean }> {
   const { db } = standings;
   const run: store.NewRun = { board: claim.board, score: claim, device: claim.device, sim: claim.sim, recording, now: standings.now() };
-  let player = known;
-  if (!player) {
-    const name = parseName(claim.name);
-    if (!name) return fail('name-invalid');
-    const added = await store.addPlayerWithRun(db, { keyHash: hash, name, nameKey: nameKey(name) }, run);
+  let player: store.Player;
+  if (typeof who === 'string') {
+    const added = await store.addPlayerWithRun(db, { keyHash: hash, name: who, nameKey: nameKey(who) }, run);
     if (added === 'name-taken') return fail('name-taken');
     if (added === 'busy') return fail('unavailable');
-    player = await store.playerByKeyHash(db, hash);
-    if (!player) return fail('unavailable');
-    // A submit with the same key claimed it a moment ago, so this one is the known player's.
-    if (added === 'kept') return { player, kept: true };
-  }
+    const claimed = await store.playerByKeyHash(db, hash);
+    if (!claimed) return fail('unavailable');
+    if (added === 'kept') return { player: claimed, kept: true };
+    // `key-known`: a submit with the same key claimed it a moment ago, so this run is the known player's.
+    player = claimed;
+  } else player = who;
   if (player.bannedAt !== null) return fail('banned');
-  // `banned` when the player was banned after the lookup above.
-  const placed: string = await store.submitRun(db, player, run);
+  const placed = await store.submitRun(db, player, run);
   if (placed === 'banned') return fail('banned');
-  return placed === 'busy' ? fail('unavailable') : { player, kept: placed === 'kept' };
+  if (placed === 'busy') return fail('unavailable');
+  return { player, kept: placed === 'kept' };
 }
 
 async function submit(standings: Standings, request: Request, who: string): Promise<Response> {
@@ -129,14 +127,18 @@ async function submit(standings: Standings, request: Request, who: string): Prom
   if (!body.ok) return fail(body.fault);
   if (!looksGzipped(body.value)) return fail('malformed');
 
-  const player = await playerOf(standings, who, key);
-  if (player instanceof Response) return player;
-  if (player && player.bannedAt !== null) return fail('banned');
   const hash = store.hashKey(standings.pepper, key);
-  const slow = (await throttled(standings, `submit:${who}`, standings.limits.submit)) ?? (await throttled(standings, `submit:${digest(hash)}`, standings.limits.submit));
+  const player = await store.playerByKeyHash(standings.db, hash);
+  if (player && player.bannedAt !== null) return fail('banned');
+  const claimant = player ?? parseName(claim.value.name);
+  if (!claimant) return fail('name-invalid');
+  const slow =
+    (player ? null : await guessed(standings, who)) ??
+    (await throttled(standings, `submit:${who}`, standings.limits.submit)) ??
+    (await throttled(standings, `submit:${digest(hash)}`, standings.limits.submit));
   if (slow) return slow;
 
-  const placed = await place(standings, hash, player, claim.value, body.value);
+  const placed = await place(standings, hash, claimant, claim.value, body.value);
   if (placed instanceof Response) return placed;
   return ok({ kept: placed.kept, view: await viewOf(standings.db, claim.value.board, placed.player) } satisfies SubmitOutcome);
 }
@@ -147,9 +149,8 @@ async function rename(standings: Standings, request: Request, who: string): Prom
   if (!body.ok) return fail('malformed');
   const post = parseRename(body.value);
   if (!post.ok) return fail(post.fault);
-  const player = await playerOf(standings, who, post.value.key);
-  if (player instanceof Response) return player;
-  if (!player) return fail('unknown-player');
+  const player = await playerOf(standings, post.value.key);
+  if (!player) return (await guessed(standings, who)) ?? fail('unknown-player');
   if (player.bannedAt !== null) return fail('banned');
   const name = parseName(post.value.name);
   if (!name) return fail('name-invalid');

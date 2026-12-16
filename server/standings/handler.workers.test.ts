@@ -104,6 +104,14 @@ describe('view and page', () => {
     expect(await code(await view('normal'))).toBe('ok');
   });
 
+  it('serves a known key behind an address that is out of guesses', async () => {
+    await submit({ key: ANN, name: 'Ann', ip: '5.5.5.5' });
+    for (let i = 0; i < DEFAULT_LIMITS.guess.max; i++) await get({ op: 'view', board: 'normal' }, `UMBO-${1000 + i}-AAAA`);
+    expect(await code(await get({ op: 'view', board: 'normal' }, BEA))).toBe('rate-limited');
+    expect((await value<StandingsView>(await get({ op: 'view', board: 'normal' }, ANN))).you?.name).toBe('Ann');
+    expect(await code(await rename({ op: 'rename', key: ANN, name: 'Annie' }))).toBe('ok');
+  });
+
   it('counts a key that owns a name as no guess', async () => {
     await submit();
     for (let i = 0; i < DEFAULT_LIMITS.guess.max + 5; i++) expect(await code(await view('normal', ANN))).toBe('ok');
@@ -173,6 +181,7 @@ describe('submit', () => {
     expect(await code(await submit({ name }))).toBe('name-invalid');
     expect(await count('players')).toBe(0);
     expect(await count('best')).toBe(0);
+    expect(await count('hits')).toBe(0);
   });
 
   it('refuses a name another player has, ignoring case and width', async () => {
