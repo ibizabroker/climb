@@ -167,15 +167,20 @@ export async function rename(db: Db, player: number, name: PlayerName, nameKey: 
 }
 
 /**
- * Takes a player's best and its recording off a board and re-ranks it, as one guarded write. For the admin script's
- * removal of a fake run, and for a ban. Safe to run twice: `none` when the player has no best there.
+ * Takes the player's best with submission id `seq` and its recording off a board and re-ranks it, as one guarded
+ * write. For the admin script's removal of a run it judged fake. Safe to run twice: `none` when the player has no best
+ * there, and `changed`, writing nothing, when their best is another run, as after a faster one the script never judged.
  */
-export async function removeBest(db: Db, board: Board, player: number): Promise<'removed' | 'none' | 'busy'> {
+export const removeBest = (db: Db, board: Board, player: number, seq: number): Promise<'removed' | 'none' | 'changed' | 'busy'> => takeOff(db, board, player, seq);
+
+/** `removeBest`, or with `'any'` whichever best the player has there, as a ban needs. */
+async function takeOff(db: Db, board: Board, player: number, seq: number | 'any'): Promise<'removed' | 'none' | 'changed' | 'busy'> {
   for (let attempt = 0; attempt < TRIES; attempt++) {
     const [indexRows = [], bestRows = []] = await rowsOf(db, [indexQuery(db, board), bestQuery(db, board, player)]);
     if (!bestRows[0]) return 'none';
     const stored = storedIndex(indexRows);
     const old = entryOf(bestRows[0]);
+    if (seq !== 'any' && old.seq !== seq) return 'changed';
     const chunks = await loadChunks(db, stored.index, [old]);
     if (chunks === 'stale') continue;
     const write = new BoardWrite(db, board, stored, remove(stored.index, chunks, old), stored.seq);
@@ -193,6 +198,6 @@ export async function removeBest(db: Db, board: Board, player: number): Promise<
 export async function ban(db: Db, player: number, now: number): Promise<'banned' | 'unknown' | 'busy'> {
   const [marked] = await db.batch([db.prepare("UPDATE players SET banned_at = COALESCE(banned_at, ?), name_key = 'banned:' || id WHERE id = ?").bind(now, player)]);
   if (marked?.meta.changes !== 1) return 'unknown';
-  for (const board of BOARDS) if ((await removeBest(db, board, player)) === 'busy') return 'busy';
+  for (const board of BOARDS) if ((await takeOff(db, board, player, 'any')) === 'busy') return 'busy';
   return 'banned';
 }
