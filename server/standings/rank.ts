@@ -151,3 +151,97 @@ export function entryAt(index: RankIndex, chunks: Chunks, rank: number): Entry |
   const found = atRank(index, rank);
   return found ? (chunkOf(chunks, found.ref.id)[found.offset] ?? null) : null;
 }
+
+/** The edits of one call, applied to a copy of the index so that the chunks it loaded are never changed. */
+class Draft {
+  private readonly refs: ChunkRef[];
+  private readonly current = new Map<ChunkId, Chunk>();
+
+  constructor(
+    private readonly start: RankIndex,
+    private readonly loaded: Chunks,
+    private readonly ids: IdSource,
+  ) {
+    this.refs = [...start.chunks];
+  }
+
+  insert(entry: Entry): void {
+    const position = chunkPosition(this.refs, entry);
+    if (position < 0) {
+      const id = this.ids();
+      this.refs.push({ first: entry, count: 1, id });
+      this.current.set(id, [entry]);
+      return;
+    }
+    const ref = this.refs[position]!;
+    const chunk = this.read(ref.id);
+    const at = lowerBound(chunk, entry);
+    if (chunk[at] && compareEntries(chunk[at], entry) === 0) return;
+    const grown = [...chunk.slice(0, at), entry, ...chunk.slice(at)];
+    if (grown.length <= CHUNK_MAX) return this.write(position, grown);
+    const half = grown.length >> 1;
+    const rightId = this.ids();
+    this.current.set(ref.id, grown.slice(0, half));
+    this.current.set(rightId, grown.slice(half));
+    this.refs.splice(position, 1, this.refOf(ref.id), this.refOf(rightId));
+  }
+
+  remove(entry: Entry): void {
+    const position = chunkPosition(this.refs, entry);
+    if (position < 0) return;
+    const chunk = this.read(this.refs[position]!.id);
+    const at = lowerBound(chunk, entry);
+    if (!chunk[at] || compareEntries(chunk[at], entry) !== 0) return;
+    const shrunk = [...chunk.slice(0, at), ...chunk.slice(at + 1)];
+    if (shrunk.length > 0) return this.write(position, shrunk);
+    this.current.delete(this.refs[position]!.id);
+    this.refs.splice(position, 1);
+  }
+
+  finish(): RankChange {
+    const before = new Set(chunkIds(this.start));
+    const changed: ChunkWrite[] = [];
+    const added: ChunkWrite[] = [];
+    for (const { id } of this.refs) {
+      const chunk = this.current.get(id);
+      if (!chunk) continue;
+      if (!before.has(id)) added.push({ id, chunk });
+      else if (chunk !== this.loaded.get(id)) changed.push({ id, chunk });
+    }
+    const kept = new Set(this.refs.map((ref) => ref.id));
+    const deleted = [...before].filter((id) => !kept.has(id));
+    return { index: { total: this.refs.reduce((sum, ref) => sum + ref.count, 0), chunks: this.refs }, changed, added, deleted };
+  }
+
+  private read(id: ChunkId): Chunk {
+    return this.current.get(id) ?? chunkOf(this.loaded, id);
+  }
+
+  private write(position: number, chunk: Chunk): void {
+    const id = this.refs[position]!.id;
+    this.current.set(id, chunk);
+    this.refs[position] = this.refOf(id);
+  }
+
+  private refOf(id: ChunkId): ChunkRef {
+    const chunk = this.current.get(id)!;
+    return { first: chunk[0]!, count: chunk.length, id };
+  }
+}
+
+/** Adds an entry. Adding one already on the board changes nothing. Needs `chunkIdFor(index, entry)`'s chunk. */
+export function insert(index: RankIndex, chunks: Chunks, entry: Entry, ids: IdSource = randomChunkId): RankChange {
+  const draft = new Draft(index, chunks, ids);
+  draft.insert(entry);
+  return draft.finish();
+}
+
+/** Removes an entry. Removing one not on the board changes nothing. Needs `chunkIdFor(index, entry)`'s chunk. */
+export function remove(index: RankIndex, chunks: Chunks, entry: Entry, ids: IdSource = randomChunkId): RankChange {
+  const draft = new Draft(index, chunks, ids);
+  draft.remove(entry);
+  return draft.finish();
+}
+
+/** True when the change writes no row: an insert already on the board, or a remove not on it. */
+export const writesNothing = (change: RankChange): boolean => change.changed.length + change.added.length + change.deleted.length === 0;

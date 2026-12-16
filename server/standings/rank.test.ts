@@ -2,17 +2,25 @@ import { describe, expect, it } from 'vitest';
 import { compareScores, type Score } from '../../src/standings/contract.js';
 import { seedsInClimb } from '../../src/standings/verify';
 import {
+  CHUNK_MAX,
   EMPTY_INDEX,
   MAX_TOTAL_STEPS,
   chunkIdAtRank,
   chunkIdFor,
+  chunkIds,
   entryAt,
+  insert,
   rankOf,
+  remove,
   sortKeyOf,
   totalOfKey,
+  writesNothing,
   type Chunk,
   type ChunkId,
+  type Chunks,
   type Entry,
+  type IdSource,
+  type RankChange,
   type RankIndex,
   type SortKey,
 } from './rank';
@@ -116,5 +124,120 @@ describe('lookups', () => {
 
   it('throws when the chunk the walk reaches was not loaded', () => {
     expect(() => rankOf(index, only(1 as ChunkId), entry(45, 1))).toThrow('rank chunk 2 was not loaded');
+  });
+});
+
+/** The store's side: chunk rows by id, and the rows a call is allowed to read. */
+class Rows {
+  index: RankIndex = EMPTY_INDEX;
+  readonly chunks = new Map<ChunkId, Chunk>();
+  /** The chunks the last edit was given. */
+  lastRead: Chunks = new Map();
+  private next = 0;
+  readonly ids: IdSource = () => ++this.next as ChunkId;
+
+  /** What a store would read for these entries: their chunks and no others. */
+  read(...entries: Entry[]): Map<ChunkId, Chunk> {
+    const wanted = new Map<ChunkId, Chunk>();
+    for (const wantedEntry of entries) {
+      const id = chunkIdFor(this.index, wantedEntry);
+      if (id !== null) wanted.set(id, this.chunks.get(id)!);
+    }
+    this.lastRead = wanted;
+    return wanted;
+  }
+
+  apply(change: RankChange): void {
+    for (const { id, chunk } of [...change.changed, ...change.added]) this.chunks.set(id, chunk);
+    for (const id of change.deleted) this.chunks.delete(id);
+    this.index = change.index;
+    expect(new Set(this.chunks.keys())).toEqual(new Set(chunkIds(this.index)));
+  }
+
+  insert(item: Entry): RankChange {
+    const change = insert(this.index, this.read(item), item, this.ids);
+    this.apply(change);
+    return change;
+  }
+
+  remove(item: Entry): RankChange {
+    const change = remove(this.index, this.read(item), item, this.ids);
+    this.apply(change);
+    return change;
+  }
+
+  rank(item: Entry): number {
+    return rankOf(this.index, this.read(item), item);
+  }
+
+  at(rank: number): Entry | null {
+    const id = chunkIdAtRank(this.index, rank);
+    return entryAt(this.index, id === null ? new Map() : new Map([[id, this.chunks.get(id)!]]), rank);
+  }
+
+  all(): Entry[] {
+    return this.index.chunks.flatMap((ref) => [...this.chunks.get(ref.id)!]);
+  }
+}
+
+/** The structure every edit must keep. */
+function expectSound(rows: Rows, oracle: readonly Entry[]): void {
+  expect(rows.all()).toEqual(oracle);
+  expect(rows.index.total).toBe(oracle.length);
+  for (const ref of rows.index.chunks) {
+    const chunk = rows.chunks.get(ref.id)!;
+    expect(chunk.length).toBeGreaterThan(0);
+    expect(chunk.length).toBeLessThanOrEqual(CHUNK_MAX);
+    expect(ref.count).toBe(chunk.length);
+    expect(ref.first).toEqual(chunk[0]);
+  }
+}
+
+describe('insert and remove', () => {
+  it('puts the earlier submission first on equal keys', () => {
+    const rows = new Rows();
+    rows.insert(entry(7, 9));
+    rows.insert(entry(7, 2));
+    rows.insert(entry(7, 5));
+    expect(rows.all().map((item) => item.seq)).toEqual([2, 5, 9]);
+  });
+
+  it('splits a full chunk in two at 513 and writes 2 rows for the insert', () => {
+    const rows = new Rows();
+    for (let seq = 1; seq <= CHUNK_MAX; seq++) rows.insert(entry(seq * 2, seq));
+    expect(rows.index.chunks).toHaveLength(1);
+    const change = rows.insert(entry(1001, 600));
+    expect(rows.index.chunks.map((ref) => ref.count)).toEqual([256, 257]);
+    expect(change.changed).toHaveLength(1);
+    expect(change.added).toHaveLength(1);
+    expect(change.deleted).toEqual([]);
+  });
+
+  it('writes one chunk row for an insert that does not split', () => {
+    const rows = new Rows();
+    for (let seq = 1; seq <= 10; seq++) rows.insert(entry(seq, seq));
+    const change = rows.insert(entry(5, 99));
+    expect([change.changed.length, change.added.length, change.deleted.length]).toEqual([1, 0, 0]);
+  });
+
+  it('drops a chunk that empties and moves the first key when its first entry goes', () => {
+    const rows = new Rows();
+    for (const item of [entry(1, 1), entry(2, 2), entry(3, 3)]) rows.insert(item);
+    expect(rows.remove(entry(1, 1)).changed).toHaveLength(1);
+    expect(rows.index.chunks[0]!.first).toEqual(entry(2, 2));
+    rows.remove(entry(2, 2));
+    const last = rows.remove(entry(3, 3));
+    expect(last.deleted).toHaveLength(1);
+    expect(rows.index).toEqual(EMPTY_INDEX);
+    expectSound(rows, []);
+  });
+
+  it('writes nothing for a repeated insert or a remove of an entry not on the board', () => {
+    const rows = new Rows();
+    expect(writesNothing(rows.remove(entry(5, 1)))).toBe(true);
+    expect(writesNothing(rows.insert(entry(4, 1)))).toBe(false);
+    expect(writesNothing(rows.insert(entry(4, 1)))).toBe(true);
+    expect(writesNothing(rows.remove(entry(4, 2)))).toBe(true);
+    expect(rows.all()).toEqual([entry(4, 1)]);
   });
 });
