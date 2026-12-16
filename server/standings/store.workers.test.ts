@@ -103,8 +103,8 @@ describe('a board of several hundred players', () => {
     it.each([
       ['a player by key hash', 2, 0, () => playerByKeyHash(tap.db, 'hash-p3')],
       ['the standings for a visitor', 4, 0, () => viewOf(tap.db, 'normal', null)],
-      ['the standings with a rank and neighbours', 12, 0, () => viewOf(tap.db, 'normal', middle())],
-      ['a board page deep in the board', 52, 0, () => pageOf(tap.db, 'normal', 450, 0)],
+      ['the standings with a rank and neighbours', 13, 0, () => viewOf(tap.db, 'normal', middle())],
+      ['a board page deep in the board', 53, 0, () => pageOf(tap.db, 'normal', 450, 0)],
       ['a run slower than the best', 2, 0, () => submitRun(tap.db, middle(), runOf(scoreOf(9000)))],
       ['a run that becomes the best', 14, 7, () => submitRun(tap.db, middle(), runOf(scoreOf(4000)))],
       ['a new player with a first run', 13, 10, () => addPlayerWithRun(tap.db, claimantOf('newcomer'), runOf(scoreOf(5030)))],
@@ -256,6 +256,20 @@ describe('two writers on one board', () => {
     expect(reading.attempts()).toBe(2);
     const paging = interrupted(/FROM rank_chunk/, () => join('dov', scoreOf(300), 4));
     expect((await pageOf(paging.db, 'normal', 1, 0)).rows.map((row) => `${row.rank} ${row.name}`)).toEqual(['2 cyd', '3 ann', '4 bea']);
+  });
+
+  it('reads again when a writer reorders a chunk and keeps its count and first run', async () => {
+    await join('ann', scoreOf(400), 1);
+    const bea = await join('bea', scoreOf(500), 2);
+    const cyd = await join('cyd', scoreOf(600), 3);
+    const ranked = ['1 ann', '2 cyd', '3 bea'];
+    const reading = interrupted(/FROM rank_chunk/, () => submitRun(db, cyd, runOf(scoreOf(450), 4)));
+    const view = await viewOf(reading.db, 'normal', bea);
+    expect([view.top.map((row) => `${row.rank} ${row.name}`), view.you?.around.map((row) => `${row.rank} ${row.name}`)]).toEqual([ranked, ranked]);
+    expect(reading.attempts()).toBe(2);
+    const paging = interrupted(/\(score_key, seq\) >=/, () => submitRun(db, bea, runOf(scoreOf(420), 5)));
+    expect((await pageOf(paging.db, 'normal', 1, 0)).rows.map((row) => `${row.rank} ${row.name}`)).toEqual(['2 bea', '3 cyd']);
+    expect(paging.attempts()).toBe(2);
   });
 
   it('keeps a first run that races another player for a name off the board', async () => {

@@ -338,8 +338,9 @@ export function parseIndex(total: unknown, chunksJson: string): RankIndex | null
  * Reads a `rank_chunk.keys` column against the index ref that points at it. Null when the column is corrupt:
  * malformed, empty or unsorted, or when the ref counts no entries. `'stale'` when it is a sound chunk whose count or
  * first entry differ from the ref. The store reads the index and the chunk in two queries, and a writer that edits the
- * chunk in place between them leaves exactly that, so the caller reads both again rather than treating it as
- * corruption. A chunk row that is missing is the same race.
+ * chunk in place between them can leave exactly that, so the caller reads both again rather than treating it as
+ * corruption. A chunk row that is missing is the same race. An edit that keeps the count and first entry passes
+ * here: a reader catches it by the index nonce, and a writer by losing its guarded write.
  */
 export function parseChunk(keysJson: string, ref: ChunkRef): Chunk | 'stale' | null {
   const flat = parseJsonArray(keysJson);

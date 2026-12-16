@@ -1,5 +1,5 @@
 import { NEIGHBOURS, PAGE_SIZE, TOP_ROWS, type Board, type BoardPage, type Device, type PlayerName, type Standing, type StandingsView } from '../../src/standings/contract.js';
-import { TRIES, chunkQuery, chunksOf, indexQuery, rowsOf, storedIndex, type Db, type Row } from './db.js';
+import { TRIES, chunkQuery, chunksOf, indexQuery, nonceQuery, rowsOf, sameNonce, storedIndex, type Db, type Row } from './db.js';
 import { chunkIdAtRank, chunkIdFor, entryAt, rankOf, type Entry, type SortKey } from './rank.js';
 
 /** A player id that no player has, for a viewer with no name. */
@@ -31,22 +31,26 @@ const changing = (): Error => new Error('standings: the rank index kept changing
 
 /**
  * Up to `PAGE_SIZE` rows from rank `from + 1`. The index and one chunk give the run at that rank, and the rows are one
- * range scan of `best` from it, so a page deep in the board costs what the first one does.
+ * range scan of `best` from it, so a page deep in the board costs what the first one does. The last batch reads the
+ * nonce again, so a page never mixes the board before a write with the board after it.
  */
 export async function pageOf(db: Db, board: Board, from: number, me: number): Promise<BoardPage> {
   for (let attempt = 0; attempt < TRIES; attempt++) {
     const [indexRows = []] = await rowsOf(db, [indexQuery(db, board)]);
-    const { index } = storedIndex(indexRows);
+    const stored = storedIndex(indexRows);
+    const { index } = stored;
     const id = chunkIdAtRank(index, from + 1);
     if (id === null) return { board, count: index.total, from, rows: [] };
     const chunks = chunksOf(index, [id], await rowsOf(db, [chunkQuery(db, id)]));
     const first = chunks === 'stale' ? null : entryAt(index, chunks, from + 1);
     if (!first) continue;
-    const [rows = []] = await rowsOf(db, [
+    const [rows = [], nonceRows = []] = await rowsOf(db, [
       db
         .prepare(`SELECT ${COLUMNS} FROM best WHERE board = ? AND (score_key, seq) >= (?, ?) ORDER BY score_key, seq LIMIT ?`)
         .bind(board, first.key, first.seq, PAGE_SIZE),
+      nonceQuery(db, board),
     ]);
+    if (!sameNonce(nonceRows, stored)) continue;
     return { board, count: index.total, from, rows: rows.map((row, at) => standing(row, from + 1 + at, me)) };
   }
   throw changing();
@@ -54,7 +58,7 @@ export async function pageOf(db: Db, board: Board, from: number, me: number): Pr
 
 /**
  * A board's head, and the player's own row with its exact rank and neighbours. The rank is the index row and one
- * chunk, whatever the board's size.
+ * chunk, whatever the board's size. The second batch reads the nonce again, so the head and the rank are of one board.
  */
 export async function viewOf(db: Db, board: Board, player: { readonly id: number; readonly name: PlayerName } | null): Promise<StandingsView> {
   const me = player?.id ?? NOBODY;
@@ -64,20 +68,23 @@ export async function viewOf(db: Db, board: Board, player: { readonly id: number
       db.prepare(`SELECT ${COLUMNS} FROM best WHERE board = ? ORDER BY score_key, seq LIMIT ?`).bind(board, TOP_ROWS),
       ...(player ? [bestQuery(db, board, player.id)] : []),
     ]);
-    const { index } = storedIndex(indexRows);
+    const stored = storedIndex(indexRows);
+    const { index } = stored;
     const head = { board, count: index.total, top: topRows.map((row, at) => standing(row, at + 1, me)) };
     if (!player) return { ...head, you: null };
     const own = ownRows[0];
     if (!own) return { ...head, you: { name: player.name, around: [] } };
     const entry = entryOf(own);
     const id = chunkIdFor(index, entry);
-    if (id === null) continue;
+    if (id === null) throw new Error('standings: a best is on a board whose rank index is empty');
     const beside = `SELECT ${COLUMNS} FROM best WHERE board = ? AND (score_key, seq)`;
-    const [chunkRows = [], above = [], below = []] = await rowsOf(db, [
+    const [chunkRows = [], above = [], below = [], nonceRows = []] = await rowsOf(db, [
       chunkQuery(db, id),
       db.prepare(`${beside} < (?, ?) ORDER BY score_key DESC, seq DESC LIMIT ?`).bind(board, entry.key, entry.seq, NEIGHBOURS),
       db.prepare(`${beside} > (?, ?) ORDER BY score_key, seq LIMIT ?`).bind(board, entry.key, entry.seq, NEIGHBOURS),
+      nonceQuery(db, board),
     ]);
+    if (!sameNonce(nonceRows, stored)) continue;
     const chunks = chunksOf(index, [id], [chunkRows]);
     if (chunks === 'stale') continue;
     const rank = rankOf(index, chunks, entry);
