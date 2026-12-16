@@ -10,9 +10,11 @@ import {
   chunkIds,
   chunksAfter,
   compareEntries,
+  copyOnWrite,
   entryAt,
   insert,
   rankOf,
+  rebuild,
   remove,
   replace,
   sortKeyOf,
@@ -354,5 +356,52 @@ describe('replace', () => {
         expectSound(rows, oracle);
       }
     }
+  });
+});
+
+describe('rebuild and copy-on-write', () => {
+  it('rebuilds a board from a sorted list and refuses an unsorted one', () => {
+    const sorted = Array.from({ length: 2000 }, (_, at) => entry(at * 3, at + 1));
+    const rows = new Rows();
+    const change = rebuild(sorted, rows.ids);
+    rows.apply(change);
+    expectSound(rows, sorted);
+    expect(change.added).toHaveLength(rows.index.chunks.length);
+    expect(rows.rank(entry(3001, 1))).toBe(1002);
+    expect(rebuild([], rows.ids).index).toEqual(EMPTY_INDEX);
+    expect(() => rebuild([entry(2, 1), entry(1, 2)])).toThrow();
+    expect(() => rebuild([entry(1, 1), entry(1, 1)])).toThrow();
+  });
+
+  it('replaces the rank-1 entry after removes leave it alone in a rebuilt first chunk', () => {
+    const sorted = Array.from({ length: 800 }, (_, at) => entry(at + 10, at + 1));
+    const rows = new Rows();
+    rows.apply(rebuild(sorted, rows.ids));
+    for (const gone of sorted.slice(0, 383)) rows.remove(gone);
+    rows.replace(sorted[383]!, entry(1, 9999));
+    expectSound(rows, [entry(1, 9999), ...sorted.slice(384)]);
+  });
+
+  it('writes copy-on-write under new ids and deletes the old ones', () => {
+    const rows = new Rows();
+    rows.apply(rebuild(Array.from({ length: 1000 }, (_, at) => entry(at + 10, at + 1)), rows.ids));
+    const before = new Set(chunkIds(rows.index));
+    const item = entry(500, 4000);
+    const change = copyOnWrite(insert(rows.index, rows.read(item), item, rows.ids), rows.ids);
+    expect(change.changed).toEqual([]);
+    expect(change.added).toHaveLength(1);
+    expect(change.deleted).toHaveLength(1);
+    expect(before.has(change.added[0]!.id)).toBe(false);
+    expect(before.has(change.deleted[0]!)).toBe(true);
+    const oracle = rows.all();
+    rows.apply(change);
+    expect(rows.rank(item)).toBe(oracleRank(oracle, item));
+    expect(rows.index.total).toBe(1001);
+  });
+
+  it('ranks on a board of 100,000 in about 2 chunks', () => {
+    const rows = new Rows();
+    rows.apply(rebuild(Array.from({ length: 100_000 }, (_, at) => entry(at * 2, at + 1)), rows.ids));
+    for (let probe = 0; probe < 200; probe++) expect(rows.rank(entry(probe * 997, 1))).toBeGreaterThan(0);
   });
 });
