@@ -28,7 +28,8 @@
     "level:route": "node scripts/level-route.mjs",
     "level:meter": "node scripts/level-meter.mjs",
     "level:fairness": "node scripts/route-fairness.mjs",
-    "test:server": "vitest run --project server"
+    "test:server": "vitest run --project server",
+    "standings-admin": "node scripts/standings-admin/index.mjs"
   },
   "dependencies": {
     "lil-gui": "^0.21.0",
