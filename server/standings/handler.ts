@@ -158,8 +158,16 @@ async function rename(standings: Standings, request: Request, who: string): Prom
   return renamed === 'renamed' ? ok({ name }) : fail(renamed === 'name-taken' ? 'name-taken' : 'unknown-player');
 }
 
+let warnedNoPepper = false;
+
 /** Answers one request to `STANDINGS_PATH`, as `src/standings/contract.ts` lays the wire out. */
 export async function handleStandings(request: Request, standings: Standings): Promise<Response> {
+  // Without the pepper every hash would be guessable, so nothing is read or written.
+  if (!standings.pepper) {
+    if (!warnedNoPepper) console.error('standings: STANDINGS_PEPPER is not set, so every request is refused');
+    warnedNoPepper = true;
+    return fail('unavailable');
+  }
   try {
     const who = callerOf(request, standings.pepper);
     if (request.method === 'GET') return await read(standings, request, who);
