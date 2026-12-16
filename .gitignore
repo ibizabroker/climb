@@ -10,5 +10,6 @@ playwright-report/
 .env*
 .claude/worktrees/
 
-# the local standings database
-.data/
+# Wrangler's local D1 state and the dev secrets
+.wrangler/
+.dev.vars
