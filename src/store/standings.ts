@@ -8,14 +8,15 @@ import {
   type RunUpload,
   type SubmitRequest,
 } from '../standings/contract';
-import { parseName, parsePlayerKey } from '../standings/identity';
+import { NAME_MAX_TYPED, parsePlayerKey } from '../standings/identity';
 
 export const STANDINGS_STORAGE_KEY = 'climb.standings.v1';
 
 /** The browser's own player: the secret that owns the name, and the name. The key is also the "keep my name" code. */
 export interface Player {
   readonly key: PlayerKey;
-  readonly name: PlayerName;
+  /** Null when the stored name was lost: the dialog asks for one, under the same key. */
+  readonly name: PlayerName | null;
   /**
    * Whether the server knows the key: a submit under it went through, or a code restored it. Until then the name is
    * only asked for, so the board is read without the key and a refused name sends the player back to the dialog.
@@ -46,6 +47,14 @@ export const EMPTY_RECORD: StandingsRecord = {
   told: [],
 };
 
+/**
+ * A stored name is read as it was kept, not checked against today's rules: a name the board once took stays the
+ * player's, and the key beside it is their keep-my-name code. The server's copy wins either way, since it ignores the
+ * name sent with a key it knows and refuses a bad one for a key it does not, which sends the player to the dialog.
+ */
+const storedName = (value: unknown): PlayerName | null =>
+  typeof value === 'string' && value.length <= NAME_MAX_TYPED && value.trim() !== '' ? (value.trim() as PlayerName) : null;
+
 const isBoard = (value: unknown): value is Board => BOARDS.includes(value as Board);
 
 function parseUpload(value: unknown): RunUpload | null {
@@ -57,10 +66,9 @@ function parseQueued(value: unknown): QueuedRun[] {
   if (typeof value !== 'object' || value === null) return [];
   const { key, name, device, run } = value as Record<string, unknown>;
   const parsedKey = typeof key === 'string' ? parsePlayerKey(key) : null;
-  const parsedName = typeof name === 'string' ? parseName(name) : null;
   const upload = parseUpload(run);
-  if (!parsedKey || !parsedName || (device !== 'phone' && device !== 'desktop') || !upload) return [];
-  return [{ key: parsedKey, name: parsedName, device, run: upload }];
+  if (!parsedKey || (device !== 'phone' && device !== 'desktop') || !upload) return [];
+  return [{ key: parsedKey, name: storedName(name) ?? ('' as PlayerName), device, run: upload }];
 }
 
 export function parseRecord(raw: string | null): StandingsRecord {
@@ -74,9 +82,8 @@ export function parseRecord(raw: string | null): StandingsRecord {
   const { player, queue, pending, told } = stored as Record<string, unknown>;
   const fields = typeof player === 'object' && player !== null ? (player as Record<string, unknown>) : {};
   const key = parsePlayerKey(String(fields['key']));
-  const name = parseName(String(fields['name']));
   return {
-    player: key && name ? { key, name, known: fields['known'] === true } : null,
+    player: key ? { key, name: storedName(fields['name']), known: fields['known'] === true } : null,
     queue: Array.isArray(queue) ? queue.flatMap(parseQueued) : [],
     pending: parseUpload(pending),
     told: Array.isArray(told) ? told.filter(isBoard) : [],

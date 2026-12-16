@@ -101,6 +101,15 @@ it('reads a stored player as known only when it says so', () => {
   expect(parseRecord(JSON.stringify({ player: { key: KEY, name: NAME } })).player).toEqual({ key: KEY, name: NAME, known: false });
 });
 
+it('keeps the key and the queued runs of a stored name that the rules now refuse', () => {
+  const old = 'ab!' as PlayerName;
+  const record = parseRecord(JSON.stringify({ player: { key: KEY, name: old, known: true }, queue: [{ ...queued('normal', 9), name: old }] }));
+  expect(record.player).toEqual({ key: KEY, name: old, known: true });
+  expect(record.queue).toEqual([{ ...queued('normal', 9), name: old }]);
+  expect(parseRecord(JSON.stringify({ player: { key: KEY, name: 7 } })).player).toEqual({ key: KEY, name: null, known: false });
+  expect(parseRecord(JSON.stringify({ player: { key: KEY, name: '   ' } })).player).toEqual({ key: KEY, name: null, known: false });
+});
+
 it('updates the stored record in one step', () => {
   updateRecord((record) => ({ ...record, told: ['gamer'] }));
   expect(JSON.parse(localStorage.getItem(STANDINGS_STORAGE_KEY) ?? '').told).toEqual(['gamer']);
