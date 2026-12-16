@@ -16,3 +16,6 @@ playwright-report/
 # Wrangler's local D1 state and the dev secrets
 .wrangler/
 .dev.vars
+
+# The admin script's last check, written next to it
+scripts/standings-admin/last-check.json
