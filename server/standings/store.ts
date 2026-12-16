@@ -96,11 +96,15 @@ class BoardWrite {
 
 const BEST_COLUMNS = 'board, score_key, seq, player_id, name, split1, split2, split3, deaths, collectibles, device, sim, checked, submitted_at';
 
+const isBanned = async (db: Db, player: number): Promise<boolean> =>
+  ((await rowsOf(db, [db.prepare('SELECT 1 FROM players WHERE id = ? AND banned_at IS NOT NULL').bind(player)]))[0] ?? []).length > 0;
+
 /**
  * Puts a run on its board with its recording, as one guarded write. A player's run that is not faster than their best
- * changes nothing. The read decides that: a write that wins finds the best it read, so the upsert needs no condition. `busy` after `TRIES` lost races, or when the player was banned a moment ago.
+ * changes nothing. The read decides that: a write that wins finds the best it read, so the upsert needs no condition.
+ * A known player's lost write looks for a ban, which refuses it, before trying again. `busy` after `TRIES` lost races.
  */
-async function place(db: Db, who: Player | Claimant, run: NewRun): Promise<'kept' | 'slower' | 'busy'> {
+async function place(db: Db, who: Player | Claimant, run: NewRun): Promise<'kept' | 'slower' | 'banned' | 'busy'> {
   const key = sortKeyOf(run.score);
   if (key === null) throw new RangeError('standings: the score cannot be ranked');
   const fresh = isClaimant(who);
@@ -131,12 +135,13 @@ async function place(db: Db, who: Player | Claimant, run: NewRun): Promise<'kept
       ...[run.board, next.seq, run.recording, ownerValue],
     );
     if (await write.run()) return 'kept';
+    if (!fresh && (await isBanned(db, who.id))) return 'banned';
   }
   return 'busy';
 }
 
-/** A known player's run. Only a faster run replaces their best and its recording. A slower one writes nothing. */
-export const submitRun = (db: Db, player: Player, run: NewRun): Promise<'kept' | 'slower' | 'busy'> => place(db, player, run);
+/** A known player's run. Only a faster run replaces their best and its recording. A slower one writes nothing, and so does a banned player's. */
+export const submitRun = (db: Db, player: Player, run: NewRun): Promise<'kept' | 'slower' | 'banned' | 'busy'> => place(db, player, run);
 
 /**
  * Claims the name for a key and puts its first run on the board, all or nothing. `name-taken` when another player has
