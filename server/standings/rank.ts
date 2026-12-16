@@ -262,3 +262,33 @@ export function chunksAfter(change: RankChange, loaded: Chunks): Chunks {
   for (const { id, chunk } of [...change.changed, ...change.added]) after.set(id, chunk);
   return after;
 }
+
+/**
+ * Makes the change copy-on-write: each changed chunk moves to a fresh id and the old one is deleted. Write the added
+ * chunks first, then the index row, then delete, and a reader sees the old index with its old chunks or the new
+ * index with its new ones, never a mix. A reader that reads the index and then finds one of its chunk rows gone read
+ * just before the delete: it reads the index again.
+ */
+export function copyOnWrite(change: RankChange, ids: IdSource = randomChunkId): RankChange {
+  const moved = new Map<ChunkId, ChunkId>(change.changed.map(({ id }) => [id, ids()]));
+  return {
+    index: { total: change.index.total, chunks: change.index.chunks.map((ref) => ({ ...ref, id: moved.get(ref.id) ?? ref.id })) },
+    changed: [],
+    added: [...change.added, ...change.changed.map(({ id, chunk }) => ({ id: moved.get(id)!, chunk }))],
+    deleted: [...change.deleted, ...moved.keys()],
+  };
+}
+
+/**
+ * The index of a whole board from its entries in strictly ascending order, every chunk new. The caller deletes the
+ * chunks of the index it replaces, which `chunkIds` lists.
+ */
+export function rebuild(sorted: readonly Entry[], ids: IdSource = randomChunkId): RankChange {
+  for (let at = 1; at < sorted.length; at++) {
+    if (compareEntries(sorted[at - 1]!, sorted[at]!) >= 0) throw new Error('rebuild needs strictly ascending entries');
+  }
+  const added: ChunkWrite[] = [];
+  for (let from = 0; from < sorted.length; from += REBUILD_FILL) added.push({ id: ids(), chunk: sorted.slice(from, from + REBUILD_FILL) });
+  const chunks = added.map(({ id, chunk }) => ({ first: chunk[0]!, count: chunk.length, id }));
+  return { index: { total: sorted.length, chunks }, changed: [], added, deleted: [] };
+}
