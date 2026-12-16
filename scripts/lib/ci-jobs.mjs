@@ -29,7 +29,7 @@ const BIOME_3 = ['**/biome-3/**', 'scripts/{replays,routes}/biome-3-*'];
 // `biome-2` runs the biome-2 and biome-2-slow projects. Its level-route test hops a Biome 1 replay to prove a route
 // refuses another world's, so that replay starts both jobs.
 export const JOBS = {
-  slow: ['src/level/biome-1/**', 'scripts/{replays,routes}/biome-1-*', 'scripts/lib/{e-crown-gates,dash-gaps}.mjs', '**/*.slow.test.{ts,mjs}', 'functions/**', 'server/**', 'migrations/**', 'wrangler.jsonc', 'public/_{routes,headers}*'],
+  slow: ['src/level/biome-1/**', 'scripts/{replays,routes}/biome-1-*', 'scripts/lib/{e-crown-gates,dash-gaps}.mjs', '**/*.slow.test.{ts,mjs}', 'functions/**', 'server/**', 'migrations/**', 'wrangler.jsonc'],
   'biome-2': [...BIOME_2, 'scripts/replays/biome-1-a-floor-clear.json'],
   'biome-3': BIOME_3,
   determinism: [

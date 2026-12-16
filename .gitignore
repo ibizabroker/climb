@@ -10,6 +10,9 @@ playwright-report/
 .env*
 .claude/worktrees/
 
+# the old local standings database, until its runtime is deleted
+.data/
+
 # Wrangler's local D1 state and the dev secrets
 .wrangler/
 .dev.vars

@@ -36,7 +36,12 @@ export function standingsDevServer(): Plugin {
       server.middlewares.use(PATH, (req, res) => {
         void (async () => {
           try {
-            proxy ??= import('wrangler').then(({ getPlatformProxy }) => getPlatformProxy<Env>());
+            proxy ??= import('wrangler')
+              .then(({ getPlatformProxy }) => getPlatformProxy<Env>())
+              .catch((error: unknown) => {
+                proxy = undefined;
+                throw error;
+              });
             const [{ handleStandingsRequest }, { env }] = await Promise.all([
               server.ssrLoadModule('/server/standings/pages.ts') as Promise<typeof import('./pages.js')>,
               proxy,
