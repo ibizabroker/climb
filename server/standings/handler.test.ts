@@ -100,18 +100,30 @@ describe('submit', () => {
     expect((await server.db.execute('SELECT COUNT(*) FROM players')).rows[0]?.[0]).toBe(1);
   });
 
-  it.each([['ab'], ['a'.repeat(17)], ['bad!name'], ['  ']])('refuses the name %j as invalid', async (name) => {
+  it.each([['ab'], ['a'.repeat(17)], ['bad!name'], ['  '], ['___'], ['\u0301abc']])('refuses the name %j as invalid', async (name) => {
     const server = await testServer();
     expect(await code(await server.submit(ANN, name, server.runOf(900)))).toBe('name-invalid');
     expect((await server.db.execute('SELECT COUNT(*) FROM players')).rows[0]?.[0]).toBe(0);
   });
 
-  it('refuses a name another player has, ignoring case and lookalike forms', async () => {
+  it('refuses a name of a few characters that holds thousands of code units', async () => {
+    const server = await testServer();
+    expect(await code(await server.submit(ANN, '\u1100'.repeat(5000) + 'ab', server.runOf(900)))).toBe('name-invalid');
+  });
+
+  it('refuses a name another player has, ignoring case and width', async () => {
     const server = await testServer();
     await server.submit(ANN, 'Umbo Fan', server.runOf(900));
     expect(await code(await server.submit(BEA, 'UMBO FAN', server.runOf(900)))).toBe('name-taken');
     expect(await code(await server.submit(BEA, 'ＵＭＢＯ　ＦＡＮ', server.runOf(900)))).toBe('name-taken');
     expect(await code(await server.submit(BEA, 'Umbo Fan 2', server.runOf(900)))).toBe('ok');
+  });
+
+  it('refuses a name that differs from a taken one only by spaces, - or _', async () => {
+    const server = await testServer();
+    await server.submit(ANN, 'Mossy Rock', server.runOf(900));
+    for (const name of ['MossyRock', 'mossy_rock', 'Mossy-Rock', 'mossy  rock'])
+      expect(await code(await server.submit(BEA, name, server.runOf(900)))).toBe('name-taken');
   });
 
   it('refuses a run from another sim version', async () => {
@@ -355,6 +367,12 @@ describe('rename', () => {
     await server.drain();
     expect((await value<StandingsView>(await server.get({ op: 'view', board: 'normal' }, ANN))).you?.name).toBe('Annabel');
     expect(await code(await server.submit(BEA, 'annabel', server.runOf(900)))).toBe('name-taken');
+  });
+
+  it('lets a player write their own name in another form', async () => {
+    const server = await testServer();
+    await server.submit(ANN, 'Mossy Rock', server.runOf(900));
+    expect(await value(await server.post({ op: 'rename', key: ANN, name: 'mossy_rock' }))).toEqual({ name: 'mossy_rock' });
   });
 
   it('refuses an unknown key, a name that is invalid and a name that is taken', async () => {
