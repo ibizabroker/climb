@@ -1,6 +1,6 @@
 import type { Board } from '../../src/standings/contract.js';
 import { TRIES, chunksOf, storedIndex, type StoredIndex } from '../../server/standings/db.js';
-import { chunkIdFor, copyOnWrite, parseIndex, rebuild, remove, randomChunkId, serialiseChunk, serialiseChunkRefs, writesNothing, type ChunkId, type Entry, type RankChange, type SortKey } from '../../server/standings/rank.js';
+import { chunkIdFor, chunkIds, copyOnWrite, parseIndex, rebuild, remove, randomChunkId, serialiseChunk, serialiseChunkRefs, writesNothing, type ChunkId, type Entry, type RankChange, type SortKey } from '../../server/standings/rank.js';
 import { numberOf, type AdminDb, type Row } from './db.js';
 
 /** What a board's best row is named by: the primary key of `best` without the board. */
@@ -35,10 +35,17 @@ async function swap(db: AdminDb, board: Board, stored: StoredIndex, change: Rank
   for (const { id, chunk } of change.added) await db.run('INSERT OR REPLACE INTO rank_chunk (id, board, keys) VALUES (?, ?, ?)', [id, board, serialiseChunk(chunk)]);
   const nonce = crypto.randomUUID();
   const { changes } = await db.run('UPDATE rank_index SET chunks = ?, total = ?, seq = ?, nonce = ? WHERE board = ? AND nonce = ?', [serialiseChunkRefs(change.index), change.index.total, seq, nonce, board, stored.nonce]);
-  // A reply lost on the way back looks like a lost race, so the nonce settles whose write it was.
-  const won = changes === 1 || (await db.run('SELECT 1 AS ok FROM rank_index WHERE board = ? AND nonce = ?', [board, nonce])).rows.length === 1;
-  await deleteChunks(db, won ? change.deleted : change.added.map(({ id }) => id));
-  return won;
+  if (changes === 1) {
+    await deleteChunks(db, change.deleted);
+    return true;
+  }
+  // A reply lost on the way back looks like a lost race, and a submission may have written over our index since. The
+  // live index settles whose write it was, and every chunk it names stays: a chunk it does not name is ours or orphaned.
+  const live = await readIndex(db, board);
+  const named = new Set(chunkIds(live.index));
+  const added = change.added.map(({ id }) => id);
+  await deleteChunks(db, [...added, ...change.deleted].filter((id) => !named.has(id)));
+  return live.nonce === nonce || added.some((id) => named.has(id));
 }
 
 /** The rank index without one entry. 'absent' when it was not on the board, 'busy' after `TRIES` lost races. */

@@ -56,6 +56,12 @@ async function ranksAreExact(board: Board): Promise<void> {
   expect(chunkRows).toBe(JSON.parse((await d1.prepare('SELECT chunks FROM rank_index WHERE board = ?').bind(board).first<string>('chunks'))!).length);
 }
 
+/** Each chunk the index names has its row, so a reader finds the whole board. */
+async function everyNamedChunkIsStored(board: Board): Promise<void> {
+  const refs = JSON.parse((await d1.prepare('SELECT chunks FROM rank_index WHERE board = ?').bind(board).first<string>('chunks'))!) as number[][];
+  expect(await count('SELECT COUNT(*) AS n FROM rank_chunk WHERE id IN (SELECT value FROM json_each(?))', JSON.stringify(refs.map((ref) => ref[3])))).toBe(refs.length);
+}
+
 describe('the admin commands on a local database', () => {
   let last: LastCheck;
   const real = verdictOf(normalChain());
@@ -209,6 +215,38 @@ describe('the admin commands on a local database', () => {
     expect(await removeRun(racing, { board: 'normal', playerId: target.id, key: target.key, seq: target.seq })).toBe('removed');
     expect(raced).toBe(true);
     expect(await count('SELECT COUNT(*) AS n FROM best WHERE player_id = ? AND board = ? AND seq = ?', target.id, 'normal', target.seq)).toBe(0);
+    await ranksAreExact('normal');
+  });
+
+  /**
+   * A database whose first index swap applies but answers 0 rows changed, and a player submits before the script reads
+   * again. From then on, every chunk the index names must have its row before each statement the script sends.
+   */
+  const lostReplyThenSubmit = (rivalHash: string, tag: number): AdminDb => {
+    let lost = false;
+    return {
+      async run(sql, params) {
+        if (lost) await everyNamedChunkIsStored('normal');
+        const result = await admin().run(sql, params);
+        if (lost || !sql.startsWith('UPDATE rank_index')) return result;
+        lost = true;
+        const rival = (await playerByKeyHash(d1, rivalHash))!;
+        expect(await submitRun(d1, rival, { ...runOf(scoreOf(4400 - tag), 6100 + tag), recording: bytesOf(PASS) })).toBe('kept');
+        return { ...result, changes: 0 };
+      },
+    };
+  };
+
+  it('a removal whose reply is lost, with a submission after it, keeps every chunk the index names', async () => {
+    const target = (await d1.prepare("SELECT player_id AS id, score_key AS key, seq FROM best WHERE board = 'normal' ORDER BY score_key, seq LIMIT 1 OFFSET 150").first<{ id: number; key: number; seq: number }>())!;
+    expect(await removeRun(lostReplyThenSubmit('hash-filler21', 1), { board: 'normal', playerId: target.id, key: target.key, seq: target.seq })).toBe('removed');
+    expect(await count('SELECT COUNT(*) AS n FROM best WHERE player_id = ? AND board = ? AND seq = ?', target.id, 'normal', target.seq)).toBe(0);
+    await ranksAreExact('normal');
+  });
+
+  it('a rebuild whose reply is lost, with a submission after it, keeps every chunk the index names', async () => {
+    await rebuildBoards(lostReplyThenSubmit('hash-filler22', 2), scriptedIo(true));
+    expect(await bestNames('normal')).toContain('filler22');
     await ranksAreExact('normal');
   });
 
