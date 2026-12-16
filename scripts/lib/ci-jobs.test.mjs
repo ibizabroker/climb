@@ -34,6 +34,9 @@ it('has the check job run only the fast tests a change reaches, and build only w
   expect(checks('package.json')).toEqual({ tests: 'all', build: true });
   expect(checks('.github/workflows/ci.yml')).toEqual({ tests: 'all', build: true });
   expect(checks('docs/global-standings.md')).toEqual({ tests: 'changed', build: false });
+  expect(checks('scripts/replays/proving-dash.json')).toEqual({ tests: 'all', build: false });
+  expect(checks('src/foo/new.test.ts')).toEqual({ tests: 'all', build: true });
+  expect(checks('server/standings/dev-plugin.ts')).toEqual({ tests: 'changed', build: true });
 });
 
 it('has the ci job wait for every other job and fail when one failed or was cancelled', () => {

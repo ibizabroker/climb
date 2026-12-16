@@ -43,6 +43,7 @@ export const JOBS = {
     'src/store/{save,climbs}.ts',
     'scripts/standings-determinism.mjs',
     'scripts/lib/browser.mjs',
+    'vite.config.ts',
     'scripts/replays/biome-{1,2,3}-clear.json',
     'scripts/replays/biome-1-e-crown-secrets.json',
   ],
@@ -67,14 +68,19 @@ export function jobsFor(files) {
   return jobs;
 }
 
-// What `npm run build` bundles, beyond SHARED.
-const BUILT = ['src/**', 'public/**', 'index.html', 'vite.config.ts'];
+// What `npm run build` bundles or loads, beyond SHARED: the build config imports the dev plugin.
+const BUILT = ['src/**', 'public/**', 'index.html', 'vite.config.ts', 'server/standings/dev-plugin.ts'];
+
+// Files fast tests read from disk rather than import, so `--changed` cannot see them, and test files themselves, which a
+// whole-repo test checks belong to a project. A change to any of them runs every fast test.
+const READ_BY_TESTS = ['scripts/replays/**', 'src/art/**', '**/*.test.{ts,mjs}'];
 
 /** What the `check` job runs for a change to `files`: every fast test or only those that import a changed file, and
  * whether to build. Lint and typecheck always run whole. */
 export function checksFor(files) {
   const shared = files.some(isShared);
-  return { tests: shared ? 'all' : 'changed', build: shared || files.some((file) => matches(file, BUILT)) };
+  const all = shared || files.some((file) => matches(file, READ_BY_TESTS));
+  return { tests: all ? 'all' : 'changed', build: shared || files.some((file) => matches(file, BUILT)) };
 }
 
 /** The files changed between `base` and HEAD. `--no-renames` lists both paths of a move, so moving a file a job
