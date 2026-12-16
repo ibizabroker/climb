@@ -168,9 +168,9 @@ export interface SubmitOutcome {
 export type TransientCode = 'rate-limited' | 'unavailable';
 export type ReadCode = TransientCode | 'malformed';
 export type NameCode = 'name-invalid' | 'name-taken';
-/** `banned`: the player may no longer post times. It is not transient, so the run is dropped, not queued. */
+/** `banned`: the player may no longer post times or change their name. It is not transient, so a run is dropped, not queued. */
 export type SubmitCode = ReadCode | NameCode | 'too-large' | 'banned';
-export type RenameCode = ReadCode | NameCode | 'unknown-player';
+export type RenameCode = ReadCode | NameCode | 'unknown-player' | 'banned';
 export type ErrorCode = SubmitCode | RenameCode;
 
 /**

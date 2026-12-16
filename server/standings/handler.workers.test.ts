@@ -379,7 +379,20 @@ describe('rename', () => {
     expect(await code(await rename('{nope'))).toBe('malformed');
     expect(await code(await rename({ op: 'drop', key: ANN, name: 'Ann' }))).toBe('malformed');
     expect(await code(await rename({ op: 'rename', key: 'nope', name: 'Ann' }))).toBe('malformed');
-    expect(await code(await rename({ op: 'rename', key: ANN, name: 'x'.repeat(5000) }))).toBe('too-large');
+    expect(await code(await rename({ op: 'rename', key: ANN, name: 'x'.repeat(5000) }))).toBe('malformed');
+  });
+
+  it('answers banned when a ban lands between the lookup and the rename', async () => {
+    await submit({ name: 'Ann' });
+    const player = (await store.playerByKeyHash(db, store.hashKey(PEPPER, ANN)))!;
+    const { db: racing } = tapped(db, async (sql) => {
+      if (sql.some((statement) => statement.startsWith('UPDATE players SET name'))) await store.ban(db, player.id, clock);
+    });
+    const request = new Request(ENDPOINT, { method: 'POST', headers: { 'cf-connecting-ip': '1.1.1.1' }, body: JSON.stringify({ op: 'rename', key: ANN, name: 'Annie' }) });
+    const reply = await send(request, makeServer(racing));
+    expect(reply.status).toBe(403);
+    expect(await code(reply)).toBe('banned');
+    expect((await store.playerByKeyHash(db, store.hashKey(PEPPER, ANN)))?.name).toBe('Ann');
   });
 });
 

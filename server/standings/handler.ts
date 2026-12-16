@@ -142,8 +142,9 @@ async function submit(standings: Standings, request: Request, who: string): Prom
 }
 
 async function rename(standings: Standings, request: Request, who: string): Promise<Response> {
+  // A rename body past the limit is no rename: `too-large` is for a recording.
   const body = await readBody(request, MAX_RENAME_BYTES);
-  if (!body.ok) return fail(body.fault);
+  if (!body.ok) return fail('malformed');
   const post = parseRename(body.value);
   if (!post.ok) return fail(post.fault);
   const player = await playerOf(standings, who, post.value.key);
@@ -155,7 +156,9 @@ async function rename(standings: Standings, request: Request, who: string): Prom
   const slow = await throttled(standings, `rename:${who}`, standings.limits.submit);
   if (slow) return slow;
   const renamed = await store.rename(standings.db, player.id, name, nameKey(name));
-  return renamed === 'renamed' ? ok({ name }) : fail(renamed === 'name-taken' ? 'name-taken' : 'unknown-player');
+  if (renamed === 'renamed') return ok({ name });
+  // Players are never deleted, so one the update missed was banned after the lookup.
+  return fail(renamed === 'name-taken' ? 'name-taken' : 'banned');
 }
 
 let warnedNoPepper = false;
