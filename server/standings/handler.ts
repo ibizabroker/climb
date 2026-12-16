@@ -89,9 +89,12 @@ async function read(standings: Standings, request: Request, who: string): Promis
   if (op === 'page') return ok(await pageOf(standings.db, board, from, player?.id ?? NOBODY));
   if (!player) return ok(await standings.visitorView(board));
   // A banned player keeps a name on file, so the game keeps the key and the ban cannot be dodged with a new name.
-  if (player.bannedAt !== null) return ok({ ...(await standings.visitorView(board)), you: { name: player.name, around: [] } } satisfies StandingsView);
+  if (player.bannedAt !== null) return ok(await withoutRows(standings, board, player));
   return ok(await viewOf(standings.db, board, player));
 }
+
+/** The visitor's view with the player named but none of their rows. */
+const withoutRows = async (standings: Standings, board: Board, player: store.Player): Promise<StandingsView> => ({ ...(await standings.visitorView(board)), you: { name: player.name, around: [] } });
 
 /**
  * Puts the claim on the board for the key's player, or claims `who` for the key with the run when the key is new. A
@@ -140,7 +143,13 @@ async function submit(standings: Standings, request: Request, who: string): Prom
 
   const placed = await place(standings, hash, claimant, claim.value, body.value);
   if (placed instanceof Response) return placed;
-  return ok({ kept: placed.kept, view: await viewOf(standings.db, claim.value.board, placed.player) } satisfies SubmitOutcome);
+  const { board } = claim.value;
+  const view = await viewOf(standings.db, board, placed.player).catch((error: unknown) => {
+    // The run is stored, so the player hears so even when their rows cannot be read back.
+    console.error('standings: reading the board after a submit failed', error);
+    return withoutRows(standings, board, placed.player);
+  });
+  return ok({ kept: placed.kept, view } satisfies SubmitOutcome);
 }
 
 async function rename(standings: Standings, request: Request, who: string): Promise<Response> {
