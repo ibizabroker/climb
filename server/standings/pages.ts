@@ -1,8 +1,15 @@
+import { viewOf } from './board.js';
 import type { Env } from './env.js';
+import { handleStandings, type Standings } from './handler.js';
+import { DEFAULT_LIMITS } from './limits.js';
+import { visitorViews, type ViewCache } from './visitor-view.js';
+
+let views: ReturnType<typeof visitorViews> | undefined;
 
 /** The one entry the Pages Function and the dev server share. */
-// The request and the bindings are for the handler the next units put here.
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-export async function handleStandingsRequest(_request: Request, _env: Env): Promise<Response> {
-  return Response.json({ ok: false, error: { code: 'unavailable' } }, { status: 503 });
+export function handleStandingsRequest(request: Request, env: Env): Promise<Response> {
+  const cache = (globalThis as { caches?: { default?: ViewCache } }).caches?.default;
+  views ??= visitorViews((board) => viewOf(env.DB, board, null), Date.now, cache);
+  const standings: Standings = { db: env.DB, pepper: env.STANDINGS_PEPPER, limits: DEFAULT_LIMITS, now: Date.now, visitorView: views };
+  return handleStandings(request, standings);
 }
