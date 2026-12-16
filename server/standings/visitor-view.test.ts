@@ -2,13 +2,16 @@ import { describe, expect, it } from 'vitest';
 import type { Board, StandingsView } from '../../src/standings/contract.js';
 import { VISITOR_VIEW_TTL_MS, visitorViews, type ViewCache } from './visitor-view.js';
 
+const PRODUCTION = 'https://umbo.example';
+const PREVIEW = 'https://preview.umbo.example';
 const viewOf = (board: Board, count: number): StandingsView => ({ board, count, top: [], you: null });
 
-function setup(cache?: ViewCache) {
-  let clock = 0;
+function setup(cache?: ViewCache, start = 0) {
+  let clock = start;
   const loads: Board[] = [];
   let count = 0;
-  const views = visitorViews(async (board) => (loads.push(board), viewOf(board, ++count)), () => clock, cache);
+  const kept = visitorViews(async (board) => (loads.push(board), viewOf(board, ++count)), () => clock, cache);
+  const views = (board: Board, origin = PRODUCTION) => kept(board, origin);
   return { views, loads, advance: (ms: number) => void (clock += ms) };
 }
 
@@ -35,10 +38,30 @@ describe('visitorViews', () => {
     const cache = fakeCache();
     const first = setup(cache);
     await first.views('normal');
-    expect(cache.stored.get('https://standings.cache.invalid/view/normal')?.headers.get('cache-control')).toBe('public, max-age=30');
+    expect(cache.stored.get(`${PRODUCTION}/__visitor-view/normal`)?.headers.get('cache-control')).toBe('public, max-age=30');
     const second = setup(cache);
     expect(await second.views('normal')).toEqual(viewOf('normal', 1));
     expect(second.loads).toEqual([]);
+  });
+
+  it('keeps a view no longer than 30 s from its read, however many copies it passes through', async () => {
+    const cache = fakeCache();
+    await setup(cache).views('normal');
+    const late = setup(cache, VISITOR_VIEW_TTL_MS - 1);
+    await late.views('normal');
+    expect(late.loads).toEqual([]);
+    late.advance(1);
+    await late.views('normal');
+    expect(late.loads).toEqual(['normal']);
+  });
+
+  it('never serves one origin the view cached for another', async () => {
+    const cache = fakeCache();
+    const { views, loads } = setup(cache);
+    await views('normal', PRODUCTION);
+    expect((await views('normal', PREVIEW)).count).toBe(2);
+    expect((await setup(cache).views('normal', PREVIEW)).count).toBe(2);
+    expect(loads).toEqual(['normal', 'normal']);
   });
 
   it('reads the database when the cache fails', async () => {
