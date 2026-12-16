@@ -37,6 +37,12 @@ export function storedIndex(rows: readonly Row[]): StoredIndex {
   return { index, nonce: String(row.nonce), seq: Number(row.seq) };
 }
 
+/** The board's nonce alone. A later batch of a read checks it against the first, as no write leaves it as it was. */
+export const nonceQuery = (db: Db, board: Board): Statement => db.prepare('SELECT nonce FROM rank_index WHERE board = ?').bind(board);
+
+/** Whether `rows`, from `nonceQuery`, still hold the nonce the read started from. */
+export const sameNonce = (rows: readonly Row[], stored: StoredIndex): boolean => rows[0]?.nonce === stored.nonce;
+
 export const chunkQuery = (db: Db, id: ChunkId): Statement => db.prepare('SELECT id, keys FROM rank_chunk WHERE id = ?').bind(id);
 
 /**
