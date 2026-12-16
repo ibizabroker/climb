@@ -1,5 +1,0 @@
-{
-  "functions": {
-    "api/standings.ts": { "maxDuration": 300 }
-  }
-}
