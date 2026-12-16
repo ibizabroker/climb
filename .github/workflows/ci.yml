@@ -23,15 +23,22 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      # A PR runs the fast tests that import a changed file, and builds only when built files changed. Anything shared,
+      # and every push to main, runs all of them.
+      - id: jobs
+        run: node scripts/ci-jobs.mjs ${{ github.event.pull_request.base.sha }} >> "$GITHUB_OUTPUT"
       - run: npm run lint
       - run: npm run typecheck
-      - run: npm test
-      - run: npm run build
+      - run: npm test -- ${{ steps.jobs.outputs.tests == 'changed' && format('--changed {0} --passWithNoTests', github.event.pull_request.base.sha) || '' }}
+      - if: steps.jobs.outputs.build == 'true'
+        run: npx vite build
 
   # Which of the jobs below this change needs. scripts/lib/ci-jobs.mjs holds the paths. A push to main
   # runs them all, which catches a test those paths wrongly skipped on the PR.
