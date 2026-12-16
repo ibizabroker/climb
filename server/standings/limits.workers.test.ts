@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { D1Database } from '@cloudflare/workers-types';
-import { exhausted, hit } from './limits.js';
+import { hit } from './limits.js';
 import { emptyDatabase, tapped } from './workers-support.js';
 
 const limit = { bucket: 'submit:a', windowS: 3600, max: 2 };
@@ -33,25 +33,5 @@ describe('hit', () => {
     const counting = await costOf(() => hit(counted, limit, 2 * HOUR + 1));
     expect(counting.read).toBeLessThanOrEqual(2);
     expect(counting.written).toBeLessThanOrEqual(1);
-    const asking = await costOf(() => exhausted(counted, limit, 2 * HOUR + 1));
-    expect(asking.read).toBeLessThanOrEqual(1);
-    expect(asking.written).toBe(0);
-  });
-});
-
-describe('exhausted', () => {
-  it('answers what the next hit would, at every count', async () => {
-    for (let i = 0; i <= limit.max + 1; i++) {
-      const before = await exhausted(db, limit, 2 * HOUR);
-      expect(await hit(db, limit, 2 * HOUR)).toBe(before);
-    }
-  });
-
-  it('reads the count without adding to it', async () => {
-    await hit(db, limit, 2 * HOUR);
-    expect(await exhausted(db, limit, 2 * HOUR)).toBeNull();
-    await hit(db, limit, 2 * HOUR);
-    expect(await exhausted(db, limit, 2 * HOUR)).toBe(3600);
-    expect(await exhausted(db, limit, 2 * HOUR)).toBe(3600);
   });
 });
