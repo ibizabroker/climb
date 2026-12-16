@@ -1,13 +1,13 @@
 import type { MenuCue } from '../../audio/cues';
 import type { Reply, StandingsClient } from '../../standings/client';
 import { BOARDS, type Board, type Device, type PlayerKey, type RunUpload, type StandingsView, type SubmitCode, type SubmitOutcome } from '../../standings/contract';
-import { newPlayerKey, parseName, parsePlayerKey } from '../../standings/identity';
+import { checkName, newPlayerKey, parsePlayerKey } from '../../standings/identity';
 import { loadClimbs } from '../../store/climbs';
 import { afterSubmit, loadRecord, queueRun, sameRun, updateRecord, type Player, type QueuedRun, type SubmitResult } from '../../store/standings';
 import { viewBody } from './board';
 import { confirmDialog, facts, formDialog, type Dialog } from './dialog';
 import { createFullBoard } from './full';
-import { BOARD_NAMES, isTransient, reasonText, totalText } from './format';
+import { BOARD_NAMES, isTransient, nameFaultText, reasonText, totalText } from './format';
 import { createLayer, el } from './layer';
 import { timesBody } from './times';
 
@@ -39,6 +39,8 @@ export interface StandingsScreens {
 }
 
 type Tab = Board | 'times';
+/** A player with a name to send a run under. */
+type Named = Pick<QueuedRun, 'key' | 'name'>;
 const TAB_NAMES: Readonly<Record<Tab, string>> = {
   ...BOARD_NAMES,
   times: 'My times',
@@ -133,8 +135,8 @@ export function createStandingsScreens({ root, client, sound, pollMs = 4000 }: S
   }
   window.addEventListener('online', () => void flush().then((sent) => sent && layer.isOpen() && refreshBoard()));
   const kept = loadRecord();
-  if (kept.player && kept.pending) {
-    const entry = { ...kept.player, device: device(), run: kept.pending };
+  if (kept.player?.name && kept.pending) {
+    const entry = { key: kept.player.key, name: kept.player.name, device: device(), run: kept.pending };
     updateRecord((record) => ({ ...record, queue: queueRun(record.queue, entry), pending: null }));
   }
   if (navigator.onLine) void flush();
@@ -147,9 +149,9 @@ export function createStandingsScreens({ root, client, sound, pollMs = 4000 }: S
    * Queues the run under `player`, whose key stays on this device as asked for until the server takes it, then sends it.
    * The run waits in the queue until its answer, so a tab closed before then sends it again at the next launch.
    */
-  function queueAndSend(player: Omit<Player, 'known'>, run: RunUpload) {
+  function queueAndSend(player: Named, run: RunUpload) {
     const entry = { key: player.key, name: player.name, device: device(), run };
-    updateRecord((record) => ({ ...record, player: record.player ?? { ...player, known: false }, queue: queueRun(record.queue, entry), pending: null }));
+    updateRecord((record) => ({ ...record, player: record.player?.name ? record.player : { ...player, known: false }, queue: queueRun(record.queue, entry), pending: null }));
     return send(entry);
   }
 
@@ -191,8 +193,9 @@ export function createStandingsScreens({ root, client, sound, pollMs = 4000 }: S
       small: NAME_HELP,
       onCancel: () => confirmDiscard(run, key, dialog.input.value),
       onSubmit: async (raw) => {
-        const name = parseName(raw);
-        if (!name) return dialog.say(reasonText({ code: 'name-invalid' }), true);
+        const checked = checkName(raw);
+        if (!checked.ok) return dialog.say(nameFaultText(checked.fault), true);
+        const name = checked.name;
         dialog.lock(true);
         dialog.say('Adding your climb...');
         const reply = await queueAndSend({ key, name }, run);
@@ -212,7 +215,7 @@ export function createStandingsScreens({ root, client, sound, pollMs = 4000 }: S
     if (message) dialog.say(message, true);
   }
 
-  async function sendAsReturning(run: RunUpload, player: Player): Promise<void> {
+  async function sendAsReturning(run: RunUpload, player: Named): Promise<void> {
     showBoard(run.chain.mode, { notice: 'Sending your climb...', wait: true });
     const mine = epoch;
     const reply = await queueAndSend(player, run);
@@ -338,13 +341,14 @@ export function createStandingsScreens({ root, client, sound, pollMs = 4000 }: S
       title: 'Change your name',
       lines: ['Your times stay. Only the name on the board changes.'],
       label: 'Your name',
-      value: player.name,
+      value: player.name ?? '',
       submit: 'Save name',
       cancel: 'Cancel',
       onCancel: () => showBoard(tab),
       onSubmit: async (raw) => {
-        const name = parseName(raw);
-        if (!name) return dialog.say(reasonText({ code: 'name-invalid' }), true);
+        const checked = checkName(raw);
+        if (!checked.ok) return dialog.say(nameFaultText(checked.fault), true);
+        const name = checked.name;
         dialog.lock(true);
         const reply = await client.rename(player.key, name);
         if (mine !== epoch) return;
@@ -397,9 +401,9 @@ export function createStandingsScreens({ root, client, sound, pollMs = 4000 }: S
     },
     offerKept() {
       const { player, pending } = loadRecord();
-      if (layer.isOpen() || player || !pending) return;
+      if (layer.isOpen() || player?.name || !pending) return;
       leave = () => {};
-      askName(pending);
+      askName(pending, player?.key);
     },
     afterEndCard(run, done) {
       if (layer.isOpen()) return;
@@ -407,14 +411,14 @@ export function createStandingsScreens({ root, client, sound, pollMs = 4000 }: S
       if (!run && !player) return done();
       leave = done;
       if (!run) return showBoard('normal');
-      if (player) void sendAsReturning(run, player);
-      else askName(run);
+      if (player?.name) void sendAsReturning(run, { ...player, name: player.name });
+      else askName(run, player?.key);
     },
     open() {
       if (layer.isOpen()) return;
       leave = () => {};
       const { player, pending } = loadRecord();
-      if (!player && pending) askName(pending);
+      if (!player?.name && pending) askName(pending, player?.key);
       else showBoard('normal');
     },
   };

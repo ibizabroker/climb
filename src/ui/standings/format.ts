@@ -2,6 +2,7 @@ import { timerText } from '../../render/hud';
 import type { Reply } from '../../standings/client';
 import type { Board, Device, ErrorCode, Score } from '../../standings/contract';
 import { scoreSteps } from '../../standings/contract';
+import { NAME_MAX, NAME_MIN, type NameFault } from '../../standings/identity';
 
 export const BOARD_NAMES: Readonly<Record<Board, string>> = {
   normal: 'Normal',
@@ -27,7 +28,7 @@ const REASONS: Readonly<Record<ErrorCode | 'offline', string>> = {
   unavailable: 'The standings cannot be reached right now.',
   'rate-limited': 'Too many tries. Wait a moment.',
   malformed: 'The standings could not read this climb.',
-  'name-invalid': 'A name has 3 to 16 letters, numbers, spaces, - or _.',
+  'name-invalid': `A name has ${NAME_MIN} to ${NAME_MAX} letters, numbers, spaces, - or _.`,
   'name-taken': 'That name is taken. Try another.',
   'too-large': 'This climb is too big for the standings.',
   'sim-mismatch': 'This climb was played on an older version of the game.',
@@ -38,3 +39,15 @@ export function reasonText(error: Extract<Reply<unknown, ErrorCode>, { ok: false
   const base = REASONS[error.code];
   return error.code === 'rate-limited' && error.retryAfterS ? `Too many tries. Wait ${error.retryAfterS} seconds.` : base;
 }
+
+const NAME_FAULTS: Readonly<Record<NameFault, string>> = {
+  'too-long': `At most ${NAME_MAX} characters.`,
+  'too-short': `At least ${NAME_MIN} characters.`,
+  hidden: 'That name has a hidden or control character.',
+  characters: 'Only letters, numbers, spaces, - and _.',
+  'no-letter': 'A name needs a letter or a number.',
+  'lone-mark': 'An accent or mark goes on a letter, not at the start or on a space, - or _.',
+  marks: 'At most 4 marks on one letter.',
+};
+
+export const nameFaultText = (fault: NameFault): string => NAME_FAULTS[fault];
