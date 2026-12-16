@@ -1,0 +1,2 @@
+# Copy to .dev.vars (git-ignored). Read by `npm run dev` and `wrangler pages dev`.
+STANDINGS_PEPPER=local-dev-pepper-change-me
