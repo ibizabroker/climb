@@ -1,5 +1,24 @@
-import { describe, expect, it } from 'vitest';
-import { addressBlock } from './handler.js';
+import { describe, expect, it, vi } from 'vitest';
+import { DEFAULT_LIMITS } from './limits.js';
+import { addressBlock, handleStandings, type Standings } from './handler.js';
+
+describe('handleStandings with no pepper', () => {
+  it('refuses every request as unavailable before it touches the database, and says why once', async () => {
+    const untouched = () => {
+      throw new Error('the database was reached');
+    };
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    for (const pepper of ['', undefined]) {
+      const standings = { db: { prepare: untouched, batch: untouched }, pepper, limits: DEFAULT_LIMITS, now: Date.now, visitorView: untouched } as unknown as Standings;
+      const reply = await handleStandings(new Request('https://umbo.test/api/standings?op=view&board=normal'), standings);
+      expect(reply.status).toBe(503);
+      expect(await reply.json()).toEqual({ ok: false, error: { code: 'unavailable' } });
+    }
+    expect(logged).toHaveBeenCalledTimes(1);
+    expect(String(logged.mock.calls[0])).toContain('STANDINGS_PEPPER');
+    logged.mockRestore();
+  });
+});
 
 describe('addressBlock', () => {
   it('leaves an IPv4 address alone', () => {
