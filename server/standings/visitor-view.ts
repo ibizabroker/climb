@@ -9,25 +9,34 @@ export interface ViewCache {
   put(request: Request, response: Response): Promise<void>;
 }
 
-const cacheRequest = (board: Board): Request => new Request(`https://standings.cache.invalid/view/${board}`);
+interface Kept {
+  /** When the view stops being served, in ms. It travels with the view, so no copy outlives the first. */
+  readonly until: number;
+  readonly view: StandingsView;
+}
 
 /**
- * The board as a visitor with no name sees it, kept for `VISITOR_VIEW_TTL_MS`: in this isolate's memory first, then in
- * the data centre's Cache API when the host has one, then read from the database. Most requests are for this view, so
- * the database sees about one read of it in 30 s for each isolate and data centre.
+ * The board as a visitor with no name sees it, at most `VISITOR_VIEW_TTL_MS` old: kept in this isolate's memory first,
+ * then in the data centre's Cache API when the host has one, then read from the database. Most requests are for this
+ * view, so the database sees about one read of it in 30 s for each isolate and data centre. `origin` is the request's,
+ * so a preview and production never share a cached board.
  */
-export function visitorViews(load: (board: Board) => Promise<StandingsView>, now: () => number, cache?: ViewCache): (board: Board) => Promise<StandingsView> {
-  const memory = new Map<Board, { readonly until: number; readonly view: StandingsView }>();
-  return async (board) => {
-    const kept = memory.get(board);
+export function visitorViews(load: (board: Board) => Promise<StandingsView>, now: () => number, cache?: ViewCache): (board: Board, origin: string) => Promise<StandingsView> {
+  const memory = new Map<string, Kept>();
+  return async (board, origin) => {
+    const url = `${origin}/__visitor-view/${board}`;
+    const kept = memory.get(url);
     if (kept && kept.until > now()) return kept.view;
-    const shared = await cache?.match(cacheRequest(board)).catch(() => undefined);
-    const view = shared ? ((await shared.json()) as StandingsView) : await load(board);
-    memory.set(board, { until: now() + VISITOR_VIEW_TTL_MS, view });
-    if (!shared) {
-      const stored = Response.json(view, { headers: { 'cache-control': `public, max-age=${VISITOR_VIEW_TTL_MS / 1000}` } });
-      await cache?.put(cacheRequest(board), stored).catch(() => undefined);
+    const shared = await cache
+      ?.match(new Request(url))
+      .then((hit) => (hit ? (hit.json() as Promise<Kept>) : undefined))
+      .catch(() => undefined);
+    const fresh = shared && shared.until > now() ? shared : { until: now() + VISITOR_VIEW_TTL_MS, view: await load(board) };
+    memory.set(url, fresh);
+    if (fresh !== shared) {
+      const stored = Response.json(fresh, { headers: { 'cache-control': `public, max-age=${VISITOR_VIEW_TTL_MS / 1000}` } });
+      await cache?.put(new Request(url), stored).catch(() => undefined);
     }
-    return view;
+    return fresh.view;
   };
 }
