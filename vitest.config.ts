@@ -7,7 +7,7 @@ import { defineConfig } from 'vitest/config';
 // The server project runs the Pages Function code in the Workers runtime with a local D1 database (`npm run test:server`).
 // Its Miniflare options repeat wrangler.jsonc's compatibility date and flags, because that file's D1 id is a placeholder
 // until the database exists: change both together.
-// CI runs it with the slow job, so a change to the Function or its database starts no job of its own.
+// CI runs it in the `standings` job, only when the standings code changes.
 // `test:slow` runs a worker per CPU. Vitest's default leaves one CPU free, which ran
 // the slow files one at a time on CI's two-CPU runner.
 export default defineConfig({
