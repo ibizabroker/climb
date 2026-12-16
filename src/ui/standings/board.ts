@@ -21,13 +21,6 @@ export const STANDING_COLUMNS: readonly Column<Standing>[] = [
     kind: 'name',
     always: true,
     cell: (row) => row.name,
-    decorate: (row, cell) => {
-      if (row.mine !== 'checking') return;
-      const mark = el('span', 'st-checking', 'checking…');
-      mark.title = 'The server is still checking this climb. Others see your row once it is confirmed.';
-      cell.classList.add('st-pending');
-      cell.replaceChildren(el('span', 'st-pending-name', row.name), mark);
-    },
   },
   {
     head: 'Total',

@@ -283,33 +283,6 @@
   box-shadow: inset 0 0 0 2px #52ffc6;
 }
 
-.st-pending {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  padding: 4px 0;
-}
-
-.st-pending-name {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.st-checking {
-  padding: 1px 8px;
-  border-radius: 10px;
-  white-space: nowrap;
-  font:
-    600 11px ui-monospace,
-    'SF Mono',
-    Menlo,
-    monospace;
-  color: #ffd9a0;
-  background: rgb(255 180 106 / 0.18);
-}
-
 .st-gap {
   padding: 4px 14px;
   text-align: center;
