@@ -8,8 +8,7 @@
     {
       "binding": "DB",
       "database_name": "umbo-standings",
-      // Placeholder. The real id replaces it when the database is created.
-      "database_id": "00000000-0000-0000-0000-000000000000"
+      "database_id": "d53a1dbf-238e-483e-98df-9a6cb5b27012"
     }
   ]
 }
