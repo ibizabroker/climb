@@ -1,0 +1,34 @@
+# Standings admin
+
+Replays the runs on the Global Standings, lists the fake ones, and removes them after you say yes. It runs on your own machine and talks to D1 through Cloudflare's HTTP query API. Nothing runs on Cloudflare.
+
+## Keys
+
+Put these in `scripts/standings-admin/.env` or in `.env` at the repo root. Both are git-ignored, and a variable already in your shell wins.
+
+```
+CLOUDFLARE_ACCOUNT_ID=...
+D1_DATABASE_ID=...
+CLOUDFLARE_D1_TOKEN=...
+```
+
+Make the token in the Cloudflare dashboard under My Profile, API Tokens, with one permission: Account, D1, Edit. The script never prints it.
+
+## Commands
+
+Run each as `npm run standings-admin -- <command>`.
+
+| Command | What it does |
+| --- | --- |
+| `status` | Rows per table, unchecked runs per board, and the database size against the 500 MB free limit. Says so when a board's index disagrees with its runs. |
+| `check` | Downloads each unchecked run's recording, replays it with the game's own rules, and marks the runs that match `checked = 1`. Prints the failures with name, board, claimed time and reason, and saves them to `last-check.json` here. A run recorded under a rules version this checkout does not know is reported and left alone. |
+| `remove` | Shows the failures in `last-check.json`, asks y/N, then takes each off its board. A run its player has beaten since the check is left alone and reported. |
+| `ban <name>` | Shows the player and their runs, asks y/N, then bans them, frees the name and removes their runs. No replay needed. |
+| `prune` | Deletes the recordings of checked runs below each board's top 1,000. |
+| `rebuild` | Rebuilds both boards' rank index from the runs and checks the totals. Use it after a hand edit in the dashboard. |
+
+Every command is safe to run twice, and a stopped `check` keeps what it already marked. Each prints the rows it read and wrote at the end, which count toward D1's daily limits.
+
+## How it writes
+
+The HTTP API takes one statement at a time here, so a board's index changes copy-on-write: the new chunk rows go in under new ids, one guarded `UPDATE` swaps the index row only if nobody changed it since it was read, then the old chunks go. If a player submits in between, the command reads again. A crash in between leaves at most unused chunk rows, which `rebuild` clears.
