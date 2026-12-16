@@ -1,3 +1,4 @@
+import { NAME_MAX_TYPED } from '../../standings/identity';
 import { el } from './layer';
 
 export interface FormSpec {
@@ -25,8 +26,6 @@ export interface Dialog {
   /** Disables the buttons while a request is out. */
   readonly lock: (locked: boolean) => void;
 }
-
-export const NAME_MAX_TYPED = 20;
 
 /** A title, a text field and two buttons: the name dialog, the rename dialog and the code entry share it. */
 export function formDialog(spec: FormSpec): Dialog {

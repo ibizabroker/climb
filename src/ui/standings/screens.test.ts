@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createMockClient, type MockClient, type SeedRow } from '../../standings/mock-client';
 import { SIM_VERSION, UPLOAD_VERSION, type Board, type PlayerKey, type PlayerName, type RunUpload } from '../../standings/contract';
 import { CLIMBS_STORAGE_KEY } from '../../store/climbs';
-import { loadRecord, saveRecord } from '../../store/standings';
+import { loadRecord, saveRecord, STANDINGS_STORAGE_KEY } from '../../store/standings';
 import { createStandingsScreens, type StandingsScreens } from './screens';
 
 const KEY = 'UMBO-7QK2-M9XF' as PlayerKey;
@@ -202,6 +202,18 @@ it('offers a kept run to a player with no name at the next launch, and the answe
   expect(loadRecord()).toMatchObject({ pending: null, player: { name: 'Mossy' } });
 });
 
+it('asks a player whose stored name was lost for a name with no error, and keeps their key', async () => {
+  open(rows(5));
+  localStorage.setItem(STANDINGS_STORAGE_KEY, JSON.stringify({ player: { key: KEY, name: '' }, queue: [] }));
+  const submit = vi.spyOn(client, 'submit');
+  screens.afterEndCard(run(), () => {});
+  expect(text('.st-dialog-title')).toBe('Add your climb to the Global Standings?');
+  expect(text('.st-message')).toBe('');
+  await addMyClimb('Mossy');
+  expect(submit).toHaveBeenCalledWith(expect.objectContaining({ key: KEY, name: 'Mossy' }));
+  expect(loadRecord().player).toMatchObject({ key: KEY, name: 'Mossy' });
+});
+
 it('sending the run after the end card clears the kept run, so launch does not send it again', async () => {
   open(rows(5));
   screens.keep(run());
@@ -229,8 +241,16 @@ it('refuses a bad name in the dialog and says a taken name is taken, then takes 
   open(rows(5));
   screens.afterEndCard(run(), () => {});
   await addMyClimb('ab');
-  expect(text('.st-message')).toContain('3 to 16');
+  expect(text('.st-message')).toBe('At least 3 characters.');
+  await addMyClimb('a'.repeat(17));
+  expect(text('.st-message')).toBe('At most 16 characters.');
+  await addMyClimb('no!');
+  expect(text('.st-message')).toBe('Only letters, numbers, spaces, - and _.');
+  await addMyClimb('___');
+  expect(text('.st-message')).toBe('A name needs a letter or a number.');
   await addMyClimb('climber 001');
+  expect(text('.st-message')).toBe('That name is taken. Try another.');
+  await addMyClimb('Climber_001');
   expect(text('.st-message')).toBe('That name is taken. Try another.');
   expect(loadRecord().player).toBeNull();
   await addMyClimb('Fresh Name');
