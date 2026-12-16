@@ -245,3 +245,20 @@ export function remove(index: RankIndex, chunks: Chunks, entry: Entry, ids: IdSo
 
 /** True when the change writes no row: an insert already on the board, or a remove not on it. */
 export const writesNothing = (change: RankChange): boolean => change.changed.length + change.added.length + change.deleted.length === 0;
+
+/** A player's better run: removes the old entry and adds the new one. Needs both entries' chunks, as `chunkIdFor` names them before the edit. */
+export function replace(index: RankIndex, chunks: Chunks, old: Entry, next: Entry, ids: IdSource = randomChunkId): RankChange {
+  const draft = new Draft(index, chunks, ids);
+  // Insert first: a remove that empties the chunk `chunkIdFor(index, next)` names drops it, and the insert would then walk to a chunk the store never read.
+  draft.insert(next);
+  if (compareEntries(old, next) !== 0) draft.remove(old);
+  return draft.finish();
+}
+
+/** The loaded chunks as they stand after `change`, by id. Holds every chunk a `rankOf(change.index, ...)` of an edited entry reads, so the store ranks without reading again. */
+export function chunksAfter(change: RankChange, loaded: Chunks): Chunks {
+  const after = new Map(loaded);
+  for (const id of change.deleted) after.delete(id);
+  for (const { id, chunk } of [...change.changed, ...change.added]) after.set(id, chunk);
+  return after;
+}
