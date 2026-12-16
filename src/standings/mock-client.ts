@@ -110,6 +110,7 @@ export function createMockClient(seed: readonly SeedRow[] = [], now: () => strin
       if (failing) return no(failing);
       const player = players.get(key);
       if (!player) return no('unknown-player');
+      if (player.banned) return no('banned');
       if (taken(name, player)) return no('name-taken');
       player.name = name;
       return ok({ name });
