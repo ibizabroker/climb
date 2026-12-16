@@ -26,12 +26,12 @@ const pureLayerPatterns = [
 
 const noDynamicImport = { selector: 'ImportExpression', message: `${pureLayerMessage} Dynamic import() is banned here.` };
 
-/** Vercel runs the standings function's files under plain Node ESM, which finds a relative import only by its full name. */
+/** The standings files run in the Pages Function, in the dev server and in the admin script under Node, and the last finds a relative import only by its full name. */
 const fullNames = ['ImportDeclaration', 'ExportNamedDeclaration', 'ExportAllDeclaration'].map((node) => ({
   selector: `${node}[source.value=/^[.]/]:not([source.value=/[.]js$/])`,
-  message: 'The standings function loads this file under plain Node ESM: end a relative import in .js, or /index.js for a folder.',
+  message: 'The standings files also load under plain Node ESM: end a relative import in .js, or /index.js for a folder.',
 }));
-const functionFiles = ['api/**/*.ts', 'server/**/*.ts', 'src/standings/{contract,identity,verify}.ts', 'src/store/{save,climbs}.ts'];
+const functionFiles = ['server/**/*.ts', 'functions/**/*.ts', 'src/standings/{contract,identity,verify}.ts', 'src/store/{save,climbs}.ts'];
 
 const browserOnly = ['window', 'document', 'navigator', 'localStorage', 'requestAnimationFrame', 'performance'];
 
@@ -62,11 +62,11 @@ export default tseslint.config(
     },
   },
   {
-    files: ['server/**/*.ts', 'api/**/*.ts'],
+    files: ['server/**/*.ts', 'functions/**/*.ts'],
     languageOptions: { globals: globals.node },
   },
   {
-    files: ['server/**/*.ts', 'api/**/*.ts', 'src/standings/{contract,identity,verify}.ts'],
+    files: ['server/**/*.ts', 'functions/**/*.ts', 'src/standings/{contract,identity,verify}.ts'],
     rules: {
       'no-restricted-imports': ['error', { patterns: [{ group: ['three', 'three/*'], message: serverMessage }] }],
       'no-restricted-globals': ['error', ...browserOnly.map((name) => ({ name, message: serverMessage }))],
