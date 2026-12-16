@@ -114,7 +114,7 @@ describe('the admin commands on a local database', () => {
     expect(await submitRun(d1, player, { ...runOf(scoreOf(4000), 5000), recording: bytesOf(FAKE) })).toBe('kept');
     const io = scriptedIo(true);
     await removeFailures(admin(), io, last);
-    expect(io.lines.join('\n')).toContain('left filler3 (normal)');
+    expect(io.lines.join('\n')).toContain('left filler3 (normal, player');
     const removed = last.failures.length - 1;
     expect(await bestNames('normal')).toHaveLength(FILLERS + 2 - (removed - 1));
     expect(await bestNames('normal')).toContain('filler3');
@@ -144,12 +144,16 @@ describe('the admin commands on a local database', () => {
     await ranksAreExact('normal');
   });
 
-  it('ban run again on a banned name finds the player and changes nothing more', async () => {
-    await ban(admin(), scriptedIo(true), 'filler12', () => 1);
+  it('ban run again by id finds the banned player and changes nothing more', async () => {
+    const id = Number(await d1.prepare("SELECT id AS n FROM players WHERE name = 'filler12'").first('n'));
+    expect(await ban(admin(), scriptedIo(true), 'filler12', () => 1)).toBe(true);
     const once = await count('SELECT COUNT(*) AS n FROM best');
+    const byName = scriptedIo(true);
+    expect(await ban(admin(), byName, 'filler12', () => 2)).toBe(false);
+    expect(byName.lines).toEqual(['no player holds the name filler12. A ban frees the name, so name a banned player by id: ban #<id>.']);
     const io = scriptedIo(true);
-    await ban(admin(), io, 'filler12', () => 2);
-    expect(io.lines[0]).toContain('already banned');
+    expect(await ban(admin(), io, `#${id}`, () => 2)).toBe(true);
+    expect(io.lines[0]).toBe(`filler12 (player ${id}), already banned`);
     expect(await count('SELECT COUNT(*) AS n FROM best')).toBe(once);
     expect(await count('SELECT banned_at AS n FROM players WHERE name = ?', 'filler12')).toBe(1);
     await ranksAreExact('normal');
@@ -157,8 +161,9 @@ describe('the admin commands on a local database', () => {
 
   it('ban of an unknown name, or after a no, changes nothing', async () => {
     const io = scriptedIo(true);
-    await ban(admin(), io, 'nobody');
-    expect(io.lines).toEqual(['no player is named nobody.']);
+    expect(await ban(admin(), io, 'nobody')).toBe(false);
+    expect(await ban(admin(), io, '#999999')).toBe(false);
+    expect(io.lines).toEqual(['no player holds the name nobody. A ban frees the name, so name a banned player by id: ban #<id>.', 'no player has id 999999.']);
     const names = await bestNames('normal');
     await ban(admin(), scriptedIo(false), 'filler11');
     expect(await bestNames('normal')).toEqual(names);
