@@ -204,3 +204,64 @@ describe('the store', () => {
     expect(await namesOf()).toEqual(['1 ann', '2 bea']);
   });
 });
+
+describe('two writers on one board', () => {
+  beforeEach(async () => {
+    db = await emptyDatabase();
+  });
+
+  /** A database on which `intruder` runs once, just before the first batch whose SQL matches. */
+  const interrupted = (matches: RegExp, intruder: () => Promise<unknown>, times = 1) => {
+    let left = times;
+    let attempts = 0;
+    const tap = tapped(db, async (sql) => {
+      if (!sql.some((statement) => matches.test(statement))) return;
+      attempts++;
+      if (left-- > 0) await intruder();
+    });
+    return { ...tap, attempts: () => attempts };
+  };
+
+  it('ranks both runs when one loses the race for the index', async () => {
+    const ann = await join('ann', scoreOf(500), 1);
+    const bea = await join('bea', scoreOf(600), 2);
+    await join('cyd', scoreOf(550), 3);
+    const racing = interrupted(/^UPDATE rank_index/, () => submitRun(db, bea, runOf(scoreOf(450), 4)));
+    expect(await submitRun(racing.db, ann, runOf(scoreOf(450), 5))).toBe('kept');
+    expect(racing.attempts()).toBe(2);
+    expect(await namesOf()).toEqual(['1 bea', '2 ann', '3 cyd']);
+    expect((await viewOf(db, 'normal', ann)).you?.around.map((row) => `${row.rank} ${row.name}`)).toEqual(['1 bea', '2 ann', '3 cyd']);
+    expect([await recordingOf(ann.id), await recordingOf(bea.id)]).toEqual([{ seq: 5, bytes: '1F8B05' }, { seq: 4, bytes: '1F8B04' }]);
+    expect(await db.prepare("SELECT total, seq FROM rank_index WHERE board = 'normal'").first()).toEqual({ total: 3, seq: 5 });
+  });
+
+  it('answers busy and changes nothing when it loses three times', async () => {
+    const ann = await join('ann', scoreOf(500), 1);
+    const bea = await join('bea', scoreOf(600), 2);
+    let faster = 590;
+    const racing = interrupted(/^UPDATE rank_index/, () => submitRun(db, bea, runOf(scoreOf(faster--), 4)), 3);
+    expect(await submitRun(racing.db, ann, runOf(scoreOf(450), 5))).toBe('busy');
+    expect(racing.attempts()).toBe(3);
+    expect(await namesOf()).toEqual(['1 ann', '2 bea']);
+    expect(await recordingOf(ann.id)).toEqual({ seq: 1, bytes: '1F8B01' });
+    expect(await submitRun(db, ann, runOf(scoreOf(450), 6))).toBe('kept');
+    expect(await namesOf()).toEqual(['1 ann', '2 bea']);
+  });
+
+  it('reads a rank again when a writer changes the chunk between its two reads', async () => {
+    const ann = await join('ann', scoreOf(500), 1);
+    await join('bea', scoreOf(600), 2);
+    const reading = interrupted(/FROM rank_chunk/, () => join('cyd', scoreOf(400), 3));
+    expect((await viewOf(reading.db, 'normal', ann)).you?.around.map((row) => `${row.rank} ${row.name}`)).toEqual(['1 cyd', '2 ann', '3 bea']);
+    expect(reading.attempts()).toBe(2);
+    const paging = interrupted(/FROM rank_chunk/, () => join('dov', scoreOf(300), 4));
+    expect((await pageOf(paging.db, 'normal', 1, 0)).rows.map((row) => `${row.rank} ${row.name}`)).toEqual(['2 cyd', '3 ann', '4 bea']);
+  });
+
+  it('keeps a first run that races another player for a name off the board', async () => {
+    const racing = interrupted(/^UPDATE rank_index/, () => join('Ann', scoreOf(500), 1));
+    expect(await addPlayerWithRun(racing.db, { ...claimantOf('ann'), keyHash: 'second' }, runOf(scoreOf(400), 2))).toBe('name-taken');
+    expect(await namesOf()).toEqual(['1 Ann']);
+    expect(await db.prepare('SELECT COUNT(*) AS n FROM rank_chunk').first('n')).toBe(1);
+  });
+});
