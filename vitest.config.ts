@@ -5,8 +5,7 @@ import { defineConfig } from 'vitest/config';
 // heavy searches (`*.slow.test.ts`) and runs with `npm run test:slow`, which CI
 // runs as its own step. Replay goldens stay in the fast project.
 // The server project runs the Pages Function code in the Workers runtime with a local D1 database (`npm run test:server`).
-// Its Miniflare options repeat wrangler.jsonc's compatibility date and flags, because that file's D1 id is a placeholder
-// until the database exists: change both together.
+// Its Miniflare options repeat wrangler.jsonc's compatibility date and flags, so change both together.
 // CI runs it in the `standings` job, only when the standings code changes.
 // `test:slow` runs a worker per CPU. Vitest's default leaves one CPU free, which ran
 // the slow files one at a time on CI's two-CPU runner.
