@@ -114,7 +114,9 @@ async function place(standings: Standings, hash: string, known: store.Player | n
     if (added === 'kept') return { player, kept: true };
   }
   if (player.bannedAt !== null) return fail('banned');
-  const placed = await store.submitRun(db, player, run);
+  // `banned` when the player was banned after the lookup above.
+  const placed: string = await store.submitRun(db, player, run);
+  if (placed === 'banned') return fail('banned');
   return placed === 'busy' ? fail('unavailable') : { player, kept: placed === 'kept' };
 }
 
