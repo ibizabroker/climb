@@ -1,18 +1,23 @@
 import {
+  CLAIM_HEADER,
+  CLAIM_VERSION,
   KEY_HEADER,
+  MAX_RECORDING_BYTES,
   STANDINGS_PATH,
   type Board,
   type BoardPage,
   type PlayerKey,
   type PlayerName,
-  type PostRequest,
+  type RenameRequest,
+  type RunChain,
   type ReadCode,
   type RenameCode,
   type Renamed,
   type StandingsView,
   type SubmitCode,
   type SubmitOutcome,
-  type SubmitRequest,
+  type Claim,
+  type Submission,
   type WireReply,
 } from './contract';
 
@@ -22,7 +27,7 @@ export type Reply<T, C extends string> = WireReply<T, C | 'offline'>;
 /** Everything the screens ask the server. No call throws or rejects: each failure is a reply. */
 export interface StandingsClient {
   /** Sends a whole run. The first submission under a key claims `name`. */
-  readonly submit: (submission: Omit<SubmitRequest, 'op'>) => Promise<Reply<SubmitOutcome, SubmitCode>>;
+  readonly submit: (submission: Submission) => Promise<Reply<SubmitOutcome, SubmitCode>>;
   /** The top of a board, and the player's place on it when `key` owns a name. */
   readonly view: (board: Board, key: PlayerKey | null) => Promise<Reply<StandingsView, ReadCode>>;
   /** A batch of the full board, the first row at rank `from + 1`. */
@@ -39,11 +44,27 @@ function isReply(body: unknown): body is WireReply<unknown, string> {
   return body.ok === false && 'error' in body && typeof body.error === 'object' && body.error !== null && 'code' in body.error;
 }
 
-/** The gzip of `json`, or `json` itself in a browser with no `CompressionStream`. */
-async function packed(json: string): Promise<{ readonly body: BodyInit; readonly type: string }> {
-  if (typeof CompressionStream === 'undefined') return { body: json, type: 'application/json' };
-  const zipped = new Blob([json]).stream().pipeThrough(new CompressionStream('gzip'));
-  return { body: await new Response(zipped).blob(), type: 'application/gzip' };
+/** The claim as header text: JSON with every character outside printable ASCII written as a `\u` escape. */
+export function claimHeader(submission: Submission): string {
+  const { run, device, name } = submission;
+  const claim: Claim = {
+    v: CLAIM_VERSION,
+    board: run.chain.mode,
+    splits: run.claimed.splits,
+    deaths: run.claimed.deaths,
+    collectibles: run.claimed.collectibles,
+    device,
+    sim: run.sim,
+    name,
+  };
+  return JSON.stringify(claim).replace(/[^\x20-\x7e]/g, (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`);
+}
+
+/** The recording as the server stores it: the chain's JSON, gzipped. Null where the browser cannot gzip. */
+export async function gzipChain(chain: RunChain): Promise<Blob | null> {
+  if (typeof CompressionStream === 'undefined') return null;
+  const zipped = new Blob([JSON.stringify(chain)]).stream().pipeThrough(new CompressionStream('gzip'));
+  return new Response(zipped).blob();
 }
 
 export function createFetchClient(endpoint: string = STANDINGS_PATH, fetcher: typeof fetch = (...args) => fetch(...args)): StandingsClient {
@@ -61,15 +82,26 @@ export function createFetchClient(endpoint: string = STANDINGS_PATH, fetcher: ty
   const get = <T>(query: Record<string, string>, key: PlayerKey | null) =>
     call<T, ReadCode>(`${endpoint}?${new URLSearchParams(query)}`, { headers: key ? { [KEY_HEADER]: key } : {} });
 
-  async function post<T, C extends string>(request: PostRequest) {
-    const { body, type } = await packed(JSON.stringify(request));
-    return call<T, C>(endpoint, { method: 'POST', headers: { 'content-type': type }, body });
+  async function submit(submission: Submission): Promise<Reply<SubmitOutcome, SubmitCode>> {
+    const recording = await gzipChain(submission.run.chain);
+    if (!recording) return failed('unavailable');
+    if (recording.size > MAX_RECORDING_BYTES) return failed('too-large');
+    return call<SubmitOutcome, SubmitCode>(endpoint, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${submission.key}`, [CLAIM_HEADER]: claimHeader(submission), 'content-type': 'application/octet-stream' },
+      body: recording,
+    });
+  }
+
+  function rename(key: PlayerKey, name: PlayerName) {
+    const request: RenameRequest = { op: 'rename', key, name };
+    return call<Renamed, RenameCode>(endpoint, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(request) });
   }
 
   return {
-    submit: (submission) => post<SubmitOutcome, SubmitCode>({ op: 'submit', ...submission }),
+    submit,
     view: (board, key) => get<StandingsView>({ op: 'view', board }, key),
     page: (board, from, key) => get<BoardPage>({ op: 'page', board, from: String(from) }, key),
-    rename: (key, name) => post<Renamed, RenameCode>({ op: 'rename', key, name }),
+    rename,
   };
 }
