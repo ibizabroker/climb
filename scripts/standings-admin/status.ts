@@ -1,25 +1,28 @@
 import { BOARDS } from '../../src/standings/contract.js';
-import { numberOf, type AdminDb } from './db.js';
+import { numberOf, type AdminDb, type Row } from './db.js';
 import type { Io } from './io.js';
 
 export const FREE_PLAN_BYTES = 500 * 1024 * 1024;
 
-const count = async (db: AdminDb, table: string, where = ''): Promise<number> => numberOf((await db.run(`SELECT COUNT(*) AS n FROM ${table} ${where}`)).rows[0], 'n');
+const count = async (db: AdminDb, table: string): Promise<number> => numberOf((await db.run(`SELECT COUNT(*) AS n FROM ${table}`)).rows[0], 'n');
+const perBoard = async (db: AdminDb, sql: string): Promise<Map<unknown, Row>> => new Map((await db.run(sql)).rows.map((row) => [row.board, row]));
 
-export async function status(db: AdminDb, io: Io, sizeNow: () => number | null): Promise<void> {
-  const players = await count(db, 'players');
-  const banned = await count(db, 'players', 'WHERE banned_at IS NOT NULL');
-  io.out(`players        ${players} (${banned} banned)`);
-  const perBoard = (await db.run('SELECT board, COUNT(*) AS n, SUM(checked = 0) AS unchecked FROM best GROUP BY board')).rows;
-  const recordings = (await db.run('SELECT board, COUNT(*) AS n FROM recordings GROUP BY board')).rows;
-  const indexes = (await db.run('SELECT board, total, chunks FROM rank_index')).rows;
+/**
+ * Each board's runs as its index counts them, and its unchecked runs through the `best_unchecked` index, so neither reads
+ * every run. `deep` also counts each board's runs, to say when the index disagrees with them.
+ */
+export async function status(db: AdminDb, io: Io, sizeNow: () => number | null, deep = false): Promise<void> {
+  const players = (await db.run('SELECT COUNT(*) AS n, COUNT(banned_at) AS banned FROM players')).rows[0];
+  io.out(`players        ${numberOf(players, 'n')} (${numberOf(players, 'banned')} banned)`);
+  const indexes = await perBoard(db, 'SELECT board, total FROM rank_index');
+  const unchecked = await perBoard(db, 'SELECT board, COUNT(*) AS n FROM best WHERE checked = 0 GROUP BY board');
+  const recordings = await perBoard(db, 'SELECT board, COUNT(*) AS n FROM recordings GROUP BY board');
+  const stored = deep ? await perBoard(db, 'SELECT board, COUNT(*) AS n FROM best GROUP BY board') : null;
   for (const board of BOARDS) {
-    const best = perBoard.find((row) => row.board === board);
-    const index = indexes.find((row) => row.board === board);
-    const rows = numberOf(best, 'n');
-    const total = numberOf(index, 'total');
-    io.out(`${board.padEnd(14)} ${rows} runs, ${numberOf(best, 'unchecked')} unchecked, ${numberOf(recordings.find((row) => row.board === board), 'n')} recordings, index counts ${total}`);
-    if (rows !== total) io.out(`  the ${board} index counts ${total} but ${rows} runs are stored: run rebuild`);
+    const total = numberOf(indexes.get(board), 'total');
+    io.out(`${board.padEnd(14)} ${total} runs, ${numberOf(unchecked.get(board), 'n')} unchecked, ${numberOf(recordings.get(board), 'n')} recordings`);
+    const rows = numberOf(stored?.get(board), 'n');
+    if (stored && rows !== total) io.out(`  the ${board} index counts ${total} but ${rows} runs are stored: run rebuild`);
   }
   io.out(`rank_chunk     ${await count(db, 'rank_chunk')} rows`);
   io.out(`hits           ${await count(db, 'hits')} rows`);

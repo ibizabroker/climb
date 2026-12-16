@@ -186,7 +186,7 @@ describe('the admin commands on a local database', () => {
       d1.prepare("INSERT INTO rank_chunk (id, board, keys) VALUES (77, 'normal', '[1,1]')"),
     ]);
     const before = scriptedIo(true);
-    await status(admin(), before, () => null);
+    await status(admin(), before, () => null, true);
     expect(before.lines.join('\n')).toContain('run rebuild');
     const io = scriptedIo(true);
     await rebuildBoards(admin(), io);
@@ -195,7 +195,7 @@ describe('the admin commands on a local database', () => {
     expect(await count('SELECT COUNT(*) AS n FROM rank_chunk WHERE id = 77')).toBe(0);
     expect(Number(await d1.prepare("SELECT seq AS n FROM rank_index WHERE board = 'normal'").first('n'))).toBeGreaterThanOrEqual(Math.max(seq, await count("SELECT MAX(seq) AS n FROM best WHERE board = 'normal'")));
     const after = scriptedIo(true);
-    await status(admin(), after, () => null);
+    await status(admin(), after, () => null, true);
     expect(after.lines.join('\n')).not.toContain('run rebuild');
   });
 
