@@ -36,7 +36,6 @@ it('starts empty and survives a round trip', () => {
     player: { key: KEY, name: NAME, known: true },
     queue: [queued('gamer', 500)],
     pending: upload('normal', 700),
-    told: ['normal' as const],
   };
   expect(saveRecord(record)).toBe(true);
   expect(loadRecord()).toEqual(record);
@@ -50,13 +49,11 @@ it('drops a queued run it cannot read and keeps the others', () => {
   const raw = JSON.stringify({
     player: null,
     queue: [{ key: 'bad' }, queued('normal', 9), 4],
-    told: ['normal', 'nowhere'],
   });
   expect(parseRecord(raw)).toEqual({
     player: null,
     queue: [queued('normal', 9)],
     pending: null,
-    told: ['normal'],
   });
 });
 
@@ -111,8 +108,8 @@ it('keeps the key and the queued runs of a stored name that the rules now refuse
 });
 
 it('updates the stored record in one step', () => {
-  updateRecord((record) => ({ ...record, told: ['gamer'] }));
-  expect(JSON.parse(localStorage.getItem(STANDINGS_STORAGE_KEY) ?? '').told).toEqual(['gamer']);
+  updateRecord((record) => ({ ...record, pending: upload('gamer', 800) }));
+  expect(JSON.parse(localStorage.getItem(STANDINGS_STORAGE_KEY) ?? '').pending.chain.mode).toBe('gamer');
 });
 
 it('reports a failed write as false and a blocked read as empty', () => {

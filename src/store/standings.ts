@@ -6,7 +6,7 @@ import {
   type PlayerKey,
   type PlayerName,
   type RunUpload,
-  type SubmitRequest,
+  type Submission,
 } from '../standings/contract';
 import { NAME_MAX_TYPED, parsePlayerKey } from '../standings/identity';
 
@@ -25,7 +25,7 @@ export interface Player {
 }
 
 /** A whole run that could not be sent yet, with what it needs to go. */
-export type QueuedRun = Omit<SubmitRequest, 'op'>;
+export type QueuedRun = Submission;
 
 export interface StandingsRecord {
   readonly player: Player | null;
@@ -36,16 +36,9 @@ export interface StandingsRecord {
    * loses nothing. It leaves for the queue when it is sent or queued, and for good when the player declines it.
    */
   readonly pending: RunUpload | null;
-  /** Boards whose rejected run the player has been told about. */
-  readonly told: readonly Board[];
 }
 
-export const EMPTY_RECORD: StandingsRecord = {
-  player: null,
-  queue: [],
-  pending: null,
-  told: [],
-};
+export const EMPTY_RECORD: StandingsRecord = { player: null, queue: [], pending: null };
 
 /**
  * A stored name is read as it was kept, not checked against today's rules: a name the board once took stays the
@@ -79,14 +72,13 @@ export function parseRecord(raw: string | null): StandingsRecord {
     return EMPTY_RECORD;
   }
   if (typeof stored !== 'object' || stored === null) return EMPTY_RECORD;
-  const { player, queue, pending, told } = stored as Record<string, unknown>;
+  const { player, queue, pending } = stored as Record<string, unknown>;
   const fields = typeof player === 'object' && player !== null ? (player as Record<string, unknown>) : {};
   const key = parsePlayerKey(String(fields['key']));
   return {
     player: key ? { key, name: storedName(fields['name']), known: fields['known'] === true } : null,
     queue: Array.isArray(queue) ? queue.flatMap(parseQueued) : [],
     pending: parseUpload(pending),
-    told: Array.isArray(told) ? told.filter(isBoard) : [],
   };
 }
 
@@ -141,7 +133,11 @@ export function afterSubmit(record: StandingsRecord, entry: QueuedRun, result: S
   const mine = record.player?.key === entry.key;
   switch (result) {
     case 'sent':
-      return { ...record, queue, player: mine && record.player ? { ...record.player, known: true } : (record.player ?? { key: entry.key, name: entry.name, known: true }) };
+      return {
+        ...record,
+        queue,
+        player: mine && record.player ? { ...record.player, known: true } : (record.player ?? { key: entry.key, name: entry.name, known: true }),
+      };
     case 'waiting':
       return { ...record, queue: queueRun(record.queue, entry), player: record.player ?? { key: entry.key, name: entry.name, known: false } };
     case 'name-refused': {
