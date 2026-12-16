@@ -21,7 +21,7 @@ Run each as `npm run standings-admin -- <command>`.
 | Command | What it does |
 | --- | --- |
 | `status` | Rows per table, unchecked runs per board, and the database size against the 500 MB free limit. Says so when a board's index disagrees with its runs. |
-| `check` | Downloads each unchecked run's recording, replays it with the game's own rules, and marks the runs that match `checked = 1`. Prints the failures with name, board, claimed time and reason, and saves them to `last-check.json` here. A run recorded under a rules version this checkout does not know is reported and left alone. |
+| `check` | Downloads each unchecked run's recording, replays it with the game's own rules, and marks the runs that match `checked = 1`. Prints each failure with name, board, player id, claimed time and reason, and saves it to `last-check.json` here as it is found, so a stopped check keeps them. A run recorded under a rules version this checkout does not know, or claiming more than 2 hours, is reported as skipped and left unchecked: one replay of 2 hours takes about 15 seconds, and a claim that long ranks below nearly every run. |
 | `remove` | Shows the failures in `last-check.json`, asks y/N, then takes each off its board. A run its player has beaten since the check is left alone and reported. |
 | `ban <name>` | Shows the player and their runs, asks y/N, then bans them, frees the name and removes their runs. No replay needed. |
 | `prune` | Deletes the recordings of checked runs below each board's top 1,000. |

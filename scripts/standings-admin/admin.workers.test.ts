@@ -10,7 +10,7 @@ import { addPlayerWithRun, playerByKeyHash, submitRun } from '../../server/stand
 import { claimantOf, emptyDatabase, runOf, scoreOf } from '../../server/standings/workers-support.js';
 import { localDb, scriptedIo } from './admin-support.js';
 import { ban } from './ban.js';
-import { check, type Judge, type LastCheck } from './check.js';
+import { check, MAX_REPLAY_STEPS, type Judge, type LastCheck } from './check.js';
 import { removeRun } from './boards.js';
 import { metered, type AdminDb } from './db.js';
 import { prune } from './prune.js';
@@ -78,7 +78,7 @@ describe('the admin commands on a local database', () => {
 
   it('check marks the real run and lists the fakes with a reason', async () => {
     const io = scriptedIo(true);
-    last = await check(admin(), io, judge);
+    last = await check(admin(), io, () => {}, judge);
     const fakes = Array.from({ length: FILLERS }, (_, n) => n).filter(isFake).map(fillerName);
     expect(last.failures.map((failure) => failure.name).sort()).toEqual([...fakes, 'gamerfake', 'liar'].sort());
     expect(last.failures.find((failure) => failure.name === 'liar')?.reason).toContain('more than the');
@@ -88,7 +88,7 @@ describe('the admin commands on a local database', () => {
   }, 60_000);
 
   it('check run again passes nothing new and finds the same fakes', async () => {
-    const again = await check(admin(), scriptedIo(true), judge);
+    const again = await check(admin(), scriptedIo(true), () => {}, judge);
     expect(again.passed).toBe(0);
     expect(again.failures.map((failure) => failure.name)).toEqual(last.failures.map((failure) => failure.name));
   });
@@ -250,6 +250,28 @@ describe('the admin commands on a local database', () => {
     await ranksAreExact('normal');
   });
 
+  it('check skips a claim longer than one replay may take, without fetching its recording', async () => {
+    await join('slowpoke', scoreOf(MAX_REPLAY_STEPS + 1), bytesOf(PASS), 7100, 'gamer');
+    const id = Number(await d1.prepare("SELECT id AS n FROM players WHERE name = 'slowpoke'").first('n'));
+    const fetched: unknown[] = [];
+    const watching: AdminDb = { run: (sql, params) => (sql.includes('substr(recording') && fetched.push(params?.[2]), admin().run(sql, params)) };
+    const found = await check(watching, scriptedIo(true), () => {}, judge);
+    expect(found.skipped).toEqual([{ board: 'gamer', playerId: id, name: 'slowpoke', reason: expect.stringContaining('longer than the 2 hours') }]);
+    expect(fetched).not.toContain(id);
+    expect(await count("SELECT checked AS n FROM best WHERE name = 'slowpoke'")).toBe(0);
+  });
+
+  it('check stopped by an API error has saved the failures it found', async () => {
+    await join('cheat1', scoreOf(3000), bytesOf(FAKE), 7101, 'gamer');
+    await join('cheat2', scoreOf(3001), bytesOf(FAKE), 7102, 'gamer');
+    const saves: LastCheck[] = [];
+    const failing: AdminDb = {
+      run: (sql, params) => (sql.includes('substr(recording') && saves.at(-1)?.failures.length ? Promise.reject(new Error('D1 answered 500')) : admin().run(sql, params)),
+    };
+    await expect(check(failing, scriptedIo(true), (found) => void saves.push(found), judge)).rejects.toThrow('D1 answered 500');
+    expect(saves.at(-1)?.failures.map((failure) => failure.name)).toEqual(['cheat1']);
+  });
+
   describe('rows D1 bills, for a board of about 600 runs', () => {
     const costOf = async (...argv: string[]): Promise<{ read: number; written: number }> => {
       const io = scriptedIo(true);
@@ -273,9 +295,9 @@ describe('the admin commands on a local database', () => {
       expect((await costOf('prune')).read).toBeLessThanOrEqual(4);
     });
 
-    it('a rebuild reads each run twice and writes the chunks again', async () => {
+    it('a rebuild reads each run twice, a dozen rows more a board, and writes the chunks again', async () => {
       const cost = await costOf('rebuild');
-      expect(cost.read).toBeLessThanOrEqual(2 * (await count('SELECT COUNT(*) AS n FROM best')) + 20);
+      expect(cost.read).toBeLessThanOrEqual(2 * (await count('SELECT COUNT(*) AS n FROM best')) + 24);
       expect(cost.written).toBeLessThanOrEqual(12);
     });
   });
