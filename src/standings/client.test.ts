@@ -1,7 +1,7 @@
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { createFetchClient } from './client';
-import { KEY_HEADER, SIM_VERSION, type PlayerName, type SubmitRequest } from './contract';
+import { claimHeader, createFetchClient } from './client';
+import { CLAIM_HEADER, KEY_HEADER, MAX_RECORDING_BYTES, SIM_VERSION, type Claim, type PlayerName, type Submission } from './contract';
 import { newPlayerKey } from './identity';
 
 type Call = { readonly url: string; readonly init: RequestInit };
@@ -11,7 +11,7 @@ function recording(answer: () => Response | Promise<Response>): { readonly calls
   return { calls, fetcher: (url, init = {}) => (calls.push({ url: String(url), init }), Promise.resolve(answer())) };
 }
 
-const submission: Omit<SubmitRequest, 'op'> = {
+const submission: Submission = {
   key: newPlayerKey(),
   name: 'Umbo' as PlayerName,
   device: 'desktop',
@@ -28,13 +28,41 @@ describe('the fetch client', () => {
     expect(calls[0]?.init.headers).toEqual({ [KEY_HEADER]: key });
   });
 
-  it('posts a run as the gzip of its JSON', async () => {
+  it('posts a run as a keyed claim in headers and the gzip of its chain as the body', async () => {
     const { calls, fetcher } = recording(() => Response.json({ ok: false, error: { code: 'name-taken' } }, { status: 409 }));
     const reply = await createFetchClient('/api/standings', fetcher).submit(submission);
     expect(reply).toEqual({ ok: false, error: { code: 'name-taken' } });
-    const bytes = new Uint8Array(await (calls[0]?.init.body as Blob).arrayBuffer());
+    const { method, headers, body } = calls[0]?.init ?? {};
+    expect(method).toBe('POST');
+    expect(headers).toMatchObject({ authorization: `Bearer ${submission.key}`, 'content-type': 'application/octet-stream' });
+    const bytes = new Uint8Array(await (body as Blob).arrayBuffer());
     expect([bytes[0], bytes[1]]).toEqual([0x1f, 0x8b]);
-    expect(JSON.parse(gunzipSync(bytes).toString())).toEqual({ op: 'submit', ...submission });
+    expect(JSON.parse(gunzipSync(bytes).toString())).toEqual(submission.run.chain);
+    const claim = JSON.parse((headers as Record<string, string>)[CLAIM_HEADER] ?? '') as Claim;
+    expect(claim).toEqual({ v: 1, board: 'gamer', splits: [1, 2, 3], deaths: 0, collectibles: 0, device: 'desktop', sim: SIM_VERSION, name: 'Umbo' });
+  });
+
+  it('keeps the claim header to printable ASCII whatever the name holds, and reads back whole', () => {
+    const name = 'Zoë 山 \u{1F344}' as PlayerName;
+    const header = claimHeader({ ...submission, name });
+    expect(header).toMatch(/^[\x20-\x7e]*$/);
+    expect((JSON.parse(header) as Claim).name).toBe(name);
+  });
+
+  it('refuses a recording past the limit without sending it', async () => {
+    const { calls, fetcher } = recording(() => Response.json({ ok: true, value: {} }));
+    const noise = Array.from({ length: MAX_RECORDING_BYTES / 2 }, (_, index) => [(index * 2654435761) >>> 0, index % 7, index % 5, 0, 0, 0]);
+    const big: Submission = { ...submission, run: { ...submission.run, chain: { mode: 'gamer', first: noise as never, rest: [] } } };
+    expect(await createFetchClient('/api/standings', fetcher).submit(big)).toEqual({ ok: false, error: { code: 'too-large' } });
+    expect(calls).toEqual([]);
+  });
+
+  it('sends a rename as plain JSON with no claim', async () => {
+    const { calls, fetcher } = recording(() => Response.json({ ok: true, value: { name: 'Stipe' } }));
+    const key = newPlayerKey();
+    await createFetchClient('/api/standings', fetcher).rename(key, 'Stipe' as PlayerName);
+    expect(calls[0]?.init.headers).toEqual({ 'content-type': 'application/json' });
+    expect(JSON.parse(String(calls[0]?.init.body))).toEqual({ op: 'rename', key, name: 'Stipe' });
   });
 
   it('answers offline when the request never leaves', async () => {
