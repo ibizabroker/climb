@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CLAIM_HEADER, MAX_CLAIM_CHARS, MAX_RECORDING_BYTES, SIM_VERSION, type Board, type PlayerKey, type Score, type StandingsView, type SubmitOutcome, type WireReply } from '../../src/standings/contract.js';
 import { claimHeader, createFetchClient } from '../../src/standings/client.js';
 import type { D1Database } from '@cloudflare/workers-types';
@@ -221,6 +221,18 @@ describe('submit', () => {
     expect(reply.kept).toBe(kept);
     expect(await count('players')).toBe(1);
     expect(reply.view.you?.around).toMatchObject([{ rank: 1, name: 'Ann' }]);
+  });
+
+  it('answers a stored run as kept when its rows cannot be read back, with the visitor view and the name', async () => {
+    let stored = false;
+    const { db: failing } = tapped(db, async (sql) => {
+      if (stored && sql.some((statement) => statement.includes('ORDER BY score_key'))) throw new Error('d1 down');
+      stored ||= sql.some((statement) => statement.startsWith('INSERT INTO best'));
+    });
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const reply = await value<SubmitOutcome>(await submit({}, { ...makeServer(failing), visitorView: (board) => viewOf(db, board, null) }));
+    quiet.mockRestore();
+    expect(reply).toMatchObject({ kept: true, view: { count: 1, top: [{ name: 'Ann' }], you: { name: 'Ann', around: [] } } });
   });
 
   it('stays under the rows the plan budgets for a first run and a slower one', async () => {
