@@ -1,4 +1,4 @@
-import { cloudflareTest } from '@cloudflare/vitest-plugin';
+import { cloudflareTest, readD1Migrations } from '@cloudflare/vitest-plugin';
 import { defineConfig } from 'vitest/config';
 
 // `npm test` runs the fast project on every commit. The slow project holds the
@@ -16,7 +16,7 @@ export default defineConfig({
       { extends: true, test: { name: 'fast', include: ['src/**/*.test.ts', 'server/**/*.test.ts', 'scripts/**/*.test.mjs'], exclude: ['**/*.slow.test.{ts,mjs}', '**/*.workers.test.ts', 'functions/**', '**/biome-2/**', '**/biome-3/**', '**/node_modules/**'] } },
       { extends: true, test: { name: 'slow', include: ['src/**/*.slow.test.ts', 'scripts/**/*.slow.test.mjs'], exclude: ['**/biome-2/**', '**/biome-3/**', '**/node_modules/**'], testTimeout: 120000 } },
       {
-        plugins: [cloudflareTest({ miniflare: { compatibilityDate: '2026-12-01', compatibilityFlags: ['nodejs_compat'], d1Databases: ['DB'], bindings: { STANDINGS_PEPPER: 'test-pepper' } } })],
+        plugins: [cloudflareTest({ miniflare: { compatibilityDate: '2026-12-01', compatibilityFlags: ['nodejs_compat'], d1Databases: ['DB'], bindings: { STANDINGS_PEPPER: 'test-pepper', TEST_MIGRATIONS: await readD1Migrations('migrations') } } })],
         test: { name: 'server', include: ['functions/**/*.test.ts', 'server/**/*.workers.test.ts'] },
       },
       { extends: true, test: { name: 'biome-2', include: ['**/biome-2/**/*.test.{ts,mjs}'], exclude: ['**/*.slow.test.{ts,mjs}', '**/node_modules/**'] } },
