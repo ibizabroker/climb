@@ -1,0 +1,15 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "playumbo",
+  "pages_build_output_dir": "dist",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "umbo-standings",
+      // Placeholder. The real id replaces it when the database is created.
+      "database_id": "00000000-0000-0000-0000-000000000000"
+    }
+  ]
+}
