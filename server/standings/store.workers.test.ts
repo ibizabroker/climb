@@ -14,6 +14,7 @@ async function join(name: string, score: Score, tag = 0, board: 'normal' | 'game
 }
 
 const namesOf = async (board: 'normal' | 'gamer' = 'normal'): Promise<string[]> => (await pageOf(db, board, 0, 0)).rows.map((row) => `${row.rank} ${row.name}`);
+const seqOf = async (player: number): Promise<number> => (await db.prepare("SELECT seq FROM best WHERE player_id = ? AND board = 'normal'").bind(player).first<number>('seq'))!;
 const recordingOf = async (player: number): Promise<unknown> => (await db.prepare("SELECT seq, hex(recording) AS bytes FROM recordings WHERE player_id = ? AND board = 'normal'").bind(player).first());
 
 /** The board as a plain sorted list: each player's best key, and the order the bests were taken in. */
@@ -65,7 +66,10 @@ describe('a board of several hundred players', () => {
       const name = `p${random(players.size)}`;
       oracle.drop(name);
       if (n % 2 === 0) expect(await ban(db, players.get(name)!.id, 9)).toBe('banned');
-      else await removeBest(db, 'normal', players.get(name)!.id);
+      else {
+        const { id } = players.get(name)!;
+        expect(await removeBest(db, 'normal', id, await seqOf(id))).toBe('removed');
+      }
     }
   }, 120_000);
 
@@ -197,8 +201,9 @@ describe('the store', () => {
   it('takes one run off a board and leaves the player their name', async () => {
     const ann = await join('ann', scoreOf(400), 1);
     await join('bea', scoreOf(500), 2);
-    expect(await removeBest(db, 'normal', ann.id)).toBe('removed');
-    expect(await removeBest(db, 'normal', ann.id)).toBe('none');
+    const judged = await seqOf(ann.id);
+    expect(await removeBest(db, 'normal', ann.id, judged)).toBe('removed');
+    expect(await removeBest(db, 'normal', ann.id, judged)).toBe('none');
     expect(await namesOf()).toEqual(['1 bea']);
     expect(await submitRun(db, ann, runOf(scoreOf(450), 3))).toBe('kept');
     expect(await namesOf()).toEqual(['1 ann', '2 bea']);
@@ -270,6 +275,17 @@ describe('two writers on one board', () => {
     const paging = interrupted(/\(score_key, seq\) >=/, () => submitRun(db, bea, runOf(scoreOf(420), 5)));
     expect((await pageOf(paging.db, 'normal', 1, 0)).rows.map((row) => `${row.rank} ${row.name}`)).toEqual(['2 bea', '3 cyd']);
     expect(paging.attempts()).toBe(2);
+  });
+
+  it('leaves a faster run that lands while a judged run is being removed', async () => {
+    const ann = await join('ann', scoreOf(500), 1);
+    await join('bea', scoreOf(450), 2);
+    const judged = await seqOf(ann.id);
+    const racing = interrupted(/^UPDATE rank_index/, () => submitRun(db, ann, runOf(scoreOf(400), 3)));
+    expect(await removeBest(racing.db, 'normal', ann.id, judged)).toBe('changed');
+    expect(racing.attempts()).toBe(1);
+    expect(await namesOf()).toEqual(['1 ann', '2 bea']);
+    expect(await recordingOf(ann.id)).toEqual({ seq: 3, bytes: '1F8B03' });
   });
 
   it('keeps a first run that races another player for a name off the board', async () => {
