@@ -26,7 +26,7 @@ function grid<T>(columns: readonly Column<T>[], compact: boolean): string {
       (column) =>
         ({
           rank: '4.2em',
-          name: 'minmax(0, 1fr)',
+          name: compact ? 'minmax(0, 1fr)' : 'minmax(10em, 1fr)',
           num: column.wide ? '7.4em' : '5.2em',
           text: '6.4em',
         })[column.kind],
