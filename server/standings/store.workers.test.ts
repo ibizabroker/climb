@@ -191,7 +191,7 @@ describe('the store', () => {
     expect((await viewOf(db, 'normal', bea)).you?.around.map((row) => row.rank)).toEqual([1, 2]);
     expect(await db.prepare('SELECT COUNT(*) AS n FROM recordings WHERE player_id = ?').bind(ann.id).first('n')).toBe(0);
     expect(await playerByKeyHash(db, 'hash-ann')).toMatchObject({ bannedAt: 77 });
-    expect(await submitRun(db, ann, runOf(scoreOf(300), 5))).toBe('busy');
+    expect(await submitRun(db, ann, runOf(scoreOf(300), 5))).toBe('banned');
     expect(await rename(db, ann.id, 'Ann2' as PlayerName, 'ann2')).toBe('unknown');
     expect(await namesOf()).toEqual(['1 bea', '2 cyd']);
     await join('Ann', scoreOf(450), 6);
@@ -286,6 +286,16 @@ describe('two writers on one board', () => {
     expect(racing.attempts()).toBe(1);
     expect(await namesOf()).toEqual(['1 ann', '2 bea']);
     expect(await recordingOf(ann.id)).toEqual({ seq: 3, bytes: '1F8B03' });
+  });
+
+  it('refuses a run whose player is banned between its read and its write', async () => {
+    const ann = await join('ann', scoreOf(500), 1);
+    await join('bea', scoreOf(600), 2);
+    const racing = interrupted(/^UPDATE rank_index/, () => ban(db, ann.id, 9));
+    expect(await submitRun(racing.db, ann, runOf(scoreOf(400), 3))).toBe('banned');
+    expect(racing.attempts()).toBe(1);
+    expect(await namesOf()).toEqual(['1 bea']);
+    expect(await db.prepare('SELECT COUNT(*) AS n FROM recordings WHERE player_id = ?').bind(ann.id).first('n')).toBe(0);
   });
 
   it('keeps a first run that races another player for a name off the board', async () => {
