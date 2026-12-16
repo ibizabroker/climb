@@ -1,7 +1,7 @@
 -- The Global Standings on D1. The queries that read and write these tables are in server/standings/.
 
 CREATE TABLE players (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  id INTEGER PRIMARY KEY,            -- never reused: players are never deleted, and a ban keeps the row
   name TEXT NOT NULL,
   name_key TEXT NOT NULL UNIQUE,     -- lowercase form; a banned player's becomes 'banned:<id>', freeing the name
   key_hash TEXT NOT NULL UNIQUE,     -- hash of the browser's secret key with the pepper
