@@ -15,8 +15,8 @@ export interface StandingsScreensDeps {
   readonly root: HTMLElement;
   readonly client: StandingsClient;
   readonly sound: (cue: MenuCue) => void;
-  /** Milliseconds between asks for the view while the player's run is being checked. */
-  readonly pollMs?: number;
+  /** Milliseconds before the standings ask again after a failed view. */
+  readonly retryMs?: number;
 }
 
 /** The Global Standings as one layer over the game: the name dialog, the standings, the full board and the personal times. */
@@ -46,7 +46,6 @@ const TAB_NAMES: Readonly<Record<Tab, string>> = {
   times: 'My times',
 };
 const QUEUED = 'Your climb is waiting. It will be sent when you are back online.';
-const REJECTED = 'Your last climb did not check out, so it is not on the board.';
 const SLOWER = 'This climb is not faster than your best, so the board keeps your best.';
 const NAME_HELP = 'Only your best time is kept. You can change your name later.';
 
@@ -63,7 +62,7 @@ const knownKey = (): PlayerKey | null => {
   return player?.known ? player.key : null;
 };
 
-export function createStandingsScreens({ root, client, sound, pollMs = 4000 }: StandingsScreensDeps): StandingsScreens {
+export function createStandingsScreens({ root, client, sound, retryMs = 8000 }: StandingsScreensDeps): StandingsScreens {
   const layer = createLayer(root, sound);
   const coarse = window.matchMedia('(pointer: coarse)');
   const compact = (): boolean => coarse.matches;
@@ -201,11 +200,7 @@ export function createStandingsScreens({ root, client, sound, pollMs = 4000 }: S
         const reply = await queueAndSend({ key, name }, run);
         if (mine !== epoch) return;
         dialog.lock(false);
-        if (reply.ok)
-          return showBoard(run.chain.mode, {
-            view: reply.value.view,
-            notice: reply.value.kept ? undefined : SLOWER,
-          });
+        if (reply.ok) return showBoard(run.chain.mode, { view: reply.value.view, notice: reply.value.kept ? undefined : SLOWER });
         if (isTransient(reply.error.code)) return showBoard(run.chain.mode);
         dialog.say(reasonText(reply.error), true);
         if (reply.error.code !== 'name-taken' && reply.error.code !== 'name-invalid') dialog.submit.hidden = true;
@@ -220,16 +215,10 @@ export function createStandingsScreens({ root, client, sound, pollMs = 4000 }: S
     const mine = epoch;
     const reply = await queueAndSend(player, run);
     if (mine !== epoch) return;
-    if (reply.ok)
-      return showBoard(run.chain.mode, {
-        view: reply.value.view,
-        notice: reply.value.kept ? undefined : SLOWER,
-      });
+    if (reply.ok) return showBoard(run.chain.mode, { view: reply.value.view, notice: reply.value.kept ? undefined : SLOWER });
     if (isTransient(reply.error.code)) return showBoard(run.chain.mode);
     if (resultOf(reply) === 'name-refused') return askName(run, newPlayerKey(), player.name, reasonText(reply.error));
-    showBoard(run.chain.mode, {
-      notice: `Your climb was not added. ${reasonText(reply.error)}`,
-    });
+    showBoard(run.chain.mode, { notice: `Your climb was not added. ${reasonText(reply.error)}` });
   }
 
   function refreshBoard(): void {
@@ -295,19 +284,10 @@ export function createStandingsScreens({ root, client, sound, pollMs = 4000 }: S
 
     const apply = (view: StandingsView): void => {
       content.replaceChildren(viewBody(view, { compact: small, focusable: false }));
-      // The server drops a player whose only run its replay rejected, so the name has to be asked for again.
-      const forgotten = key !== null && view.you === null;
-      if (forgotten) updateRecord((r) => ({ ...r, player: r.player?.key === key ? null : r.player }));
-      const rejected = forgotten || view.you?.latest === 'rejected';
-      const told = !forgotten && loadRecord().told.includes(tab);
-      if (rejected !== told)
-        updateRecord((r) => ({
-          ...r,
-          told: rejected ? [...r.told, tab] : r.told.filter((board) => board !== tab),
-        }));
-      waiting(rejected && !told ? REJECTED : opts.notice);
+      // The server no longer knows the key, so the name has to be asked for again.
+      if (key !== null && view.you === null) updateRecord((r) => ({ ...r, player: r.player?.key === key ? null : r.player }));
+      waiting(opts.notice);
       myRank = view.you?.around.find((row) => row.mine)?.rank ?? null;
-      if (view.you?.latest === 'checking') timer = window.setTimeout(() => void load(), pollMs);
     };
     const load = async (): Promise<void> => {
       const reply = await client.view(tab, key);
@@ -316,7 +296,7 @@ export function createStandingsScreens({ root, client, sound, pollMs = 4000 }: S
       content.replaceChildren(el('p', 'st-empty', reasonText(reply.error)));
       const retry = action('Try again', () => void load());
       content.append(retry);
-      if (key && isTransient(reply.error.code)) timer = window.setTimeout(() => void load(), pollMs * 2);
+      if (key && isTransient(reply.error.code)) timer = window.setTimeout(() => void load(), retryMs);
     };
     if (opts.view) apply(opts.view);
     else if (!opts.wait) void load();
@@ -324,14 +304,7 @@ export function createStandingsScreens({ root, client, sound, pollMs = 4000 }: S
 
   function showFull(board: Board): void {
     turn();
-    const view = createFullBoard({
-      client,
-      board,
-      key: knownKey(),
-      compact: compact(),
-      myRank,
-      back: () => showBoard(board),
-    });
+    const view = createFullBoard({ client, board, key: knownKey(), compact: compact(), myRank, back: () => showBoard(board) });
     layer.show(view.element, () => showBoard(board), view.start);
   }
 

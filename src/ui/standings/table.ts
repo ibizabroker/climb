@@ -8,8 +8,6 @@ export interface Column<T> {
   /** A number column whose heading is longer than a time, so it takes more room. */
   readonly wide?: boolean;
   readonly cell: (item: T) => string;
-  /** Adds to the cell after its text, such as a mark beside a name. */
-  readonly decorate?: (item: T, cell: HTMLElement) => void;
 }
 
 export interface RowOptions {
@@ -48,7 +46,6 @@ export function tableRow<T>(columns: readonly Column<T>[], item: T, { compact, f
   row.style.gridTemplateColumns = grid(columns, compact);
   for (const column of shown(columns, compact)) {
     const cell = el('span', `st-cell st-${column.kind}`, column.cell(item));
-    column.decorate?.(item, cell);
     row.append(cell);
   }
   if (focusable || compact) {

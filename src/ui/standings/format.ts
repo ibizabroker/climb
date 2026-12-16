@@ -4,10 +4,7 @@ import type { Board, Device, ErrorCode, Score } from '../../standings/contract';
 import { scoreSteps } from '../../standings/contract';
 import { NAME_MAX, NAME_MIN, type NameFault } from '../../standings/identity';
 
-export const BOARD_NAMES: Readonly<Record<Board, string>> = {
-  normal: 'Normal',
-  gamer: 'Gamer',
-};
+export const BOARD_NAMES: Readonly<Record<Board, string>> = { normal: 'Normal', gamer: 'Gamer' };
 
 const count = (n: number): string => n.toLocaleString('en-US');
 
@@ -20,8 +17,7 @@ export const dayText = (iso: string): string => iso.slice(0, 10);
 export const deviceText = (device: Device): string => (device === 'phone' ? 'Phone' : 'Desktop');
 
 /** Whether a failed send is worth trying again later. */
-export const isTransient = (code: ErrorCode | 'offline'): boolean =>
-  code === 'offline' || code === 'unavailable' || code === 'rate-limited';
+export const isTransient = (code: ErrorCode | 'offline'): boolean => code === 'offline' || code === 'unavailable' || code === 'rate-limited';
 
 const REASONS: Readonly<Record<ErrorCode | 'offline', string>> = {
   offline: 'You are offline.',
@@ -31,7 +27,7 @@ const REASONS: Readonly<Record<ErrorCode | 'offline', string>> = {
   'name-invalid': `A name has ${NAME_MIN} to ${NAME_MAX} letters, numbers, spaces, - or _.`,
   'name-taken': 'That name is taken. Try another.',
   'too-large': 'This climb is too big for the standings.',
-  'sim-mismatch': 'This climb was played on an older version of the game.',
+  banned: 'This name can no longer post times.',
   'unknown-player': 'The standings do not know this name. Enter your keep-my-name code.',
 };
 
