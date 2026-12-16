@@ -31,7 +31,7 @@ export async function run(argv: readonly string[], db: AdminDb, io: Io, file: Ch
       await status(meter.db, io, () => meter.total().size);
       break;
     case 'check':
-      file.save(await check(meter.db, io));
+      await check(meter.db, io, file.save);
       break;
     case 'remove':
       await removeFailures(meter.db, io, file.load());
