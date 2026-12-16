@@ -277,10 +277,26 @@ describe('the admin commands on a local database', () => {
     expect(saves.at(-1)?.failures.map((failure) => failure.name)).toEqual(['cheat1']);
   });
 
+  it('an unknown command prints the usage without connecting, and a ban a board keeps refusing exits 1 naming the id', async () => {
+    const noKeys = (): AdminDb => {
+      throw new Error('missing in .env');
+    };
+    const usage = scriptedIo(true);
+    expect(await run(['nonsense'], noKeys, usage, { load: () => null, save: () => {} })).toBe(1);
+    expect(usage.lines[0]).toMatch(/^usage:/);
+    const id = Number(await d1.prepare("SELECT id AS n FROM players WHERE name = 'filler14'").first('n'));
+    const alwaysRaced: AdminDb = { run: async (sql, params) => (sql.startsWith('UPDATE rank_index') ? { rows: [], changes: 0, read: 0, written: 0, size: null } : admin().run(sql, params)) };
+    const io = scriptedIo(true);
+    expect(await run(['ban', 'filler14'], () => alwaysRaced, io, { load: () => null, save: () => {} })).toBe(1);
+    expect(io.lines.join('\n')).toContain(`run ban #${id} again to finish`);
+    expect(await run(['ban', `#${id}`], admin, scriptedIo(true), { load: () => null, save: () => {} })).toBe(0);
+    await ranksAreExact('normal');
+  });
+
   describe('rows D1 bills, for a board of about 600 runs', () => {
     const costOf = async (...argv: string[]): Promise<{ read: number; written: number }> => {
       const io = scriptedIo(true);
-      await run(argv, admin(), io, { load: () => null, save: () => {} });
+      await run(argv, admin, io, { load: () => null, save: () => {} });
       const [, read = 0, written = 0] = /rows read (\d+), rows written (\d+)/.exec(io.lines.at(-1)!)?.map(Number) ?? [];
       return { read, written };
     };

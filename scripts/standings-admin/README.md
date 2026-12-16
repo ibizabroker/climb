@@ -27,7 +27,7 @@ Run each as `npm run standings-admin -- <command>`.
 | `prune` | Deletes the recordings of checked runs below each board's top 1,000. |
 | `rebuild` | Rebuilds both boards' rank index from the runs and checks the totals. Use it after a hand edit in the dashboard. |
 
-Every command is safe to run twice, and a stopped `check` keeps what it already marked. Each prints the rows it read and wrote at the end, which count toward D1's daily limits.
+Every command is safe to run twice, and a stopped `check` keeps what it already marked. Each prints the rows it read and wrote at the end, which count toward D1's daily limits. A command exits 1 when it could not finish, as when players kept submitting while it changed a board: run it again.
 
 ## How it writes
 

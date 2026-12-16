@@ -7,8 +7,9 @@ import type { Io } from './io.js';
 
 export const KEEP_TOP = 1000;
 
-/** Deletes the recordings of checked runs below each board's top `keep`: they are proven, so nothing is left to check. Reads only the recordings table. */
-export async function prune(db: AdminDb, io: Io, keep = KEEP_TOP): Promise<void> {
+/** Deletes the recordings of checked runs below each board's top `keep`: they are proven, so nothing is left to check. Reads only the recordings table. False when an index changed under the read. */
+export async function prune(db: AdminDb, io: Io, keep = KEEP_TOP): Promise<boolean> {
+  let finished = true;
   for (const board of BOARDS) {
     const { index } = await readIndex(db, board);
     const id = chunkIdAtRank(index, keep);
@@ -20,6 +21,7 @@ export async function prune(db: AdminDb, io: Io, keep = KEEP_TOP): Promise<void>
     const last = chunks === 'stale' ? null : entryAt(index, chunks, keep);
     if (!last) {
       io.out(`${board}: the index changed under the read. Run prune again.`);
+      finished = false;
       continue;
     }
     const { changes } = await db.run(
@@ -30,4 +32,5 @@ export async function prune(db: AdminDb, io: Io, keep = KEEP_TOP): Promise<void>
     );
     io.out(`${board}: deleted ${changes} recordings below rank ${keep}`);
   }
+  return finished;
 }
