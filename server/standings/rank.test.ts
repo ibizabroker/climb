@@ -8,10 +8,13 @@ import {
   chunkIdAtRank,
   chunkIdFor,
   chunkIds,
+  chunksAfter,
+  compareEntries,
   entryAt,
   insert,
   rankOf,
   remove,
+  replace,
   sortKeyOf,
   totalOfKey,
   writesNothing,
@@ -166,6 +169,12 @@ class Rows {
     return change;
   }
 
+  replace(old: Entry, next: Entry): RankChange {
+    const change = replace(this.index, this.read(old, next), old, next, this.ids);
+    this.apply(change);
+    return change;
+  }
+
   rank(item: Entry): number {
     return rankOf(this.index, this.read(item), item);
   }
@@ -239,5 +248,111 @@ describe('insert and remove', () => {
     expect(writesNothing(rows.insert(entry(4, 1)))).toBe(true);
     expect(writesNothing(rows.remove(entry(4, 2)))).toBe(true);
     expect(rows.all()).toEqual([entry(4, 1)]);
+  });
+});
+
+function oracleRank(oracle: readonly Entry[], item: Entry): number {
+  return 1 + oracle.filter((other) => compareEntries(other, item) < 0).length;
+}
+
+describe('replace', () => {
+  /** A board of `count` entries in ascending order, keys from 10. */
+  function ascending(count: number): Rows {
+    const rows = new Rows();
+    for (let at = 0; at < count; at++) rows.insert(entry(at + 10, at + 1));
+    return rows;
+  }
+
+  it('replaces within one chunk and across chunks in one change', () => {
+    const rows = ascending(1000);
+    expect(rows.index.chunks.length).toBeGreaterThan(2);
+    const sameChunk = rows.replace(entry(11, 2), entry(12, 1077));
+    expect(sameChunk.changed).toHaveLength(1);
+    const acrossChunks = rows.replace(entry(1000, 991), entry(3, 5000));
+    expect(acrossChunks.changed.length + acrossChunks.added.length).toBeGreaterThanOrEqual(2);
+    expect(rows.rank(entry(3, 5000))).toBe(1);
+    expect(rows.index.total).toBe(1000);
+  });
+
+  it('ranks the new entry from the change and the loaded chunks, with no second read', () => {
+    const rows = ascending(1000);
+    const change = rows.replace(entry(900, 891), entry(5, 2000));
+    expect(rankOf(change.index, chunksAfter(change, rows.lastRead), entry(5, 2000))).toBe(1);
+    expect(writesNothing(rows.replace(entry(5, 2000), entry(5, 2000)))).toBe(true);
+    expect(rows.rank(entry(5, 2000))).toBe(1);
+  });
+
+  it('matches a sorted array through seeded random inserts, removes and replaces', () => {
+    for (const seed of [1, 2, 3]) {
+      const next = random(seed);
+      const rows = new Rows();
+      let oracle: Entry[] = [];
+      let seq = 0;
+      const sorted = (list: Entry[]) => list.sort(compareEntries);
+      // Few distinct keys, so ties are common and seq decides.
+      const fresh = () => entry(Math.floor(next() * 400), ++seq);
+      for (let step = 0; step < 4000; step++) {
+        const roll = next();
+        if (roll < 0.55 || oracle.length === 0) {
+          const item = fresh();
+          rows.insert(item);
+          oracle = sorted([...oracle, item]);
+        } else if (roll < 0.8) {
+          const gone = oracle[Math.floor(next() * oracle.length)]!;
+          rows.remove(gone);
+          oracle = oracle.filter((item) => item !== gone);
+        } else {
+          const old = oracle[Math.floor(next() * oracle.length)]!;
+          const better = entry(Math.floor(next() * old.key), ++seq);
+          rows.replace(old, better);
+          oracle = sorted([...oracle.filter((item) => item !== old), better]);
+        }
+        if (step % 250 === 0) expectSound(rows, oracle);
+      }
+      expectSound(rows, oracle);
+      expect(rows.index.chunks.length).toBeGreaterThan(1);
+      for (let probe = 0; probe < 300; probe++) {
+        const onBoard = oracle[Math.floor(next() * oracle.length)]!;
+        const absent = entry(Math.floor(next() * 420) - 10, Math.floor(next() * seq) + 1);
+        expect(rows.rank(onBoard)).toBe(oracleRank(oracle, onBoard));
+        expect(rows.rank(absent)).toBe(oracleRank(oracle, absent));
+        const rank = 1 + Math.floor(next() * oracle.length);
+        expect(rows.at(rank)).toEqual(oracle[rank - 1]);
+      }
+      expect(rows.at(0)).toBeNull();
+      expect(rows.at(oracle.length + 1)).toBeNull();
+    }
+  });
+
+  it('stays sound when removes shrink a chunk to one entry before replaces', () => {
+    for (const seed of [4, 5, 6]) {
+      const next = random(seed);
+      const rows = new Rows();
+      let oracle: Entry[] = [];
+      let seq = 0;
+      for (let round = 0; round < 40; round++) {
+        while (oracle.length < 1200) {
+          const item = entry(1000 + Math.floor(next() * 400), ++seq);
+          rows.insert(item);
+          oracle.push(item);
+        }
+        oracle.sort(compareEntries);
+        const refs = rows.index.chunks;
+        const target = next() < 0.4 ? refs[0]! : refs[Math.floor(next() * refs.length)]!;
+        const chunk = rows.chunks.get(target.id)!;
+        const keep = chunk[Math.floor(next() * chunk.length)]!;
+        const gone = new Set(chunk.filter((item) => item !== keep));
+        for (const item of gone) rows.remove(item);
+        oracle = oracle.filter((item) => !gone.has(item));
+        for (let swap = 0; swap < 3; swap++) {
+          const old = swap === 0 ? keep : oracle[Math.floor(next() * oracle.length)]!;
+          const better = entry(Math.floor(next() * old.key), ++seq);
+          const change = rows.replace(old, better);
+          oracle = [...oracle.filter((item) => item !== old), better].sort(compareEntries);
+          expect(rankOf(change.index, chunksAfter(change, rows.lastRead), better)).toBe(oracleRank(oracle, better));
+        }
+        expectSound(rows, oracle);
+      }
+    }
   });
 });
