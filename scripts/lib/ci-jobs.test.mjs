@@ -22,7 +22,8 @@ it("runs only a biome's own job for a change to it, the determinism check for on
 it('runs no biome, slow or determinism job for a change to the standings server or client', () => {
   expect(jobs('server/standings/board.ts', 'functions/api/standings.ts', 'migrations/0001_init.sql', 'wrangler.jsonc', 'src/standings/identity.ts')).toEqual(['standings']);
   expect(jobs('scripts/standings-admin/rank.mjs')).toEqual(['standings']);
-  expect(jobs('src/standings/client.ts', 'src/ui/standings/board.ts', 'src/store/standings.ts')).toEqual([]);
+  expect(jobs('src/standings/client.ts')).toEqual(['standings']);
+  expect(jobs('src/ui/standings/board.ts', 'src/store/standings.ts')).toEqual([]);
 });
 
 it('has the check job run only the fast tests a change reaches, and build only when built files change', () => {

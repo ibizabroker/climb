@@ -25,7 +25,7 @@ const BIOME_3 = ['**/biome-3/**', 'scripts/{replays,routes}/biome-3-*'];
 
 // `slow` runs the slow vitest project: Biome 1's searches and any slow test outside a biome-2 folder.
 // `standings` runs the server project in the Workers runtime: the Pages Function, its database, and the files of the game
-// the server tests import (the contract, the verifier, the identity, the save and the ladder).
+// the server tests import (the contract, the verifier, the identity, the client, the save and the ladder).
 // `biome-3` runs the one biome-3 project, fast and slow tests together.
 // `determinism` replays the Global Standings chains in Node, Chromium and WebKit: the files its script loads, the verifier and
 // the fixtures, and what they import beyond the sim and the level.
@@ -33,7 +33,7 @@ const BIOME_3 = ['**/biome-3/**', 'scripts/{replays,routes}/biome-3-*'];
 // refuses another world's, so that replay starts both jobs.
 export const JOBS = {
   slow: ['src/level/biome-1/**', 'scripts/{replays,routes}/biome-1-*', 'scripts/lib/{e-crown-gates,dash-gaps}.mjs', '**/*.slow.test.{ts,mjs}'],
-  standings: ['functions/**', 'server/**', 'migrations/**', 'wrangler.jsonc', 'src/standings/{contract,verify,identity,fixtures}.ts', 'src/store/{save,climbs}.ts', 'scripts/standings-admin/**', 'vitest.config.ts'],
+  standings: ['functions/**', 'server/**', 'migrations/**', 'wrangler.jsonc', 'src/standings/{contract,verify,identity,fixtures,client}.ts', 'src/store/{save,climbs}.ts', 'scripts/standings-admin/**', 'vitest.config.ts'],
   'biome-2': [...BIOME_2, 'scripts/replays/biome-1-a-floor-clear.json'],
   'biome-3': BIOME_3,
   determinism: [
