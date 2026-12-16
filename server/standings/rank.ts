@@ -86,3 +86,68 @@ export const randomChunkId: IdSource = () => {
 };
 
 export const chunkIds = (index: RankIndex): ChunkId[] => index.chunks.map((ref) => ref.id);
+
+/** Index of the first element of `items` that is not before `target`. */
+function lowerBound(items: readonly Entry[], target: Entry): number {
+  let low = 0;
+  let high = items.length;
+  while (low < high) {
+    const mid = (low + high) >> 1;
+    if (compareEntries(items[mid]!, target) < 0) low = mid + 1;
+    else high = mid;
+  }
+  return low;
+}
+
+/** The chunk an entry belongs in: the last one that starts at or before it, or the first. -1 on an empty board. */
+function chunkPosition(refs: readonly ChunkRef[], entry: Entry): number {
+  let low = 0;
+  let high = refs.length;
+  while (low < high) {
+    const mid = (low + high) >> 1;
+    if (compareEntries(refs[mid]!.first, entry) <= 0) low = mid + 1;
+    else high = mid;
+  }
+  return Math.max(low - 1, refs.length === 0 ? -1 : 0);
+}
+
+function chunkOf(chunks: Chunks, id: ChunkId): Chunk {
+  const chunk = chunks.get(id);
+  if (!chunk) throw new Error(`rank chunk ${id} was not loaded`);
+  return chunk;
+}
+
+/** The chunk a rank walk for `entry` reads, or null on an empty board. */
+export function chunkIdFor(index: RankIndex, entry: Entry): ChunkId | null {
+  return index.chunks[chunkPosition(index.chunks, entry)]?.id ?? null;
+}
+
+/** The chunk that holds the entry at `rank` (1 is the best), or null when the rank is outside the board. */
+export function chunkIdAtRank(index: RankIndex, rank: number): ChunkId | null {
+  return atRank(index, rank)?.ref.id ?? null;
+}
+
+function atRank(index: RankIndex, rank: number): { ref: ChunkRef; offset: number } | null {
+  if (!Number.isInteger(rank) || rank < 1 || rank > index.total) return null;
+  let before = 0;
+  for (const ref of index.chunks) {
+    if (rank <= before + ref.count) return { ref, offset: rank - before - 1 };
+    before += ref.count;
+  }
+  return null;
+}
+
+/** 1 plus the number of entries before `entry`, whether or not it is on the board. Needs only `chunkIdFor`'s chunk. */
+export function rankOf(index: RankIndex, chunks: Chunks, entry: Entry): number {
+  const position = chunkPosition(index.chunks, entry);
+  if (position < 0) return 1;
+  let before = 0;
+  for (let at = 0; at < position; at++) before += index.chunks[at]!.count;
+  return before + lowerBound(chunkOf(chunks, index.chunks[position]!.id), entry) + 1;
+}
+
+/** The entry at `rank`, or null outside the board. Needs only `chunkIdAtRank`'s chunk. */
+export function entryAt(index: RankIndex, chunks: Chunks, rank: number): Entry | null {
+  const found = atRank(index, rank);
+  return found ? (chunkOf(chunks, found.ref.id)[found.offset] ?? null) : null;
+}
